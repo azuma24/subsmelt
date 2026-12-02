@@ -195,7 +195,6 @@ export function registerJobsRoutes(app: Express): void {
     res.json({ ok: true, updated });
   });
 
-  // Run next: the selected pending jobs go to the front of the queue in the order given.
   app.post("/api/jobs/run-next", (req, res) => {
     const ids = parsePositiveIntegerArray((req.body as { ids?: unknown })?.ids);
     if (!ids) return res.status(400).json({ error: "ids must be an array of positive integers" });
