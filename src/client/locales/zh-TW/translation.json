@@ -1019,6 +1019,52 @@
       "loggingOff": "後端正在執行，但未寫入記錄檔。",
       "empty": "尚無記錄輸出。",
       "readFailed": "後端無法讀取其記錄檔。"
+    },
+    "noLogsFiltered": "沒有符合這些篩選條件的日誌。",
+    "overview": {
+      "title": "概覽",
+      "rangeLabel": "時間範圍",
+      "range": {
+        "24h": "24 小時",
+        "7d": "7 天",
+        "30d": "30 天"
+      },
+      "stat": {
+        "error": "錯誤",
+        "warn": "警告",
+        "total": "全部項目"
+      },
+      "change": {
+        "up": "比之前 +{{pct}}%",
+        "down": "比之前 −{{pct}}%",
+        "flat": "與之前相同",
+        "new": "之前沒有"
+      },
+      "volumeHourly": "每小時項目",
+      "volumeDaily": "每天項目",
+      "volumeSummary": "{{from}} 至 {{to}} 的項目：{{errors}} 個錯誤，{{warnings}} 個警告。最多的時段：{{peakAt}}，共 {{peak}} 筆。",
+      "volumeKeyboard": "{{title}}。用方向鍵在長條之間移動，按 Enter 將清單篩選到該長條。",
+      "pickHint": "點擊以篩選清單",
+      "showTable": "顯示表格",
+      "hideTable": "隱藏表格",
+      "time": "時間",
+      "byCategory": "依類別",
+      "errorShare": "錯誤占 {{share}}",
+      "levelCounts": "{{errors}} 個錯誤，{{warnings}} 個警告，{{info}} 筆資訊",
+      "problems": "反覆出現的問題",
+      "noProblems": "此時間範圍內沒有錯誤或警告。",
+      "problemMeta": "{{category}} · 最近一次 {{when}}",
+      "times": "×{{n}}",
+      "empty": "此時間範圍內沒有日誌",
+      "emptyHint": "試試更長的時間範圍，或等應用程式執行一段時間後再來查看。",
+      "loadFailed": "無法載入日誌概覽：{{message}}"
+    },
+    "filter": {
+      "active": "目前篩選",
+      "time": "時間：{{range}}",
+      "category": "類別：{{name}}",
+      "message": "訊息：{{message}}",
+      "remove": "移除篩選 {{filter}}"
     }
   },
   "app": {

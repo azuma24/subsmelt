@@ -1021,6 +1021,52 @@
       "loggingOff": "Das Backend läuft, schreibt aber keine Logdatei.",
       "empty": "Noch keine Logausgabe.",
       "readFailed": "Das Backend konnte seine Logdatei nicht lesen."
+    },
+    "noLogsFiltered": "Keine Logs passen zu diesen Filtern.",
+    "overview": {
+      "title": "Übersicht",
+      "rangeLabel": "Zeitraum",
+      "range": {
+        "24h": "24 Std.",
+        "7d": "7 T.",
+        "30d": "30 T."
+      },
+      "stat": {
+        "error": "Fehler",
+        "warn": "Warnungen",
+        "total": "Alle Einträge"
+      },
+      "change": {
+        "up": "+{{pct}} % gegenüber vorher",
+        "down": "−{{pct}} % gegenüber vorher",
+        "flat": "Wie vorher",
+        "new": "Vorher keine"
+      },
+      "volumeHourly": "Einträge pro Stunde",
+      "volumeDaily": "Einträge pro Tag",
+      "volumeSummary": "Einträge von {{from}} bis {{to}}: {{errors}} Fehler und {{warnings}} Warnungen. Am meisten: {{peakAt}} mit {{peak}} Einträgen.",
+      "volumeKeyboard": "{{title}}. Mit den Pfeiltasten durch die Balken gehen, mit Enter die Liste auf einen Balken filtern.",
+      "pickHint": "Klicken, um die Liste zu filtern",
+      "showTable": "Tabelle zeigen",
+      "hideTable": "Tabelle ausblenden",
+      "time": "Zeit",
+      "byCategory": "Nach Kategorie",
+      "errorShare": "{{share}} Fehler",
+      "levelCounts": "{{errors}} Fehler, {{warnings}} Warnungen, {{info}} Info",
+      "problems": "Häufigste Probleme",
+      "noProblems": "Keine Fehler oder Warnungen in diesem Zeitraum.",
+      "problemMeta": "{{category}} · zuletzt {{when}}",
+      "times": "×{{n}}",
+      "empty": "Keine Logs in diesem Zeitraum",
+      "emptyHint": "Wähle einen längeren Zeitraum oder schau wieder vorbei, wenn die App eine Weile gelaufen ist.",
+      "loadFailed": "Die Log-Übersicht konnte nicht geladen werden: {{message}}"
+    },
+    "filter": {
+      "active": "Aktive Filter",
+      "time": "Zeit: {{range}}",
+      "category": "Kategorie: {{name}}",
+      "message": "Meldung: {{message}}",
+      "remove": "Filter entfernen: {{filter}}"
     }
   },
   "app": {

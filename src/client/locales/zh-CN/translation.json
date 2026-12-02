@@ -1019,6 +1019,52 @@
       "loggingOff": "后端正在运行，但未写入日志文件。",
       "empty": "暂无日志输出。",
       "readFailed": "后端无法读取其日志文件。"
+    },
+    "noLogsFiltered": "没有符合这些筛选条件的日志。",
+    "overview": {
+      "title": "概览",
+      "rangeLabel": "时间范围",
+      "range": {
+        "24h": "24 小时",
+        "7d": "7 天",
+        "30d": "30 天"
+      },
+      "stat": {
+        "error": "错误",
+        "warn": "警告",
+        "total": "全部条目"
+      },
+      "change": {
+        "up": "比之前 +{{pct}}%",
+        "down": "比之前 −{{pct}}%",
+        "flat": "与之前相同",
+        "new": "之前没有"
+      },
+      "volumeHourly": "每小时条目",
+      "volumeDaily": "每天条目",
+      "volumeSummary": "{{from}} 至 {{to}} 的条目：{{errors}} 个错误，{{warnings}} 个警告。最多的时段：{{peakAt}}，共 {{peak}} 条。",
+      "volumeKeyboard": "{{title}}。用方向键在柱之间移动，按 Enter 将列表筛选到该柱。",
+      "pickHint": "点击以筛选列表",
+      "showTable": "显示表格",
+      "hideTable": "隐藏表格",
+      "time": "时间",
+      "byCategory": "按类别",
+      "errorShare": "错误占 {{share}}",
+      "levelCounts": "{{errors}} 个错误，{{warnings}} 个警告，{{info}} 条信息",
+      "problems": "反复出现的问题",
+      "noProblems": "此时间范围内没有错误或警告。",
+      "problemMeta": "{{category}} · 最近一次 {{when}}",
+      "times": "×{{n}}",
+      "empty": "此时间范围内没有日志",
+      "emptyHint": "试试更长的时间范围，或等应用运行一段时间后再来查看。",
+      "loadFailed": "无法加载日志概览：{{message}}"
+    },
+    "filter": {
+      "active": "当前筛选",
+      "time": "时间：{{range}}",
+      "category": "类别：{{name}}",
+      "message": "消息：{{message}}",
+      "remove": "移除筛选 {{filter}}"
     }
   },
   "app": {

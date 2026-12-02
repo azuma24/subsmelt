@@ -1019,6 +1019,52 @@
       "loggingOff": "バックエンドは動作していますが、ログファイルに書き込んでいません。",
       "empty": "まだログ出力はありません。",
       "readFailed": "バックエンドがログファイルを読み取れませんでした。"
+    },
+    "noLogsFiltered": "これらのフィルターに一致するログはありません。",
+    "overview": {
+      "title": "概要",
+      "rangeLabel": "期間",
+      "range": {
+        "24h": "24時間",
+        "7d": "7日",
+        "30d": "30日"
+      },
+      "stat": {
+        "error": "エラー",
+        "warn": "警告",
+        "total": "すべてのエントリ"
+      },
+      "change": {
+        "up": "前の期間より +{{pct}}%",
+        "down": "前の期間より −{{pct}}%",
+        "flat": "前の期間と同じ",
+        "new": "前の期間はなし"
+      },
+      "volumeHourly": "1時間ごとのエントリ",
+      "volumeDaily": "1日ごとのエントリ",
+      "volumeSummary": "{{from}} から {{to}} のエントリ: エラー {{errors}} 件、警告 {{warnings}} 件。最多は {{peakAt}} の {{peak}} 件。",
+      "volumeKeyboard": "{{title}}。矢印キーでバーを移動し、Enter キーでそのバーにリストを絞り込みます。",
+      "pickHint": "クリックでリストを絞り込み",
+      "showTable": "表を表示",
+      "hideTable": "表を隠す",
+      "time": "時間",
+      "byCategory": "カテゴリ別",
+      "errorShare": "エラー {{share}}",
+      "levelCounts": "エラー {{errors}} 件、警告 {{warnings}} 件、情報 {{info}} 件",
+      "problems": "繰り返し発生している問題",
+      "noProblems": "この期間にエラーや警告はありません。",
+      "problemMeta": "{{category}} · 最終 {{when}}",
+      "times": "×{{n}}",
+      "empty": "この期間のログはありません",
+      "emptyHint": "期間を長くするか、アプリがしばらく動いてから確認してください。",
+      "loadFailed": "ログの概要を読み込めませんでした: {{message}}"
+    },
+    "filter": {
+      "active": "適用中のフィルター",
+      "time": "時間: {{range}}",
+      "category": "カテゴリ: {{name}}",
+      "message": "メッセージ: {{message}}",
+      "remove": "フィルターを解除: {{filter}}"
     }
   },
   "app": {

@@ -1207,6 +1207,52 @@
       "loggingOff": "The backend is running but is not writing a log file.",
       "empty": "No log output yet.",
       "readFailed": "The backend could not read its log file."
+    },
+    "noLogsFiltered": "No logs match these filters.",
+    "overview": {
+      "title": "Overview",
+      "rangeLabel": "Time range",
+      "range": {
+        "24h": "24h",
+        "7d": "7d",
+        "30d": "30d"
+      },
+      "stat": {
+        "error": "Errors",
+        "warn": "Warnings",
+        "total": "All entries"
+      },
+      "change": {
+        "up": "+{{pct}}% vs before",
+        "down": "−{{pct}}% vs before",
+        "flat": "Same as before",
+        "new": "None before"
+      },
+      "volumeHourly": "Entries per hour",
+      "volumeDaily": "Entries per day",
+      "volumeSummary": "Entries from {{from}} to {{to}}: {{errors}} errors and {{warnings}} warnings. Busiest: {{peakAt}}, with {{peak}} entries.",
+      "volumeKeyboard": "{{title}}. Use the arrow keys to step through the bars, and Enter to filter the list to one.",
+      "pickHint": "Click to filter the list",
+      "showTable": "Show table",
+      "hideTable": "Hide table",
+      "time": "Time",
+      "byCategory": "By category",
+      "errorShare": "{{share}} errors",
+      "levelCounts": "{{errors}} errors, {{warnings}} warnings, {{info}} info",
+      "problems": "Top recurring problems",
+      "noProblems": "No errors or warnings in this range.",
+      "problemMeta": "{{category}} · last seen {{when}}",
+      "times": "×{{n}}",
+      "empty": "No logs in this range",
+      "emptyHint": "Try a longer range, or check back after the app has run for a while.",
+      "loadFailed": "Could not load the log overview: {{message}}"
+    },
+    "filter": {
+      "active": "Active filters",
+      "time": "Time: {{range}}",
+      "category": "Category: {{name}}",
+      "message": "Message: {{message}}",
+      "remove": "Remove filter {{filter}}"
     }
   },
   "app": {

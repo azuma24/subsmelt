@@ -6,6 +6,8 @@ import type {
   JobsResponse,
   LlmStatus,
   LogEntry,
+  LogSummary,
+  LogSummaryRange,
   QueueStatus,
   Task,
   TranscriptionHealth,
@@ -97,15 +99,27 @@ export function useJobsQuery() {
   });
 }
 
-export function useLogsQuery(level?: string, category?: string, jobId?: number | null) {
+export interface LogListParams {
+  level?: string;
+  category?: string;
+  jobId?: number | null;
+  from?: string;
+  to?: string;
+  pattern?: string;
+}
+
+export function useLogsQuery({ level, category, jobId, from, to, pattern }: LogListParams) {
   return useQuery<LogEntry[]>({
-    queryKey: ["logs", level, category, jobId ?? null],
+    queryKey: ["logs", level, category, jobId ?? null, from ?? null, to ?? null, pattern ?? null],
     queryFn: ({ signal }) =>
       api.getLogs(
         {
           level: level || undefined,
           category: category || undefined,
           jobId: typeof jobId === "number" ? jobId : undefined,
+          from,
+          to,
+          pattern,
           limit: 300,
         },
         { signal },
@@ -114,6 +128,16 @@ export function useLogsQuery(level?: string, category?: string, jobId?: number |
     // jobs, so this timer is the only way fresh diagnostics appear while tailing.
     // Keep it short (relaxed 3s → 8s, not 30s) so users don't miss warnings.
     refetchInterval: 8_000,
+  });
+}
+
+/** The Logs page charts. Shares the ["logs"] key so clearing or SSE refreshes it with the list. */
+export function useLogSummaryQuery(range: LogSummaryRange) {
+  return useQuery<LogSummary>({
+    queryKey: ["logs", "summary", range],
+    queryFn: ({ signal }) => api.getLogSummary(range, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
   });
 }
 

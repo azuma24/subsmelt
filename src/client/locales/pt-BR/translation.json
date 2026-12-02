@@ -1031,6 +1031,52 @@
       "loggingOff": "O backend está em execução, mas não grava arquivo de log.",
       "empty": "Ainda não há saída de log.",
       "readFailed": "O backend não conseguiu ler seu arquivo de log."
+    },
+    "noLogsFiltered": "Nenhum log corresponde a estes filtros.",
+    "overview": {
+      "title": "Visão geral",
+      "rangeLabel": "Período",
+      "range": {
+        "24h": "24 h",
+        "7d": "7 d",
+        "30d": "30 d"
+      },
+      "stat": {
+        "error": "Erros",
+        "warn": "Avisos",
+        "total": "Todas as entradas"
+      },
+      "change": {
+        "up": "+{{pct}}% em relação a antes",
+        "down": "−{{pct}}% em relação a antes",
+        "flat": "Igual a antes",
+        "new": "Nenhum antes"
+      },
+      "volumeHourly": "Entradas por hora",
+      "volumeDaily": "Entradas por dia",
+      "volumeSummary": "Entradas de {{from}} a {{to}}: {{errors}} erros e {{warnings}} avisos. Pico: {{peakAt}}, com {{peak}} entradas.",
+      "volumeKeyboard": "{{title}}. Use as setas para percorrer as barras e Enter para filtrar a lista por uma delas.",
+      "pickHint": "Clique para filtrar a lista",
+      "showTable": "Mostrar tabela",
+      "hideTable": "Ocultar tabela",
+      "time": "Hora",
+      "byCategory": "Por categoria",
+      "errorShare": "{{share}} de erros",
+      "levelCounts": "{{errors}} erros, {{warnings}} avisos, {{info}} info",
+      "problems": "Problemas mais recorrentes",
+      "noProblems": "Nenhum erro ou aviso neste período.",
+      "problemMeta": "{{category}} · visto por último {{when}}",
+      "times": "×{{n}}",
+      "empty": "Nenhum log neste período",
+      "emptyHint": "Tente um período maior ou volte depois que o app rodar por um tempo.",
+      "loadFailed": "Não foi possível carregar a visão geral dos logs: {{message}}"
+    },
+    "filter": {
+      "active": "Filtros ativos",
+      "time": "Hora: {{range}}",
+      "category": "Categoria: {{name}}",
+      "message": "Mensagem: {{message}}",
+      "remove": "Remover filtro {{filter}}"
     }
   },
   "app": {

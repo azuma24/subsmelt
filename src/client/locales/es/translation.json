@@ -1031,6 +1031,52 @@
       "loggingOff": "El backend está en marcha pero no escribe ningún archivo de registro.",
       "empty": "Todavía no hay salida de registro.",
       "readFailed": "El backend no pudo leer su archivo de registro."
+    },
+    "noLogsFiltered": "Ningún registro coincide con estos filtros.",
+    "overview": {
+      "title": "Resumen",
+      "rangeLabel": "Periodo",
+      "range": {
+        "24h": "24 h",
+        "7d": "7 d",
+        "30d": "30 d"
+      },
+      "stat": {
+        "error": "Errores",
+        "warn": "Advertencias",
+        "total": "Todas las entradas"
+      },
+      "change": {
+        "up": "+{{pct}} % frente a antes",
+        "down": "−{{pct}} % frente a antes",
+        "flat": "Igual que antes",
+        "new": "Ninguno antes"
+      },
+      "volumeHourly": "Entradas por hora",
+      "volumeDaily": "Entradas por día",
+      "volumeSummary": "Entradas del {{from}} al {{to}}: {{errors}} errores y {{warnings}} advertencias. Momento de más actividad: {{peakAt}}, con {{peak}} entradas.",
+      "volumeKeyboard": "{{title}}. Usa las flechas para recorrer las barras y Intro para filtrar la lista por una.",
+      "pickHint": "Haz clic para filtrar la lista",
+      "showTable": "Mostrar tabla",
+      "hideTable": "Ocultar tabla",
+      "time": "Hora",
+      "byCategory": "Por categoría",
+      "errorShare": "{{share}} errores",
+      "levelCounts": "{{errors}} errores, {{warnings}} advertencias, {{info}} info",
+      "problems": "Problemas más repetidos",
+      "noProblems": "No hay errores ni advertencias en este periodo.",
+      "problemMeta": "{{category}} · visto por última vez {{when}}",
+      "times": "×{{n}}",
+      "empty": "No hay registros en este periodo",
+      "emptyHint": "Prueba un periodo más largo o vuelve cuando la app lleve un tiempo funcionando.",
+      "loadFailed": "No se pudo cargar el resumen de registros: {{message}}"
+    },
+    "filter": {
+      "active": "Filtros activos",
+      "time": "Hora: {{range}}",
+      "category": "Categoría: {{name}}",
+      "message": "Mensaje: {{message}}",
+      "remove": "Quitar filtro {{filter}}"
     }
   },
   "app": {

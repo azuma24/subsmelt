@@ -5,12 +5,15 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import * as api from "../../api";
 import { useLogsQuery, useTranscriptionLogsQuery, useIsMobile } from "../../hooks";
 import { fullTime, getErrorMessage, highlightText, relativeTime } from "../../lib";
-import type { LogEntry } from "../../types";
+import type { LogEntry, LogLevel } from "../../types";
 import { useToast } from "../../ui/Toast";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { Accordion, RowActionsMenu, Tabs, PageHeader, Select } from "../../ui/primitives";
 import { InlineError } from "../../ui/QueryState";
+import { ActiveLogFilters } from "./ActiveLogFilters";
 import { BackendLogView } from "./BackendLogView";
+import { applyPick, type ChartPick, EMPTY_LOG_FILTER, type LogListFilter } from "./log-charts";
+import { LogOverview } from "./LogOverview";
 
 type LogSource = "app" | "backend";
 
@@ -25,15 +28,22 @@ export function LogsPage() {
   const [jobIdFilter, setJobIdFilter] = useState<number | null>(
     Number.isInteger(parsedInitialJobId) && parsedInitialJobId > 0 ? parsedInitialJobId : null,
   );
-  const [level, setLevel] = useState("");
-  const [category, setCategory] = useState("");
+  const [filter, setFilter] = useState<LogListFilter>(EMPTY_LOG_FILTER);
+  const { level, category } = filter;
   const [search, setSearch] = useState("");
   const [follow, setFollow] = useState(true);
   // The Whisper backend keeps its own log on its own host — a separate source,
   // not another category of app log, so it gets a source switch rather than
   // being merged into the app's store.
   const [source, setSource] = useState<LogSource>("app");
-  const logsQuery = useLogsQuery(level, category, jobIdFilter);
+  const logsQuery = useLogsQuery({
+    level,
+    category,
+    jobId: jobIdFilter,
+    from: filter.slice?.from,
+    to: filter.slice?.to,
+    pattern: filter.problem?.pattern,
+  });
   const logs = logsQuery.data || [];
   const backendLogsQuery = useTranscriptionLogsQuery(source === "backend", follow);
   // Filter (by search) then reverse to chronological order. Memoized so typing
@@ -86,9 +96,10 @@ export function LogsPage() {
   };
 
   // L1 level quick-pill toggle
-  const toggleLevel = (l: string) => {
-    setLevel((prev) => (prev === l ? "" : l));
+  const toggleLevel = (l: LogLevel) => {
+    setFilter((prev) => ({ ...prev, level: prev.level === l ? "" : l }));
   };
+  const pickFromChart = (pick: ChartPick) => setFilter((prev) => applyPick(prev, pick));
 
   const hasFilters = Boolean(level || category || jobIdFilter);
 
@@ -174,7 +185,11 @@ export function LogsPage() {
         {source === "app" && (
           <Accordion title={t("logs.filters")} defaultOpen={hasFilters} variant="inline" className="mt-2">
             <div className={`flex gap-2 pt-1 ${isMobile ? "flex-col" : "flex-wrap items-center"}`}>
-              <Select value={category} onChange={(value) => setCategory(value)} ariaLabel={t("logs.category.all")}>
+              <Select
+                value={category}
+                onChange={(value) => setFilter((prev) => ({ ...prev, category: value }))}
+                ariaLabel={t("logs.category.all")}
+              >
                 <option value="">{t("logs.category.all")}</option>
                 <option value="scan">{t("logs.category.scan")}</option>
                 <option value="translate">{t("logs.category.translate")}</option>
@@ -223,6 +238,22 @@ export function LogsPage() {
 
       {source === "backend" && <BackendLogView query={backendLogsQuery} follow={follow} />}
 
+      {/* Charts above the list, capped so the list always keeps room to tail. */}
+      {source === "app" && (
+        <div className="max-h-[55vh] shrink-0 overflow-y-auto border-b border-border px-4">
+          <Accordion title={t("logs.overview.title")} defaultOpen={!isMobile} variant="inline">
+            <div className="pb-3">
+              <LogOverview filter={filter} onPick={pickFromChart} />
+            </div>
+          </Accordion>
+        </div>
+      )}
+      {source === "app" && (filter.slice || filter.category || filter.problem) && (
+        <div className="shrink-0 px-4 pt-2">
+          <ActiveLogFilters filter={filter} onChange={setFilter} />
+        </div>
+      )}
+
       {source === "app" && logsQuery.isError && (
         <div className="px-4 pt-2 md:px-4">
           <InlineError onRetry={() => void logsQuery.refetch()} />
@@ -233,7 +264,13 @@ export function LogsPage() {
         (chronologicalLogs.length === 0 ? (
           <div className="flex-1 overflow-y-auto px-4 py-2 md:px-4">
             <div className="px-4 py-12 text-center text-sm text-faint">
-              {search ? t("logs.noLogsSearch") : jobIdFilter ? t("logs.noLogsForJob") : t("logs.noLogs")}
+              {search
+                ? t("logs.noLogsSearch")
+                : jobIdFilter
+                  ? t("logs.noLogsForJob")
+                  : level || category || filter.slice || filter.problem
+                    ? t("logs.noLogsFiltered")
+                    : t("logs.noLogs")}
             </div>
           </div>
         ) : (

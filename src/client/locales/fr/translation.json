@@ -1031,6 +1031,52 @@
       "loggingOff": "Le backend fonctionne mais n’écrit aucun fichier journal.",
       "empty": "Aucune sortie de journal pour l’instant.",
       "readFailed": "Le backend n’a pas pu lire son fichier journal."
+    },
+    "noLogsFiltered": "Aucun journal ne correspond à ces filtres.",
+    "overview": {
+      "title": "Vue d’ensemble",
+      "rangeLabel": "Période",
+      "range": {
+        "24h": "24 h",
+        "7d": "7 j",
+        "30d": "30 j"
+      },
+      "stat": {
+        "error": "Erreurs",
+        "warn": "Avertissements",
+        "total": "Toutes les entrées"
+      },
+      "change": {
+        "up": "+{{pct}} % par rapport à avant",
+        "down": "−{{pct}} % par rapport à avant",
+        "flat": "Comme avant",
+        "new": "Aucune avant"
+      },
+      "volumeHourly": "Entrées par heure",
+      "volumeDaily": "Entrées par jour",
+      "volumeSummary": "Entrées du {{from}} au {{to}} : {{errors}} erreurs et {{warnings}} avertissements. Pic : {{peakAt}}, avec {{peak}} entrées.",
+      "volumeKeyboard": "{{title}}. Utilisez les flèches pour parcourir les barres et Entrée pour filtrer la liste sur l’une d’elles.",
+      "pickHint": "Cliquez pour filtrer la liste",
+      "showTable": "Afficher le tableau",
+      "hideTable": "Masquer le tableau",
+      "time": "Heure",
+      "byCategory": "Par catégorie",
+      "errorShare": "{{share}} d’erreurs",
+      "levelCounts": "{{errors}} erreurs, {{warnings}} avertissements, {{info}} infos",
+      "problems": "Problèmes les plus fréquents",
+      "noProblems": "Aucune erreur ni aucun avertissement sur cette période.",
+      "problemMeta": "{{category}} · vu {{when}}",
+      "times": "×{{n}}",
+      "empty": "Aucun journal sur cette période",
+      "emptyHint": "Essayez une période plus longue, ou revenez quand l’app aura tourné un moment.",
+      "loadFailed": "Impossible de charger la vue d’ensemble des journaux : {{message}}"
+    },
+    "filter": {
+      "active": "Filtres actifs",
+      "time": "Heure : {{range}}",
+      "category": "Catégorie : {{name}}",
+      "message": "Message : {{message}}",
+      "remove": "Retirer le filtre {{filter}}"
     }
   },
   "app": {

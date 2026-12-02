@@ -1019,6 +1019,52 @@
       "loggingOff": "백엔드는 실행 중이지만 로그 파일을 기록하지 않습니다.",
       "empty": "아직 로그 출력이 없습니다.",
       "readFailed": "백엔드가 로그 파일을 읽지 못했습니다."
+    },
+    "noLogsFiltered": "이 필터와 일치하는 로그가 없습니다.",
+    "overview": {
+      "title": "개요",
+      "rangeLabel": "기간",
+      "range": {
+        "24h": "24시간",
+        "7d": "7일",
+        "30d": "30일"
+      },
+      "stat": {
+        "error": "오류",
+        "warn": "경고",
+        "total": "전체 항목"
+      },
+      "change": {
+        "up": "이전보다 +{{pct}}%",
+        "down": "이전보다 −{{pct}}%",
+        "flat": "이전과 같음",
+        "new": "이전에는 없음"
+      },
+      "volumeHourly": "시간별 항목",
+      "volumeDaily": "일별 항목",
+      "volumeSummary": "{{from}}부터 {{to}}까지의 항목: 오류 {{errors}}건, 경고 {{warnings}}건. 가장 많은 때: {{peakAt}}, {{peak}}건.",
+      "volumeKeyboard": "{{title}}. 화살표 키로 막대를 이동하고 Enter 키로 목록을 해당 막대로 필터링합니다.",
+      "pickHint": "클릭하여 목록 필터링",
+      "showTable": "표 보기",
+      "hideTable": "표 숨기기",
+      "time": "시간",
+      "byCategory": "카테고리별",
+      "errorShare": "오류 {{share}}",
+      "levelCounts": "오류 {{errors}}건, 경고 {{warnings}}건, 정보 {{info}}건",
+      "problems": "반복되는 문제",
+      "noProblems": "이 기간에는 오류나 경고가 없습니다.",
+      "problemMeta": "{{category}} · 마지막 {{when}}",
+      "times": "×{{n}}",
+      "empty": "이 기간에 로그가 없습니다",
+      "emptyHint": "더 긴 기간을 선택하거나 앱이 한동안 실행된 뒤 다시 확인하세요.",
+      "loadFailed": "로그 개요를 불러오지 못했습니다: {{message}}"
+    },
+    "filter": {
+      "active": "적용된 필터",
+      "time": "시간: {{range}}",
+      "category": "카테고리: {{name}}",
+      "message": "메시지: {{message}}",
+      "remove": "필터 제거: {{filter}}"
     }
   },
   "app": {

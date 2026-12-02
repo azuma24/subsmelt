@@ -12,6 +12,8 @@ import type {
   JobsResponse,
   LlmStatus,
   LogEntry,
+  LogSummary,
+  LogSummaryRange,
   QueueStatus,
   ScanResult,
   Task,
@@ -221,6 +223,9 @@ export const getLogs = (
     level?: string;
     category?: string;
     jobId?: number;
+    from?: string;
+    to?: string;
+    pattern?: string;
     limit?: number;
     offset?: number;
   },
@@ -230,11 +235,16 @@ export const getLogs = (
   if (params?.level) q.set("level", params.level);
   if (params?.category) q.set("category", params.category);
   if (typeof params?.jobId === "number") q.set("job_id", String(params.jobId));
+  if (params?.from) q.set("from", params.from);
+  if (params?.to) q.set("to", params.to);
+  if (params?.pattern) q.set("pattern", params.pattern);
   if (params?.limit) q.set("limit", String(params.limit));
   if (params?.offset) q.set("offset", String(params.offset));
   return fetchJSON<LogEntry[]>(`/logs?${q.toString()}`, opts);
 };
 export const clearLogsApi = () => fetchJSON("/logs", { method: "DELETE" });
+export const getLogSummary = (range: LogSummaryRange, opts?: FetchOpts) =>
+  fetchJSON<LogSummary>(`/logs/summary?range=${range}`, opts);
 
 export const getUsage = (range: UsageRange, opts?: FetchOpts) => fetchJSON<UsageReport>(`/usage?range=${range}`, opts);
 export const deleteUsage = () => fetchJSON<UsageCleared>("/usage", { method: "DELETE" });
