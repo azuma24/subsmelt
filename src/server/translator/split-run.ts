@@ -21,7 +21,15 @@ export interface SplitRun {
   halveFrom(conn: ResolvedConnection, observedLimit: number): boolean;
 }
 
-export function createSplitRun(connections: ResolvedConnection[], limits: ReadonlyMap<string, number>): SplitRun {
+/** One gate per server, holding it to its connections' limit; connections on one server share it. */
+export interface ServerGates {
+  /** The connections on each server, by server. */
+  servers: Map<string, ResolvedConnection[]>;
+  gates: Map<string, ConcurrencyGate>;
+  gateOf(conn: ResolvedConnection): ConcurrencyGate;
+}
+
+export function createServerGates(connections: ResolvedConnection[], limits: ReadonlyMap<string, number>): ServerGates {
   const limitFor = (conn: ResolvedConnection) => Math.max(1, limits.get(conn.id) ?? 1);
   const servers = new Map<string, ResolvedConnection[]>();
   for (const conn of connections) servers.set(serverOf(conn), [...(servers.get(serverOf(conn)) ?? []), conn]);
@@ -30,7 +38,32 @@ export function createSplitRun(connections: ResolvedConnection[], limits: Readon
   for (const [server, sharing] of servers) {
     gates.set(server, createConcurrencyGate(Math.min(...sharing.map(limitFor))));
   }
-  const gateOf = (conn: ResolvedConnection) => gates.get(serverOf(conn)) as ConcurrencyGate;
+  return { servers, gates, gateOf: (conn) => gates.get(serverOf(conn)) as ConcurrencyGate };
+}
+
+/** Wraps a connection lock so each request first takes a slot under its server's limit. */
+export function acquireWithinServerLimits(
+  { gateOf }: ServerGates,
+  acquireLock?: (conn: ResolvedConnection, signal?: AbortSignal) => Promise<() => void>,
+): (conn: ResolvedConnection, signal?: AbortSignal) => Promise<() => void> {
+  return async (conn, signal) => {
+    const gate = gateOf(conn);
+    await gate.acquire(signal);
+    try {
+      const releaseLock = await acquireLock?.(conn, signal);
+      return () => {
+        releaseLock?.();
+        gate.release();
+      };
+    } catch (error) {
+      gate.release();
+      throw error;
+    }
+  };
+}
+
+export function createSplitRun(connections: ResolvedConnection[], limits: ReadonlyMap<string, number>): SplitRun {
+  const { servers, gates, gateOf } = createServerGates(connections, limits);
 
   // One worker per request a server can take: more would only hold chunks at
   // its gate while another server has room.

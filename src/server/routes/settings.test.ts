@@ -118,6 +118,36 @@ test("a connection's own temperature saves, comes back, and is refused outside 0
   assert.equal((await saveSettings({ llm_connections: "[]" })).status, 200);
 });
 
+test("a connection's own parallel chunks save, come back, and are refused outside 1 to 32", async () => {
+  const connection = { id: "spark", provider: "local", model: "m", endpoint: "http://llm.test/v1" };
+  const save = (parallelChunks: unknown) =>
+    saveSettings({ llm_connections: JSON.stringify([{ ...connection, parallelChunks }]) });
+
+  assert.equal((await save(16)).status, 200);
+  assert.equal(JSON.parse((await getSettings()).llm_connections)[0].parallelChunks, 16);
+
+  for (const invalid of [0, 33, 2.5, "8", null]) {
+    const refused = await save(invalid);
+    assert.equal(refused.status, 400, JSON.stringify(invalid));
+    assert.match((await refused.json()).error, /llm_connections/);
+  }
+  assert.equal(JSON.parse(getSetting("llm_connections"))[0].parallelChunks, 16);
+
+  // Leaving the field empty sends no value, which clears it.
+  assert.equal((await save(undefined)).status, 200);
+  assert.equal("parallelChunks" in JSON.parse((await getSettings()).llm_connections)[0], false);
+  assert.equal((await saveSettings({ llm_connections: "[]" })).status, 200);
+});
+
+test("the global parallel chunks accepts up to 32", async () => {
+  assert.equal((await saveSettings({ parallel_chunks: "32" })).status, 200);
+  assert.equal(getSetting("parallel_chunks"), "32");
+  const refused = await saveSettings({ parallel_chunks: "33" });
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).error, /parallel_chunks must be a whole number from 1 to 32/);
+  assert.equal((await saveSettings({ parallel_chunks: "4" })).status, 200);
+});
+
 test("out-of-range numeric settings are refused with the allowed range, and nothing in the request is saved", async () => {
   const cases: [string, string, RegExp][] = [
     ["chunk_size", "0", /chunk_size must be a whole number from 1 to 500/],
@@ -125,7 +155,7 @@ test("out-of-range numeric settings are refused with the allowed range, and noth
     ["chunk_size", "2.5", /chunk_size/],
     ["chunk_size", "", /chunk_size/],
     ["request_timeout_s", "0", /request_timeout_s must be a whole number from 10 to 7200/],
-    ["parallel_chunks", "9", /parallel_chunks/],
+    ["parallel_chunks", "33", /parallel_chunks/],
     ["temperature", "3", /temperature must be a number from 0 to 2/],
     ["temperature", "abc", /temperature/],
     ["transcription_max_concurrent", "0", /transcription_max_concurrent/],

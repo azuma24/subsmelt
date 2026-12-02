@@ -190,3 +190,38 @@ test("a connection's temperature reaches the pool only as a number from 0 to 2",
     ],
   );
 });
+
+test("a connection's parallel chunks reach the pool only as a whole number from 1 to 32", () => {
+  const connection = (id: string, parallelChunks?: unknown) => ({
+    id,
+    provider: "local",
+    model: "m",
+    endpoint: "http://llm.test/v1",
+    parallelChunks,
+  });
+  const { pool } = resolveConnectionPool({
+    llm_mode: "fallback",
+    llm_connections: JSON.stringify([
+      connection("grace", 32),
+      connection("one", 1),
+      connection("unset"),
+      connection("text", "8"),
+      connection("half", 2.5),
+      connection("zero", 0),
+      connection("too-many", 33),
+    ]),
+  });
+
+  assert.deepEqual(
+    pool.map((conn) => [conn.id, conn.parallelChunks]),
+    [
+      ["grace", 32],
+      ["one", 1],
+      ["unset", undefined],
+      ["text", undefined],
+      ["half", undefined],
+      ["zero", undefined],
+      ["too-many", undefined],
+    ],
+  );
+});

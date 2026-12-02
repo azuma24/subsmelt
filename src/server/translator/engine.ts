@@ -10,7 +10,7 @@ import { createConnectionHealth } from "./connection-health.js";
 import { ContextOverflowError } from "./context-overflow.js";
 import { createChunkTranslator } from "./chunk-translator.js";
 import { loadCueProgress, removeCueProgress, saveCueProgress } from "./cue-progress.js";
-import { createSplitRun } from "./split-run.js";
+import { acquireWithinServerLimits, createServerGates, createSplitRun } from "./split-run.js";
 import { createConcurrencyGate } from "./concurrency-gate.js";
 import { awayFromDownMachines, createChunkHedger, type ChunkAttempt, type HedgeTiming } from "./chunk-hedge.js";
 import { runLineFallback, singleLineTimeoutMs } from "./fallback-policy.js";
@@ -28,6 +28,7 @@ import {
   type SeriesGlossary,
 } from "./context.js";
 import { errorMessage } from "../errors.js";
+import { SETTINGS } from "../../shared/settings.js";
 import { assertMediaPathAllowed } from "../transcription/request.js";
 import { askConnection, checkCorrections, type CheckResult } from "./correction-check.js";
 import {
@@ -94,12 +95,20 @@ export interface TranslateFileOptions {
   /** single | fallback | parallel. Defaults to "single". */
   llmMode?: LlmMode;
   /**
-   * Sends this file's chunks to every connection at once, each held to its own
-   * limit, and re-sends a stalled chunk to another machine. Only the queue's
-   * llm_split_file mode sets this; it replaces acquireConnection and
-   * reservedConnectionIds for the file.
+   * Chunk requests each connection's server takes at once, by connection id.
+   * A chunk sent to a connection the job has not reserved waits for a slot
+   * under it, so a fallback is held to its own limit and not the primary's.
+   * Split mode starts this many workers per server; a connection missing from
+   * it gets one.
    */
-  split?: { limits: ReadonlyMap<string, number>; hedgeTiming?: Partial<HedgeTiming> };
+  parallelByConnection?: ReadonlyMap<string, number>;
+  /**
+   * Sends this file's chunks to every connection at once, each held to its own
+   * limit in parallelByConnection, and re-sends a stalled chunk to another
+   * machine. Only the queue's llm_split_file mode sets this; it replaces
+   * acquireConnection and reservedConnectionIds for the file.
+   */
+  split?: { hedgeTiming?: Partial<HedgeTiming> };
   /**
    * Identifies this work (see work-key.ts). When set, translated cues are saved as
    * chunks finish, and a later run with the same key translates only the rest.
@@ -226,7 +235,8 @@ export async function translateFile(opts: TranslateFileOptions): Promise<void> {
   const usageFor = (kind: UsageKind, connection: ResolvedConnection) =>
     onUsage ? (u: TokenUsage) => onUsage({ ...u, kind, connection }) : undefined;
   const reservedConnectionIds = new Set(opts.reservedConnectionIds ?? []);
-  const split = opts.split ? createSplitRun(connections, opts.split.limits) : null;
+  const limits = opts.parallelByConnection;
+  const split = opts.split ? createSplitRun(connections, limits ?? new Map()) : null;
   // One failed chunk worker fails the whole job, so its siblings must stop
   // calling the LLM and rewriting the partial instead of running the file to
   // completion for a job already marked error. Every LLM call below listens to
@@ -239,7 +249,11 @@ export async function translateFile(opts: TranslateFileOptions): Promise<void> {
     onConnectionUnavailable: opts.onConnectionUnavailable,
     onConnectionDropped: opts.onConnectionDropped,
     onRetry: opts.onRetry,
-    acquireConnection: split ? split.acquire : opts.acquireConnection,
+    acquireConnection: split
+      ? split.acquire
+      : limits
+        ? acquireWithinServerLimits(createServerGates(connections, limits), opts.acquireConnection)
+        : opts.acquireConnection,
     reservedConnectionIds: split ? [] : reservedConnectionIds,
     abortSignal,
   });
@@ -477,11 +491,9 @@ export async function translateFile(opts: TranslateFileOptions): Promise<void> {
   const chunks = splitIntoChunks(subtitle, opts.chunkSize);
   let completedCues = 0;
   const contextSize = opts.contextSize;
-  const configuredConcurrency = Math.max(1, Math.min(8, opts.parallelChunks || 1));
-  // In parallel mode, ensure enough workers to actually exercise every connection.
-  // Connection-driven concurrency may exceed the single-endpoint parallel_chunks
-  // cap (8): each extra connection is a separate backend, so workers scale up to
-  // MAX_PARALLEL_CONNECTIONS distinct primaries.
+  const configuredConcurrency = Math.max(1, Math.min(SETTINGS.parallel_chunks.max, opts.parallelChunks || 1));
+  // In parallel mode, ensure enough workers to actually exercise every connection,
+  // up to MAX_PARALLEL_CONNECTIONS distinct primaries.
   const MAX_PARALLEL_CONNECTIONS = 32;
   const concurrency = split
     ? split.workerPrimaries.length

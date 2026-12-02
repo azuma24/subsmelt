@@ -204,12 +204,11 @@ test("a resumed split file sends only the rest across connections", async (t) =>
   await run(paths, {
     connections: [connection, b],
     llmMode: "parallel",
-    split: {
-      limits: new Map([
-        ["a", 1],
-        ["b", 1],
-      ]),
-    },
+    parallelByConnection: new Map([
+      ["a", 1],
+      ["b", 1],
+    ]),
+    split: {},
   });
   assert.deepEqual(sent, [["cue 3", "cue 4"]]);
   assert.deepEqual(output(paths.outputPath), ["OLD-cue 1", "OLD-cue 2", "NEW-cue 3", "NEW-cue 4"]);

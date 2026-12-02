@@ -183,7 +183,7 @@ async function planJob(ctx: JobContext): Promise<JobPlan> {
       return `${c.label} maxCtx=${info?.maxContextTokens ?? "unknown"} analysisLines=${info?.recommendedAnalysisLines}`;
     })
     .join("; ");
-  const configured = translation.configuredParallel;
+  const configured = primary.parallelChunks ?? translation.configuredParallel;
   const capped = parallelChunks < configured ? ` (capped from ${configured} to fit the context window)` : "";
   logger.info(
     "queue",
@@ -246,7 +246,7 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<void> {
     mediaDir: MEDIA_DIR,
     ...plan.translation.options,
     llmMode: ctx.llmMode,
-    split: ctx.splitFile ? { limits: plan.translation.parallelByConnection } : undefined,
+    split: ctx.splitFile ? {} : undefined,
     onConnectionUsed: ({ id, label }) => {
       logger.info("translate", `Using LLM connection: ${label} (${id})`, job.id, { stage: "llm_connection" });
       if (!ctx.usedConnIds.has(id)) {

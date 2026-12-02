@@ -35,6 +35,8 @@ export interface ResolvedConnection {
   cutOffRetryEffort?: string;
   /** Overrides the global temperature for this connection's translations. */
   temperature?: number;
+  /** Overrides the global parallel_chunks for this connection's server. */
+  parallelChunks?: number;
 }
 
 const DEFAULT_LOCAL_ENDPOINT = "http://localhost:8000/v1";
@@ -112,6 +114,12 @@ export function connectionTemperatureOf(value: unknown): number | undefined {
   return typeof value === "number" && value >= min && value <= max ? value : undefined;
 }
 
+/** A connection's own parallel chunks: a whole number in the global setting's range, else none. */
+export function connectionParallelChunksOf(value: unknown): number | undefined {
+  const { min, max } = SETTINGS.parallel_chunks;
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+}
+
 function normalizeConnection(c: unknown, index: number): LlmConnection {
   const obj = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
   const provider = (ALL_PROVIDERS.includes(obj.provider as CloudProvider) ? obj.provider : "local") as CloudProvider;
@@ -126,6 +134,7 @@ function normalizeConnection(c: unknown, index: number): LlmConnection {
     order: typeof obj.order === "number" ? obj.order : index,
     cutOffRetryEffort: cutOffRetryEffortOf(provider, obj.cutOffRetryEffort),
     temperature: connectionTemperatureOf(obj.temperature),
+    parallelChunks: connectionParallelChunksOf(obj.parallelChunks),
   };
 }
 
@@ -167,10 +176,8 @@ export function readConnectionList(raw: string): LlmConnection[] | null {
   const ids = new Set<string>();
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-    const { id, label, provider, apiKey, model, endpoint, enabled, order, temperature } = item as Record<
-      string,
-      unknown
-    >;
+    const { id, label, provider, apiKey, model, endpoint, enabled, order, temperature, parallelChunks } =
+      item as Record<string, unknown>;
     const resolvedProvider = ALL_PROVIDERS.find((entry) => entry === provider);
     if (
       (id !== undefined && (typeof id !== "string" || !id.trim())) ||
@@ -181,7 +188,8 @@ export function readConnectionList(raw: string): LlmConnection[] | null {
       (endpoint !== undefined && typeof endpoint !== "string") ||
       (enabled !== undefined && typeof enabled !== "boolean") ||
       (order !== undefined && (typeof order !== "number" || !Number.isFinite(order))) ||
-      (temperature !== undefined && connectionTemperatureOf(temperature) === undefined)
+      (temperature !== undefined && connectionTemperatureOf(temperature) === undefined) ||
+      (parallelChunks !== undefined && connectionParallelChunksOf(parallelChunks) === undefined)
     )
       return null;
     const defaults = normalizeConnection(item, connections.length);
@@ -250,6 +258,7 @@ function toResolved(c: LlmConnection): ResolvedConnection {
     model: c.model,
     cutOffRetryEffort: effectiveCutOffRetryEffort(c.provider, c.cutOffRetryEffort),
     temperature: c.temperature,
+    parallelChunks: c.parallelChunks,
   };
 }
 

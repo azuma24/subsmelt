@@ -107,7 +107,8 @@ async function translate(
     disableToolCalls: true,
     connections,
     llmMode: "parallel",
-    split: { limits: new Map(connections.map((c) => [c.id, 1])), hedgeTiming: FAST },
+    parallelByConnection: new Map(connections.map((c) => [c.id, 1])),
+    split: { hedgeTiming: FAST },
     ...extra,
   });
   return fs
@@ -209,13 +210,11 @@ test("an original that fails hears out its duplicate before any per-line fallbac
   });
   // b has a free slot, so only the skip keeps the failed original off it.
   const texts = await translate(t, 4, 4, [conn("a"), conn("b")], {
-    split: {
-      limits: new Map([
-        ["a", 1],
-        ["b", 2],
-      ]),
-      hedgeTiming: FAST,
-    },
+    parallelByConnection: new Map([
+      ["a", 1],
+      ["b", 2],
+    ]),
+    split: { hedgeTiming: FAST },
   });
   assert.deepEqual(texts, ["B-cue 1", "B-cue 2", "B-cue 3", "B-cue 4"]);
   assert.equal(calls.filter((c) => c.kind === "line").length, 0);
@@ -261,23 +260,23 @@ function useFailedChunkWithLateDuplicate(
 }
 
 const threeHostSplit = {
-  limits: new Map([
+  parallelByConnection: new Map([
     ["a", 2],
     ["b", 1],
     ["c", 1],
   ]),
-  hedgeTiming: FAST,
+  split: { hedgeTiming: FAST },
 };
 
 test("a partial per-line result does not end a duplicate that can answer every line", async (t) => {
   useFailedChunkWithLateDuplicate(t, "cue 4", (text) => (/cue [13]/.test(text) ? chatCompletion("LINE") : rejected()));
-  const texts = await translate(t, 4, 4, [conn("a"), conn("b"), conn("c")], { split: threeHostSplit });
+  const texts = await translate(t, 4, 4, [conn("a"), conn("b"), conn("c")], threeHostSplit);
   assert.deepEqual(texts, ["DUP-cue 1", "DUP-cue 2", "DUP-cue 3", "DUP-cue 4"]);
 });
 
 test("a duplicate can save a chunk whose original fails outright", async (t) => {
   useFailedChunkWithLateDuplicate(t, "cue 3", () => rejected());
-  const texts = await translate(t, 4, 4, [conn("a"), conn("b"), conn("c")], { split: threeHostSplit });
+  const texts = await translate(t, 4, 4, [conn("a"), conn("b"), conn("c")], threeHostSplit);
   assert.deepEqual(texts, ["DUP-cue 1", "DUP-cue 2", "DUP-cue 3", "DUP-cue 4"]);
 });
 
@@ -302,13 +301,11 @@ test("a terminated request does not count against its machine", async (t) => {
     return answer("B", call.lines);
   });
   const texts = await translate(t, 6, 1, [conn("a"), conn("b")], {
-    split: {
-      limits: new Map([
-        ["a", 3],
-        ["b", 3],
-      ]),
-      hedgeTiming: FAST,
-    },
+    parallelByConnection: new Map([
+      ["a", 3],
+      ["b", 3],
+    ]),
+    split: { hedgeTiming: FAST },
     onConnectionDropped: ({ id }) => dropped.push(id),
   });
   assert.deepEqual(dropped, [], "three terminated requests on a must not trip its breaker");
@@ -327,12 +324,11 @@ test("each connection is held to its own limit", async (t) => {
     return answer("Z", call.lines);
   });
   await translate(t, 30, 1, [conn("a"), conn("b")], {
-    split: {
-      limits: new Map([
-        ["a", 3],
-        ["b", 1],
-      ]),
-    },
+    parallelByConnection: new Map([
+      ["a", 3],
+      ["b", 1],
+    ]),
+    split: {},
   });
   assert.deepEqual([peak.get("a.test"), peak.get("b.test")], [3, 1]);
 });
@@ -363,12 +359,11 @@ test("an overflow slows only the connection that overflowed", async (t) => {
     return answer("Z", call.lines);
   });
   await translate(t, 60, 1, [conn("a"), conn("b")], {
-    split: {
-      limits: new Map([
-        ["a", 2],
-        ["b", 2],
-      ]),
-    },
+    parallelByConnection: new Map([
+      ["a", 2],
+      ["b", 2],
+    ]),
+    split: {},
   });
   assert.equal(overflowed, true);
   assert.equal(settledPeak, 3, "a at 1 plus b still at 2");
@@ -412,7 +407,7 @@ test("a duplicate's win ends the original's per-line fallback", async (t) => {
     if (chunksOnA === 1) return rejected();
     return answer("DUP", call.lines);
   });
-  const texts = await translate(t, 2, 2, [conn("a"), conn("b"), conn("c")], { split: threeHostSplit });
+  const texts = await translate(t, 2, 2, [conn("a"), conn("b"), conn("c")], threeHostSplit);
   assert.deepEqual(texts, ["DUP-cue 1", "DUP-cue 2"]);
   assert.equal(lineCall?.signal?.aborted, true);
 });

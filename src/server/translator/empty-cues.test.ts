@@ -267,7 +267,8 @@ for (const splitFile of [false, true]) {
       savedAnalysis: "A greeting.",
       resumeKey: "same-work",
       refinePass: true,
-      split: splitFile ? { limits: new Map([["test", 1]]) } : undefined,
+      parallelByConnection: new Map([["test", 1]]),
+      split: splitFile ? {} : undefined,
       onConnectionUsed: () => {
         usedConnections++;
       },

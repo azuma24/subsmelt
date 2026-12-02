@@ -172,9 +172,12 @@ export async function probeModelContext(
 export interface JobContextPlan {
   /** Probe result for each connection, by connection id. */
   byConnection: Map<string, ModelContextInfo>;
-  /** Chunks to translate at once: the configured value, capped to fit the primary's window. */
+  /** Chunks the primary translates at once: its parallel chunks, capped to fit its window. */
   parallelChunks: number;
-  /** The same calculation for each connection's own window, by connection id. */
+  /**
+   * The same for every connection: its own parallel chunks, else the configured
+   * global value, capped to fit its own window. By connection id.
+   */
   parallelByConnection: Map<string, number>;
 }
 
@@ -198,14 +201,18 @@ export async function planJobContext(
   );
   const byConnection = new Map<string, ModelContextInfo>(probed);
 
-  const fit = (info?: ModelContextInfo) => {
-    const wanted = opts.configuredParallel > 1 ? opts.configuredParallel : (info?.recommendedParallelChunks ?? 1);
+  // A global 1 lets a known window pick a small number; a connection's own value is taken as set.
+  const fit = (conn: ResolvedConnection) => {
+    const info = byConnection.get(conn.id);
+    const wanted =
+      conn.parallelChunks ??
+      (opts.configuredParallel > 1 ? opts.configuredParallel : (info?.recommendedParallelChunks ?? 1));
     return Math.min(wanted, info?.maxParallelChunks ?? wanted);
   };
-  const primary = connections[0] ? byConnection.get(connections[0].id) : undefined;
+  const parallelByConnection = new Map(connections.map((conn) => [conn.id, fit(conn)]));
   return {
     byConnection,
-    parallelChunks: fit(primary),
-    parallelByConnection: new Map([...byConnection].map(([id, info]) => [id, fit(info)])),
+    parallelChunks: connections[0] ? (parallelByConnection.get(connections[0].id) as number) : 1,
+    parallelByConnection,
   };
 }

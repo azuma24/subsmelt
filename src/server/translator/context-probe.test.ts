@@ -80,3 +80,34 @@ test("a job plan keeps the configured parallel chunks when the context is unknow
   assert.equal(plan.byConnection.get("cloud")?.maxContextTokens, null);
   assert.equal(plan.parallelChunks, 4);
 });
+
+test("a connection's own parallel chunks replace the global value, and its window still caps them", async () => {
+  const { apiHost, server } = await lmStudio([
+    { id: "small", max_context_length: 262144, loaded_context_length: 8192 },
+    { id: "large", max_context_length: 131072, loaded_context_length: 262144 },
+  ]);
+  try {
+    const plan = await planJobContext(
+      [
+        { id: "grace", label: "grace", apiKey: "", apiHost, model: "large", parallelChunks: 16 },
+        { id: "spark", label: "spark", apiKey: "", apiHost, model: "small", parallelChunks: 8 },
+        { id: "one", label: "one", apiKey: "", apiHost, model: "large", parallelChunks: 1 },
+        { id: "global", label: "global", apiKey: "", apiHost, model: "large" },
+        { id: "cloud", label: "cloud", apiKey: "", apiHost: "", model: "gpt", provider: "openai", parallelChunks: 32 },
+      ],
+      { chunkSize: 20, configuredParallel: 4 },
+    );
+
+    // min(own ?? global, what the window holds): 8192 holds three 20-cue requests.
+    assert.deepEqual(Object.fromEntries(plan.parallelByConnection), {
+      grace: 16,
+      spark: 3,
+      one: 1,
+      global: 4,
+      cloud: 32,
+    });
+    assert.equal(plan.parallelChunks, 16, "the primary's own value");
+  } finally {
+    server.close();
+  }
+});

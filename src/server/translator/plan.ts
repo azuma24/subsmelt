@@ -11,6 +11,7 @@ export type PlannedOptions = Required<
     | "chunkSize"
     | "contextSize"
     | "parallelChunks"
+    | "parallelByConnection"
     | "analysisLinesByConnection"
     | "requestTimeoutMs"
     | "temperature"
@@ -25,9 +26,7 @@ export interface TranslationPlan {
   options: PlannedOptions;
   /** What the context probe found for each connection, by id. */
   contexts: ReadonlyMap<string, ModelContextInfo>;
-  /** Chunks to send each connection at once in split mode, fitted to its own window, by id. */
-  parallelByConnection: ReadonlyMap<string, number>;
-  /** parallel_chunks as configured, before the primary's context window capped it. */
+  /** The global parallel_chunks as configured, before any connection's own value or window changed it. */
   configuredParallel: number;
 }
 
@@ -51,6 +50,7 @@ export async function planTranslation(
       chunkSize,
       contextSize: settings.context_window,
       parallelChunks: probed.parallelChunks,
+      parallelByConnection: probed.parallelByConnection,
       analysisLinesByConnection: new Map(
         [...probed.byConnection].map(([id, info]) => [
           id,
@@ -64,7 +64,6 @@ export async function planTranslation(
       refinePass: settings.refine_pass,
     },
     contexts: probed.byConnection,
-    parallelByConnection: probed.parallelByConnection,
     configuredParallel,
   };
 }
