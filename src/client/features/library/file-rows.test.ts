@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Job, ScannedFile, TaskStatus } from "../../types";
 import { makeJob, makeTaskStatus } from "../../test-fixtures";
 import { toLibraryItems } from "./library-model";
-import { fileRowMatches, fileRows, fileRowTarget } from "./file-rows";
+import { fileRowCounts, fileRowMatches, fileRows, fileRowStatus, fileRowTarget } from "./file-rows";
 
 const MEDIA = "/media";
 const task = (langCode: string, status: TaskStatus["status"], jobId: number | null = null): TaskStatus =>
@@ -73,4 +73,43 @@ test("search and folder filters match the file's name and folder", () => {
   assert.equal(fileRowMatches(untranscribed, "arrival", ""), false);
   assert.equal(fileRowMatches(unqueued, "", "Movies"), true);
   assert.equal(fileRowMatches(unqueued, "", "Shows"), false);
+});
+
+test("files a folder leaves alone are Manual, and count as Manual instead of needing work", () => {
+  const archive: ScannedFile[] = [
+    {
+      videoPath: "/media/Movies/Vampire.Hunter.D.mkv",
+      videoName: "Vampire.Hunter.D.mkv",
+      videoMtime: 1,
+      subtitles: [],
+      leftAlone: { reason: "before_new_only", folder: "Movies" },
+    },
+    {
+      videoPath: "/media/Movies/Five.Star.Stories.mkv",
+      videoName: "Five.Star.Stories.mkv",
+      videoMtime: 1,
+      subtitles: [
+        {
+          srtPath: "/media/Movies/Five.Star.Stories.en.srt",
+          srtName: "Five.Star.Stories.en.srt",
+          tasks: [task("chi", "new")],
+        },
+      ],
+      leftAlone: { reason: "manual", folder: "Movies" },
+    },
+    ...files,
+  ];
+
+  const rows = fileRows(toLibraryItems(archive, MEDIA), jobs);
+
+  assert.deepEqual(
+    rows.map((row) => [row.name, fileRowStatus(row)]),
+    [
+      ["Vampire.Hunter.D.mkv", "manual"],
+      ["Five.Star.Stories.en.srt", "manual"],
+      ["Perfect.Days.mkv", "needsTranscription"],
+      ["Arrival.en.srt", "notQueued"],
+    ],
+  );
+  assert.deepEqual(fileRowCounts(rows), { needsTranscription: 1, notQueued: 1, manual: 2 });
 });

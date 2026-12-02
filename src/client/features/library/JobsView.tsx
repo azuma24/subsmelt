@@ -197,32 +197,16 @@ export function JobsView({
     [targetOptions, files.targets, entryOptions.targets],
   );
   // The file statuses sit right after All: they are the work nobody has started.
-  const fileSegmentCount = files.counts.untranscribed + files.counts.unqueued;
+  const fileSegmentCount = files.counts.needsTranscription + files.counts.notQueued + files.counts.manual;
   const [allSegment, ...jobSegments] = statusSegments;
-  const segments = [
-    { ...allSegment, count: allSegment.count + fileSegmentCount },
-    ...(files.counts.untranscribed > 0 || status === "needsTranscription"
-      ? [
-          {
-            key: "needsTranscription" as const,
-            label: t("library.filter.needsTranscription"),
-            count: files.counts.untranscribed,
-            color: "text-warning",
-          },
-        ]
-      : []),
-    ...(files.counts.unqueued > 0 || status === "notQueued"
-      ? [
-          {
-            key: "notQueued" as const,
-            label: t("library.row.notQueued"),
-            count: files.counts.unqueued,
-            color: "text-muted",
-          },
-        ]
-      : []),
-    ...jobSegments,
-  ];
+  const fileSegments = [
+    { key: "needsTranscription" as const, label: t("library.filter.needsTranscription"), color: "text-warning" },
+    { key: "notQueued" as const, label: t("library.row.notQueued"), color: "text-muted" },
+    { key: "manual" as const, label: t("library.row.manual"), color: "text-muted" },
+  ]
+    .map((segment) => ({ ...segment, count: files.counts[segment.key] }))
+    .filter((segment) => segment.count > 0 || status === segment.key);
+  const segments = [{ ...allSegment, count: allSegment.count + fileSegmentCount }, ...fileSegments, ...jobSegments];
   const visibleEntries = useMemo(
     () => visibleFileEntries(entries, status, targetFilter, query, folderFilter, rootLabel, fileSort, jobsUnavailable),
     [entries, status, targetFilter, query, folderFilter, rootLabel, fileSort, jobsUnavailable],

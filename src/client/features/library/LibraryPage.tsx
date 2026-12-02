@@ -35,11 +35,13 @@ import { JobsView } from "./JobsView";
 import { FolderHeader } from "./FolderHeader";
 import { FolderTree } from "./FolderSidebar";
 import { ResizableSidebar } from "./ResizableSidebar";
-import { folderStats, statsFor } from "./folder-scope";
+import { findFolderNode, folderStats, statsFor } from "./folder-scope";
 import { QueueBand } from "./QueueBand";
 import { QuickStart } from "./QuickStart";
 import { ScanConfirmModal } from "./ScanConfirmModal";
 import { ScanHoldBanner } from "./ScanHoldBanner";
+import { NewFolderNotices } from "./NewFolderNotice";
+import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
 import { useScanFlow } from "./useScanFlow";
 import { ScanWarning } from "./ScanWarning";
 
@@ -104,6 +106,12 @@ export function LibraryPage() {
     [items, jobs, mediaDir],
   );
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const [folderSettings, setFolderSettings] = useState<FolderSettingsTarget | null>(null);
+  const openFolderSettings = useCallback(
+    (folder: string) =>
+      setFolderSettings({ folder, videoCount: findFolderNode(folderTree.data?.root, folder)?.counts.videos }),
+    [folderTree.data],
+  );
   const selectFolder = useCallback((folder: string) => setParams({ folder }), [setParams]);
 
   const reportFailure = (e: unknown) =>
@@ -206,6 +214,7 @@ export function LibraryPage() {
         />
       )}
       <ScanHoldBanner />
+      <NewFolderNotices onOpenSettings={openFolderSettings} />
       {jobsQuery.data !== undefined && !jobsQuery.isError && (
         <QuickStart
           jobs={jobs}
@@ -269,6 +278,7 @@ export function LibraryPage() {
                 stats={statsFor(stats, params.folder)}
                 onSelect={selectFolder}
                 onOpenTree={isMobile ? () => setFoldersOpen(true) : undefined}
+                onOpenSettings={() => openFolderSettings(params.folder)}
               />
             )}
             <JobsView
@@ -293,6 +303,7 @@ export function LibraryPage() {
           </div>
         </div>
       )}
+      <FolderSettingsDrawer target={folderSettings} onClose={() => setFolderSettings(null)} />
       {isMobile && folderTree.data && (
         <Drawer open={foldersOpen} onClose={() => setFoldersOpen(false)} title={t("library.folders.title")}>
           <FolderTree

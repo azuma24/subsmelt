@@ -1604,18 +1604,17 @@
     "scan": "Scan",
     "scanning": "Scanning…",
     "scanHold": {
-      "title": "Scan held back: {{total}} new items, over your limit of {{limit}}",
       "translations_one": "{{n}} translation",
       "translations_other": "{{n}} translations",
       "transcriptions_one": "{{n}} transcription",
       "transcriptions_other": "{{n}} transcriptions",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}}: {{work}}",
-      "moreFolders_one": "{{n}} more folder",
-      "moreFolders_other": "{{n}} more folders",
-      "detail": "{{breakdown}}. Nothing has started.",
+      "detail": "Nothing in these folders has started. Every other folder started as usual.",
       "start": "Start {{n}}",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "title_one": "Held back: {{total}} new items in one folder, over your limit of {{limit}}",
+      "title_other": "Held back: {{total}} new items in {{count}} folders, each over your limit of {{limit}}",
+      "startAll": "Start all {{n}}"
     },
     "upload": "Upload file",
     "keyboardHint": "J and K or the arrow keys move, Enter opens, Esc closes.",
@@ -1638,7 +1637,12 @@
       "orphan": "Subtitle without a video",
       "noSubtitles": "No subtitles",
       "failed": "{{langs}} failed",
-      "notQueued": "Not queued"
+      "notQueued": "Not queued",
+      "manual": "Manual",
+      "sourceFile": "source: {{file}}",
+      "sourceTrack": "source: track {{track}} inside the video",
+      "sourceFallback": "{{source}} (fallback: no {{language}})",
+      "beforeNewOnly": "already here before {{date}}"
     },
     "empty": {
       "title": "No media found yet",
@@ -1718,7 +1722,25 @@
       "done_other": "{{count}} done",
       "pending_one": "{{count}} waiting",
       "pending_other": "{{count}} waiting",
-      "resize": "Resize the folder sidebar"
+      "resize": "Resize the folder sidebar",
+      "tagNew": "New",
+      "tagNewOnly": "New only"
+    },
+    "newFolder": {
+      "title": "New folder found:",
+      "summary": "{{videos}} and {{subtitles}}. Nothing has started. How should SubSmelt treat this folder?",
+      "summaryNoCount": "Nothing has started. How should SubSmelt treat this folder?",
+      "videos_one": "{{n}} video",
+      "videos_other": "{{n}} videos",
+      "subtitles_one": "{{n}} subtitle",
+      "subtitles_other": "{{n}} subtitles",
+      "newOnlyDetail_one": "Leave the {{n}} video here alone. Handle videos added from now on.",
+      "newOnlyDetail_other": "Leave the {{n}} videos here alone. Handle videos added from now on.",
+      "followDetail_one": "Starts about {{n}} job now, as every other folder does.",
+      "followDetail_other": "Starts about {{n}} jobs now, as every other folder does.",
+      "recommended": "Recommended for big folders",
+      "moreOptions": "More options in Folder settings",
+      "later": "Decide later"
     }
   },
   "llmStatus": {
@@ -1956,6 +1978,76 @@
     "blockers": {
       "speechDisabled": "Speech recognition is disabled",
       "backendMissing": "Speech backend URL is missing"
+    }
+  },
+  "folderSettings": {
+    "title": "Folder settings",
+    "button": "Folder settings",
+    "appliesTo": "Applies to this folder and its subfolders. A subfolder can have its own settings.",
+    "wholeLibrary": "Whole library",
+    "fromGlobal": "global settings",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "Same as {{from}}: {{value}}",
+    "loadFailed": "Could not load folder settings: {{message}}",
+    "on": "on",
+    "off": "off",
+    "remove": "Remove folder settings",
+    "automation": {
+      "legend": "What runs on its own",
+      "follow": "Follow global settings",
+      "followParent": "Follow the parent folder",
+      "followDetail": "Auto-translate {{translate}} · videos without subtitles: {{missing}}",
+      "newOnly": "New files only",
+      "newOnlyDetail_one": "Leaves the {{n}} video here alone and handles videos added from now on. Start the old one by hand when you want it.",
+      "newOnlyDetail_other": "Leaves the {{n}} videos here alone and handles videos added from now on. Start the old ones by hand when you want them.",
+      "newOnlyDetailNoCount": "Leaves what is here now alone and handles videos added from now on.",
+      "newOnlySaved_one": "Videos that arrive after {{date}} are handled automatically. The {{n}} that was already here stays manual.",
+      "newOnlySaved_other": "Videos that arrive after {{date}} are handled automatically. The {{n}} already here stay manual.",
+      "manual": "Manual only",
+      "manualDetail": "Nothing here runs unless you start it.",
+      "followShort": "follows global settings",
+      "newOnlySince": "new files only, since {{date}}",
+      "manualShort": "manual only"
+    },
+    "source": {
+      "legend": "Source subtitle",
+      "translateFrom": "Translate from",
+      "any": "any subtitle",
+      "anyOption": "Any subtitle",
+      "thenAny": "{{language}}, then any language",
+      "otherLanguages": "If there's no {{language}} subtitle, use the best one in another language",
+      "otherLanguagesHint": "Picks a full subtitle over a forced one, a separate file over one inside the video, plain over SDH, then the most complete. Never one already in a language this folder translates into."
+    },
+    "noSubtitle": {
+      "label": "If there's no usable subtitle at all",
+      "ask": "Do nothing",
+      "transcribe": "Transcribe",
+      "transcribe_and_translate": "Transcribe and translate"
+    },
+    "languages": {
+      "legend": "Languages",
+      "global": "From global settings: {{languages}}.",
+      "changeGlobally": "Change globally",
+      "extra": "Also translate this folder into",
+      "noneToAdd": "Every language is already on for the whole library. Add another language to choose it for this folder only.",
+      "fromParent": "from a parent folder"
+    },
+    "withoutVideo": {
+      "legend": "Subtitles without a video",
+      "on": "Translate",
+      "off": "Skip"
+    },
+    "corrections": {
+      "legend": "Corrections",
+      "none": "No correction lists.",
+      "edit": "Edit corrections"
+    },
+    "tag": {
+      "automation": "Automation: {{value}}",
+      "source": "Source: {{value}}",
+      "noSubtitle": "No subtitle: {{value}}",
+      "into": "Into: {{value}}",
+      "noLanguage": "no language"
     }
   }
 }

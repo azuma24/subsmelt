@@ -8,7 +8,7 @@ import { useToast } from "../../ui/Toast";
 import type { Job, ScanResult, TaskStatus } from "../../types";
 import type { UseManualTranscriptionResult } from "../dashboard/useManualTranscription";
 import type { JobStatusFilter } from "./dashboard-params";
-import { fileRowMatches, fileRows, fileRowTarget, type FileRow } from "./file-rows";
+import { fileRowCounts, fileRowMatches, fileRowStatus, fileRows, fileRowTarget, type FileRow } from "./file-rows";
 import type { FileRowActions } from "./FileRows";
 import type { LibraryItem } from "./library-model";
 import { withQueuedTask } from "./task-status";
@@ -26,10 +26,7 @@ interface LibraryFilesInput {
   transcriptionEnabled: boolean;
 }
 
-const KIND_FOR_STATUS: Partial<Record<JobStatusFilter, FileRow["kind"]>> = {
-  needsTranscription: "untranscribed",
-  notQueued: "unqueued",
-};
+const FILE_ROW_STATUSES: readonly JobStatusFilter[] = ["needsTranscription", "notQueued", "manual"];
 
 /**
  * The Library files the Jobs view lists beside the jobs (see file-rows.ts):
@@ -60,20 +57,13 @@ export function useLibraryFiles({
   );
 
   const all = useMemo(() => fileRows(items, jobsById), [items, jobsById]);
-  const counts = useMemo(
-    () => ({
-      untranscribed: all.filter((row) => row.kind === "untranscribed").length,
-      unqueued: all.filter((row) => row.kind === "unqueued").length,
-    }),
-    [all],
-  );
+  const counts = useMemo(() => fileRowCounts(all), [all]);
   const folders = useMemo(() => all.map((row) => row.folder || rootLabel), [all, rootLabel]);
   const targets = useMemo(() => all.flatMap((row) => fileRowTarget(row) ?? []), [all]);
   const visible = useMemo(() => {
-    const kind = KIND_FOR_STATUS[status];
-    if (status !== "all" && !kind) return [];
+    if (status !== "all" && !FILE_ROW_STATUSES.includes(status)) return [];
     return all.filter((row) => {
-      if (kind && row.kind !== kind) return false;
+      if (status !== "all" && fileRowStatus(row) !== status) return false;
       if (targetFilter !== "all" && fileRowTarget(row) !== targetFilter) return false;
       return fileRowMatches(row, query, folderFilter, rootLabel);
     });

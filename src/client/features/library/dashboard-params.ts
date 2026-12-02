@@ -10,6 +10,7 @@ export const JOB_STATUS_FILTERS = [
   "all",
   "needsTranscription",
   "notQueued",
+  "manual",
   "pending",
   "translating",
   "done",

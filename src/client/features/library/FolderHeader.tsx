@@ -6,6 +6,7 @@ import { Icon } from "../../ui/Icon";
 import { parseCorrectionRuleSets } from "../../../shared/corrections";
 import { listsForFolder } from "../corrections/model";
 import { folderTrail, type FolderStats } from "./folder-scope";
+import { folderTags, useFolderSettings } from "../folders/folder-model";
 
 /**
  * Above the list while one folder is shown: where it is (a breadcrumb back up
@@ -17,6 +18,7 @@ export function FolderHeader({
   stats,
   onSelect,
   onOpenTree,
+  onOpenSettings,
 }: {
   folder: string;
   /** This folder's totals, subfolders included, from the Library's own rows. */
@@ -24,8 +26,11 @@ export function FolderHeader({
   onSelect: (folder: string) => void;
   /** Phones: opens the folder tree, which has no sidebar there. */
   onOpenTree?: () => void;
+  onOpenSettings: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const folders = useFolderSettings();
+  const tags = folders.isLoading ? [] : folderTags(folders.resolve(folder), folders.tasks, t, i18n.language);
   const settings = useSettingsQuery().data as Record<string, unknown> | undefined;
   const lists = useMemo(
     () =>
@@ -81,6 +86,26 @@ export function FolderHeader({
           <span className="text-danger">{t("library.folders.errors", { count: stats.errors })}</span>
         )}
       </p>
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+        <ul aria-label={t("folderSettings.title")} className="flex min-w-0 flex-1 flex-wrap gap-2">
+          {tags.map((tag) => (
+            <li
+              key={tag.key}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${tag.emphasis ? "bg-accent-soft text-accent" : "bg-surface-raised text-muted"}`}
+            >
+              {tag.label}
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="inline-flex min-h-touch shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-medium text-accent hover:bg-surface-highlight"
+        >
+          <Icon name="settings" size={16} />
+          {t("folderSettings.button")}
+        </button>
+      </div>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{t("library.corrections.title")}:</span>
         {lists.length === 0 ? (

@@ -26,9 +26,11 @@ export function fileEntries(items: LibraryItem[], jobsById: Map<number, Job>): F
 export function fileMatchesStatus(entry: FileEntry, status: JobStatusFilter, target = "all"): boolean {
   const tasks = entry.tasks.filter(({ task }) => target === "all" || targetLabel(task) === target);
   if (status === "all") return target === "all" || tasks.length > 0;
-  if (status === "needsTranscription")
-    return target === "all" && entry.item.kind === "video" && entry.item.file.subtitles.length === 0;
-  if (status === "notQueued") return tasks.some(({ status: s }) => languageState(s) === "missing");
+  const waiting = tasks.some(({ status: s }) => languageState(s) === "missing");
+  const untranscribed = target === "all" && entry.item.kind === "video" && entry.item.file.subtitles.length === 0;
+  if (status === "manual") return Boolean(entry.item.file.leftAlone) && (untranscribed || waiting);
+  if (status === "needsTranscription") return untranscribed && !entry.item.file.leftAlone;
+  if (status === "notQueued") return waiting && !entry.item.file.leftAlone;
   // Done includes a language the scan found already translated on disk ("skipped").
   if (status === "done") return tasks.some(({ status: s }) => languageState(s) === "done");
   return tasks.some(({ status: s }) => s === status);

@@ -4,7 +4,8 @@ import { Icon } from "../../ui/Icon";
 import { MiniBtn, RowActionsMenu, StatusBadge, type StatusDescriptor } from "../../ui/primitives";
 import type { TFunction } from "../../i18n";
 import { GRID_COLS, TD } from "../dashboard/JobsTableDesktop";
-import type { FileRow } from "./file-rows";
+import { fileRowStatus, type FileRow } from "./file-rows";
+import { formatSince, sourceLanguageName, useFolderSettings } from "../folders/folder-model";
 
 /** What the person can do with a file row; Transcribe is absent while transcription is off. */
 export interface FileRowActions {
@@ -16,9 +17,32 @@ export interface FileRowActions {
 }
 
 function rowStatus(row: FileRow, t: TFunction): StatusDescriptor {
-  return row.kind === "untranscribed"
+  const status = fileRowStatus(row);
+  if (status === "manual") return { glyph: { icon: "pending" }, label: t("library.row.manual"), tone: "neutral" };
+  return status === "needsTranscription"
     ? { glyph: { icon: "video" }, label: t("library.row.noSubtitles"), tone: "warn" }
     : { glyph: { icon: "new" }, label: t("library.row.notQueued"), tone: "neutral" };
+}
+
+function RowDetail({ row }: { row: FileRow }) {
+  const { t, i18n } = useTranslation();
+  const folders = useFolderSettings();
+  const { intake, leftAlone } = row.item.file;
+  const parts: string[] = [];
+  if (intake?.file || intake?.track) {
+    const source = intake.file
+      ? t("library.row.sourceFile", { file: intake.file })
+      : t("library.row.sourceTrack", { track: intake.track });
+    parts.push(
+      intake.fallbackLanguage
+        ? t("library.row.sourceFallback", { source, language: sourceLanguageName(intake.language, i18n.language) })
+        : source,
+    );
+  }
+  const since = leftAlone?.reason === "before_new_only" ? folders.own(leftAlone.folder)?.newOnlySince : null;
+  if (since) parts.push(t("library.row.beforeNewOnly", { date: formatSince(since, i18n.language) }));
+  if (parts.length === 0) return null;
+  return <span className="block truncate text-xs text-muted">{parts.join(" · ")}</span>;
 }
 
 function RowAction({ row, actions }: { row: FileRow; actions: FileRowActions }) {
@@ -51,7 +75,10 @@ function FileName({ row, onOpen }: { row: FileRow; onOpen: (row: FileRow) => voi
       className="flex min-w-0 items-center gap-2 text-left hover:underline"
     >
       <Icon name={row.kind === "untranscribed" ? "video" : "subtitle"} className="shrink-0 text-faint" />
-      <span className="truncate text-sm font-medium text-text">{row.name}</span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-text">{row.name}</span>
+        <RowDetail row={row} />
+      </span>
     </button>
   );
 }

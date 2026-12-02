@@ -1,3 +1,4 @@
+import type { FolderNode } from "../../../shared/scan";
 /**
  * Whether a row's folder is in the selected folder. Rows carry their folder as
  * a media-relative label ("AnKor/Tutorials"), or a stand-in label for the media
@@ -58,4 +59,14 @@ export function folderStats(
 
 export function statsFor(stats: ReadonlyMap<string, FolderStats>, folder: string): FolderStats {
   return stats.get(folder) ?? emptyStats();
+}
+
+export function findFolderNode(root: FolderNode | undefined, folder: string): FolderNode | undefined {
+  if (!root || folder === "") return root;
+  let node: FolderNode | undefined = root;
+  for (let depth = 1; node && depth <= folder.split("/").length; depth++) {
+    const path = folder.split("/").slice(0, depth).join("/");
+    node = node.children.find((child: FolderNode) => child.path === path);
+  }
+  return node;
 }

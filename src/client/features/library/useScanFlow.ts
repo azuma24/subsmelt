@@ -46,7 +46,7 @@ export function useScanFlow() {
       });
       if (result.complete === false) {
         addToast(scanPartialMessage(t, result.errors), "error", { persistent: true, key: "scan:partial" });
-      } else if (hold.status !== "held") {
+      } else if (!hold.folders.some((folder) => folder.notice === "shown")) {
         addToast(t("dashboard.toast.scanComplete", { total: result.totalSubtitles, newJobs: result.newJobs }), "info");
       }
     } catch (e) {

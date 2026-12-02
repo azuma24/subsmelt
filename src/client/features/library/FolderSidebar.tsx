@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
+import { useScanHoldQuery } from "../../hooks";
+import { useFolderSettings } from "../folders/folder-model";
 import type { FolderNode } from "../../types";
 import { Icon } from "../../ui/Icon";
 import { folderTrail, statsFor, type FolderStats } from "./folder-scope";
@@ -45,6 +47,17 @@ interface FolderTreeProps {
   onSelect: (folder: string) => void;
 }
 
+type FolderTag = "new" | "newOnly";
+
+function useFolderTags(): (path: string) => FolderTag | undefined {
+  const hold = useScanHoldQuery().data;
+  const folders = useFolderSettings();
+  const waiting = new Set(
+    (hold?.folders ?? []).filter((folder) => folder.reason === "new_folder").map((folder) => folder.folder),
+  );
+  return (path) => (waiting.has(path) ? "new" : folders.own(path)?.automation === "new_only" ? "newOnly" : undefined);
+}
+
 /**
  * The Library's folders as a tree: each with its file count and a red dot
  * when a translation in it failed. Picking a folder shows it with its
@@ -53,6 +66,7 @@ interface FolderTreeProps {
  */
 export function FolderTree({ root, selected, stats, onSelect }: FolderTreeProps) {
   const { t } = useTranslation();
+  const tagFor = useFolderTags();
   const [open, setOpen] = useState<Set<string>>(() => new Set(readList(OPEN_KEY)));
   const [pinned, setPinned] = useState<string[]>(() => readList(PINNED_KEY));
   const byPath = useMemo(() => indexFolders(root.children), [root]);
@@ -142,6 +156,7 @@ export function FolderTree({ root, selected, stats, onSelect }: FolderTreeProps)
                 onSelect={onSelect}
                 onToggleOpen={toggleOpen}
                 onTogglePin={togglePin}
+                tagFor={tagFor}
               />
             ))}
           </ul>
@@ -161,7 +176,9 @@ function Branch({
   onSelect,
   onToggleOpen,
   onTogglePin,
+  tagFor,
 }: {
+  tagFor: (path: string) => FolderTag | undefined;
   node: FolderNode;
   depth: number;
   selected: string;
@@ -187,6 +204,7 @@ function Branch({
         onToggleOpen={() => onToggleOpen(node.path)}
         pinned={pinned.includes(node.path)}
         onTogglePin={() => onTogglePin(node.path)}
+        tag={tagFor(node.path)}
       />
       {expanded &&
         node.children.map((child) => (
@@ -201,6 +219,7 @@ function Branch({
             onSelect={onSelect}
             onToggleOpen={onToggleOpen}
             onTogglePin={onTogglePin}
+            tagFor={tagFor}
           />
         ))}
     </>
@@ -219,7 +238,9 @@ function Row({
   onToggleOpen,
   pinned,
   onTogglePin,
+  tag,
 }: {
+  tag?: FolderTag;
   label: string;
   title?: string;
   count: number;
@@ -265,6 +286,13 @@ function Row({
           className="shrink-0 text-faint @max-[140px]:hidden"
         />
         <span className={`min-w-0 flex-1 truncate ${selected ? "font-medium" : ""}`}>{label}</span>
+        {tag && (
+          <span
+            className={`shrink-0 rounded-full px-2 text-xs ${tag === "new" ? "bg-warning-soft text-warning" : "border border-accent-line text-accent"}`}
+          >
+            {t(tag === "new" ? "library.folders.tagNew" : "library.folders.tagNewOnly")}
+          </span>
+        )}
         {errors > 0 && (
           <span
             title={t("library.folders.errors", { count: errors })}
