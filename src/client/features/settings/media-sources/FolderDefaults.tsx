@@ -71,7 +71,7 @@ export function FolderDefaults({
           </select>
         </div>
         <ScanHoldLimitField
-          value={str(settings.scan_hold_limit, "50")}
+          value={str(settings.scan_hold_limit, "0")}
           onChange={(value) => updateAndSaveDebounced("scan_hold_limit", value)}
         />
       </div>

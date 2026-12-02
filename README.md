@@ -46,7 +46,7 @@ many media folders under `/media` as you like; SubSmelt scans it recursively.
    or both. Pausing it stops both detection methods and keeps their settings.
    A top-level folder whose new translations and transcriptions, together with
    those it still has waiting to start, come to more than **Hold a scan that
-   would start more than** allows (50 by default) starts none of the new ones,
+   would start more than** allows (off by default; set a number to turn it on) starts none of the new ones,
    and the other folders carry on. A folder copied in over several scans is
    held once its total passes the limit. The Library
    lists the held folders, each with **Start**, plus **Start all** and

@@ -26,6 +26,10 @@ under `whisper-v<version>` with the same version number.
 - **Settings → Logs** opens with an overview for the last 24 hours, 7 days or 30 days: errors, warnings and all entries against the period before, log volume over time by level, the busiest categories with their share of errors, and the problems that repeat most. Click a bar, a category or a problem to filter the list to it.
 - Each log entry shows its clock time beside the time since it was written.
 
+### Scans
+
+- **Hold a scan that would start more than** is off by default (0). Nothing is held back and no **New folder found** notice appears until you set a number. A value of 50 that was saved with your settings stays until you change it.
+
 ## [0.9.8] — 2026-12-02
 
 ### Folders

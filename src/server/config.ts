@@ -99,7 +99,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   watch_enabled: "0",
   watcher_paused: "0",
   auto_translate: "1",
-  scan_hold_limit: "50",
+  scan_hold_limit: "0",
   show_subtitle_warnings: "0",
   video_extensions: ".mkv,.mp4,.avi,.m4v,.ts,.wmv,.mov",
   subtitle_extensions: ".srt,.ass,.ssa,.vtt",
