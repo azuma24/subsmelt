@@ -3,10 +3,12 @@ import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import type { LlmConnection, LlmMode, LlmProvider } from "../../types";
 import { CUT_OFF_RETRY_OFF, DEFAULT_CUT_OFF_RETRY_EFFORT, REASONING_EFFORTS } from "../../../shared/llm";
+import { SETTINGS } from "../../../shared/settings";
+import { str } from "../../lib/settings-value";
 import { Field, RowActionsMenu, Select } from "../../ui/primitives";
 import { FORM_CONTROL_CLS, FORM_LABEL_CLS } from "../../ui/form-classes";
 import { Icon } from "../../ui/Icon";
-import { isEnvPinned } from "./settings-model";
+import { DEFAULT_TEMPERATURE, isEnvPinned } from "./settings-model";
 import { ToggleRow } from "./sections/shared";
 import { useIsMobile } from "../../hooks";
 
@@ -28,6 +30,15 @@ const ENV_LOCAL_FIELDS = [
   { setting: "model", field: "model", env: "MODEL" },
 ] as const;
 type EnvPinnedFields = Partial<Record<(typeof ENV_LOCAL_FIELDS)[number]["field"], string>>;
+
+const TEMPERATURE_RANGE = SETTINGS.temperature;
+
+/** An emptied field clears the override; a typed number is kept inside the range the server accepts. */
+function temperatureFromInput(value: string): number | undefined {
+  const parsed = value.trim() ? Number(value) : Number.NaN;
+  if (!Number.isFinite(parsed)) return undefined;
+  return Math.min(TEMPERATURE_RANGE.max, Math.max(TEMPERATURE_RANGE.min, parsed));
+}
 
 const selectCls = FORM_CONTROL_CLS;
 const labelCls = FORM_LABEL_CLS;
@@ -77,6 +88,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
   const conns = parseConnections(settings.llm_connections);
   const mode = ((settings.llm_mode as LlmMode) || "single") as LlmMode;
   const activeId = (settings.active_connection_id as string) || conns[0]?.id || "";
+  const globalTemperature = str(settings.temperature, DEFAULT_TEMPERATURE);
 
   const writeConns = (next: LlmConnection[]) => update("llm_connections", JSON.stringify(next));
 
@@ -161,6 +173,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
         model: c.model,
         endpoint: c.endpoint,
         cutOffRetryEffort: c.cutOffRetryEffort,
+        temperature: c.temperature,
       });
       setTestResultByConn((s) => ({ ...s, [c.id]: result }));
       addToast(`${c.label}: ${result.message}`, result.ok ? "success" : "error");
@@ -244,6 +257,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
               onRemove={() => removeConn(c.id)}
               onFetchModels={() => fetchModels(c)}
               onTest={() => testConn(c)}
+              globalTemperature={globalTemperature}
               envPinned={
                 c.id === "local" && c.provider === "local"
                   ? Object.fromEntries(
@@ -291,6 +305,8 @@ interface ConnectionCardProps {
   onRemove: () => void;
   onFetchModels: () => void;
   onTest: () => void;
+  /** The global temperature setting, which applies while the connection sets none. */
+  globalTemperature: string;
   /** Fields an environment variable sets, mapped to the variable's name. */
   envPinned: EnvPinnedFields;
 }
@@ -324,6 +340,7 @@ function ConnectionCard({
   onRemove,
   onFetchModels,
   onTest,
+  globalTemperature,
   envPinned,
 }: ConnectionCardProps) {
   const isMobile = useIsMobile();
@@ -332,6 +349,8 @@ function ConnectionCard({
   const providerGroupId = useId();
   const modelSelectId = useId();
   const cutOffRetryId = useId();
+  const temperatureId = useId();
+  const temperatureHelpId = useId();
 
   const providerLabel = t(`settings.llmConnection.provider_${c.provider}`);
   const summary = `${providerLabel} · ${c.model || t("settings.connections.noModel")}`;
@@ -532,6 +551,39 @@ function ConnectionCard({
               <p className="mt-1 text-xs leading-6 text-faint">{t("settings.connections.cutOffRetryHelp")}</p>
             </div>
           )}
+
+          <div>
+            <label htmlFor={temperatureId} className={labelCls}>
+              {t("settings.connections.temperature")}
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id={temperatureId}
+                type="number"
+                inputMode="decimal"
+                min={TEMPERATURE_RANGE.min}
+                max={TEMPERATURE_RANGE.max}
+                step={0.1}
+                value={c.temperature ?? ""}
+                onChange={(e) => onPatch({ temperature: temperatureFromInput(e.target.value) })}
+                placeholder={t("settings.connections.temperaturePlaceholder", { value: globalTemperature })}
+                aria-describedby={temperatureHelpId}
+                className={`${selectCls} md:max-w-[160px]`}
+              />
+              {c.temperature !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => onPatch({ temperature: undefined })}
+                  className="min-h-touch shrink-0 rounded-sm border border-border bg-surface px-3 text-xs text-muted hover:text-text"
+                >
+                  {t("settings.connections.temperatureClear")}
+                </button>
+              )}
+            </div>
+            <p id={temperatureHelpId} className="mt-1 text-xs leading-6 text-faint">
+              {t("settings.connections.temperatureHelp")}
+            </p>
+          </div>
 
           {/* Test */}
           <div className="flex items-center gap-3">

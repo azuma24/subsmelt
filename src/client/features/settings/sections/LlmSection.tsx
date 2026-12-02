@@ -2,6 +2,7 @@ import { useTranslation } from "../../../i18n";
 import { Accordion } from "../../../ui/primitives";
 import { str } from "../../../lib/settings-value";
 import { ConnectionsPanel } from "../ConnectionsPanel";
+import { DEFAULT_TEMPERATURE } from "../settings-model";
 import { labelCls } from "./shared";
 
 type ToastFn = (message: string, type: "success" | "error" | "info") => void;
@@ -19,6 +20,7 @@ interface LlmSectionProps {
  */
 export function LlmSection({ settings, updateAndSaveDebounced, addToast }: LlmSectionProps) {
   const { t } = useTranslation();
+  const temperature = str(settings.temperature, DEFAULT_TEMPERATURE);
   return (
     <>
       <ConnectionsPanel settings={settings} update={updateAndSaveDebounced} addToast={addToast} />
@@ -26,8 +28,7 @@ export function LlmSection({ settings, updateAndSaveDebounced, addToast }: LlmSe
       <Accordion title={t("settings.advanced")}>
         <div className="md:max-w-[320px]">
           <label className={labelCls}>
-            {t("settings.llmConnection.temperatureLabel")}:{" "}
-            <span className="font-mono text-accent">{str(settings.temperature, "0.3")}</span>
+            {t("settings.llmConnection.temperatureLabel")}: <span className="font-mono text-accent">{temperature}</span>
           </label>
           <input
             type="range"
@@ -35,11 +36,12 @@ export function LlmSection({ settings, updateAndSaveDebounced, addToast }: LlmSe
             max="2"
             step="0.1"
             aria-label={t("settings.llmConnection.temperatureLabel")}
-            value={str(settings.temperature, "0.3")}
+            value={temperature}
             onChange={(e) => updateAndSaveDebounced("temperature", e.target.value)}
             className="w-full accent-accent min-h-touch md:min-h-0"
           />
           <p className="mt-2 text-xs leading-relaxed text-faint">{t("settings.llmConnection.temperatureHelp")}</p>
+          <p className="mt-2 text-xs leading-relaxed text-faint">{t("settings.connections.temperatureOverrideHint")}</p>
         </div>
       </Accordion>
     </>

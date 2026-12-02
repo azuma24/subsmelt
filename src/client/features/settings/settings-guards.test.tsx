@@ -48,3 +48,23 @@ test("connection fields an environment variable sets are read-only and say which
   assert.match(page.text, /Set by the API_KEY environment variable\./);
   assert.doesNotMatch(page.text, /MODEL environment variable/);
 });
+
+test("a connection shows its own temperature with a way back to the global one, or the global one as a hint", () => {
+  const connection = { provider: "local", apiKey: "", model: "m", endpoint: "http://llm.test/v1", enabled: true };
+  const settings = {
+    temperature: "0.3",
+    llm_mode: "fallback",
+    llm_connections: JSON.stringify([
+      { ...connection, id: "serenity", label: "Serenity", order: 0, temperature: 0.6 },
+      { ...connection, id: "anchor", label: "Anchor", order: 1 },
+    ]),
+  };
+  const page = renderPage(<ConnectionsPanel settings={settings} update={noop} addToast={noop} />);
+
+  const temperatureInputs = page.html.match(/<input[^>]*type="number"[^>]*>/g) ?? [];
+  assert.equal(temperatureInputs.length, 2);
+  assert.match(temperatureInputs[0], /value="0.6"/);
+  assert.match(temperatureInputs[1], /value=""/);
+  assert.match(temperatureInputs[1], /placeholder="Global: 0.3"/);
+  assert.equal(page.buttons.filter((label) => label === "Use global").length, 1);
+});

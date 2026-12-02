@@ -259,6 +259,7 @@ export const testConnection = (payload?: {
   model?: string;
   endpoint?: string;
   cutOffRetryEffort?: string;
+  temperature?: number;
 }) =>
   fetchJSON<{ ok: boolean; message: string }>("/test-connection", {
     method: "POST",
