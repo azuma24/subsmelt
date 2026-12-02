@@ -269,7 +269,18 @@ interface ScanOptions {
   translateVideo?: string;
 }
 
+export interface LibraryWalk {
+  draft(): ScanResult;
+  /** Plans again without awaiting, so the job rows and review gate it reads are current when it writes. */
+  commit(): ScanResult;
+}
+
 export async function scanFolder(createJobs = true, options?: ScanOptions): Promise<ScanResult> {
+  const walk = await walkLibrary(options);
+  return createJobs ? walk.commit() : walk.draft();
+}
+
+export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const signal = options?.signal;
   const translateVideo = options?.translateVideo ? path.resolve(options.translateVideo) : undefined;
   signal?.throwIfAborted();
@@ -464,278 +475,290 @@ export async function scanFolder(createJobs = true, options?: ScanOptions): Prom
     signal,
   );
 
-  // Group by video file
-  // Key: videoPath or "orphan:{srtPath}"
-  const grouped = new Map<string, ScannedFile>();
-
-  // Pre-populate video entries (even those without subtitles). One stat per
-  // video, a few at a time, instead of a blocking stat each.
+  // One stat per video, a few at a time, instead of a blocking stat each.
   const videoMtimes = await statMtimes(videoFiles, signal);
   signal?.throwIfAborted();
 
-  // Record media discovery with the rest of the synchronous scan writes.
-  if (createJobs && videoFiles.length > 0 && getSetting("media_scanned") !== "1") {
-    setSetting("media_scanned", "1");
-  }
-  for (const vf of videoFiles) {
-    grouped.set(vf, {
-      videoPath: vf,
-      videoName: path.basename(vf),
-      videoMtime: videoMtimes.get(vf) ?? null,
-      subtitles: [],
-      ...(intakeDecisions.has(vf) ? { intake: intakeDecisions.get(vf) } : {}),
-    });
-  }
-
-  // Review can start during a filesystem await. Apply the current gate at
-  // the synchronous job planning boundary, before choosing output owners.
-  if (hasAutomaticTranslationRestrictions()) {
-    for (const [subtitlePath, source] of sourcePlans) {
-      source.effectiveTasks = source.effectiveTasks.filter((task) =>
-        isAutomaticTranslationAllowed(subtitlePath, source.videoPath ?? undefined, task.id),
-      );
+  const plan = (createJobs: boolean): ScanResult => {
+    // Record media discovery with the rest of the synchronous scan writes.
+    if (createJobs && videoFiles.length > 0 && getSetting("media_scanned") !== "1") {
+      setSetting("media_scanned", "1");
     }
-  }
-
-  // Read jobs after the filesystem awaits. A concurrent scan or one-off
-  // translation may have queued a job since the walk began.
-  const jobRows = listJobTaskStatuses();
-  const jobTasks = new Map(jobRows.map((job) => [`${job.srt_path}\u0000${job.task_id}`, job]));
-  const jobbedTasksBySource = new Map<string, TranslationTask[]>();
-  const outputOwners = new Map<string, { srtPath: string; taskId: number }>();
-  for (const job of jobRows) {
-    const task = tasksById.get(job.task_id);
-    if (task) {
-      const jobbed = jobbedTasksBySource.get(job.srt_path) ?? [];
-      jobbed.push(task);
-      jobbedTasksBySource.set(job.srt_path, jobbed);
-    }
-    const key = caseKey(job.output_path);
-    if (job.owns_output || (!outputOwners.has(key) && (job.status === "pending" || job.status === "translating"))) {
-      outputOwners.set(key, { srtPath: job.srt_path, taskId: job.task_id });
-    }
-  }
-  // Existing jobs keep their destinations. Of new sources competing for a
-  // destination, the shortest eligible name wins, then the first eligible task.
-  for (const [srtPath, { effectiveTasks }] of sourcePlans) {
-    for (const task of effectiveTasks) {
-      const key = caseKey(path.join(path.dirname(srtPath), taskOutputName(srtPath, task)));
-      if (!outputOwners.has(key)) outputOwners.set(key, { srtPath, taskId: task.id });
-    }
-  }
-
-  let newJobs = 0;
-
-  // Per-folder title sidecar cache for this scan, plus the media bases still
-  // present per folder (used to prune stale sidecar entries afterwards).
-  const titleSidecars = new Map<string, TitleSidecar>();
-  const titleBasesByDir = new Map<string, Set<string>>();
-  for (const dir of walkedDirs) {
-    const relativePath = path.relative(mediaRoot, path.resolve(dir)).split(path.sep).join("/");
-    if (!pathIsInScope(relativePath, skippedFolders)) titleBasesByDir.set(dir, new Set());
-  }
-  // Include every video and subtitle, including videos without subtitles and
-  // subtitles classified as task outputs, before considering any deletion.
-  for (const file of [...videoFiles, ...srtFiles]) {
-    const ext = path.extname(file);
-    const stem = path.basename(file, ext);
-    const bases = titleBasesByDir.get(path.dirname(file));
-    bases?.add(stem);
-    if (subExts.includes(ext.toLowerCase())) bases?.add(stripLangSuffix(stem));
-  }
-  const sidecarFor = (dir: string): TitleSidecar => {
-    const cached = titleSidecars.get(dir);
-    if (cached) return cached;
-    const loaded = loadTitleSidecar(dir);
-    titleSidecars.set(dir, loaded);
-    return loaded;
-  };
-
-  for (const srtPath of srtFiles) {
-    const plan = sourcePlans.get(srtPath);
-    if (!plan) continue;
-    const { videoPath, effectiveTasks } = plan;
-    if (translateVideo && (!videoPath || path.resolve(videoPath) !== translateVideo)) continue;
-
-    const ext = path.extname(srtPath);
-    const dir = path.dirname(srtPath);
-    const stem = path.basename(srtPath, ext);
-    const baseStem = stripLangSuffix(stem);
-
-    // Shown tasks add the ones this subtitle already has a job for. Those
-    // always take their status from the job, so they never create one. A
-    // subtitle with no shown task is still listed: the Library must know the
-    // video has one, or it offers to transcribe over it.
-    const shownTasks = [
-      ...effectiveTasks,
-      ...(jobbedTasksBySource.get(srtPath) ?? []).filter(
-        (t) => !effectiveTasks.some((e: TranslationTask) => e.id === t.id),
-      ),
-    ];
-
-    const groupKey = videoPath || `orphan:${srtPath}`;
-    if (!grouped.has(groupKey)) {
-      grouped.set(groupKey, {
-        videoPath,
-        videoName: videoPath ? path.basename(videoPath) : null,
-        videoMtime: videoPath ? (videoMtimes.get(videoPath) ?? null) : null,
-        subtitleMtime: videoPath ? undefined : (orphanMtimes.get(srtPath) ?? null),
+    // Group by video file
+    // Key: videoPath or "orphan:{srtPath}"
+    const grouped = new Map<string, ScannedFile>();
+    // Pre-populate video entries (even those without subtitles).
+    for (const vf of videoFiles) {
+      grouped.set(vf, {
+        videoPath: vf,
+        videoName: path.basename(vf),
+        videoMtime: videoMtimes.get(vf) ?? null,
         subtitles: [],
+        ...(intakeDecisions.has(vf) ? { intake: intakeDecisions.get(vf) } : {}),
       });
     }
 
-    const subtitleEntry: ScannedFile["subtitles"][0] = {
-      srtPath,
-      srtName: path.basename(srtPath),
-      tasks: [],
+    // Review can start during a filesystem await. Apply the current gate at
+    // the synchronous job planning boundary, before choosing output owners.
+    const allowedPlans = hasAutomaticTranslationRestrictions()
+      ? new Map(
+          Array.from(sourcePlans, ([subtitlePath, source]) => [
+            subtitlePath,
+            {
+              ...source,
+              effectiveTasks: source.effectiveTasks.filter((task) =>
+                isAutomaticTranslationAllowed(subtitlePath, source.videoPath ?? undefined, task.id),
+              ),
+            },
+          ]),
+        )
+      : sourcePlans;
+
+    // Read jobs after the filesystem awaits. A concurrent scan or one-off
+    // translation may have queued a job since the walk began.
+    const jobRows = listJobTaskStatuses();
+    const jobTasks = new Map(jobRows.map((job) => [`${job.srt_path}\u0000${job.task_id}`, job]));
+    const jobbedTasksBySource = new Map<string, TranslationTask[]>();
+    const outputOwners = new Map<string, { srtPath: string; taskId: number }>();
+    for (const job of jobRows) {
+      const task = tasksById.get(job.task_id);
+      if (task) {
+        const jobbed = jobbedTasksBySource.get(job.srt_path) ?? [];
+        jobbed.push(task);
+        jobbedTasksBySource.set(job.srt_path, jobbed);
+      }
+      const key = caseKey(job.output_path);
+      if (job.owns_output || (!outputOwners.has(key) && (job.status === "pending" || job.status === "translating"))) {
+        outputOwners.set(key, { srtPath: job.srt_path, taskId: job.task_id });
+      }
+    }
+    // Existing jobs keep their destinations. Of new sources competing for a
+    // destination, the shortest eligible name wins, then the first eligible task.
+    for (const [srtPath, { effectiveTasks }] of allowedPlans) {
+      for (const task of effectiveTasks) {
+        const key = caseKey(path.join(path.dirname(srtPath), taskOutputName(srtPath, task)));
+        if (!outputOwners.has(key)) outputOwners.set(key, { srtPath, taskId: task.id });
+      }
+    }
+
+    let newJobs = 0;
+
+    // Per-folder title sidecar cache for this scan, plus the media bases still
+    // present per folder (used to prune stale sidecar entries afterwards).
+    const titleSidecars = new Map<string, TitleSidecar>();
+    const titleBasesByDir = new Map<string, Set<string>>();
+    for (const dir of walkedDirs) {
+      const relativePath = path.relative(mediaRoot, path.resolve(dir)).split(path.sep).join("/");
+      if (!pathIsInScope(relativePath, skippedFolders)) titleBasesByDir.set(dir, new Set());
+    }
+    // Include every video and subtitle, including videos without subtitles and
+    // subtitles classified as task outputs, before considering any deletion.
+    for (const file of [...videoFiles, ...srtFiles]) {
+      const ext = path.extname(file);
+      const stem = path.basename(file, ext);
+      const bases = titleBasesByDir.get(path.dirname(file));
+      bases?.add(stem);
+      if (subExts.includes(ext.toLowerCase())) bases?.add(stripLangSuffix(stem));
+    }
+    const sidecarFor = (dir: string): TitleSidecar => {
+      const cached = titleSidecars.get(dir);
+      if (cached) return cached;
+      const loaded = loadTitleSidecar(dir);
+      titleSidecars.set(dir, loaded);
+      return loaded;
     };
 
-    // Same base rule as the queue's title step: video stem when present,
-    // else the language-suffix-stripped subtitle stem.
-    const titleBase = videoPath ? path.basename(videoPath, path.extname(videoPath)) : baseStem;
-    const dirBases = titleBasesByDir.get(dir) ?? new Set<string>();
-    titleBasesByDir.set(dir, dirBases.add(titleBase));
+    for (const srtPath of srtFiles) {
+      const source = allowedPlans.get(srtPath);
+      if (!source) continue;
+      const { videoPath, effectiveTasks } = source;
+      if (translateVideo && (!videoPath || path.resolve(videoPath) !== translateVideo)) continue;
 
-    // For each shown task, compute output and check status
-    for (const task of shownTasks) {
-      // The name this task writes, or the file already there under an older spelling.
-      const writtenPath = path.join(dir, taskOutputName(srtPath, task));
-      const existingPath =
-        taskOutputNames(srtPath, task)
-          .map((name) => scannedPath(path.join(dir, name)))
-          .find(Boolean) ?? null;
-      const outputOwner = outputOwners.get(caseKey(writtenPath));
-      const ownsOutput = !outputOwner || (outputOwner.srtPath === srtPath && outputOwner.taskId === task.id);
-      const existingOwner = existingPath ? outputOwners.get(caseKey(existingPath)) : undefined;
-      const outputExists = existingPath !== null && (!existingOwner || existingOwner.taskId === task.id);
-      const outputPath = outputExists ? existingPath : writtenPath;
-      const outputName = path.basename(outputPath);
+      const ext = path.extname(srtPath);
+      const dir = path.dirname(srtPath);
+      const stem = path.basename(srtPath, ext);
+      const baseStem = stripLangSuffix(stem);
 
-      // Check existing job
-      const existingJob = jobTasks.get(`${srtPath}\u0000${task.id}`);
-      // A finished job whose output is gone from disk (the person deleted a bad
-      // translation) is translated again, as a new job would be: the job row
-      // must not outlive the file it stands for.
-      const outputDeleted =
-        existingJob !== undefined &&
-        (existingJob.status === "done" || existingJob.status === "skipped") &&
-        !outputExists &&
-        ownsOutput &&
-        effectiveTasks.some((t: TranslationTask) => t.id === task.id) &&
-        (scannedPath(existingJob.output_path) ?? findAnyCase(existingJob.output_path)) === null;
+      // Shown tasks add the ones this subtitle already has a job for. Those
+      // always take their status from the job, so they never create one. A
+      // subtitle with no shown task is still listed: the Library must know the
+      // video has one, or it offers to transcribe over it.
+      const shownTasks = [
+        ...effectiveTasks,
+        ...(jobbedTasksBySource.get(srtPath) ?? []).filter(
+          (t) => !effectiveTasks.some((e: TranslationTask) => e.id === t.id),
+        ),
+      ];
 
-      let status: ScanTaskState;
-      let jobId: number | null = null;
-
-      if (existingJob && !outputDeleted) {
-        status = existingJob.status as "done" | "pending" | "translating" | "error" | "skipped";
-        jobId = existingJob.id;
-      } else if (outputExists) {
-        status = "skipped";
-      } else if (!ownsOutput && outputOwner) {
-        status = "skipped";
-        if (createJobs) {
-          logger.info(
-            "scan",
-            `Skipped ${path.basename(srtPath)} (task #${task.id}): ${path.basename(outputOwner.srtPath)} (task #${outputOwner.taskId}) already translates to ${outputName}`,
-          );
-        }
-      } else {
-        status = "new";
+      const groupKey = videoPath || `orphan:${srtPath}`;
+      if (!grouped.has(groupKey)) {
+        grouped.set(groupKey, {
+          videoPath,
+          videoName: videoPath ? path.basename(videoPath) : null,
+          videoMtime: videoPath ? (videoMtimes.get(videoPath) ?? null) : null,
+          subtitleMtime: videoPath ? undefined : (orphanMtimes.get(srtPath) ?? null),
+          subtitles: [],
+        });
       }
 
-      // Create job if needed
-      if (status === "new") {
-        if (!createJobs) {
-          newJobs++;
-        } else if (existingJob) {
-          const previousOutput = existingJob.output_path;
-          if (resetJob(existingJob.id, outputPath) > 0) {
-            if (previousOutput !== outputPath) removeJobPartialOutput(previousOutput);
-            logger.info("scan", `Job #${existingJob.id} queued again: ${outputName} no longer exists`, existingJob.id);
-            newJobs++;
-            jobId = existingJob.id;
-            status = "pending";
+      const subtitleEntry: ScannedFile["subtitles"][0] = {
+        srtPath,
+        srtName: path.basename(srtPath),
+        tasks: [],
+      };
+
+      // Same base rule as the queue's title step: video stem when present,
+      // else the language-suffix-stripped subtitle stem.
+      const titleBase = videoPath ? path.basename(videoPath, path.extname(videoPath)) : baseStem;
+      const dirBases = titleBasesByDir.get(dir) ?? new Set<string>();
+      titleBasesByDir.set(dir, dirBases.add(titleBase));
+
+      // For each shown task, compute output and check status
+      for (const task of shownTasks) {
+        // The name this task writes, or the file already there under an older spelling.
+        const writtenPath = path.join(dir, taskOutputName(srtPath, task));
+        const existingPath =
+          taskOutputNames(srtPath, task)
+            .map((name) => scannedPath(path.join(dir, name)))
+            .find(Boolean) ?? null;
+        const outputOwner = outputOwners.get(caseKey(writtenPath));
+        const ownsOutput = !outputOwner || (outputOwner.srtPath === srtPath && outputOwner.taskId === task.id);
+        const existingOwner = existingPath ? outputOwners.get(caseKey(existingPath)) : undefined;
+        const outputExists = existingPath !== null && (!existingOwner || existingOwner.taskId === task.id);
+        const outputPath = outputExists ? existingPath : writtenPath;
+        const outputName = path.basename(outputPath);
+
+        // Check existing job
+        const existingJob = jobTasks.get(`${srtPath}\u0000${task.id}`);
+        // A finished job whose output is gone from disk (the person deleted a bad
+        // translation) is translated again, as a new job would be: the job row
+        // must not outlive the file it stands for.
+        const outputDeleted =
+          existingJob !== undefined &&
+          (existingJob.status === "done" || existingJob.status === "skipped") &&
+          !outputExists &&
+          ownsOutput &&
+          effectiveTasks.some((t: TranslationTask) => t.id === task.id) &&
+          (scannedPath(existingJob.output_path) ?? findAnyCase(existingJob.output_path)) === null;
+
+        let status: ScanTaskState;
+        let jobId: number | null = null;
+
+        if (existingJob && !outputDeleted) {
+          status = existingJob.status as "done" | "pending" | "translating" | "error" | "skipped";
+          jobId = existingJob.id;
+        } else if (outputExists) {
+          status = "skipped";
+        } else if (!ownsOutput && outputOwner) {
+          status = "skipped";
+          if (createJobs) {
+            logger.info(
+              "scan",
+              `Skipped ${path.basename(srtPath)} (task #${task.id}): ${path.basename(outputOwner.srtPath)} (task #${outputOwner.taskId}) already translates to ${outputName}`,
+            );
           }
         } else {
-          const result = createJob({
-            task_id: task.id,
-            srt_path: srtPath,
-            output_path: outputPath,
-            video_path: videoPath,
-            status: "pending",
-          });
-          if (result.changes > 0) {
+          status = "new";
+        }
+
+        // Create job if needed
+        if (status === "new") {
+          if (!createJobs) {
             newJobs++;
-            jobId = Number(result.lastInsertRowid);
-            status = "pending";
+          } else if (existingJob) {
+            const previousOutput = existingJob.output_path;
+            if (resetJob(existingJob.id, outputPath) > 0) {
+              if (previousOutput !== outputPath) removeJobPartialOutput(previousOutput);
+              logger.info(
+                "scan",
+                `Job #${existingJob.id} queued again: ${outputName} no longer exists`,
+                existingJob.id,
+              );
+              newJobs++;
+              jobId = existingJob.id;
+              status = "pending";
+            }
+          } else {
+            const result = createJob({
+              task_id: task.id,
+              srt_path: srtPath,
+              output_path: outputPath,
+              video_path: videoPath,
+              status: "pending",
+            });
+            if (result.changes > 0) {
+              newJobs++;
+              jobId = Number(result.lastInsertRowid);
+              status = "pending";
+            }
           }
         }
+
+        subtitleEntry.tasks.push({
+          taskId: task.id,
+          targetLang: task.target_lang,
+          langCode: task.lang_code,
+          outputPath,
+          outputName,
+          status,
+          jobId,
+          outputExists,
+          translatedTitle:
+            // Titles saved under an older spelling of the language still show.
+            fileLangCodes(task, preferredChinese())
+              .map((code) => getTitle(sidecarFor(path.dirname(outputPath)), titleBase, code))
+              .find(Boolean) ?? null,
+        });
       }
 
-      subtitleEntry.tasks.push({
-        taskId: task.id,
-        targetLang: task.target_lang,
-        langCode: task.lang_code,
-        outputPath,
-        outputName,
-        status,
-        jobId,
-        outputExists,
-        translatedTitle:
-          // Titles saved under an older spelling of the language still show.
-          fileLangCodes(task, preferredChinese())
-            .map((code) => getTitle(sidecarFor(path.dirname(outputPath)), titleBase, code))
-            .find(Boolean) ?? null,
-      });
+      grouped.get(groupKey)!.subtitles.push(subtitleEntry);
     }
 
-    grouped.get(groupKey)!.subtitles.push(subtitleEntry);
-  }
+    const files = Array.from(grouped.values()).sort((a, b) => {
+      const aName = a.videoName || "";
+      const bName = b.videoName || "";
+      return aName.localeCompare(bName);
+    });
 
-  const files = Array.from(grouped.values()).sort((a, b) => {
-    const aName = a.videoName || "";
-    const bName = b.videoName || "";
-    return aName.localeCompare(bName);
-  });
+    if (createJobs) {
+      logger.info(
+        "scan",
+        `Scan ${errors.length ? "incomplete" : "complete"}: ${srtFiles.length} subtitle files, ${videoFiles.length} videos, ${newJobs} new jobs created`,
+      );
+    }
 
-  if (createJobs) {
-    logger.info(
-      "scan",
-      `Scan ${errors.length ? "incomplete" : "complete"}: ${srtFiles.length} subtitle files, ${videoFiles.length} videos, ${newJobs} new jobs created`,
-    );
-  }
-
-  // Drop sidecar titles for media that no longer exists in scanned folders.
-  // Queued behind the per-directory title lock so a prune never interleaves
-  // with an in-flight title write from the queue. Never prune a preview or a
-  // scan that could not read every directory in its scope.
-  if (createJobs && !translateVideo && errors.length === 0 && getSetting("title_sidecar") === "1") {
-    for (const [dir, bases] of titleBasesByDir) {
-      void pruneTitleSidecarQueued(dir, () => {
-        if (signal?.aborted) return null;
-        // The walk may predate a title write. Re-read while holding the title
-        // lock so newly created media and its title cannot be pruned.
-        try {
-          const current = new Set(bases);
-          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-            if (!entry.isFile() || entry.name.startsWith(".")) continue;
-            const ext = path.extname(entry.name).toLowerCase();
-            if (!videoExts.includes(ext) && !subExts.includes(ext)) continue;
-            const stem = path.basename(entry.name, path.extname(entry.name));
-            current.add(stem);
-            if (subExts.includes(ext)) current.add(stripLangSuffix(stem));
+    // Drop sidecar titles for media that no longer exists in scanned folders.
+    // Queued behind the per-directory title lock so a prune never interleaves
+    // with an in-flight title write from the queue. Never prune a preview or a
+    // scan that could not read every directory in its scope.
+    if (createJobs && !translateVideo && errors.length === 0 && getSetting("title_sidecar") === "1") {
+      for (const [dir, bases] of titleBasesByDir) {
+        void pruneTitleSidecarQueued(dir, () => {
+          if (signal?.aborted) return null;
+          // The walk may predate a title write. Re-read while holding the title
+          // lock so newly created media and its title cannot be pruned.
+          try {
+            const current = new Set(bases);
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (!entry.isFile() || entry.name.startsWith(".")) continue;
+              const ext = path.extname(entry.name).toLowerCase();
+              if (!videoExts.includes(ext) && !subExts.includes(ext)) continue;
+              const stem = path.basename(entry.name, path.extname(entry.name));
+              current.add(stem);
+              if (subExts.includes(ext)) current.add(stripLangSuffix(stem));
+            }
+            return current;
+          } catch (e) {
+            logger.warn("scan", `Title sidecar prune skipped: ${dir} — ${errorMessage(e) || e}`);
+            return null;
           }
-          return current;
-        } catch (e) {
-          logger.warn("scan", `Title sidecar prune skipped: ${dir} — ${errorMessage(e) || e}`);
-          return null;
-        }
-      }).catch((e) => {
-        logger.warn("scan", `Title sidecar prune failed: ${dir} — ${errorMessage(e) || e}`);
-      });
+        }).catch((e) => {
+          logger.warn("scan", `Title sidecar prune failed: ${dir} — ${errorMessage(e) || e}`);
+        });
+      }
     }
-  }
 
-  return { files, newJobs, totalSubtitles: srtFiles.length, complete: errors.length === 0, errors };
+    return { files, newJobs, totalSubtitles: srtFiles.length, complete: errors.length === 0, errors };
+  };
+  return { draft: () => plan(false), commit: () => plan(true) };
 }
