@@ -44,9 +44,19 @@ many media folders under `/media` as you like; SubSmelt scans it recursively.
 4. Use **Settings → Sources & Monitoring → Library watcher** to detect new
    videos and subtitles. The watcher uses file change events, scheduled scans,
    or both. Pausing it stops both detection methods and keeps their settings.
-   A scan that would start more translations and transcriptions than
-   **Hold a scan that would start more than** allows (50 by default) starts
-   none of them: the Library shows what it found, with **Start** and **Dismiss**.
+   A top-level folder whose scan would start more translations and
+   transcriptions than **Hold a scan that would start more than** allows (50
+   by default) starts none of them, and the other folders carry on. The Library
+   lists the held folders, each with **Start**, plus **Start all** and
+   **Dismiss**. A new top-level folder over the limit asks first: new files
+   only, follow the global settings, or manual only.
+5. **Folder settings** (in a Library folder's header, or on its card in
+   **Settings → Sources & Monitoring**) decide what runs on its own in one
+   folder: follow the global settings, **New files only** (files already there
+   when you choose it stay manual, and a subtitle that appears later for one of
+   them does too), or **Manual only**. The same sheet sets the source subtitle
+   language, what to do when a video has no subtitle, extra languages and
+   subtitles without a video. Subfolders inherit what they do not set.
 
 Use **Find embedded tracks** in a Library video's panel to import a text
 subtitle from MKV or MP4 as a sidecar. **Convert** can check staged files for

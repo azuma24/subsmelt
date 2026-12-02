@@ -1,6 +1,6 @@
 # Processing workflows
 
-Use **Settings → Sources → Subtitle source selection** to enable caption-first automation in selected folders. Each rule sets the source language and what to do if the video has no captions. See [Library subtitle intake and OCR](library-subtitle-intake.md).
+Use a folder's **Folder settings → Source subtitle** to enable caption-first automation in that folder and its subfolders. It sets the source language and what to do if the video has no captions. **What runs on its own** decides whether the folder follows the global settings, handles new files only, or waits for you. See [Library subtitle intake and OCR](library-subtitle-intake.md).
 
 Use **Settings → Speech to text → Processing profiles** to set model, language, output format, review limits, correction lists, translation targets, and Markdown export. A blank folder means the media root. The closest matching profile applies to subfolders. In Transcribe, select **Use folder profiles** to preview each distinct plan before submitting. Select **Translate using profile targets** to send the generated subtitles to the chosen target tasks. You can still choose model, language, and format for individual runs.
 
