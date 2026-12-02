@@ -1,6 +1,10 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { canProbeEmbeddedSubtitles, type EmbeddedSubtitleProbe } from "../shared/embedded-subtitles.js";
+import {
+  canProbeEmbeddedSubtitles,
+  type EmbeddedSubtitleProbe,
+  type EmbeddedSubtitleTrack,
+} from "../shared/embedded-subtitles.js";
 import type { SubtitleIntakeDecision, SubtitleIntakeRule } from "../shared/subtitle-intake.js";
 import {
   allowsSubtitleFormat,
@@ -13,13 +17,16 @@ import {
 } from "./embedded-subtitles.js";
 import { getSetting } from "./config.js";
 import { errorMessage } from "./errors.js";
+import { bestFallbackSource, type FallbackCandidate } from "./fallback-source.js";
+import { resolvedLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { stripLangSuffix } from "./output-names.js";
 import { noSpeechVideos } from "./transcription-history.js";
-import { hasValidSubtitleText, readSubtitleText } from "./subtitle-text.js";
+import { hasValidSubtitleText, readSubtitleText, cueCountIfValid } from "./subtitle-text.js";
 import { languageKey, preferredChineseKey, type PreferredChinese } from "./youtube/subtitle-routes.js";
 
 const MAX_CACHE_ENTRIES = 2_048;
+const NO_TRACKS: EmbeddedSubtitleProbe = { revision: "", tracks: [] };
 const MAX_PROBES = 3;
 const probeCache = new Map<string, EmbeddedSubtitleProbe>();
 const pendingProbes = new Map<string, Promise<EmbeddedSubtitleProbe>>();
@@ -86,10 +93,12 @@ function isIntakeCompanion(video: string, subtitle: string): boolean {
 function subtitleTraits(video: string, subtitle: string) {
   const videoStem = path.parse(video).name;
   const subtitleStem = path.parse(subtitle).name;
-  if (!subtitleStem.startsWith(`${videoStem}.`)) return { language: "", forced: false };
+  if (!subtitleStem.startsWith(`${videoStem}.`)) return { language: "", forced: false, hearingImpaired: false };
   const parts = subtitleStem.slice(videoStem.length + 1).split(".");
   const forced = parts.some((part) => /^(forced|signs|songs)$/i.test(part));
-  return { language: stripLangSuffix(subtitleStem) === videoStem ? parts[0] : "", forced };
+  const language = stripLangSuffix(subtitleStem) === videoStem ? parts[0] : "";
+  const flags = language ? parts.slice(1) : parts;
+  return { language, forced, hearingImpaired: flags.some((part) => /^(sdh|hi|cc)$/i.test(part)) };
 }
 
 function titleIsForced(title: string | null): boolean {
@@ -98,10 +107,68 @@ function titleIsForced(title: string | null): boolean {
   );
 }
 
+function trackIsForced(track: EmbeddedSubtitleTrack): boolean {
+  return track.isForced || titleIsForced(track.title);
+}
+
+type IntakeCandidate =
+  | (FallbackCandidate & { origin: "sidecar"; file: string })
+  | (FallbackCandidate & { origin: "embedded"; track: EmbeddedSubtitleTrack });
+
+async function sidecarCues(file: string): Promise<number> {
+  try {
+    return cueCountIfValid(await readSubtitleText(file), path.extname(file).slice(1).toLowerCase());
+  } catch {
+    return 0;
+  }
+}
+
+async function fallbackCandidates(
+  { video, untranslatedSources, preferredChinese, signal }: SubtitleIntakeOptions,
+  tracks: EmbeddedSubtitleTrack[],
+  otherLanguage: (label: string) => boolean,
+): Promise<IntakeCandidate[]> {
+  const languageOf = (label: string | null) => (label ? resolvedLanguage(label, preferredChinese) : null);
+  const candidates: IntakeCandidate[] = [];
+  for (const file of untranslatedSources) {
+    const { language, forced, hearingImpaired } = subtitleTraits(video, file);
+    if (!otherLanguage(language)) continue;
+    const cues = await sidecarCues(file);
+    signal?.throwIfAborted();
+    if (cues > 0) {
+      candidates.push({
+        origin: "sidecar",
+        file,
+        resolvedLanguage: languageOf(language),
+        forced,
+        hearingImpaired,
+        bitmap: false,
+        cues,
+      });
+    }
+  }
+  for (const track of tracks) {
+    if (!otherLanguage(track.language ?? "")) continue;
+    if (!track.isBitmap && !(track.format && allowsSubtitleFormat(track.format))) continue;
+    candidates.push({
+      origin: "embedded",
+      track,
+      resolvedLanguage: languageOf(track.language),
+      forced: trackIsForced(track),
+      hearingImpaired: track.isHearingImpaired || /\b(?:sdh|cc|hearing impaired)\b/i.test(track.title ?? ""),
+      bitmap: track.isBitmap,
+      cues: track.cues,
+    });
+  }
+  return candidates;
+}
+
 interface SubtitleIntakeOptions {
   video: string;
   sources: string[];
+  untranslatedSources: string[];
   allSidecars: string[];
+  targetLanguages: string[];
   rule: SubtitleIntakeRule;
   preferredChinese: PreferredChinese;
   run: boolean;
@@ -120,7 +187,7 @@ async function decideSubtitleIntake(
   options: SubtitleIntakeOptions,
   cachedAtStart: ReadonlyMap<string, EmbeddedSubtitleProbe>,
 ): Promise<SubtitleIntakeDecision> {
-  const { video, sources, allSidecars, rule, signal } = options;
+  const { video, sources, allSidecars, rule, preferredChinese, signal } = options;
   signal?.throwIfAborted();
   const language = languageKey(rule.language);
   const decision = (
@@ -132,8 +199,43 @@ async function decideSubtitleIntake(
     return (
       key === language ||
       (language === "zh" && key.startsWith("zh-")) ||
-      (key === "zh" && language === preferredChineseKey(options.preferredChinese))
+      (key === "zh" && language === preferredChineseKey(preferredChinese))
     );
+  };
+  const importTrack = async (
+    probe: EmbeddedSubtitleProbe,
+    selected: EmbeddedSubtitleTrack,
+    fallbackLanguage?: string,
+  ) => {
+    if (selected.isBitmap) return decision("bitmap");
+    if (!selected.format || !allowsSubtitleFormat(selected.format)) return decision("unsupported");
+    const track = probe.tracks.indexOf(selected) + 1;
+    const used = fallbackLanguage ? { fallbackLanguage } : {};
+    try {
+      if (!options.run) {
+        checkDestination(video, selected, selected.format);
+        return decision("embedded", { track, revision: probe.revision, ...used });
+      }
+      const result = await extractTrack(video, probe.revision, selected, { validateTiming: true, signal });
+      return decision("imported", { track, file: result.file, ...used });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error instanceof EmbeddedSubtitleError && error.status === 409) return decision("invalid_sidecar");
+      if (options.run)
+        logger.warn("scan", `Could not import subtitle for ${path.basename(video)}: ${errorMessage(error)}`);
+      return decision("import_failed", { track });
+    }
+  };
+
+  const otherLanguageSource = async (probe: EmbeddedSubtitleProbe): Promise<SubtitleIntakeDecision | null> => {
+    if (!rule.otherLanguages) return null;
+    const candidates = await fallbackCandidates(options, probe.tracks, (label) => !matches(label));
+    const pick = bestFallbackSource(candidates, options.targetLanguages);
+    if (!pick) return null;
+    const fallbackLanguage = pick.resolvedLanguage ?? "und";
+    return pick.origin === "sidecar"
+      ? decision("sidecar", { file: path.basename(pick.file), fallbackLanguage })
+      : importTrack(probe, pick.track, fallbackLanguage);
   };
 
   let invalidSidecar = false;
@@ -151,7 +253,10 @@ async function decideSubtitleIntake(
     invalidSidecar = true;
   }
 
-  if (!canProbeEmbeddedSubtitles(video)) return decision("unsupported");
+  if (!canProbeEmbeddedSubtitles(video)) {
+    const fallback = invalidSidecar ? null : await otherLanguageSource(NO_TRACKS);
+    return fallback ?? decision("unsupported");
+  }
   let probe: EmbeddedSubtitleProbe;
   try {
     const identity = await embeddedVideoIdentity(video);
@@ -163,33 +268,16 @@ async function decideSubtitleIntake(
     return decision(error instanceof EmbeddedSubtitleError && error.status === 412 ? "settling" : "probe_failed");
   }
   signal?.throwIfAborted();
-  const forced = (track: EmbeddedSubtitleProbe["tracks"][number]) => track.isForced || titleIsForced(track.title);
-  const full = probe.tracks.filter((track) => !forced(track));
+  const full = probe.tracks.filter((track) => !trackIsForced(track));
   const matching = full.filter((track) => track.language && matches(track.language));
-  const unknown = full.some((track) => !track.language);
-  if (matching.length > 1 || unknown) return decision("ambiguous");
-  const selected = matching[0];
-  if (selected) {
-    if (selected.isBitmap) return decision("bitmap");
-    if (!selected.format || !allowsSubtitleFormat(selected.format)) return decision("unsupported");
-    const track = probe.tracks.indexOf(selected) + 1;
-    try {
-      if (!options.run) {
-        checkDestination(video, selected, selected.format);
-        return decision("embedded", { track, revision: probe.revision });
-      }
-      const result = await extractTrack(video, probe.revision, selected, { validateTiming: true, signal });
-      return decision("imported", { track, file: result.file });
-    } catch (error) {
-      signal?.throwIfAborted();
-      if (error instanceof EmbeddedSubtitleError && error.status === 409) return decision("invalid_sidecar");
-      if (options.run)
-        logger.warn("scan", `Could not import subtitle for ${path.basename(video)}: ${errorMessage(error)}`);
-      return decision("import_failed", { track });
-    }
-  }
+  const hasUnlabelledTrack = full.some((track) => !track.language);
+  if (matching.length > 1 || (hasUnlabelledTrack && !rule.otherLanguages)) return decision("ambiguous");
+  if (matching[0]) return importTrack(probe, matching[0]);
 
   if (invalidSidecar) return decision("invalid_sidecar");
+  const otherLanguage = await otherLanguageSource(probe);
+  if (otherLanguage) return otherLanguage;
+  if (hasUnlabelledTrack) return decision("ambiguous");
   const sidecars = allSidecars.map((subtitle) => subtitleTraits(video, subtitle));
   if (full.length || sidecars.some(({ forced, language }) => !forced && language && !matches(language))) {
     return decision("language_mismatch");

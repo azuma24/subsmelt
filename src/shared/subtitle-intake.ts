@@ -22,6 +22,7 @@ export interface SubtitleIntakeRule {
   path: string;
   language: string;
   fallback: SubtitleIntakeFallback;
+  otherLanguages: boolean;
 }
 
 export interface SubtitleIntakeDecision {
@@ -30,13 +31,16 @@ export interface SubtitleIntakeDecision {
   file?: string;
   track?: number;
   revision?: string;
+  fallbackLanguage?: string;
 }
 
 export const SUBTITLE_LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i;
 
-export function isSubtitleIntakeRule(value: unknown): value is SubtitleIntakeRule {
+type SavedSubtitleIntakeRule = Omit<SubtitleIntakeRule, "otherLanguages"> & { otherLanguages?: boolean };
+
+function isSubtitleIntakeRule(value: unknown): value is SavedSubtitleIntakeRule {
   if (!value || typeof value !== "object") return false;
-  const rule = value as SubtitleIntakeRule;
+  const rule = value as SavedSubtitleIntakeRule;
   return (
     typeof rule.path === "string" &&
     !rule.path.startsWith("/") &&
@@ -46,14 +50,17 @@ export function isSubtitleIntakeRule(value: unknown): value is SubtitleIntakeRul
     typeof rule.language === "string" &&
     !/^(auto|und)$/i.test(rule.language) &&
     SUBTITLE_LANGUAGE_TAG.test(rule.language) &&
-    SUBTITLE_INTAKE_FALLBACKS.includes(rule.fallback)
+    SUBTITLE_INTAKE_FALLBACKS.includes(rule.fallback) &&
+    (rule.otherLanguages === undefined || typeof rule.otherLanguages === "boolean")
   );
 }
 
 export function parseSubtitleIntakeRules(raw: string): SubtitleIntakeRule[] {
   try {
     const rules: unknown = JSON.parse(raw);
-    return Array.isArray(rules) ? rules.filter(isSubtitleIntakeRule) : [];
+    return Array.isArray(rules)
+      ? rules.filter(isSubtitleIntakeRule).map((rule) => ({ ...rule, otherLanguages: rule.otherLanguages === true }))
+      : [];
   } catch {
     return [];
   }

@@ -28,6 +28,7 @@ export function SubtitleIntakeSection({
   const [folder, setFolder] = useState<string | null>(null);
   const [language, setLanguage] = useState("eng");
   const [fallback, setFallback] = useState<SubtitleIntakeFallback>("off");
+  const [otherLanguages, setOtherLanguages] = useState(false);
   const nextFolder = folder !== null && available.includes(folder) ? folder : available[0];
   const save = (next: SubtitleIntakeRule[]) => onChange(JSON.stringify(next));
   const reset = () => {
@@ -35,10 +36,11 @@ export function SubtitleIntakeSection({
     setFolder(null);
     setLanguage("eng");
     setFallback("off");
+    setOtherLanguages(false);
   };
   const saveDraft = () => {
     if (nextFolder === undefined) return;
-    save([...rules.filter((rule) => rule.path !== editing), { path: nextFolder, language, fallback }]);
+    save([...rules.filter((rule) => rule.path !== editing), { path: nextFolder, language, fallback, otherLanguages }]);
     reset();
   };
   const edit = (rule: SubtitleIntakeRule) => {
@@ -46,6 +48,7 @@ export function SubtitleIntakeSection({
     setFolder(rule.path);
     setLanguage(rule.language);
     setFallback(rule.fallback);
+    setOtherLanguages(rule.otherLanguages);
   };
   const folderName = (value: string) => value || t("settings.sources.dirRules.allFolders");
   const languageName = (value: string) => LANGUAGE_OPTIONS.find((entry) => entry.value === value)?.label ?? value;

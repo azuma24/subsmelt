@@ -29,21 +29,24 @@ export async function readSubtitleText(file: string): Promise<string> {
   }
 }
 
-export function hasValidSubtitleText(content: string, format: string): boolean {
+export function cueCountIfValid(content: string, format: string): number {
   let invalid = false;
   const cues = cuesOf(
     parseSubtitle(content, format, () => {
       invalid = true;
     }),
   );
-  return (
+  const valid =
     !invalid &&
-    cues.length > 0 &&
     cues.some(({ data }) => visibleCueText(data?.text ?? "", format).trim()) &&
     cues.every(({ data }) => {
       const start = strictCueTime(data?.start);
       const end = strictCueTime(data?.end);
       return start !== null && end !== null && end > start;
-    })
-  );
+    });
+  return valid ? cues.length : 0;
+}
+
+export function hasValidSubtitleText(content: string, format: string): boolean {
+  return cueCountIfValid(content, format) > 0;
 }

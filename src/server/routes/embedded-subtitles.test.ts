@@ -120,7 +120,9 @@ test("imports only the selected MKV stream and makes it available to the Library
       title: "Full dialogue",
       isDefault: true,
       isForced: false,
+      isHearingImpaired: false,
       isBitmap: false,
+      cues: null,
       format: "srt",
     },
     {
@@ -130,7 +132,9 @@ test("imports only the selected MKV stream and makes it available to the Library
       title: "Signs",
       isDefault: false,
       isForced: true,
+      isHearingImpaired: false,
       isBitmap: false,
+      cues: null,
       format: "srt",
     },
   ]);

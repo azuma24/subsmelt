@@ -55,8 +55,15 @@ export async function embeddedVideoIdentity(file: string): Promise<{ revision: s
 interface ProbeStream {
   index: number;
   codec_name?: string;
-  disposition?: { default?: number; forced?: number };
-  tags?: { language?: string; title?: string; handler_name?: string };
+  disposition?: { default?: number; forced?: number; hearing_impaired?: number };
+  tags?: Record<string, string | undefined>;
+}
+
+/** MKVToolNix writes each track's cue count as NUMBER_OF_FRAMES, which FFprobe may suffix with a tag language. */
+function cueCount(tags: ProbeStream["tags"]): number | null {
+  const entry = Object.entries(tags ?? {}).find(([key]) => /^NUMBER_OF_FRAMES(?:-.+)?$/i.test(key));
+  const count = Number(entry?.[1]);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
 function probeTrack(stream: ProbeStream): EmbeddedSubtitleTrack {
@@ -70,7 +77,9 @@ function probeTrack(stream: ProbeStream): EmbeddedSubtitleTrack {
     title: title?.slice(0, 200) || null,
     isDefault: stream.disposition?.default === 1,
     isForced: stream.disposition?.forced === 1,
+    isHearingImpaired: stream.disposition?.hearing_impaired === 1,
     isBitmap: BITMAP_CODECS.has(codec),
+    cues: cueCount(stream.tags),
     format: FORMATS.get(codec) ?? null,
   };
 }
@@ -91,7 +100,7 @@ export async function probeVideo(
         "-select_streams",
         "s",
         "-show_entries",
-        "stream=index,codec_name:stream_tags=language,title,handler_name:stream_disposition=default,forced",
+        "stream=index,codec_name:stream_tags:stream_disposition=default,forced,hearing_impaired",
         "-of",
         "json",
         file,

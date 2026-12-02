@@ -14,9 +14,10 @@ process.env.DATA_DIR = path.join(root, "data");
 process.env.CONFIG_DIR = path.join(root, "config");
 process.env.MEDIA_DIR = media;
 
-const { setSettings, createTask, updateTask } = await import("./config.js");
+const { setSettings, createTask, deleteTask, getTasks, updateTask } = await import("./config.js");
 const { scanFolder } = await import("./scanner.js");
 const { scanAndEnqueue } = await import("./library-scan.js");
+const { getJobs } = await import("./db.js");
 const { assertSubtitleIntakeStillMissing } = await import("./subtitle-intake.js");
 const { enqueueTranscripts, missingTranscripts } = await import("./transcription/scheduled.js");
 type WorkRunner = import("./transcription/work.js").WorkRunner;
@@ -29,6 +30,23 @@ const requireFfmpeg = {
   skip: !["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]).status === 0),
 };
 const runFfmpeg = (args: string[]) => execFileSync("ffmpeg", ["-nostdin", "-v", "error", ...args]);
+const trackInput = path.join(root, "input.srt");
+writeFileSync(trackInput, srt("Full dialogue"));
+const makeVideo = (file: string, tracks: { language?: string; forced?: boolean; cues?: number }[]) => {
+  const args = ["-f", "lavfi", "-i", "color=s=16x16:r=1:d=4"];
+  tracks.forEach(() => {
+    args.push("-i", trackInput);
+  });
+  args.push("-map", "0:v", "-c:v", "ffv1");
+  tracks.forEach(({ language, forced, cues }, index) => {
+    args.push("-map", `${index + 1}:s`);
+    if (language) args.push(`-metadata:s:s:${index}`, `language=${language}`);
+    if (forced) args.push(`-disposition:s:${index}`, "forced");
+    if (cues) args.push(`-metadata:s:s:${index}`, `NUMBER_OF_FRAMES=${cues}`);
+  });
+  args.push("-c:s", "copy", file);
+  runFfmpeg(args);
+};
 
 test(
   "shared intake prioritizes sources, leaves uncertain cases for review and invalidates a stale plan",
@@ -51,29 +69,13 @@ test(
       output_pattern: "{{name}}.{{lang_code}}.srt",
       enabled: 1,
     });
-    const sub = path.join(root, "input.srt");
-    writeFileSync(sub, srt("Full dialogue"));
-    const makeVideo = (name: string, tracks: { language?: string; forced?: boolean }[]) => {
-      const args = ["-f", "lavfi", "-i", "color=s=16x16:r=1:d=4"];
-      tracks.forEach(() => {
-        args.push("-i", sub);
-      });
-      args.push("-map", "0:v", "-c:v", "ffv1");
-      tracks.forEach(({ language, forced }, index) => {
-        args.push("-map", `${index + 1}:s`);
-        if (language) args.push(`-metadata:s:s:${index}`, `language=${language}`);
-        if (forced) args.push(`-disposition:s:${index}`, "forced");
-      });
-      args.push("-c:s", "copy", video(name));
-      runFfmpeg(args);
-    };
-    makeVideo("Embedded", [{ language: "eng" }, { language: "eng", forced: true }]);
-    makeVideo("Ambiguous", [{ language: "eng" }, { language: "eng" }]);
-    makeVideo("Forced", [{ language: "eng", forced: true }]);
-    makeVideo("Wrong language", [{ language: "fra" }]);
-    makeVideo("Unlabelled", [{}]);
-    makeVideo("Absent", []);
-    makeVideo("Invalid sidecar", []);
+    makeVideo(video("Embedded"), [{ language: "eng" }, { language: "eng", forced: true }]);
+    makeVideo(video("Ambiguous"), [{ language: "eng" }, { language: "eng" }]);
+    makeVideo(video("Forced"), [{ language: "eng", forced: true }]);
+    makeVideo(video("Wrong language"), [{ language: "fra" }]);
+    makeVideo(video("Unlabelled"), [{}]);
+    makeVideo(video("Absent"), []);
+    makeVideo(video("Invalid sidecar"), []);
     writeFileSync(video("Unreadable"), "partial data");
     writeFileSync(video("Prefer sidecar"), "does not need FFprobe");
     writeFileSync(path.join(folder, "Prefer sidecar.eng.srt"), srt("Local full dialogue"));
@@ -81,7 +83,7 @@ test(
     writeFileSync(path.join(folder, "Invalid sidecar.eng.srt"), "invalid");
     mkdirSync(path.join(folder, "French"));
     renameSync(video("Wrong language"), path.join(folder, "French", "French title.mkv"));
-    makeVideo("Wrong language", [{ language: "fra" }]);
+    makeVideo(video("Wrong language"), [{ language: "fra" }]);
     const legacy = path.join(media, "Legacy.mkv");
     writeFileSync(legacy, "outside the configured folders");
 
@@ -141,7 +143,7 @@ test(
     assert.equal(watched.newJobs, 4);
     assert.equal(full.newJobs, 0);
 
-    makeVideo("Replacement", [{ language: "eng" }]);
+    makeVideo(video("Replacement"), [{ language: "eng" }]);
     renameSync(video("Replacement"), video("Absent"));
     await assert.rejects(assertSubtitleIntakeStillMissing(video("Absent"), revision), /video changed/i);
   },
@@ -196,3 +198,110 @@ test("a source awaiting review stays out of scan and dequeue while other work re
     );
   }
 });
+
+test(
+  "a rule that allows other languages uses the best other subtitle when its own is missing",
+  requireFfmpeg,
+  async () => {
+    const dir = path.join(media, "Fallback");
+    const strict = path.join(dir, "Strict");
+    mkdirSync(strict, { recursive: true });
+    setSettings({
+      scan_mode: "selected",
+      scan_folders: JSON.stringify(["Fallback"]),
+      subtitle_intake_rules: JSON.stringify([
+        { path: "Fallback", language: "en", fallback: "off", otherLanguages: true },
+        { path: "Fallback/Strict", language: "en", fallback: "off" },
+      ]),
+    });
+    deleteTask(getTasks().find((task) => task.lang_code === "jpn")?.id ?? -1);
+    createTask({
+      source_lang: "Automatic",
+      target_lang: "Traditional Chinese",
+      lang_code: "chi",
+      output_pattern: "{{name}}.{{lang_code}}.srt",
+      enabled: 1,
+    });
+    const cues = (count: number) =>
+      Array.from({ length: count }, (_, i) => `${i + 1}\n00:00:0${i},100 --> 00:00:0${i},900\nLine ${i + 1}\n`).join(
+        "\n",
+      );
+    const sidecars: Record<string, number> = {
+      "Both.eng.srt": 1,
+      "Both.ja.srt": 3,
+      "Plain.ja.srt": 1,
+      "Plain.es.sdh.srt": 3,
+      "Complete.ja.srt": 1,
+      "Complete.ko.srt": 2,
+      "Mainland.zh-CN.srt": 3,
+      "Mainland.ja.srt": 1,
+      "Forced.ja.forced.srt": 2,
+      "Strict/Strict.ja.srt": 2,
+    };
+    for (const [name, count] of Object.entries(sidecars)) writeFileSync(path.join(dir, name), cues(count));
+    for (const name of ["Both", "Plain", "Complete", "Mainland", "Forced"])
+      makeVideo(path.join(dir, `${name}.mkv`), []);
+    makeVideo(path.join(strict, "Strict.mkv"), []);
+    makeVideo(path.join(dir, "Tracks.mkv"), [
+      { language: "fra", cues: 50 },
+      { language: "kor", cues: 400 },
+    ]);
+    makeVideo(path.join(dir, "Taipei.mkv"), [
+      { language: "chi", cues: 900 },
+      { language: "jpn", cues: 300 },
+    ]);
+    makeVideo(path.join(dir, "Untagged.mkv"), [{}]);
+    await wait(2_050);
+
+    const preview = await scanFolder(false, options);
+    const decision = (name: string) => {
+      const { action, file, track, fallbackLanguage } =
+        preview.files.find((row) => row.videoName === `${name}.mkv`)?.intake ?? {};
+      return { action, file, track, fallbackLanguage };
+    };
+    assert.deepEqual(decision("Both"), {
+      action: "sidecar",
+      file: "Both.eng.srt",
+      track: undefined,
+      fallbackLanguage: undefined,
+    });
+    assert.deepEqual(decision("Plain"), {
+      action: "sidecar",
+      file: "Plain.ja.srt",
+      track: undefined,
+      fallbackLanguage: "ja",
+    });
+    assert.deepEqual(decision("Complete"), {
+      action: "sidecar",
+      file: "Complete.ko.srt",
+      track: undefined,
+      fallbackLanguage: "ko",
+    });
+    assert.deepEqual(decision("Mainland"), {
+      action: "sidecar",
+      file: "Mainland.zh-CN.srt",
+      track: undefined,
+      fallbackLanguage: "zh-Hans",
+    });
+    assert.deepEqual(decision("Tracks"), { action: "embedded", file: undefined, track: 2, fallbackLanguage: "ko" });
+    assert.deepEqual(decision("Taipei"), { action: "embedded", file: undefined, track: 2, fallbackLanguage: "ja" });
+    assert.deepEqual(decision("Untagged"), { action: "embedded", file: undefined, track: 1, fallbackLanguage: "und" });
+    assert.equal(decision("Forced").action, "forced_only");
+    assert.equal(decision("Strict").action, "language_mismatch");
+
+    await scanFolder(true, { intake: "run", transcriptionAvailable: false });
+    const jobs = getJobs()
+      .filter((job) => job.srt_path.startsWith(`${dir}${path.sep}`))
+      .map((job) => [path.relative(dir, job.srt_path), path.basename(job.output_path)])
+      .sort();
+    assert.deepEqual(jobs, [
+      ["Both.eng.srt", "Both.chi.srt"],
+      ["Complete.ko.srt", "Complete.chi.srt"],
+      ["Mainland.zh-CN.srt", "Mainland.chi.srt"],
+      ["Plain.ja.srt", "Plain.chi.srt"],
+      ["Taipei.jpn.srt", "Taipei.chi.srt"],
+      ["Tracks.kor.srt", "Tracks.chi.srt"],
+      ["Untagged.srt", "Untagged.chi.srt"],
+    ]);
+  },
+);

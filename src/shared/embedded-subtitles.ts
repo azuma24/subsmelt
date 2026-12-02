@@ -11,7 +11,9 @@ export interface EmbeddedSubtitleTrack {
   title: string | null;
   isDefault: boolean;
   isForced: boolean;
+  isHearingImpaired: boolean;
   isBitmap: boolean;
+  cues: number | null;
   ocr?: "available" | "unavailable";
   format: "srt" | "ass" | "ssa" | "vtt" | null;
 }

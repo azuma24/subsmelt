@@ -391,6 +391,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
     );
     if (rules.length > 0) {
       const decideSubtitleIntake = createSubtitleIntakeDecider();
+      const targetLanguages = enabledTasks.map((task) => taskTargetLanguage(task, preferredChinese()));
       const sourcesByVideo = new Map<string, string[]>();
       const sidecarsByVideo = new Map<string, string[]>();
       const sourcesAdded = new Set(sourcesShortestFirst);
@@ -422,10 +423,13 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
               .join("/");
             const rule = matchSubtitleIntakeRule(relativeFolder, rules);
             if (!rule) return null;
+            const sources = sourcesByVideo.get(video) ?? [];
             const decision = await decideSubtitleIntake({
               video,
-              sources: sourcesByVideo.get(video) ?? [],
+              sources,
+              untranslatedSources: sources.filter((source) => !taskOutputs.has(caseKey(source))),
               allSidecars: sidecarsByVideo.get(video) ?? [],
+              targetLanguages,
               rule,
               preferredChinese: preferredChinese(),
               run: options.intake === "run",
