@@ -506,6 +506,11 @@ export class InvalidChunkTranslationError extends Error {
   }
 }
 
+// Some models (GLM) split a two-line cue into two items; naming the count and the rule keeps them aligned.
+function itemCountRule(count: number): string {
+  return `There are exactly ${count} items. Return exactly ${count} strings, one per input item, in the same order. An item may contain a line break (\\n): keep it as one string with its line break. Never split one item into two strings or join two items into one.`;
+}
+
 export async function translateChunk(
   subtitles: string[],
   opts: {
@@ -541,6 +546,7 @@ export async function translateChunk(
   const timeoutMs = opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   const prefix = opts.contextPromptPrefix || "";
   const maxOutputTokens = replyOutputTokenCap(opts.provider, subtitles.length);
+  const lineCount = itemCountRule(subtitles.length);
 
   if (!opts.disableToolCalls) {
     const toolResult: { translated?: string[] } = {};
@@ -571,7 +577,7 @@ export async function translateChunk(
             toolChoice: "required",
             system: opts.systemPrompt + "\nReturn ONLY using the tool, do not include any extra text.",
             prompt:
-              `${prefix}Translate the following subtitles. Return the result via the tool as an array of strings with the exact same length and order as input.\n\n` +
+              `${prefix}Translate the following subtitles. Return the result via the tool as an array of strings with the exact same length and order as input. ${lineCount}\n\n` +
               JSON.stringify(subtitles),
           },
           timeoutMs,
@@ -611,7 +617,7 @@ export async function translateChunk(
         cutOffRetry: cutOffRetryFor(opts),
         system: opts.systemPrompt + "\nReturn only JSON array of strings. No markdown, no prose.",
         prompt:
-          `${prefix}Translate the following subtitles. Return ONLY a JSON array of translated strings with the exact same length and order as input.\n\n` +
+          `${prefix}Translate the following subtitles. Return ONLY a JSON array of translated strings with the exact same length and order as input. ${lineCount}\n\n` +
           JSON.stringify(subtitles),
       },
       timeoutMs,

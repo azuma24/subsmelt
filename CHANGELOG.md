@@ -15,7 +15,14 @@ under `whisper-v<version>` with the same version number.
 
 ### Translation
 
+- A chunk request names how many lines it holds and asks the model to keep a two-line cue as one item. Some models, GLM among them, sometimes split a two-line cue and answered a 20-line chunk with 21 lines.
+- A model reply that does not fit its chunk is logged as that, and the next connection translates the chunk. Before, the log said **LLM connection failed**, though the connection stays in use.
 - Each LLM connection can set its own **Temperature**, from 0 to 2, which overrides the global one for the chunks, single lines, refinement and titles that connection translates. Leave it empty to use the global temperature. Some models translate more reliably at their recommended temperature. A retried chunk still raises the temperature from the connection's own value. Context analysis keeps its fixed temperature. **Test** uses the connection's temperature, or the global one when it sets none.
+
+### Logs
+
+- **Settings → Logs** opens with an overview for the last 24 hours, 7 days or 30 days: errors, warnings and all entries against the period before, log volume over time by level, the busiest categories with their share of errors, and the problems that repeat most. Click a bar, a category or a problem to filter the list to it.
+- Each log entry shows its clock time beside the time since it was written.
 
 ## [0.9.8] — 2026-12-02
 
