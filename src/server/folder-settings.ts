@@ -232,25 +232,29 @@ export function removeTaskFromFolderSettings(taskId: number): void {
   revision++;
 }
 
+function keepFirstBackup(file: string, rules: Record<string, string>): void {
+  try {
+    writeFileSync(file, `${JSON.stringify(rules, null, 2)}\n`, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
+}
+
 export function migrateLegacyFolderRules(): void {
   const saved = RETIRED_FOLDER_RULE_KEYS.map((key) => getSetting(key));
   if (saved.every((value) => !value || value === "[]")) {
     removeSettings(RETIRED_FOLDER_RULE_KEYS);
     return;
   }
-  // Written once: a later run never replaces the copy of the first rules.
   const backup = `${getConfigFilePath()}.pre-folder-settings.bak`;
-  const rules = Object.fromEntries(RETIRED_FOLDER_RULE_KEYS.map((key, index) => [key, saved[index]]));
   try {
-    writeFileSync(backup, `${JSON.stringify(rules, null, 2)}\n`, { flag: "wx" });
+    keepFirstBackup(backup, Object.fromEntries(RETIRED_FOLDER_RULE_KEYS.map((key, index) => [key, saved[index]])));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-      logger.error(
-        "system",
-        `Folder settings: kept the old folder rules, which could not be backed up: ${errorMessage(error)}`,
-      );
-      return;
-    }
+    logger.error(
+      "system",
+      `Folder settings: kept the old folder rules, which could not be backed up: ${errorMessage(error)}`,
+    );
+    return;
   }
   const taskIds = new Set(getTasks().map((task) => task.id));
   const { folders, dropped } = foldLegacyRules(saved[0], saved[1], (id) => taskIds.has(id));

@@ -82,8 +82,8 @@ async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: Abor
   const planned = planHolds(scanWork(automatic, transcripts, autoTranslate), {
     limit,
     release: release === "all" ? "all" : new Set(release),
-    decided: new Set([...decidedTopFolders(), ...earlier.known]),
-    waiting: earlier.waiting,
+    decided: new Set([...decidedTopFolders(), ...earlier.foldersWithHistory]),
+    queuedByFolder: earlier.queuedByFolder,
   });
   const held = new Set(planned.map((hold) => hold.folder));
   const result = walk.commit(held);
