@@ -6,6 +6,17 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.10] — 2026-12-02
+
+### Queue
+
+- The queue band gives each translating job its own row, with the connection, progress bar and time left lined up across rows. Before, wide screens put two jobs side by side on one line.
+
+### Logs
+
+- Opening the **Overview** on **Settings → Logs** pushes the log list down instead of covering it. The overview shows at its full height and the page scrolls past it to the list, which keeps **Follow**.
+- The time since each entry stays on one line.
+
 ## [0.9.9] — 2026-12-02
 
 ### Queue
