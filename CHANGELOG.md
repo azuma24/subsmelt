@@ -6,9 +6,29 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
-### Folder settings
+## [0.9.8] — 2026-12-02
 
-- The first start moves the saved directory rules and subtitle source rules into folder settings and removes them from `config.json`. Their original values are kept in `config.json.pre-folder-settings.bak`, next to `config.json`. The log line for the move names that file. An extra language whose task no longer exists is left out.
+### Folders
+
+- Each folder has one **Folder settings** panel, opened from the folder header in the Library or from the folder's card under **Settings → Sources & Monitoring**. It holds what runs on its own, the source subtitle, extra languages, subtitles without a video, and a link to corrections. Directory rules and subtitle source rules move into it on first start. The old values are saved once to `config.json.pre-folder-settings.bak` next to `config.json`, and the log line names that file. An extra language whose task no longer exists is left out.
+- **What runs on its own** is set per folder: follow the global settings, **New files only**, or **Manual only**. **New files only** remembers what is in the folder when you switch it on. Only movies added after that are handled automatically. A new subtitle for a movie that was already there waits for you. Files left alone show **Manual** in the Library, with their own filter.
+- **If there's no usable subtitle** is set per folder: ask, transcribe, or transcribe and translate. The global default moves to **Defaults for folders without their own settings** under **Settings → Sources & Monitoring**, which also says how many folders override it.
+- A scan that finds a new top-level folder with more work than the scan limit holds it and asks how to treat it: **New files only**, **Follow global settings** or **Manual only**. Small new folders follow the global settings as before.
+
+### Scans
+
+- A scan no longer floods the queue. When a top-level folder would start more than **Hold a scan that would start more than** items (50 by default, 0 turns it off), that folder starts nothing and the Library shows **Held back** with **Start** and **Dismiss**. Other folders carry on in the same scan. Work already queued from that folder counts toward the limit, so a folder copied in over hours is held too.
+- The **Scan** button waits for videos to finish copying before it transcribes them, as the scheduled scan already did.
+
+### Source subtitles
+
+- A folder's source subtitle can fall back to another language. With **If there's no English subtitle, use the best one in another language** on, the scan picks a full subtitle over a forced one, a separate file over one inside the video, plain over SDH, a labelled file over an unlabelled one, then the most complete. The scan preview says when a fallback was used.
+- A forced subtitle is never used as a translation source, and a subtitle already in a task's language is not translated into it. Simplified Chinese still feeds a Traditional Chinese task.
+
+### Translate folder
+
+- **Translate folder…** in the Library folder header translates a whole folder into one language, once. Pick the language, this folder only or with its subfolders, and whether to use text subtitles inside video files. A preview shows how many will be translated, from which source, what is skipped and why, and an estimate against your monthly token budget.
+- A folder batch runs at low priority, so new files from other folders go first. It runs even with auto-translate off. The queue bar shows each batch with **Pause batch** and **Cancel batch**. A batch keeps its state across restarts.
 
 ## [0.9.7] — 2026-11-26
 
