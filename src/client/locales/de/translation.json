@@ -258,7 +258,13 @@
         "probe_failed": "Die Untertitelspuren konnten nicht überprüft werden",
         "import_failed": "Die Untertitelspur konnte nicht importiert werden",
         "asr_unavailable": "Transkription ist nicht verfügbar",
-        "summary": "Beim Scan gelten die folgenden Einstellungen zur Quellenauswahl. Aus vorhandenen Untertiteln können {{jobs}} Übersetzungsaufträge eingereiht werden."
+        "summary": "Beim Scan gelten die folgenden Einstellungen zur Quellenauswahl. Aus vorhandenen Untertiteln können {{jobs}} Übersetzungsaufträge eingereiht werden.",
+        "fallback": {
+          "sidecar": "{{file}} verwenden — kein Untertitel auf {{language}} (Ersatz)",
+          "embedded": "Eingebettete Spur {{track}} ({{used}}) importieren — kein Untertitel auf {{language}} (Ersatz)",
+          "imported": "{{file}} importiert — kein Untertitel auf {{language}} (Ersatz)",
+          "unlabelled": "ohne Sprachangabe"
+        }
       }
     },
     "filtersLabel": "Filter",
@@ -566,7 +572,10 @@
         "fallback": "Wenn keine Untertitel vorhanden sind",
         "off": "Zur Prüfung offenlassen",
         "transcribe": "Transkribieren",
-        "transcribe_and_translate": "Transkribieren und übersetzen"
+        "transcribe_and_translate": "Transkribieren und übersetzen",
+        "otherLanguages": "Wenn {{language}} fehlt, den besten Untertitel in einer anderen Sprache verwenden",
+        "otherLanguagesHint": "Bevorzugt eine eigene Datei vor einer eingebetteten Spur, normale Untertitel vor SDH und eine Datei mit Sprache im Namen vor einer ohne, danach die vollständigste. Erzwungene und Bilduntertitel werden nie verwendet.",
+        "otherLanguagesOn": "Andere Sprachen, falls fehlend"
       }
     },
     "notifications": {

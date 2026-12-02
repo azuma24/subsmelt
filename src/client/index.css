@@ -285,6 +285,15 @@ html[data-theme="light"] {
   outline-offset: 2px;
 }
 
+/* input-switch-polyfill draws the off track light grey, 1.8:1 on white; a
+   control's outline needs 3:1. Its own rule is input.switch, so this wins.
+   Forced colours keep the polyfill's system colour. */
+@media (forced-colors: none) {
+  input[switch].switch {
+    --switch-background: var(--text-3);
+  }
+}
+
 /* Toggle buttons sit edge to edge inside clipped segmented groups; an outset
    ring would be cut off, so theirs is drawn inside. */
 [aria-pressed]:focus-visible {

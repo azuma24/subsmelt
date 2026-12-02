@@ -259,7 +259,13 @@
         "probe_failed": "Impossible de vérifier les pistes de sous-titres",
         "import_failed": "Impossible d’importer la piste de sous-titres",
         "asr_unavailable": "La transcription est indisponible",
-        "summary": "L’analyse suivra les choix de source ci-dessous. À partir des sous-titres existants, {{jobs}} tâches de traduction sont prêtes à être mises en file d’attente."
+        "summary": "L’analyse suivra les choix de source ci-dessous. À partir des sous-titres existants, {{jobs}} tâches de traduction sont prêtes à être mises en file d’attente.",
+        "fallback": {
+          "sidecar": "Utilise {{file}} — aucun sous-titre en {{language}} (secours)",
+          "embedded": "Importer la piste intégrée {{track}} ({{used}}) — aucun sous-titre en {{language}} (secours)",
+          "imported": "{{file}} importé — aucun sous-titre en {{language}} (secours)",
+          "unlabelled": "langue non indiquée"
+        }
       }
     },
     "filtersLabel": "Filtres",
@@ -568,7 +574,10 @@
         "fallback": "En l’absence de sous-titres",
         "off": "Laisser en attente de vérification",
         "transcribe": "Transcrire",
-        "transcribe_and_translate": "Transcrire et traduire"
+        "transcribe_and_translate": "Transcrire et traduire",
+        "otherLanguages": "S’il n’y a pas de sous-titres en {{language}}, utiliser les meilleurs dans une autre langue",
+        "otherLanguagesHint": "Préfère un fichier séparé à une piste intégrée, des sous-titres normaux aux SDH et un fichier dont le nom indique la langue à un fichier sans langue, puis le plus complet. Les sous-titres forcés et en image ne sont jamais utilisés.",
+        "otherLanguagesOn": "Autres langues si absente"
       }
     },
     "notifications": {

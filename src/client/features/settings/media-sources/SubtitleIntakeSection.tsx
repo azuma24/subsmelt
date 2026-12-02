@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   parseSubtitleIntakeRules,
   SUBTITLE_INTAKE_FALLBACKS,
   type SubtitleIntakeFallback,
   type SubtitleIntakeRule,
 } from "../../../../shared/subtitle-intake";
-import { LANGUAGE_OPTIONS } from "../../tasks/translation-defaults";
+import { getTranslationPresetByLangCode, LANGUAGE_OPTIONS } from "../../tasks/translation-defaults";
 import { useTranslation } from "../../../i18n";
+import { languageName as spokenLanguageName } from "../../../lib/language-name";
 import { Accordion, ActionButton, Select } from "../../../ui/primitives";
 
 export function SubtitleIntakeSection({
@@ -18,7 +19,15 @@ export function SubtitleIntakeSection({
   rawRules: string;
   onChange: (rules: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const otherLanguagesHintId = useId();
+  useEffect(() => {
+    if (!("switch" in HTMLInputElement.prototype)) {
+      // The polyfill fetches its stylesheet from beside its own file, which the bundle does not keep.
+      void import("input-switch-polyfill/input-switch-polyfill.css");
+      void import("input-switch-polyfill");
+    }
+  }, []);
   const rules = parseSubtitleIntakeRules(rawRules);
   const [editing, setEditing] = useState<string | null>(null);
   const available = [...folders, ""].filter(
@@ -52,6 +61,10 @@ export function SubtitleIntakeSection({
   };
   const folderName = (value: string) => value || t("settings.sources.dirRules.allFolders");
   const languageName = (value: string) => LANGUAGE_OPTIONS.find((entry) => entry.value === value)?.label ?? value;
+  const inSentence = (value: string) => {
+    const name = spokenLanguageName(value, i18n.language);
+    return name === value ? (getTranslationPresetByLangCode(value)?.label ?? value) : name;
+  };
   const prefix = "settings.sources.subtitleIntake";
 
   return (
@@ -66,6 +79,7 @@ export function SubtitleIntakeSection({
                   <bdi className="block break-words font-medium text-text">{folderName(rule.path)}</bdi>
                   <p className="text-xs text-muted">
                     {languageName(rule.language)} · {t(`${prefix}.${rule.fallback}`)}
+                    {rule.otherLanguages && ` · ${t(`${prefix}.otherLanguagesOn`)}`}
                   </p>
                 </div>
                 <div className="flex gap-1">
@@ -128,6 +142,24 @@ export function SubtitleIntakeSection({
                 </Select>
               </label>
             </div>
+            <label className="flex min-h-touch cursor-pointer items-start gap-3 text-sm text-text">
+              <input
+                type="checkbox"
+                switch=""
+                checked={otherLanguages}
+                onChange={(event) => setOtherLanguages(event.target.checked)}
+                aria-describedby={otherLanguagesHintId}
+                className="mt-1 shrink-0 accent-accent"
+              />
+              <span className="min-w-0">
+                <span className="block leading-6">
+                  {t(`${prefix}.otherLanguages`, { language: inSentence(language) })}
+                </span>
+                <span id={otherLanguagesHintId} className="block text-xs leading-5 text-muted">
+                  {t(`${prefix}.otherLanguagesHint`)}
+                </span>
+              </span>
+            </label>
             <div className="flex flex-wrap gap-2">
               <ActionButton variant="ghost" size="sm" onClick={saveDraft}>
                 {t(editing === null ? `${prefix}.add` : "common.save")}

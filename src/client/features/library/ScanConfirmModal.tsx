@@ -1,5 +1,7 @@
 import { useId } from "react";
-import type { TFunction } from "../../i18n";
+import type { SubtitleIntakeDecision } from "../../../shared/subtitle-intake";
+import { type TFunction, useTranslation } from "../../i18n";
+import { languageName } from "../../lib/language-name";
 import type { ScannedFile } from "../../types";
 import { ModalShell } from "../../ui/ModalShell";
 import { Icon } from "../../ui/Icon";
@@ -64,6 +66,19 @@ const SECONDARY_BUTTON = "rounded-sm border border-border bg-surface-raised px-3
 const PRIMARY_BUTTON = "rounded-sm bg-accent px-3 py-2 text-sm font-medium text-accent-text sm:col-span-1";
 
 export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfirmModalProps) {
+  const { i18n } = useTranslation();
+  const intakeLabel = ({ action, file, track, language, fallbackLanguage }: SubtitleIntakeDecision) =>
+    fallbackLanguage
+      ? t(`dashboard.scanConfirm.intake.fallback.${action}`, {
+          file,
+          track,
+          language: languageName(language, i18n.language),
+          used:
+            fallbackLanguage === "und"
+              ? t("dashboard.scanConfirm.intake.fallback.unlabelled")
+              : languageName(fallbackLanguage, i18n.language),
+        })
+      : t(`dashboard.scanConfirm.intake.${action}`, { file, track });
   const intake = scanPlan.files.filter((file) => file.intake);
   const willRunIntake = intake.some(
     ({ intake: choice }) =>
@@ -129,9 +144,7 @@ export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfir
                     <bdi className="block break-words font-medium text-text" title={videoPath ?? undefined}>
                       {videoName}
                     </bdi>
-                    <span className="text-muted">
-                      {t(`dashboard.scanConfirm.intake.${choice.action}`, { file: choice.file, track: choice.track })}
-                    </span>
+                    <span className="text-muted">{intakeLabel(choice)}</span>
                   </li>
                 ),
             )}

@@ -2,20 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { EmbeddedSubtitleImport, EmbeddedSubtitleProbe } from "../../../shared/embedded-subtitles";
 import { ApiError, fetchJSON } from "../../api";
+import { languageName } from "../../lib/language-name";
 import { useMutationWithInvalidation } from "../../hooks";
 import { useTranslation } from "../../i18n";
 import { ActionButton } from "../../ui/primitives";
 import { InlineError } from "../../ui/QueryState";
 
 const API_PATH = "/library/embedded-subtitles";
-
-function languageName(names: Intl.DisplayNames, tag: string): string {
-  try {
-    return names.of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
 
 export function EmbeddedSubtitles({ videoPath }: { videoPath: string }) {
   const { t, i18n } = useTranslation();
@@ -43,7 +36,6 @@ export function EmbeddedSubtitles({ videoPath }: { videoPath: string }) {
   const tracks = probe.data?.tracks ?? [];
   const canImport = tracks.some((track) => track.format || track.ocr === "available");
   const active = selected?.revision === probe.data?.revision ? selected : null;
-  const languages = new Intl.DisplayNames([i18n.language], { type: "language" });
   const importError = importTrack.error instanceof ApiError ? importTrack.error : null;
   const changed = importError?.status === 412;
   const refresh = () => {
@@ -107,7 +99,7 @@ export function EmbeddedSubtitles({ videoPath }: { videoPath: string }) {
                         const label = [
                           t("library.embedded.track", { number: position + 1 }),
                           track.language
-                            ? languageName(languages, track.language)
+                            ? languageName(track.language, i18n.language)
                             : t("library.embedded.unknownLanguage"),
                           track.codec,
                           track.isDefault && t("library.embedded.default"),

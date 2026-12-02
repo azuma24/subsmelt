@@ -416,7 +416,13 @@
         "probe_failed": "Subtitle tracks could not be verified",
         "import_failed": "Subtitle track could not be imported",
         "asr_unavailable": "Transcription is unavailable",
-        "summary": "The scan will follow the source choices below. {{jobs}} translation jobs are ready to queue from existing subtitles."
+        "summary": "The scan will follow the source choices below. {{jobs}} translation jobs are ready to queue from existing subtitles.",
+        "fallback": {
+          "sidecar": "Using {{file}} — no {{language}} subtitle (fallback)",
+          "embedded": "Import embedded track {{track}} ({{used}}) — no {{language}} subtitle (fallback)",
+          "imported": "Imported {{file}} — no {{language}} subtitle (fallback)",
+          "unlabelled": "unlabelled"
+        }
       }
     },
     "filtersLabel": "Filters",
@@ -724,7 +730,10 @@
         "fallback": "When captions are absent",
         "off": "Leave for review",
         "transcribe": "Transcribe",
-        "transcribe_and_translate": "Transcribe and translate"
+        "transcribe_and_translate": "Transcribe and translate",
+        "otherLanguages": "If {{language}} is missing, use the best subtitle in another language",
+        "otherLanguagesHint": "Prefers a separate file to an embedded track, plain subtitles to SDH, and a file named with its language to one without, then the most complete. Forced and image subtitles are never used.",
+        "otherLanguagesOn": "Other languages if missing"
       }
     },
     "notifications": {

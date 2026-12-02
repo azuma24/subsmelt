@@ -258,7 +258,13 @@
         "probe_failed": "无法验证字幕轨",
         "import_failed": "无法汇入字幕轨",
         "asr_unavailable": "无法使用转录",
-        "summary": "扫描将依照下列字幕来源选择。现有字幕可建立 {{jobs}} 个翻译工作。"
+        "summary": "扫描将依照下列字幕来源选择。现有字幕可建立 {{jobs}} 个翻译工作。",
+        "fallback": {
+          "sidecar": "使用 {{file}} — 没有{{language}}字幕（备用）",
+          "embedded": "导入内嵌字幕轨 {{track}}（{{used}}）— 没有{{language}}字幕（备用）",
+          "imported": "已导入 {{file}} — 没有{{language}}字幕（备用）",
+          "unlabelled": "未标记语言"
+        }
       }
     },
     "filtersLabel": "筛选",
@@ -566,7 +572,10 @@
         "fallback": "没有字幕时",
         "off": "留待审阅",
         "transcribe": "转录",
-        "transcribe_and_translate": "转录并翻译"
+        "transcribe_and_translate": "转录并翻译",
+        "otherLanguages": "没有{{language}}字幕时，改用其他语言中最合适的字幕",
+        "otherLanguagesHint": "优先使用独立文件而非内嵌字幕轨、普通字幕而非 SDH、文件名标有语言而非未标记的文件，其次选最完整的。强制字幕和图像字幕一律不用。",
+        "otherLanguagesOn": "缺少时改用其他语言"
       }
     },
     "notifications": {

@@ -259,7 +259,13 @@
         "probe_failed": "No se pudieron verificar las pistas de subtítulos",
         "import_failed": "No se pudo importar la pista de subtítulos",
         "asr_unavailable": "La transcripción no está disponible",
-        "summary": "El escaneo seguirá las opciones de fuente indicadas abajo. Se pueden poner en cola {{jobs}} tareas de traducción a partir de los subtítulos existentes."
+        "summary": "El escaneo seguirá las opciones de fuente indicadas abajo. Se pueden poner en cola {{jobs}} tareas de traducción a partir de los subtítulos existentes.",
+        "fallback": {
+          "sidecar": "Usando {{file}} — no hay subtítulos en {{language}} (alternativa)",
+          "embedded": "Importar la pista integrada {{track}} ({{used}}) — no hay subtítulos en {{language}} (alternativa)",
+          "imported": "{{file}} importado — no hay subtítulos en {{language}} (alternativa)",
+          "unlabelled": "sin idioma indicado"
+        }
       }
     },
     "filtersLabel": "Filtros",
@@ -568,7 +574,10 @@
         "fallback": "Si no hay subtítulos",
         "off": "Dejar pendiente de revisión",
         "transcribe": "Transcribir",
-        "transcribe_and_translate": "Transcribir y traducir"
+        "transcribe_and_translate": "Transcribir y traducir",
+        "otherLanguages": "Si no hay subtítulos en {{language}}, usar los mejores en otro idioma",
+        "otherLanguagesHint": "Prefiere un archivo aparte a una pista integrada, subtítulos normales a SDH y un archivo con el idioma en el nombre a uno sin él; después, el más completo. Nunca se usan subtítulos forzados ni de imagen.",
+        "otherLanguagesOn": "Otros idiomas si falta"
       }
     },
     "notifications": {

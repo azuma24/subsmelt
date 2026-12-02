@@ -138,3 +138,26 @@ test("an embedded import remains actionable when no translation jobs exist yet",
   assert.ok(page.text.includes("Only forced captions found"));
   assert.deepEqual(page.buttons.slice(1), ["Cancel", "Proceed"]);
 });
+
+test("a fallback source says which subtitle stands in for the missing language", () => {
+  const planned: ScannedFile[] = [
+    {
+      videoPath: "/media/Movies/Movie.mkv",
+      videoName: "Movie.mkv",
+      videoMtime: 1,
+      subtitles: [],
+      intake: { action: "sidecar", language: "en", file: "Movie.ja.srt", fallbackLanguage: "ja" },
+    },
+    {
+      videoPath: "/media/Movies/Film.mkv",
+      videoName: "Film.mkv",
+      videoMtime: 1,
+      subtitles: [],
+      intake: { action: "embedded", language: "en", track: 1, fallbackLanguage: "und" },
+    },
+  ];
+  const page = renderPage(<Modal plan={{ files: planned, newJobs: 0, topFolders: [] }} />);
+
+  assert.ok(page.text.includes("Using Movie.ja.srt — no English subtitle (fallback)"), page.text);
+  assert.ok(page.text.includes("Import embedded track 1 (unlabelled) — no English subtitle (fallback)"), page.text);
+});

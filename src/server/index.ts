@@ -76,7 +76,10 @@ const staticDir = path.join(__dirname, "../../dist/client");
 // Vite names every built asset by content hash, so those can be cached for a
 // year and never revalidated; index.html and the favicon keep their names and
 // must be checked on every load so a new release shows up.
-app.use("/assets", express.static(path.join(staticDir, "assets"), { immutable: true, maxAge: "1y", index: false }));
+app.use(
+  "/assets",
+  express.static(path.join(staticDir, "assets"), { immutable: true, maxAge: "1y", index: false, fallthrough: false }),
+);
 app.use(express.static(staticDir, { maxAge: 0, etag: true }));
 
 // ======== SSE (Feature 6) ========

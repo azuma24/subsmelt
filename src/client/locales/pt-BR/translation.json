@@ -259,7 +259,13 @@
         "probe_failed": "Não foi possível verificar as faixas de legenda",
         "import_failed": "Não foi possível importar a faixa de legenda",
         "asr_unavailable": "A transcrição está indisponível",
-        "summary": "A verificação seguirá as opções de fonte abaixo. Há {{jobs}} tarefas de tradução prontas para entrar na fila a partir das legendas existentes."
+        "summary": "A verificação seguirá as opções de fonte abaixo. Há {{jobs}} tarefas de tradução prontas para entrar na fila a partir das legendas existentes.",
+        "fallback": {
+          "sidecar": "Usando {{file}} — sem legenda em {{language}} (alternativa)",
+          "embedded": "Importar faixa embutida {{track}} ({{used}}) — sem legenda em {{language}} (alternativa)",
+          "imported": "{{file}} importado — sem legenda em {{language}} (alternativa)",
+          "unlabelled": "sem idioma indicado"
+        }
       }
     },
     "filtersLabel": "Filtros",
@@ -568,7 +574,10 @@
         "fallback": "Quando não houver legendas",
         "off": "Deixar para revisão",
         "transcribe": "Transcrever",
-        "transcribe_and_translate": "Transcrever e traduzir"
+        "transcribe_and_translate": "Transcrever e traduzir",
+        "otherLanguages": "Se não houver legenda em {{language}}, usar a melhor legenda em outro idioma",
+        "otherLanguagesHint": "Prefere um arquivo separado a uma faixa embutida, legendas comuns a SDH e um arquivo com o idioma no nome a um sem ele; depois, a mais completa. Legendas forçadas e de imagem nunca são usadas.",
+        "otherLanguagesOn": "Outros idiomas se faltar"
       }
     },
     "notifications": {

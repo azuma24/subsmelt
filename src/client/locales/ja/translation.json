@@ -258,7 +258,13 @@
         "probe_failed": "字幕トラックを確認できませんでした",
         "import_failed": "字幕トラックを取り込めませんでした",
         "asr_unavailable": "文字起こしを利用できません",
-        "summary": "以下のソース選択に従ってスキャンします。既存の字幕から翻訳ジョブ {{jobs}} 件をキューに追加できます。"
+        "summary": "以下のソース選択に従ってスキャンします。既存の字幕から翻訳ジョブ {{jobs}} 件をキューに追加できます。",
+        "fallback": {
+          "sidecar": "{{file}} を使用 — {{language}}の字幕なし（代替）",
+          "embedded": "埋め込みトラック {{track}}（{{used}}）を取り込む — {{language}}の字幕なし（代替）",
+          "imported": "{{file}} を取り込みました — {{language}}の字幕なし（代替）",
+          "unlabelled": "言語情報なし"
+        }
       }
     },
     "filtersLabel": "フィルター",
@@ -566,7 +572,10 @@
         "fallback": "字幕がない場合",
         "off": "確認待ちにする",
         "transcribe": "文字起こし",
-        "transcribe_and_translate": "文字起こしと翻訳"
+        "transcribe_and_translate": "文字起こしと翻訳",
+        "otherLanguages": "{{language}}の字幕がない場合は、別の言語で最適な字幕を使う",
+        "otherLanguagesHint": "埋め込みトラックより別ファイル、SDH より通常の字幕、言語情報のないファイルより言語名の付いたファイルを優先し、その次に最も充実した字幕を選びます。強制表示字幕と画像字幕は使いません。",
+        "otherLanguagesOn": "ない場合は他の言語"
       }
     },
     "notifications": {
