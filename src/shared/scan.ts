@@ -22,6 +22,11 @@ export interface ScannedSubtitle {
   tasks: ScannedTask[];
 }
 
+export interface LeftAlone {
+  reason: "manual" | "before_new_only";
+  folder: string;
+}
+
 export interface ScannedFile {
   videoPath: string | null;
   videoName: string | null;
@@ -30,6 +35,7 @@ export interface ScannedFile {
   subtitleMtime?: number | null;
   subtitles: ScannedSubtitle[];
   intake?: SubtitleIntakeDecision;
+  leftAlone?: LeftAlone;
 }
 
 export interface ScanResult {

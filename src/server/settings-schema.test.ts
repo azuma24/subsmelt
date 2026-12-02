@@ -23,8 +23,8 @@ test("a save is checked by kind: flags, enums, numbers in range, JSON documents"
   assert.equal(settingError("chunk_size", "20"), null);
   assert.equal(settingError("chunk_size", "0"), "chunk_size must be a whole number from 1 to 500");
   assert.equal(settingError("temperature", "1e2"), "temperature must be a number from 0 to 2");
-  assert.equal(settingError("directory_rules", "[]"), null);
-  assert.equal(settingError("directory_rules", "[oops"), "directory_rules must be valid JSON");
+  assert.equal(settingError("scan_profiles", "[]"), null);
+  assert.equal(settingError("scan_profiles", "[oops"), "scan_profiles must be valid JSON");
   assert.equal(settingError("prompt", "anything goes"), null);
   assert.equal(settingError("not_a_setting", "x"), null);
 });

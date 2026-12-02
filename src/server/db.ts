@@ -107,6 +107,32 @@ db.exec(`
 db.exec("CREATE INDEX IF NOT EXISTS idx_logs_job_id ON logs (job_id, id)");
 db.exec("CREATE INDEX IF NOT EXISTS idx_logs_level ON logs (level, id)");
 
+// --- Schema: Folder settings ---
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS folder_settings (
+    path TEXT PRIMARY KEY,
+    automation TEXT NOT NULL CHECK (automation IN ('inherit', 'new_only', 'manual')),
+    new_only_since TEXT,
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('inherit', 'any', 'language')),
+    source_language TEXT,
+    other_languages INTEGER NOT NULL DEFAULT 0,
+    no_subtitle TEXT NOT NULL CHECK (no_subtitle IN ('inherit', 'ask', 'transcribe', 'transcribe_and_translate')),
+    extra_task_ids TEXT NOT NULL DEFAULT '[]',
+    without_video TEXT NOT NULL CHECK (without_video IN ('inherit', 'on', 'off')),
+    CHECK ((automation = 'new_only') = (new_only_since IS NOT NULL)),
+    CHECK ((source_kind = 'language') = (source_language IS NOT NULL))
+  )
+`);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS folder_baseline (
+    folder TEXT NOT NULL REFERENCES folder_settings (path) ON DELETE CASCADE,
+    path_key TEXT NOT NULL,
+    PRIMARY KEY (folder, path_key)
+  ) WITHOUT ROWID
+`);
+db.exec("CREATE TABLE IF NOT EXISTS seen_top_folders (name TEXT PRIMARY KEY, seen_at TEXT NOT NULL)");
+
 // Wire up logger
 setLogDb(db);
 

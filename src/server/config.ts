@@ -56,11 +56,6 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   scan_exclude_folders: "",
   scan_profiles: "[]",
   processing_profiles: "[]",
-  // Per-directory translation control (see directory-rules.ts).
-  // directory_rules: JSON array of DirectoryRule. translate_without_video: global
-  // baseline for subtitles that have no companion video ("on" | "off").
-  directory_rules: "[]",
-  subtitle_intake_rules: "[]",
   translate_without_video: "off",
   temperature: "0.3",
   chunk_size: "20",
@@ -307,6 +302,13 @@ export function getSetting(key: string): string {
 /** The value a setting ships with, before config.json or the environment changes it. */
 export function defaultSetting(key: string): string {
   return DEFAULT_SETTINGS[key] ?? "";
+}
+
+export function removeSettings(keys: readonly string[]): void {
+  if (!keys.some((key) => key in _config.settings)) return;
+  const settings = Object.fromEntries(Object.entries(_config.settings).filter(([key]) => !keys.includes(key)));
+  saveConfig({ ..._config, settings });
+  _config.settings = settings;
 }
 
 export function setSetting(key: string, value: string): void {

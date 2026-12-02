@@ -49,9 +49,7 @@ export const SETTINGS = {
   scan_folders: s,
   scan_exclude_folders: s,
   scan_profiles: json,
-  subtitle_intake_rules: json,
   processing_profiles: json,
-  directory_rules: json,
   translate_without_video: oneOf(["on", "off"]),
   // Translation engine
   temperature: float(0, 2),
