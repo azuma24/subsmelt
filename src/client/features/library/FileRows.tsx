@@ -72,10 +72,10 @@ function FileName({ row, onOpen }: { row: FileRow; onOpen: (row: FileRow) => voi
       type="button"
       onClick={() => onOpen(row)}
       title={row.path}
-      className="flex min-w-0 items-center gap-2 text-left hover:underline"
+      className="flex w-full min-w-0 items-center gap-2 text-left hover:underline"
     >
       <Icon name={row.kind === "untranscribed" ? "video" : "subtitle"} className="shrink-0 text-faint" />
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-text">{row.name}</span>
         <RowDetail row={row} />
       </span>
@@ -123,19 +123,16 @@ export const FileCardMobile = memo(function FileCardMobile({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-md border border-border bg-surface p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <FileName row={row} onOpen={actions.onOpen} />
-          {row.kind === "unqueued" && (
-            <div className="mt-1 text-xs text-muted">
-              {row.task.targetLang} · {row.task.langCode}
-            </div>
-          )}
+    // A phone is too narrow for a long file name beside the badge: the name takes the full width, the status and action sit below it.
+    <div className="min-w-0 rounded-md border border-border bg-surface p-3">
+      <FileName row={row} onOpen={actions.onOpen} />
+      {row.kind === "unqueued" && (
+        <div className="mt-1 truncate text-xs text-muted">
+          {row.task.targetLang} · {row.task.langCode}
         </div>
+      )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <StatusBadge status={rowStatus(row, t)} />
-      </div>
-      <div className="mt-2 flex justify-end">
         <RowAction row={row} actions={actions} />
       </div>
     </div>

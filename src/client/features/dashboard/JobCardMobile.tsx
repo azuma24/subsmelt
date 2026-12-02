@@ -84,7 +84,7 @@ export const JobCardMobile = memo(function JobCardMobile({
               aria-label={t("dashboard.col.select")}
             />
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {onOpenFile ? (
               <button
                 type="button"
