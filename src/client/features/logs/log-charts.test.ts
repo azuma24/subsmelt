@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { LogBucket, LogProblem } from "../../types";
-import { applyPick, categorySegments, changeAgainst, EMPTY_LOG_FILTER, stackColumns } from "./log-charts";
+import {
+  activeBucketIndex,
+  applyPick,
+  categorySegments,
+  changeAgainst,
+  EMPTY_LOG_FILTER,
+  stackColumns,
+} from "./log-charts";
 
 const counts = (error: number, warn: number, info: number) => ({ error, warn, info, total: error + warn + info });
 
@@ -86,4 +93,10 @@ test("clicking a problem filters to its message and level", () => {
   });
 
   assert.deepEqual(applyPick(picked, { kind: "problem", problem }), { ...EMPTY_LOG_FILTER, level: "warn" });
+});
+
+test("a bar picked on a wider range is dropped when the range has fewer bars", () => {
+  assert.equal(activeBucketIndex(20, 7), null);
+  assert.equal(activeBucketIndex(6, 7), 6);
+  assert.equal(activeBucketIndex(null, 7), null);
 });

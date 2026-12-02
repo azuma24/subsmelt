@@ -2,7 +2,15 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useTranslation } from "../../i18n";
 import type { LogBucket, LogSummary } from "../../types";
 import { axisTokens, niceTicks, sampledLabels, topRoundedBar } from "../usage/chart-scale";
-import { LEVEL_FILL, LEVEL_SWATCH, type LogSlice, sliceLabel, STACK_ORDER, stackColumns } from "./log-charts";
+import {
+  activeBucketIndex,
+  LEVEL_FILL,
+  LEVEL_SWATCH,
+  type LogSlice,
+  sliceLabel,
+  STACK_ORDER,
+  stackColumns,
+} from "./log-charts";
 import { LevelLegend } from "./LevelLegend";
 
 const DEFAULT_WIDTH = 560;
@@ -40,9 +48,10 @@ export function LogVolumeChart({ summary, selected, onPick }: LogVolumeChartProp
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const { ref, width } = useContainerWidth();
-  const [active, setActive] = useState<number | null>(null);
+  const [picked, setActive] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
   const { buckets } = summary;
+  const active = activeBucketIndex(picked, buckets.length);
   const title = summary.bucket === "hour" ? t("logs.overview.volumeHourly") : t("logs.overview.volumeDaily");
 
   const tickFormat = useMemo(

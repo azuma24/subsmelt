@@ -144,3 +144,8 @@ export function sharePct(part: number, total: number): string {
   const pct = Math.round((part / total) * 100);
   return pct === 0 ? "<1%" : `${pct}%`;
 }
+
+/** The bar a pointer or key picked, if the range still has it: switching to a shorter range drops it. */
+export function activeBucketIndex(active: number | null, count: number): number | null {
+  return active !== null && active >= 0 && active < count ? active : null;
+}
