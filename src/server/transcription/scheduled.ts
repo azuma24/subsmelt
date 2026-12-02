@@ -6,36 +6,33 @@ import type { TranscribePostAction } from "../transcription-client.js";
 import { transcriptionWork, type WorkInput, type WorkRunner } from "./work.js";
 
 interface MissingTranscriptOptions {
-  runner?: WorkRunner;
   silent?: (path: string) => boolean;
   requireSettled?: boolean;
   signal?: AbortSignal;
 }
 
-function enqueueUnclaimed(runner: WorkRunner, inputs: WorkInput[]): void {
-  // Scheduled scans leave already claimed files with their active plan.
+export function unclaimedTranscripts(inputs: WorkInput[], runner: WorkRunner = transcriptionWork): WorkInput[] {
   const claimed = new Set(
     runner.store
       .list()
       .filter((item) => item.kind === "file" && ["queued", "running", "needs_review"].includes(item.status))
       .map((item) => item.input),
   );
-  runner.store.enqueue(inputs.filter(({ input }) => !claimed.has(input)));
+  return inputs.filter(({ input }) => !claimed.has(input));
+}
+
+export function enqueueTranscripts(inputs: WorkInput[], runner: WorkRunner = transcriptionWork): void {
+  if (inputs.length === 0) return;
+  runner.store.enqueue(unclaimedTranscripts(inputs, runner));
   runner.start();
 }
 
-/** Shared by all scans. Automatic scans also wait for each video to settle. */
-export async function enqueueMissingTranscripts(
+export async function missingTranscripts(
   result: ScanResult,
   behavior: "ask" | "auto_transcribe" | "auto_transcribe_and_translate",
-  {
-    runner = transcriptionWork,
-    silent = (path) => noSpeechVideos.has(path),
-    requireSettled = false,
-    signal,
-  }: MissingTranscriptOptions = {},
-): Promise<number> {
-  if (behavior === "ask") return 0;
+  { silent = (path) => noSpeechVideos.has(path), requireSettled = true, signal }: MissingTranscriptOptions = {},
+): Promise<WorkInput[]> {
+  if (behavior === "ask") return [];
   const postAction: TranscribePostAction =
     behavior === "auto_transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only";
   const missing = result.files.flatMap(({ videoPath, subtitles, intake }) =>
@@ -61,22 +58,15 @@ export async function enqueueMissingTranscripts(
   }
 
   signal?.throwIfAborted();
-  if (candidates.length) {
-    enqueueUnclaimed(
-      runner,
-      candidates.map(({ input, videoRevision }) => ({
-        kind: "file",
-        input,
-        request: { postAction, ...(videoRevision && { videoRevision }) },
-      })),
-    );
-  }
-  return candidates.length;
+  return candidates.map(({ input, videoRevision }) => ({
+    kind: "file",
+    input,
+    request: { postAction, ...(videoRevision && { videoRevision }) },
+  }));
 }
 
-/** Execute only the explicit ASR decisions made by the shared intake pass. */
-export async function enqueueIntakeTranscripts(result: ScanResult, signal?: AbortSignal, runner = transcriptionWork) {
-  const inputs = [];
+export async function intakeTranscripts(result: ScanResult, signal?: AbortSignal): Promise<WorkInput[]> {
+  const inputs: WorkInput[] = [];
   for (const { videoPath, intake } of result.files) {
     signal?.throwIfAborted();
     if (
@@ -92,7 +82,7 @@ export async function enqueueIntakeTranscripts(result: ScanResult, signal?: Abor
       continue; // A concurrent write changed the video or added a subtitle. A later scan reevaluates it.
     }
     inputs.push({
-      kind: "file" as const,
+      kind: "file",
       input: videoPath,
       request: {
         language: intake.language,
@@ -102,5 +92,5 @@ export async function enqueueIntakeTranscripts(result: ScanResult, signal?: Abor
     });
   }
   signal?.throwIfAborted();
-  if (inputs.length) enqueueUnclaimed(runner, inputs);
+  return inputs;
 }

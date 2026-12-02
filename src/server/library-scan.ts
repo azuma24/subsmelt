@@ -5,7 +5,7 @@ import { getTranscriptionBackendUrl } from "./routes/transcription.js";
 import { scanFolder, type ScanResult } from "./scanner.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
-import { enqueueIntakeTranscripts, enqueueMissingTranscripts } from "./transcription/scheduled.js";
+import { enqueueTranscripts, intakeTranscripts, missingTranscripts } from "./transcription/scheduled.js";
 
 type ScanTrigger = "full" | "watcher" | "poll";
 let inFlight: { trigger: ScanTrigger; signal?: AbortSignal; result: Promise<ScanResult> } | null = null;
@@ -46,11 +46,8 @@ async function runScan(trigger: ScanTrigger, signal?: AbortSignal): Promise<Scan
   if (result.newJobs > 0 && getSetting("auto_translate") === "1") setTimeout(() => runQueueSafely(), 100);
   try {
     if (result.complete && transcriptionAvailable) {
-      await enqueueMissingTranscripts(result, typed.transcription_missing_subtitle_behavior, {
-        requireSettled: trigger !== "full",
-        signal,
-      });
-      await enqueueIntakeTranscripts(result, signal);
+      enqueueTranscripts(await missingTranscripts(result, typed.transcription_missing_subtitle_behavior, { signal }));
+      enqueueTranscripts(await intakeTranscripts(result, signal));
     }
     return result;
   } finally {

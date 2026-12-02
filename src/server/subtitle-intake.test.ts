@@ -18,7 +18,7 @@ const { setSettings, createTask, updateTask } = await import("./config.js");
 const { scanFolder } = await import("./scanner.js");
 const { scanAndEnqueue } = await import("./library-scan.js");
 const { assertSubtitleIntakeStillMissing } = await import("./subtitle-intake.js");
-const { enqueueMissingTranscripts } = await import("./transcription/scheduled.js");
+const { enqueueTranscripts, missingTranscripts } = await import("./transcription/scheduled.js");
 type WorkRunner = import("./transcription/work.js").WorkRunner;
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -121,13 +121,14 @@ test(
         list: () => [...claimed].map((input) => ({ input, kind: "file", status: "needs_review" })),
       },
     } as unknown as WorkRunner;
-    await enqueueMissingTranscripts(snapshot, "auto_transcribe", { runner, silent: () => false });
+    const unsettled = { silent: () => false, requireSettled: false };
+    enqueueTranscripts(await missingTranscripts(snapshot, "auto_transcribe", unsettled), runner);
     assert.deepEqual(
       inputs.map((input) => input.input),
       [legacy],
     );
     claimed.add(legacy);
-    await enqueueMissingTranscripts(snapshot, "auto_transcribe_and_translate", { runner, silent: () => false });
+    enqueueTranscripts(await missingTranscripts(snapshot, "auto_transcribe_and_translate", unsettled), runner);
     assert.equal(inputs.length, 1, "scheduled scans leave work awaiting review alone");
 
     await assertSubtitleIntakeStillMissing(video("Absent"), revision);

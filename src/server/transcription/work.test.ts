@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { WorkConflict, WorkRunner, WorkStore, type WorkInput } from "./work.js";
 import { createWorkPlan } from "./work-plan.js";
-import { enqueueMissingTranscripts } from "./scheduled.js";
+import { enqueueTranscripts, missingTranscripts } from "./scheduled.js";
 import type { ScanResult } from "../scanner.js";
 
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
@@ -134,23 +134,22 @@ test("scheduled and manual scans share durable claims and respect silence", asyn
         { videoPath: "/media/subbed.mkv", subtitles: ["sub"] },
       ],
     } as unknown as ScanResult;
-    await enqueueMissingTranscripts(scan, "auto_transcribe_and_translate", {
-      runner,
-      silent: (p) => p.includes("silent"),
-    });
-    await enqueueMissingTranscripts(scan, "auto_transcribe_and_translate", {
-      runner,
-      silent: (p) => p.includes("silent"),
-    });
+    const silent = (p: string) => p.includes("silent");
+    const scheduled = async (
+      result: ScanResult,
+      behavior: "ask" | "auto_transcribe" | "auto_transcribe_and_translate",
+    ) => enqueueTranscripts(await missingTranscripts(result, behavior, { silent, requireSettled: false }), runner);
+    await scheduled(scan, "auto_transcribe_and_translate");
+    await scheduled(scan, "auto_transcribe_and_translate");
     assert.equal(store.list().length, 1);
     assert.equal(store.list()[0].request.postAction, "transcribe_and_translate");
     const changed = { files: [{ videoPath: "/media/new.mkv", subtitles: [] }, ...scan.files] } as ScanResult;
-    await enqueueMissingTranscripts(changed, "auto_transcribe", { runner, silent: (p) => p.includes("silent") });
+    await scheduled(changed, "auto_transcribe");
     assert.deepEqual(
       store.list().map((item) => item.request.postAction),
       ["transcribe_and_translate", "transcribe_only"],
     );
-    await enqueueMissingTranscripts(scan, "ask", { runner, silent: () => false });
+    await scheduled(scan, "ask");
     assert.equal(store.list().length, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
