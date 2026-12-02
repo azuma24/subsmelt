@@ -464,6 +464,7 @@
     },
     "sources": {
       "title": "소스 및 모니터링",
+      "intro": "SubSmelt가 스캔하는 폴더와 각 폴더에서 자동으로 실행되는 작업입니다.",
       "scanProfiles": "스캔 프로필",
       "scanProfilesHint": "자주 쓰는 폴더 선택을 저장하고 다시 불러옵니다.",
       "profileNamePlaceholder": "애니메이션, 영화, 다운로드…",
@@ -530,7 +531,50 @@
       "preferredChinese": "선호하는 중국어",
       "chineseTraditional": "중국어 번체(대만)",
       "chineseSimplified": "중국어 간체",
-      "preferredChineseHint": "기존 중국어 자막 대부분처럼 .chi로 표기되며, 다른 문자 체계는 .chs(간체) 또는 .cht(번체)로 표기됩니다. 기존 .chi 및 .zh 자막은 이 설정으로 간주됩니다. 한 번만 선택하세요. 나중에 바꾸면 새 .chi 파일의 의미가 달라집니다."
+      "preferredChineseHint": "기존 중국어 자막 대부분처럼 .chi로 표기되며, 다른 문자 체계는 .chs(간체) 또는 .cht(번체)로 표기됩니다. 기존 .chi 및 .zh 자막은 이 설정으로 간주됩니다. 한 번만 선택하세요. 나중에 바꾸면 새 .chi 파일의 의미가 달라집니다.",
+      "noSubtitleLink": "자막이 없는 동영상의 처리 방식은 소스 및 모니터링에서 설정하세요",
+      "moreFolders_one": "외 {{count}}개",
+      "moreFolders_other": "외 {{count}}개",
+      "tags": {
+        "alsoInto": "추가 번역: {{languages}}",
+        "withoutVideo": "동영상 없음: {{value}}"
+      },
+      "cards": {
+        "title": "미디어 폴더",
+        "count_one": "{{path}} 아래 최상위 폴더 {{count}}개",
+        "count_other": "{{path}} 아래 최상위 폴더 {{count}}개",
+        "refresh": "새로 고침",
+        "loadFailed": "미디어 폴더를 읽을 수 없습니다: {{message}}",
+        "emptyPurpose": "최상위 폴더마다 여기에 카드가 생기며, 스캔 여부와 그 폴더에서 자동으로 실행되는 작업을 보여 줍니다. 폴더를 마운트한 뒤 새로 고치세요.",
+        "followGlobal_one": "전역 설정을 따르는 폴더: {{folders}}",
+        "followGlobal_other": "전역 설정을 따르는 폴더: {{folders}}",
+        "showAll": "{{count}}개 모두 보기",
+        "showFewer": "간단히 보기",
+        "followsGlobal": "전역 설정을 따름",
+        "scanned": "스캔 대상",
+        "rootOnly": "루트만 모드는 미디어 폴더에 바로 있는 파일만 스캔합니다.",
+        "someSkipped": "일부 하위 폴더는 건너뜁니다.",
+        "someScanned": "일부 하위 폴더는 스캔합니다.",
+        "newFolder": "새 폴더",
+        "held": "처리 방식을 고를 때까지 보류됨",
+        "choose": "선택…"
+      },
+      "defaults": {
+        "title": "자체 설정이 없는 폴더의 기본값",
+        "autoTranslate": "새 자막 자동 번역",
+        "noSubtitle": "동영상에 자막이 없을 때",
+        "overridden_one": "폴더 {{count}}개에서 변경됨 ({{folders}})",
+        "overridden_other": "폴더 {{count}}개에서 변경됨 ({{folders}})",
+        "holdHint": "스캔 버튼을 포함해 각 최상위 폴더에 적용됩니다. 그 폴더에서 무언가 시작되기 전에 라이브러리에서 먼저 묻습니다. 0이면 보류가 꺼집니다."
+      },
+      "subfolders": {
+        "title": "자체 설정이 있는 하위 폴더",
+        "summary": "{{n}} ({{folders}})",
+        "summaryNone": "없음",
+        "none": "아직 자체 설정이 있는 하위 폴더가 없습니다.",
+        "pick": "폴더 선택",
+        "open": "폴더 설정 열기"
+      }
     },
     "notifications": {
       "title": "알림",
@@ -1558,18 +1602,17 @@
     "scan": "스캔",
     "scanning": "스캔 중…",
     "scanHold": {
-      "title": "스캔 보류됨: 새 항목 {{total}}개로 한도 {{limit}}개를 넘었습니다",
       "translations_one": "번역 {{n}}개",
       "translations_other": "번역 {{n}}개",
       "transcriptions_one": "받아쓰기 {{n}}개",
       "transcriptions_other": "받아쓰기 {{n}}개",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}}: {{work}}",
-      "moreFolders_one": "폴더 {{n}}개 더",
-      "moreFolders_other": "폴더 {{n}}개 더",
-      "detail": "{{breakdown}}. 아직 시작된 작업은 없습니다.",
+      "detail": "이 폴더들에서는 아무것도 시작되지 않았습니다. 다른 폴더는 평소처럼 시작되었습니다.",
       "start": "{{n}}개 시작",
-      "dismiss": "닫기"
+      "dismiss": "닫기",
+      "title_one": "보류됨: 폴더 {{count}}개에 새 항목 {{total}}개, 폴더별 한도 {{limit}}개 초과",
+      "title_other": "보류됨: 폴더 {{count}}개에 새 항목 {{total}}개, 폴더별 한도 {{limit}}개 초과",
+      "startAll": "{{n}}개 모두 시작"
     },
     "upload": "파일 업로드",
     "keyboardHint": "J와 K 또는 화살표 키로 이동, Enter로 열기, Esc로 닫기.",
@@ -1592,7 +1635,12 @@
       "orphan": "동영상 없는 자막",
       "noSubtitles": "자막 없음",
       "failed": "{{langs}} 실패",
-      "notQueued": "대기열에 없음"
+      "notQueued": "대기열에 없음",
+      "manual": "수동",
+      "sourceFile": "소스: {{file}}",
+      "sourceTrack": "소스: 동영상 내부 트랙 {{track}}",
+      "sourceFallback": "{{source}} (대체: {{language}} 없음)",
+      "beforeNewOnly": "{{date}} 이전부터 있던 파일"
     },
     "empty": {
       "title": "아직 미디어가 없습니다",
@@ -1672,7 +1720,25 @@
       "done_other": "완료 {{count}}",
       "pending_one": "대기 {{count}}",
       "pending_other": "대기 {{count}}",
-      "resize": "폴더 사이드바 너비 조정"
+      "resize": "폴더 사이드바 너비 조정",
+      "tagNew": "신규",
+      "tagNewOnly": "신규만"
+    },
+    "newFolder": {
+      "title": "새 폴더 발견:",
+      "summary": "{{videos}}, {{subtitles}}. 아직 시작된 작업은 없습니다. SubSmelt가 이 폴더를 어떻게 처리할까요?",
+      "summaryNoCount": "아직 시작된 작업은 없습니다. SubSmelt가 이 폴더를 어떻게 처리할까요?",
+      "videos_one": "동영상 {{n}}개",
+      "videos_other": "동영상 {{n}}개",
+      "subtitles_one": "자막 {{n}}개",
+      "subtitles_other": "자막 {{n}}개",
+      "newOnlyDetail_one": "여기 있는 동영상 {{n}}개는 그대로 둡니다. 지금부터 추가되는 동영상을 처리합니다.",
+      "newOnlyDetail_other": "여기 있는 동영상 {{n}}개는 그대로 둡니다. 지금부터 추가되는 동영상을 처리합니다.",
+      "followDetail_one": "다른 폴더와 마찬가지로 지금 약 {{n}}개 작업을 시작합니다.",
+      "followDetail_other": "다른 폴더와 마찬가지로 지금 약 {{n}}개 작업을 시작합니다.",
+      "recommended": "큰 폴더에 권장",
+      "moreOptions": "폴더 설정에서 더 많은 옵션 보기",
+      "later": "나중에 결정"
     }
   },
   "llmStatus": {
@@ -1910,6 +1976,76 @@
     "blockers": {
       "speechDisabled": "음성 인식이 비활성화되어 있습니다",
       "backendMissing": "음성 인식 백엔드 URL이 설정되지 않았습니다"
+    }
+  },
+  "folderSettings": {
+    "title": "폴더 설정",
+    "button": "폴더 설정",
+    "appliesTo": "이 폴더와 하위 폴더에 적용됩니다. 하위 폴더는 자체 설정을 가질 수 있습니다.",
+    "wholeLibrary": "전체 라이브러리",
+    "fromGlobal": "전역 설정",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "{{from}} 값 사용: {{value}}",
+    "loadFailed": "폴더 설정을 불러올 수 없습니다: {{message}}",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "remove": "폴더 설정 삭제",
+    "automation": {
+      "legend": "자동으로 실행되는 작업",
+      "follow": "전역 설정 따르기",
+      "followParent": "상위 폴더 따르기",
+      "followDetail": "자동 번역: {{translate}} · 자막 없는 동영상: {{missing}}",
+      "newOnly": "새 파일만",
+      "newOnlyDetail_one": "여기 있는 동영상 {{n}}개는 그대로 두고 지금부터 추가되는 동영상을 처리합니다. 기존 동영상은 원할 때 직접 시작하세요.",
+      "newOnlyDetail_other": "여기 있는 동영상 {{n}}개는 그대로 두고 지금부터 추가되는 동영상을 처리합니다. 기존 동영상은 원할 때 직접 시작하세요.",
+      "newOnlyDetailNoCount": "지금 있는 항목은 그대로 두고 지금부터 추가되는 동영상을 처리합니다.",
+      "newOnlySaved_one": "{{date}} 이후에 들어온 동영상은 자동으로 처리됩니다. 이미 있던 {{n}}개는 수동으로 남습니다.",
+      "newOnlySaved_other": "{{date}} 이후에 들어온 동영상은 자동으로 처리됩니다. 이미 있던 {{n}}개는 수동으로 남습니다.",
+      "manual": "수동만",
+      "manualDetail": "직접 시작하지 않으면 여기서는 아무것도 실행되지 않습니다.",
+      "followShort": "전역 설정을 따름",
+      "newOnlySince": "새 파일만, {{date}}부터",
+      "manualShort": "수동만"
+    },
+    "source": {
+      "legend": "원본 자막",
+      "translateFrom": "번역할 원본",
+      "any": "아무 자막",
+      "anyOption": "아무 자막",
+      "thenAny": "{{language}}, 없으면 아무 언어",
+      "otherLanguages": "{{language}} 자막이 없으면 다른 언어 중 가장 좋은 자막 사용",
+      "otherLanguagesHint": "강제 표시 자막보다 전체 자막을, 동영상 내부 트랙보다 별도 파일을, SDH보다 일반 자막을 우선하고, 그다음 가장 완전한 자막을 고릅니다. 이 폴더가 번역하는 언어로 된 자막은 사용하지 않습니다."
+    },
+    "noSubtitle": {
+      "label": "쓸 수 있는 자막이 전혀 없을 때",
+      "ask": "아무것도 하지 않음",
+      "transcribe": "전사",
+      "transcribe_and_translate": "전사 후 번역"
+    },
+    "languages": {
+      "legend": "언어",
+      "global": "전역 설정: {{languages}}.",
+      "changeGlobally": "전역으로 변경",
+      "extra": "이 폴더의 추가 번역 언어",
+      "noneToAdd": "모든 언어가 이미 전체 라이브러리에 켜져 있습니다. 이 폴더에서만 쓸 언어를 고르려면 다른 언어를 추가하세요.",
+      "fromParent": "상위 폴더에서"
+    },
+    "withoutVideo": {
+      "legend": "동영상 없는 자막",
+      "on": "번역",
+      "off": "건너뛰기"
+    },
+    "corrections": {
+      "legend": "교정",
+      "none": "교정 목록이 없습니다.",
+      "edit": "교정 편집"
+    },
+    "tag": {
+      "automation": "자동화: {{value}}",
+      "source": "소스: {{value}}",
+      "noSubtitle": "자막 없음: {{value}}",
+      "into": "번역 언어: {{value}}",
+      "noLanguage": "언어 없음"
     }
   }
 }

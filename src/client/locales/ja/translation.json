@@ -464,6 +464,7 @@
     },
     "sources": {
       "title": "ソースと監視",
+      "intro": "SubSmelt がスキャンするフォルダと、各フォルダで自動的に実行される処理です。",
       "scanProfiles": "スキャンプロファイル",
       "scanProfilesHint": "よく使うフォルダ選択を保存して読み込めます。",
       "profileNamePlaceholder": "アニメ、映画、ダウンロード…",
@@ -530,7 +531,50 @@
       "preferredChinese": "優先する中国語",
       "chineseTraditional": "繁体字中国語（台湾）",
       "chineseSimplified": "簡体字中国語",
-      "preferredChineseHint": "既存の中国語字幕の大半と同じく .chi と表記されます。もう一方の字体は .chs（簡体字）または .cht（繁体字）と表記されます。既存の .chi と .zh の字幕はこの設定として扱われます。選択は一度きりです。後から変更すると、新しい .chi ファイルの意味が変わります。"
+      "preferredChineseHint": "既存の中国語字幕の大半と同じく .chi と表記されます。もう一方の字体は .chs（簡体字）または .cht（繁体字）と表記されます。既存の .chi と .zh の字幕はこの設定として扱われます。選択は一度きりです。後から変更すると、新しい .chi ファイルの意味が変わります。",
+      "noSubtitleLink": "字幕のない動画の扱いは「ソースと監視」で設定します",
+      "moreFolders_one": "ほか {{count}} 件",
+      "moreFolders_other": "ほか {{count}} 件",
+      "tags": {
+        "alsoInto": "追加の翻訳先：{{languages}}",
+        "withoutVideo": "動画なし：{{value}}"
+      },
+      "cards": {
+        "title": "メディアフォルダ",
+        "count_one": "{{path}} 直下のフォルダ {{count}} 件",
+        "count_other": "{{path}} 直下のフォルダ {{count}} 件",
+        "refresh": "更新",
+        "loadFailed": "メディアフォルダを読み取れませんでした：{{message}}",
+        "emptyPurpose": "最上位のフォルダごとにここにカードが表示され、スキャン対象かどうかと、そのフォルダで自動的に実行される処理がわかります。フォルダをマウントしてから更新してください。",
+        "followGlobal_one": "{{folders}} はグローバル設定に従います。",
+        "followGlobal_other": "{{folders}} はグローバル設定に従います。",
+        "showAll": "{{count}} 件すべて表示",
+        "showFewer": "表示を減らす",
+        "followsGlobal": "グローバル設定に従う",
+        "scanned": "スキャン対象",
+        "rootOnly": "「ルートのみ」モードでは、メディアフォルダ直下のファイルだけをスキャンします。",
+        "someSkipped": "一部のサブフォルダはスキップされます。",
+        "someScanned": "一部のサブフォルダはスキャンされます。",
+        "newFolder": "新しいフォルダ",
+        "held": "扱い方を選ぶまで保留中",
+        "choose": "選択…"
+      },
+      "defaults": {
+        "title": "独自の設定がないフォルダの既定値",
+        "autoTranslate": "新しい字幕を自動翻訳",
+        "noSubtitle": "動画に字幕がない場合",
+        "overridden_one": "{{count}} 個のフォルダで変更済み（{{folders}}）",
+        "overridden_other": "{{count}} 個のフォルダで変更済み（{{folders}}）",
+        "holdHint": "スキャンボタンを含め、最上位の各フォルダに適用されます。そのフォルダで何かが始まる前に、ライブラリで確認を求めます。0 で保留をオフにします。"
+      },
+      "subfolders": {
+        "title": "独自の設定があるサブフォルダ",
+        "summary": "{{n}}（{{folders}}）",
+        "summaryNone": "なし",
+        "none": "独自の設定があるサブフォルダはまだありません。",
+        "pick": "任意のフォルダ",
+        "open": "フォルダ設定を開く"
+      }
     },
     "notifications": {
       "title": "通知",
@@ -1558,18 +1602,17 @@
     "scan": "スキャン",
     "scanning": "スキャン中…",
     "scanHold": {
-      "title": "スキャンを保留しました：新しい項目が {{total}} 件あり、上限の {{limit}} 件を超えています",
       "translations_one": "翻訳 {{n}} 件",
       "translations_other": "翻訳 {{n}} 件",
       "transcriptions_one": "文字起こし {{n}} 件",
       "transcriptions_other": "文字起こし {{n}} 件",
       "both": "{{first}}、{{second}}",
-      "folder": "{{folder}}：{{work}}",
-      "moreFolders_one": "ほか {{n}} フォルダ",
-      "moreFolders_other": "ほか {{n}} フォルダ",
-      "detail": "{{breakdown}}。まだ何も開始していません。",
+      "detail": "これらのフォルダではまだ何も開始していません。ほかのフォルダは通常どおり開始しました。",
       "start": "{{n}} 件を開始",
-      "dismiss": "閉じる"
+      "dismiss": "閉じる",
+      "title_one": "保留中：{{count}} 個のフォルダに新しい項目が {{total}} 件あり、フォルダごとの上限 {{limit}} 件を超えています",
+      "title_other": "保留中：{{count}} 個のフォルダに新しい項目が {{total}} 件あり、フォルダごとの上限 {{limit}} 件を超えています",
+      "startAll": "{{n}} 件すべて開始"
     },
     "upload": "ファイルをアップロード",
     "keyboardHint": "J と K または矢印キーで移動、Enter で開く、Esc で閉じる。",
@@ -1592,7 +1635,12 @@
       "orphan": "動画のない字幕",
       "noSubtitles": "字幕なし",
       "failed": "{{langs}} が失敗",
-      "notQueued": "未登録"
+      "notQueued": "未登録",
+      "manual": "手動",
+      "sourceFile": "ソース：{{file}}",
+      "sourceTrack": "ソース：動画内のトラック {{track}}",
+      "sourceFallback": "{{source}}（代替：{{language}} なし）",
+      "beforeNewOnly": "{{date}} より前からあるファイル"
     },
     "empty": {
       "title": "メディアがまだ見つかりません",
@@ -1672,7 +1720,25 @@
       "done_other": "完了 {{count}}",
       "pending_one": "待機中 {{count}}",
       "pending_other": "待機中 {{count}}",
-      "resize": "フォルダーサイドバーの幅を変更"
+      "resize": "フォルダーサイドバーの幅を変更",
+      "tagNew": "新規",
+      "tagNewOnly": "新規のみ"
+    },
+    "newFolder": {
+      "title": "新しいフォルダが見つかりました：",
+      "summary": "{{videos}}、{{subtitles}}。まだ何も開始していません。SubSmelt でこのフォルダをどう扱いますか？",
+      "summaryNoCount": "まだ何も開始していません。SubSmelt でこのフォルダをどう扱いますか？",
+      "videos_one": "動画 {{n}} 本",
+      "videos_other": "動画 {{n}} 本",
+      "subtitles_one": "字幕 {{n}} 件",
+      "subtitles_other": "字幕 {{n}} 件",
+      "newOnlyDetail_one": "ここにある {{n}} 本の動画はそのままにします。今後追加される動画を処理します。",
+      "newOnlyDetail_other": "ここにある {{n}} 本の動画はそのままにします。今後追加される動画を処理します。",
+      "followDetail_one": "ほかのフォルダと同じく、約 {{n}} 件のジョブをすぐに開始します。",
+      "followDetail_other": "ほかのフォルダと同じく、約 {{n}} 件のジョブをすぐに開始します。",
+      "recommended": "大きなフォルダにおすすめ",
+      "moreOptions": "その他のオプションはフォルダ設定で",
+      "later": "後で決める"
     }
   },
   "llmStatus": {
@@ -1910,6 +1976,76 @@
     "blockers": {
       "speechDisabled": "音声認識が無効です",
       "backendMissing": "音声認識バックエンドの URL が設定されていません"
+    }
+  },
+  "folderSettings": {
+    "title": "フォルダ設定",
+    "button": "フォルダ設定",
+    "appliesTo": "このフォルダとそのサブフォルダに適用されます。サブフォルダには独自の設定を指定できます。",
+    "wholeLibrary": "ライブラリ全体",
+    "fromGlobal": "グローバル設定",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "{{from}} と同じ：{{value}}",
+    "loadFailed": "フォルダ設定を読み込めませんでした：{{message}}",
+    "on": "オン",
+    "off": "オフ",
+    "remove": "フォルダ設定を削除",
+    "automation": {
+      "legend": "自動的に実行される処理",
+      "follow": "グローバル設定に従う",
+      "followParent": "親フォルダに従う",
+      "followDetail": "自動翻訳：{{translate}} · 字幕のない動画：{{missing}}",
+      "newOnly": "新しいファイルのみ",
+      "newOnlyDetail_one": "ここにある {{n}} 本の動画はそのままにし、今後追加される動画を処理します。既存の動画は必要なときに手動で開始してください。",
+      "newOnlyDetail_other": "ここにある {{n}} 本の動画はそのままにし、今後追加される動画を処理します。既存の動画は必要なときに手動で開始してください。",
+      "newOnlyDetailNoCount": "今あるものはそのままにし、今後追加される動画を処理します。",
+      "newOnlySaved_one": "{{date}} 以降に追加された動画は自動で処理されます。すでにあった {{n}} 本は手動のままです。",
+      "newOnlySaved_other": "{{date}} 以降に追加された動画は自動で処理されます。すでにあった {{n}} 本は手動のままです。",
+      "manual": "手動のみ",
+      "manualDetail": "自分で開始しない限り、ここでは何も実行されません。",
+      "followShort": "グローバル設定に従う",
+      "newOnlySince": "新しいファイルのみ（{{date}} 以降）",
+      "manualShort": "手動のみ"
+    },
+    "source": {
+      "legend": "翻訳元の字幕",
+      "translateFrom": "翻訳元",
+      "any": "任意の字幕",
+      "anyOption": "任意の字幕",
+      "thenAny": "{{language}}、なければ任意の言語",
+      "otherLanguages": "{{language}} の字幕がない場合は、別の言語で最適な字幕を使う",
+      "otherLanguagesHint": "強制表示より完全な字幕、動画内のトラックより別ファイル、SDH より通常の字幕を優先し、その次に最も完全なものを選びます。このフォルダの翻訳先の言語の字幕は使いません。"
+    },
+    "noSubtitle": {
+      "label": "使える字幕がまったくない場合",
+      "ask": "何もしない",
+      "transcribe": "文字起こし",
+      "transcribe_and_translate": "文字起こしして翻訳"
+    },
+    "languages": {
+      "legend": "言語",
+      "global": "グローバル設定から：{{languages}}。",
+      "changeGlobally": "全体で変更",
+      "extra": "このフォルダの追加の翻訳先",
+      "noneToAdd": "すべての言語がすでにライブラリ全体で有効です。このフォルダだけで選ぶには、別の言語を追加してください。",
+      "fromParent": "親フォルダから"
+    },
+    "withoutVideo": {
+      "legend": "動画のない字幕",
+      "on": "翻訳する",
+      "off": "スキップ"
+    },
+    "corrections": {
+      "legend": "修正ルール",
+      "none": "修正リストはありません。",
+      "edit": "修正ルールを編集"
+    },
+    "tag": {
+      "automation": "自動化：{{value}}",
+      "source": "ソース：{{value}}",
+      "noSubtitle": "字幕なし：{{value}}",
+      "into": "翻訳先：{{value}}",
+      "noLanguage": "言語なし"
     }
   }
 }

@@ -465,6 +465,7 @@
     },
     "sources": {
       "title": "Fuentes y supervisión",
+      "intro": "Qué carpetas escanea SubSmelt y qué se ejecuta solo en cada una.",
       "scanProfiles": "Perfiles de escaneo",
       "scanProfilesHint": "Guarda y vuelve a cargar selecciones de carpetas para las partes de la biblioteca que más usas.",
       "profileNamePlaceholder": "Anime, Películas, Descargas…",
@@ -531,7 +532,54 @@
       "preferredChinese": "Chino preferido",
       "chineseTraditional": "Chino tradicional (Taiwán)",
       "chineseSimplified": "Chino simplificado",
-      "preferredChineseHint": "Se escribe como .chi, igual que la mayoría de los subtítulos en chino existentes; la otra escritura se escribe como .chs (simplificado) o .cht (tradicional). Los subtítulos .chi y .zh existentes cuentan como esta opción. Elígela una sola vez: cambiarla después cambia el significado de los nuevos archivos .chi."
+      "preferredChineseHint": "Se escribe como .chi, igual que la mayoría de los subtítulos en chino existentes; la otra escritura se escribe como .chs (simplificado) o .cht (tradicional). Los subtítulos .chi y .zh existentes cuentan como esta opción. Elígela una sola vez: cambiarla después cambia el significado de los nuevos archivos .chi.",
+      "noSubtitleLink": "Define en Fuentes y supervisión qué pasa con un vídeo sin subtítulos",
+      "moreFolders_one": "{{count}} más",
+      "moreFolders_many": "{{count}} más",
+      "moreFolders_other": "{{count}} más",
+      "tags": {
+        "alsoInto": "También a: {{languages}}",
+        "withoutVideo": "Sin vídeo: {{value}}"
+      },
+      "cards": {
+        "title": "Carpetas multimedia",
+        "count_one": "{{count}} carpeta de nivel superior en {{path}}",
+        "count_many": "{{count}} carpetas de nivel superior en {{path}}",
+        "count_other": "{{count}} carpetas de nivel superior en {{path}}",
+        "refresh": "Actualizar",
+        "loadFailed": "No se pudieron leer las carpetas multimedia: {{message}}",
+        "emptyPurpose": "Cada carpeta de nivel superior tiene aquí una tarjeta que muestra si se escanea y qué se ejecuta solo en ella. Monta una carpeta y luego actualiza.",
+        "followGlobal_one": "{{folders}} sigue la configuración global.",
+        "followGlobal_many": "{{folders}} siguen la configuración global.",
+        "followGlobal_other": "{{folders}} siguen la configuración global.",
+        "showAll": "Mostrar las {{count}}",
+        "showFewer": "Mostrar menos",
+        "followsGlobal": "Sigue la configuración global",
+        "scanned": "Se escanea",
+        "rootOnly": "El modo Solo raíz escanea solo los archivos que están directamente en la carpeta multimedia.",
+        "someSkipped": "Se omiten algunas subcarpetas.",
+        "someScanned": "Se escanean algunas subcarpetas.",
+        "newFolder": "Carpeta nueva",
+        "held": "en espera hasta que elijas cómo tratarla",
+        "choose": "Elegir…"
+      },
+      "defaults": {
+        "title": "Valores predeterminados para carpetas sin configuración propia",
+        "autoTranslate": "Traducir automáticamente los subtítulos nuevos",
+        "noSubtitle": "Cuando un vídeo no tiene subtítulos",
+        "overridden_one": "Cambiado en {{count}} carpeta ({{folders}})",
+        "overridden_many": "Cambiado en {{count}} carpetas ({{folders}})",
+        "overridden_other": "Cambiado en {{count}} carpetas ({{folders}})",
+        "holdHint": "Se aplica a cada carpeta de nivel superior, incluido el botón Escanear. La Biblioteca pregunta antes de que empiece nada en esa carpeta. 0 desactiva la retención."
+      },
+      "subfolders": {
+        "title": "Subcarpetas con configuración propia",
+        "summary": "{{n}} ({{folders}})",
+        "summaryNone": "Ninguna",
+        "none": "Ninguna subcarpeta tiene todavía configuración propia.",
+        "pick": "Cualquier carpeta",
+        "open": "Abrir la configuración de la carpeta"
+      }
     },
     "notifications": {
       "title": "Notificaciones",
@@ -1565,7 +1613,6 @@
     "scan": "Escanear",
     "scanning": "Escaneando…",
     "scanHold": {
-      "title": "Escaneo retenido: {{total}} elementos nuevos, más que tu límite de {{limit}}",
       "translations_one": "{{n}} traducción",
       "translations_many": "{{n}} traducciones",
       "translations_other": "{{n}} traducciones",
@@ -1573,13 +1620,13 @@
       "transcriptions_many": "{{n}} transcripciones",
       "transcriptions_other": "{{n}} transcripciones",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}}: {{work}}",
-      "moreFolders_one": "{{n}} carpeta más",
-      "moreFolders_many": "{{n}} carpetas más",
-      "moreFolders_other": "{{n}} carpetas más",
-      "detail": "{{breakdown}}. No se ha iniciado nada.",
+      "detail": "No se ha iniciado nada en estas carpetas. Las demás carpetas empezaron como siempre.",
       "start": "Iniciar {{n}}",
-      "dismiss": "Descartar"
+      "dismiss": "Descartar",
+      "title_one": "Retenido: {{total}} elementos nuevos en {{count}} carpeta, más que tu límite de {{limit}}",
+      "title_many": "Retenido: {{total}} elementos nuevos en {{count}} carpetas, cada una por encima de tu límite de {{limit}}",
+      "title_other": "Retenido: {{total}} elementos nuevos en {{count}} carpetas, cada una por encima de tu límite de {{limit}}",
+      "startAll": "Iniciar los {{n}}"
     },
     "upload": "Subir archivo",
     "keyboardHint": "J y K o las flechas para moverte, Enter para abrir, Esc para cerrar.",
@@ -1602,7 +1649,12 @@
       "orphan": "Subtítulo sin vídeo",
       "noSubtitles": "Sin subtítulos",
       "failed": "{{langs}} falló",
-      "notQueued": "Sin encolar"
+      "notQueued": "Sin encolar",
+      "manual": "Manual",
+      "sourceFile": "origen: {{file}}",
+      "sourceTrack": "origen: pista {{track}} dentro del vídeo",
+      "sourceFallback": "{{source}} (alternativa: sin {{language}})",
+      "beforeNewOnly": "ya estaba aquí antes del {{date}}"
     },
     "empty": {
       "title": "Aún no se encontraron medios",
@@ -1689,7 +1741,29 @@
       "pending_one": "{{count}} en espera",
       "pending_many": "{{count}} en espera",
       "pending_other": "{{count}} en espera",
-      "resize": "Cambiar el ancho de la barra de carpetas"
+      "resize": "Cambiar el ancho de la barra de carpetas",
+      "tagNew": "Nueva",
+      "tagNewOnly": "Solo nuevos"
+    },
+    "newFolder": {
+      "title": "Carpeta nueva encontrada:",
+      "summary": "{{videos}} y {{subtitles}}. No se ha iniciado nada. ¿Cómo debe tratar SubSmelt esta carpeta?",
+      "summaryNoCount": "No se ha iniciado nada. ¿Cómo debe tratar SubSmelt esta carpeta?",
+      "videos_one": "{{n}} vídeo",
+      "videos_many": "{{n}} vídeos",
+      "videos_other": "{{n}} vídeos",
+      "subtitles_one": "{{n}} subtítulo",
+      "subtitles_many": "{{n}} subtítulos",
+      "subtitles_other": "{{n}} subtítulos",
+      "newOnlyDetail_one": "Dejar como está el {{n}} vídeo que hay aquí. Procesar los vídeos que se añadan a partir de ahora.",
+      "newOnlyDetail_many": "Dejar como están los {{n}} vídeos que hay aquí. Procesar los vídeos que se añadan a partir de ahora.",
+      "newOnlyDetail_other": "Dejar como están los {{n}} vídeos que hay aquí. Procesar los vídeos que se añadan a partir de ahora.",
+      "followDetail_one": "Inicia ahora {{n}} trabajo aproximadamente, como las demás carpetas.",
+      "followDetail_many": "Inicia ahora unos {{n}} trabajos, como las demás carpetas.",
+      "followDetail_other": "Inicia ahora unos {{n}} trabajos, como las demás carpetas.",
+      "recommended": "Recomendado para carpetas grandes",
+      "moreOptions": "Más opciones en Configuración de la carpeta",
+      "later": "Decidir más tarde"
     }
   },
   "llmStatus": {
@@ -1936,6 +2010,78 @@
     "blockers": {
       "speechDisabled": "El reconocimiento de voz está desactivado",
       "backendMissing": "Falta la URL del servidor de transcripción"
+    }
+  },
+  "folderSettings": {
+    "title": "Configuración de la carpeta",
+    "button": "Configuración de la carpeta",
+    "appliesTo": "Se aplica a esta carpeta y a sus subcarpetas. Una subcarpeta puede tener su propia configuración.",
+    "wholeLibrary": "Toda la biblioteca",
+    "fromGlobal": "la configuración global",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "Igual que {{from}}: {{value}}",
+    "loadFailed": "No se pudo cargar la configuración de la carpeta: {{message}}",
+    "on": "activado",
+    "off": "desactivado",
+    "remove": "Quitar la configuración de la carpeta",
+    "automation": {
+      "legend": "Qué se ejecuta solo",
+      "follow": "Seguir la configuración global",
+      "followParent": "Seguir la carpeta superior",
+      "followDetail": "Traducción automática: {{translate}} · vídeos sin subtítulos: {{missing}}",
+      "newOnly": "Solo archivos nuevos",
+      "newOnlyDetail_one": "Deja como está el {{n}} vídeo que hay aquí y procesa los vídeos que se añadan a partir de ahora. Inicia el antiguo a mano cuando quieras.",
+      "newOnlyDetail_many": "Deja como están los {{n}} vídeos que hay aquí y procesa los vídeos que se añadan a partir de ahora. Inicia los antiguos a mano cuando quieras.",
+      "newOnlyDetail_other": "Deja como están los {{n}} vídeos que hay aquí y procesa los vídeos que se añadan a partir de ahora. Inicia los antiguos a mano cuando quieras.",
+      "newOnlyDetailNoCount": "Deja como está lo que hay ahora y procesa los vídeos que se añadan a partir de ahora.",
+      "newOnlySaved_one": "Los vídeos que lleguen después del {{date}} se procesan automáticamente. El {{n}} que ya estaba aquí sigue siendo manual.",
+      "newOnlySaved_many": "Los vídeos que lleguen después del {{date}} se procesan automáticamente. Los {{n}} que ya estaban aquí siguen siendo manuales.",
+      "newOnlySaved_other": "Los vídeos que lleguen después del {{date}} se procesan automáticamente. Los {{n}} que ya estaban aquí siguen siendo manuales.",
+      "manual": "Solo manual",
+      "manualDetail": "Aquí no se ejecuta nada a menos que lo inicies tú.",
+      "followShort": "sigue la configuración global",
+      "newOnlySince": "solo archivos nuevos, desde el {{date}}",
+      "manualShort": "solo manual"
+    },
+    "source": {
+      "legend": "Subtítulo de origen",
+      "translateFrom": "Traducir desde",
+      "any": "cualquier subtítulo",
+      "anyOption": "Cualquier subtítulo",
+      "thenAny": "{{language}} y, si no, cualquier idioma",
+      "otherLanguages": "Si no hay subtítulo en {{language}}, usar el mejor en otro idioma",
+      "otherLanguagesHint": "Prefiere un subtítulo completo a uno forzado, un archivo aparte a uno dentro del vídeo, uno normal a uno SDH y, después, el más completo. Nunca elige uno que ya esté en un idioma al que traduce esta carpeta."
+    },
+    "noSubtitle": {
+      "label": "Si no hay ningún subtítulo utilizable",
+      "ask": "No hacer nada",
+      "transcribe": "Transcribir",
+      "transcribe_and_translate": "Transcribir y traducir"
+    },
+    "languages": {
+      "legend": "Idiomas",
+      "global": "De la configuración global: {{languages}}.",
+      "changeGlobally": "Cambiar para todo",
+      "extra": "Traducir también esta carpeta a",
+      "noneToAdd": "Todos los idiomas ya están activados para toda la biblioteca. Añade otro idioma para elegirlo solo para esta carpeta.",
+      "fromParent": "de una carpeta superior"
+    },
+    "withoutVideo": {
+      "legend": "Subtítulos sin vídeo",
+      "on": "Traducir",
+      "off": "Omitir"
+    },
+    "corrections": {
+      "legend": "Correcciones",
+      "none": "No hay listas de correcciones.",
+      "edit": "Editar correcciones"
+    },
+    "tag": {
+      "automation": "Automatización: {{value}}",
+      "source": "Origen: {{value}}",
+      "noSubtitle": "Sin subtítulo: {{value}}",
+      "into": "Destino: {{value}}",
+      "noLanguage": "ningún idioma"
     }
   }
 }

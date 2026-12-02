@@ -464,6 +464,7 @@
     },
     "sources": {
       "title": "Quellen & Überwachung",
+      "intro": "Welche Ordner SubSmelt scannt und was in jedem davon von selbst läuft.",
       "scanProfiles": "Scan-Profile",
       "scanProfilesHint": "Ordnerauswahlen für häufig genutzte Teile der Mediathek speichern und wieder laden.",
       "profileNamePlaceholder": "Anime, Filme, Downloads…",
@@ -530,7 +531,50 @@
       "preferredChinese": "Bevorzugtes Chinesisch",
       "chineseTraditional": "Traditionelles Chinesisch (Taiwan)",
       "chineseSimplified": "Vereinfachtes Chinesisch",
-      "preferredChineseHint": "Wird als .chi geschrieben, wie die meisten vorhandenen chinesischen Untertitel; die andere Schrift wird als .chs (vereinfacht) oder .cht (traditionell) geschrieben. Vorhandene Untertitel mit .chi und .zh zählen als diese Wahl. Einmal wählen: Eine spätere Änderung ändert die Bedeutung neuer .chi-Dateien."
+      "preferredChineseHint": "Wird als .chi geschrieben, wie die meisten vorhandenen chinesischen Untertitel; die andere Schrift wird als .chs (vereinfacht) oder .cht (traditionell) geschrieben. Vorhandene Untertitel mit .chi und .zh zählen als diese Wahl. Einmal wählen: Eine spätere Änderung ändert die Bedeutung neuer .chi-Dateien.",
+      "noSubtitleLink": "Unter Quellen & Überwachung festlegen, was mit einem Video ohne Untertitel passiert",
+      "moreFolders_one": "{{count}} weiterer",
+      "moreFolders_other": "{{count}} weitere",
+      "tags": {
+        "alsoInto": "Zusätzlich in: {{languages}}",
+        "withoutVideo": "Ohne Video: {{value}}"
+      },
+      "cards": {
+        "title": "Medienordner",
+        "count_one": "{{count}} Ordner der obersten Ebene unter {{path}}",
+        "count_other": "{{count}} Ordner der obersten Ebene unter {{path}}",
+        "refresh": "Aktualisieren",
+        "loadFailed": "Die Medienordner konnten nicht gelesen werden: {{message}}",
+        "emptyPurpose": "Jeder Ordner der obersten Ebene bekommt hier eine Karte, die zeigt, ob er gescannt wird und was darin von selbst läuft. Binde einen Ordner ein und aktualisiere dann.",
+        "followGlobal_one": "{{folders}} folgt den globalen Einstellungen.",
+        "followGlobal_other": "{{folders}} folgen den globalen Einstellungen.",
+        "showAll": "Alle {{count}} anzeigen",
+        "showFewer": "Weniger anzeigen",
+        "followsGlobal": "Folgt den globalen Einstellungen",
+        "scanned": "Gescannt",
+        "rootOnly": "Der Modus „Nur Stammordner“ scannt nur die Dateien direkt im Medienordner.",
+        "someSkipped": "Einige Unterordner werden übersprungen.",
+        "someScanned": "Einige Unterordner werden gescannt.",
+        "newFolder": "Neuer Ordner",
+        "held": "zurückgehalten, bis du festlegst, wie er behandelt wird",
+        "choose": "Festlegen…"
+      },
+      "defaults": {
+        "title": "Standards für Ordner ohne eigene Einstellungen",
+        "autoTranslate": "Neue Untertitel automatisch übersetzen",
+        "noSubtitle": "Wenn ein Video keine Untertitel hat",
+        "overridden_one": "In {{count}} Ordner überschrieben ({{folders}})",
+        "overridden_other": "In {{count}} Ordnern überschrieben ({{folders}})",
+        "holdHint": "Gilt für jeden Ordner der obersten Ebene, auch für die Schaltfläche „Scannen“. Die Mediathek fragt dann nach, bevor in diesem Ordner etwas startet. 0 schaltet das Zurückhalten aus."
+      },
+      "subfolders": {
+        "title": "Unterordner mit eigenen Einstellungen",
+        "summary": "{{n}} ({{folders}})",
+        "summaryNone": "Keine",
+        "none": "Noch hat kein Unterordner eigene Einstellungen.",
+        "pick": "Beliebiger Ordner",
+        "open": "Ordnereinstellungen öffnen"
+      }
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -1558,18 +1602,17 @@
     "scan": "Scannen",
     "scanning": "Wird gescannt…",
     "scanHold": {
-      "title": "Scan zurückgehalten: {{total}} neue Elemente, mehr als Ihr Limit von {{limit}}",
       "translations_one": "{{n}} Übersetzung",
       "translations_other": "{{n}} Übersetzungen",
       "transcriptions_one": "{{n}} Transkription",
       "transcriptions_other": "{{n}} Transkriptionen",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}}: {{work}}",
-      "moreFolders_one": "{{n}} weiterer Ordner",
-      "moreFolders_other": "{{n}} weitere Ordner",
-      "detail": "{{breakdown}}. Noch wurde nichts gestartet.",
+      "detail": "In diesen Ordnern wurde noch nichts gestartet. Alle anderen Ordner sind wie gewohnt gestartet.",
       "start": "{{n}} starten",
-      "dismiss": "Ausblenden"
+      "dismiss": "Ausblenden",
+      "title_one": "Zurückgehalten: {{total}} neue Elemente in {{count}} Ordner, über deinem Limit von {{limit}}",
+      "title_other": "Zurückgehalten: {{total}} neue Elemente in {{count}} Ordnern, jeweils über deinem Limit von {{limit}}",
+      "startAll": "Alle {{n}} starten"
     },
     "upload": "Datei hochladen",
     "keyboardHint": "J und K oder die Pfeiltasten bewegen, Enter öffnet, Esc schließt.",
@@ -1592,7 +1635,12 @@
       "orphan": "Untertitel ohne Video",
       "noSubtitles": "Keine Untertitel",
       "failed": "{{langs}} fehlgeschlagen",
-      "notQueued": "Nicht eingereiht"
+      "notQueued": "Nicht eingereiht",
+      "manual": "Manuell",
+      "sourceFile": "Quelle: {{file}}",
+      "sourceTrack": "Quelle: Spur {{track}} im Video",
+      "sourceFallback": "{{source}} (Ersatz: kein {{language}})",
+      "beforeNewOnly": "schon vor dem {{date}} hier"
     },
     "empty": {
       "title": "Noch keine Medien gefunden",
@@ -1672,7 +1720,25 @@
       "done_other": "{{count}} fertig",
       "pending_one": "{{count}} wartet",
       "pending_other": "{{count}} warten",
-      "resize": "Breite der Ordnerleiste ändern"
+      "resize": "Breite der Ordnerleiste ändern",
+      "tagNew": "Neu",
+      "tagNewOnly": "Nur neue"
+    },
+    "newFolder": {
+      "title": "Neuer Ordner gefunden:",
+      "summary": "{{videos}} und {{subtitles}}. Noch wurde nichts gestartet. Wie soll SubSmelt diesen Ordner behandeln?",
+      "summaryNoCount": "Noch wurde nichts gestartet. Wie soll SubSmelt diesen Ordner behandeln?",
+      "videos_one": "{{n}} Video",
+      "videos_other": "{{n}} Videos",
+      "subtitles_one": "{{n}} Untertitel",
+      "subtitles_other": "{{n}} Untertitel",
+      "newOnlyDetail_one": "{{n}} vorhandenes Video in Ruhe lassen. Ab jetzt hinzugefügte Videos verarbeiten.",
+      "newOnlyDetail_other": "Die {{n}} vorhandenen Videos in Ruhe lassen. Ab jetzt hinzugefügte Videos verarbeiten.",
+      "followDetail_one": "Startet jetzt etwa {{n}} Auftrag, wie jeder andere Ordner.",
+      "followDetail_other": "Startet jetzt etwa {{n}} Aufträge, wie jeder andere Ordner.",
+      "recommended": "Empfohlen für große Ordner",
+      "moreOptions": "Weitere Optionen in den Ordnereinstellungen",
+      "later": "Später entscheiden"
     }
   },
   "llmStatus": {
@@ -1910,6 +1976,76 @@
     "blockers": {
       "speechDisabled": "Die Spracherkennung ist deaktiviert",
       "backendMissing": "Die URL des Spracherkennungs-Backends fehlt"
+    }
+  },
+  "folderSettings": {
+    "title": "Ordnereinstellungen",
+    "button": "Ordnereinstellungen",
+    "appliesTo": "Gilt für diesen Ordner und seine Unterordner. Ein Unterordner kann eigene Einstellungen haben.",
+    "wholeLibrary": "Gesamte Mediathek",
+    "fromGlobal": "den globalen Einstellungen",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "Wie bei {{from}}: {{value}}",
+    "loadFailed": "Die Ordnereinstellungen konnten nicht geladen werden: {{message}}",
+    "on": "an",
+    "off": "aus",
+    "remove": "Ordnereinstellungen entfernen",
+    "automation": {
+      "legend": "Was von selbst läuft",
+      "follow": "Globalen Einstellungen folgen",
+      "followParent": "Dem übergeordneten Ordner folgen",
+      "followDetail": "Automatisch übersetzen: {{translate}} · Videos ohne Untertitel: {{missing}}",
+      "newOnly": "Nur neue Dateien",
+      "newOnlyDetail_one": "Lässt {{n}} vorhandenes Video in Ruhe und verarbeitet ab jetzt hinzugefügte Videos. Starte das alte von Hand, wenn du es brauchst.",
+      "newOnlyDetail_other": "Lässt die {{n}} vorhandenen Videos in Ruhe und verarbeitet ab jetzt hinzugefügte Videos. Starte die alten von Hand, wenn du sie brauchst.",
+      "newOnlyDetailNoCount": "Lässt alles Vorhandene in Ruhe und verarbeitet ab jetzt hinzugefügte Videos.",
+      "newOnlySaved_one": "Videos, die nach dem {{date}} hinzukommen, werden automatisch verarbeitet. {{n}} bereits vorhandenes Video bleibt manuell.",
+      "newOnlySaved_other": "Videos, die nach dem {{date}} hinzukommen, werden automatisch verarbeitet. Die {{n}} bereits vorhandenen bleiben manuell.",
+      "manual": "Nur manuell",
+      "manualDetail": "Hier läuft nichts, bis du es startest.",
+      "followShort": "folgt den globalen Einstellungen",
+      "newOnlySince": "nur neue Dateien, seit dem {{date}}",
+      "manualShort": "nur manuell"
+    },
+    "source": {
+      "legend": "Quelluntertitel",
+      "translateFrom": "Übersetzen aus",
+      "any": "beliebige Untertitel",
+      "anyOption": "Beliebige Untertitel",
+      "thenAny": "{{language}}, sonst jede Sprache",
+      "otherLanguages": "Wenn es keine Untertitel auf {{language}} gibt, die besten in einer anderen Sprache verwenden",
+      "otherLanguagesHint": "Bevorzugt vollständige Untertitel vor erzwungenen, eine separate Datei vor einer Spur im Video, normale vor SDH, dann die vollständigsten. Nie Untertitel in einer Sprache, in die dieser Ordner übersetzt."
+    },
+    "noSubtitle": {
+      "label": "Wenn es gar keine brauchbaren Untertitel gibt",
+      "ask": "Nichts tun",
+      "transcribe": "Transkribieren",
+      "transcribe_and_translate": "Transkribieren und übersetzen"
+    },
+    "languages": {
+      "legend": "Sprachen",
+      "global": "Aus den globalen Einstellungen: {{languages}}.",
+      "changeGlobally": "Global ändern",
+      "extra": "Diesen Ordner zusätzlich übersetzen in",
+      "noneToAdd": "Alle Sprachen sind bereits für die gesamte Mediathek aktiv. Füge eine weitere Sprache hinzu, um sie nur für diesen Ordner zu wählen.",
+      "fromParent": "von einem übergeordneten Ordner"
+    },
+    "withoutVideo": {
+      "legend": "Untertitel ohne Video",
+      "on": "Übersetzen",
+      "off": "Überspringen"
+    },
+    "corrections": {
+      "legend": "Korrekturen",
+      "none": "Keine Korrekturlisten.",
+      "edit": "Korrekturen bearbeiten"
+    },
+    "tag": {
+      "automation": "Automatik: {{value}}",
+      "source": "Quelle: {{value}}",
+      "noSubtitle": "Keine Untertitel: {{value}}",
+      "into": "Ziel: {{value}}",
+      "noLanguage": "keine Sprache"
     }
   }
 }

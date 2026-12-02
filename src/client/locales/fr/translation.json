@@ -465,6 +465,7 @@
     },
     "sources": {
       "title": "Sources et surveillance",
+      "intro": "Les dossiers que SubSmelt analyse, et ce qui s’exécute tout seul dans chacun.",
       "scanProfiles": "Profils d’analyse",
       "scanProfilesHint": "Enregistrez et rechargez des sélections de dossiers pour les parties courantes de la bibliothèque.",
       "profileNamePlaceholder": "Anime, Films, Téléchargements…",
@@ -531,7 +532,54 @@
       "preferredChinese": "Chinois préféré",
       "chineseTraditional": "Chinois traditionnel (Taïwan)",
       "chineseSimplified": "Chinois simplifié",
-      "preferredChineseHint": "S'écrit .chi, comme la plupart des sous-titres chinois existants ; l'autre écriture s'écrit .chs (simplifié) ou .cht (traditionnel). Les sous-titres .chi et .zh existants comptent comme ce choix. Choisissez une seule fois : le modifier plus tard change le sens des nouveaux fichiers .chi."
+      "preferredChineseHint": "S'écrit .chi, comme la plupart des sous-titres chinois existants ; l'autre écriture s'écrit .chs (simplifié) ou .cht (traditionnel). Les sous-titres .chi et .zh existants comptent comme ce choix. Choisissez une seule fois : le modifier plus tard change le sens des nouveaux fichiers .chi.",
+      "noSubtitleLink": "Choisir dans Sources et surveillance ce que devient une vidéo sans sous-titre",
+      "moreFolders_one": "{{count}} de plus",
+      "moreFolders_many": "{{count}} de plus",
+      "moreFolders_other": "{{count}} de plus",
+      "tags": {
+        "alsoInto": "Aussi vers : {{languages}}",
+        "withoutVideo": "Sans vidéo : {{value}}"
+      },
+      "cards": {
+        "title": "Dossiers multimédias",
+        "count_one": "{{count}} dossier de premier niveau dans {{path}}",
+        "count_many": "{{count}} dossiers de premier niveau dans {{path}}",
+        "count_other": "{{count}} dossiers de premier niveau dans {{path}}",
+        "refresh": "Actualiser",
+        "loadFailed": "Impossible de lire les dossiers multimédias : {{message}}",
+        "emptyPurpose": "Chaque dossier de premier niveau a ici une carte qui indique s’il est analysé et ce qui s’y exécute tout seul. Montez un dossier, puis actualisez.",
+        "followGlobal_one": "{{folders}} suit les paramètres globaux.",
+        "followGlobal_many": "{{folders}} suivent les paramètres globaux.",
+        "followGlobal_other": "{{folders}} suivent les paramètres globaux.",
+        "showAll": "Tout afficher ({{count}})",
+        "showFewer": "Afficher moins",
+        "followsGlobal": "Suit les paramètres globaux",
+        "scanned": "Analysé",
+        "rootOnly": "Le mode Racine uniquement n’analyse que les fichiers situés directement dans le dossier multimédia.",
+        "someSkipped": "Certains sous-dossiers sont ignorés.",
+        "someScanned": "Certains sous-dossiers sont analysés.",
+        "newFolder": "Nouveau dossier",
+        "held": "en attente jusqu’à ce que vous choisissiez comment le traiter",
+        "choose": "Choisir…"
+      },
+      "defaults": {
+        "title": "Valeurs par défaut des dossiers sans paramètres propres",
+        "autoTranslate": "Traduire automatiquement les nouveaux sous-titres",
+        "noSubtitle": "Quand une vidéo n’a pas de sous-titre",
+        "overridden_one": "Modifié dans {{count}} dossier ({{folders}})",
+        "overridden_many": "Modifié dans {{count}} dossiers ({{folders}})",
+        "overridden_other": "Modifié dans {{count}} dossiers ({{folders}})",
+        "holdHint": "S’applique à chaque dossier de premier niveau, bouton Analyser compris. La Bibliothèque demande alors avant que quoi que ce soit ne démarre dans ce dossier. 0 désactive la retenue."
+      },
+      "subfolders": {
+        "title": "Sous-dossiers avec leurs propres paramètres",
+        "summary": "{{n}} ({{folders}})",
+        "summaryNone": "Aucun",
+        "none": "Aucun sous-dossier n’a encore ses propres paramètres.",
+        "pick": "N’importe quel dossier",
+        "open": "Ouvrir les paramètres du dossier"
+      }
     },
     "notifications": {
       "title": "Notifications",
@@ -1565,7 +1613,6 @@
     "scan": "Analyser",
     "scanning": "Analyse…",
     "scanHold": {
-      "title": "Analyse retenue : {{total}} nouveaux éléments, au-delà de votre limite de {{limit}}",
       "translations_one": "{{n}} traduction",
       "translations_many": "{{n}} traductions",
       "translations_other": "{{n}} traductions",
@@ -1573,13 +1620,13 @@
       "transcriptions_many": "{{n}} transcriptions",
       "transcriptions_other": "{{n}} transcriptions",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}} : {{work}}",
-      "moreFolders_one": "{{n}} autre dossier",
-      "moreFolders_many": "{{n}} autres dossiers",
-      "moreFolders_other": "{{n}} autres dossiers",
-      "detail": "{{breakdown}}. Rien n’a démarré.",
+      "detail": "Rien n’a démarré dans ces dossiers. Tous les autres dossiers ont démarré normalement.",
       "start": "Démarrer {{n}}",
-      "dismiss": "Masquer"
+      "dismiss": "Masquer",
+      "title_one": "Retenu : {{total}} nouveaux éléments dans {{count}} dossier, au-delà de votre limite de {{limit}}",
+      "title_many": "Retenu : {{total}} nouveaux éléments dans {{count}} dossiers, chacun au-delà de votre limite de {{limit}}",
+      "title_other": "Retenu : {{total}} nouveaux éléments dans {{count}} dossiers, chacun au-delà de votre limite de {{limit}}",
+      "startAll": "Tout démarrer ({{n}})"
     },
     "upload": "Importer un fichier",
     "keyboardHint": "J et K ou les flèches pour se déplacer, Entrée pour ouvrir, Échap pour fermer.",
@@ -1602,7 +1649,12 @@
       "orphan": "Sous-titre sans vidéo",
       "noSubtitles": "Aucun sous-titre",
       "failed": "Échec : {{langs}}",
-      "notQueued": "Pas en file d'attente"
+      "notQueued": "Pas en file d'attente",
+      "manual": "Manuel",
+      "sourceFile": "source : {{file}}",
+      "sourceTrack": "source : piste {{track}} de la vidéo",
+      "sourceFallback": "{{source}} (repli : {{language}} absent)",
+      "beforeNewOnly": "déjà là avant le {{date}}"
     },
     "empty": {
       "title": "Aucun média trouvé pour l’instant",
@@ -1689,7 +1741,29 @@
       "pending_one": "{{count}} en attente",
       "pending_many": "{{count}} en attente",
       "pending_other": "{{count}} en attente",
-      "resize": "Redimensionner la barre des dossiers"
+      "resize": "Redimensionner la barre des dossiers",
+      "tagNew": "Nouveau",
+      "tagNewOnly": "Nouveaux seulement"
+    },
+    "newFolder": {
+      "title": "Nouveau dossier trouvé :",
+      "summary": "{{videos}} et {{subtitles}}. Rien n’a démarré. Comment SubSmelt doit-il traiter ce dossier ?",
+      "summaryNoCount": "Rien n’a démarré. Comment SubSmelt doit-il traiter ce dossier ?",
+      "videos_one": "{{n}} vidéo",
+      "videos_many": "{{n}} vidéos",
+      "videos_other": "{{n}} vidéos",
+      "subtitles_one": "{{n}} sous-titre",
+      "subtitles_many": "{{n}} sous-titres",
+      "subtitles_other": "{{n}} sous-titres",
+      "newOnlyDetail_one": "Ne pas toucher à la vidéo déjà présente ({{n}}). Traiter les vidéos ajoutées à partir de maintenant.",
+      "newOnlyDetail_many": "Ne pas toucher aux {{n}} vidéos déjà présentes. Traiter les vidéos ajoutées à partir de maintenant.",
+      "newOnlyDetail_other": "Ne pas toucher aux {{n}} vidéos déjà présentes. Traiter les vidéos ajoutées à partir de maintenant.",
+      "followDetail_one": "Lance maintenant environ {{n}} tâche, comme tous les autres dossiers.",
+      "followDetail_many": "Lance maintenant environ {{n}} tâches, comme tous les autres dossiers.",
+      "followDetail_other": "Lance maintenant environ {{n}} tâches, comme tous les autres dossiers.",
+      "recommended": "Recommandé pour les gros dossiers",
+      "moreOptions": "Plus d’options dans les paramètres du dossier",
+      "later": "Décider plus tard"
     }
   },
   "llmStatus": {
@@ -1936,6 +2010,78 @@
     "blockers": {
       "speechDisabled": "La reconnaissance vocale est désactivée",
       "backendMissing": "L’URL du serveur de transcription est manquante"
+    }
+  },
+  "folderSettings": {
+    "title": "Paramètres du dossier",
+    "button": "Paramètres du dossier",
+    "appliesTo": "S’applique à ce dossier et à ses sous-dossiers. Un sous-dossier peut avoir ses propres paramètres.",
+    "wholeLibrary": "Toute la bibliothèque",
+    "fromGlobal": "les paramètres globaux",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "Comme {{from}} : {{value}}",
+    "loadFailed": "Impossible de charger les paramètres du dossier : {{message}}",
+    "on": "activé",
+    "off": "désactivé",
+    "remove": "Supprimer les paramètres du dossier",
+    "automation": {
+      "legend": "Ce qui s’exécute tout seul",
+      "follow": "Suivre les paramètres globaux",
+      "followParent": "Suivre le dossier parent",
+      "followDetail": "Traduction automatique : {{translate}} · vidéos sans sous-titre : {{missing}}",
+      "newOnly": "Nouveaux fichiers seulement",
+      "newOnlyDetail_one": "Ne touche pas à la vidéo déjà présente ({{n}}) et traite les vidéos ajoutées à partir de maintenant. Lancez l’ancienne à la main quand vous le souhaitez.",
+      "newOnlyDetail_many": "Ne touche pas aux {{n}} vidéos déjà présentes et traite les vidéos ajoutées à partir de maintenant. Lancez les anciennes à la main quand vous le souhaitez.",
+      "newOnlyDetail_other": "Ne touche pas aux {{n}} vidéos déjà présentes et traite les vidéos ajoutées à partir de maintenant. Lancez les anciennes à la main quand vous le souhaitez.",
+      "newOnlyDetailNoCount": "Ne touche pas à ce qui est déjà là et traite les vidéos ajoutées à partir de maintenant.",
+      "newOnlySaved_one": "Les vidéos arrivées après le {{date}} sont traitées automatiquement. La vidéo déjà présente ({{n}}) reste manuelle.",
+      "newOnlySaved_many": "Les vidéos arrivées après le {{date}} sont traitées automatiquement. Les {{n}} déjà présentes restent manuelles.",
+      "newOnlySaved_other": "Les vidéos arrivées après le {{date}} sont traitées automatiquement. Les {{n}} déjà présentes restent manuelles.",
+      "manual": "Manuel uniquement",
+      "manualDetail": "Rien ne s’exécute ici tant que vous ne le lancez pas.",
+      "followShort": "suit les paramètres globaux",
+      "newOnlySince": "nouveaux fichiers seulement, depuis le {{date}}",
+      "manualShort": "manuel uniquement"
+    },
+    "source": {
+      "legend": "Sous-titre source",
+      "translateFrom": "Traduire depuis",
+      "any": "n’importe quel sous-titre",
+      "anyOption": "N’importe quel sous-titre",
+      "thenAny": "{{language}}, sinon n’importe quelle langue",
+      "otherLanguages": "S’il n’y a pas de sous-titre en {{language}}, utiliser le meilleur dans une autre langue",
+      "otherLanguagesHint": "Préfère un sous-titre complet à un sous-titre forcé, un fichier séparé à une piste intégrée à la vidéo, un sous-titre simple à un SDH, puis le plus complet. Jamais un sous-titre déjà dans une langue vers laquelle ce dossier traduit."
+    },
+    "noSubtitle": {
+      "label": "S’il n’y a aucun sous-titre utilisable",
+      "ask": "Ne rien faire",
+      "transcribe": "Transcrire",
+      "transcribe_and_translate": "Transcrire et traduire"
+    },
+    "languages": {
+      "legend": "Langues",
+      "global": "Depuis les paramètres globaux : {{languages}}.",
+      "changeGlobally": "Modifier pour tout",
+      "extra": "Traduire aussi ce dossier en",
+      "noneToAdd": "Toutes les langues sont déjà activées pour toute la bibliothèque. Ajoutez une autre langue pour la choisir pour ce dossier seulement.",
+      "fromParent": "d’un dossier parent"
+    },
+    "withoutVideo": {
+      "legend": "Sous-titres sans vidéo",
+      "on": "Traduire",
+      "off": "Ignorer"
+    },
+    "corrections": {
+      "legend": "Corrections",
+      "none": "Aucune liste de corrections.",
+      "edit": "Modifier les corrections"
+    },
+    "tag": {
+      "automation": "Automatisation : {{value}}",
+      "source": "Source : {{value}}",
+      "noSubtitle": "Sans sous-titre : {{value}}",
+      "into": "Vers : {{value}}",
+      "noLanguage": "aucune langue"
     }
   }
 }

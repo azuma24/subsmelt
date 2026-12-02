@@ -465,6 +465,7 @@
     },
     "sources": {
       "title": "Fontes e monitoramento",
+      "intro": "Quais pastas o SubSmelt escaneia e o que roda sozinho em cada uma.",
       "scanProfiles": "Perfis de escaneamento",
       "scanProfilesHint": "Salve e recarregue seleções de pastas para partes comuns da biblioteca.",
       "profileNamePlaceholder": "Anime, Filmes, Downloads…",
@@ -531,7 +532,54 @@
       "preferredChinese": "Chinês preferido",
       "chineseTraditional": "Chinês tradicional (Taiwan)",
       "chineseSimplified": "Chinês simplificado",
-      "preferredChineseHint": "É escrito como .chi, como a maioria das legendas em chinês existentes; a outra escrita é escrita como .chs (simplificado) ou .cht (tradicional). As legendas .chi e .zh existentes contam como esta opção. Escolha uma vez só: mudar depois altera o significado dos novos arquivos .chi."
+      "preferredChineseHint": "É escrito como .chi, como a maioria das legendas em chinês existentes; a outra escrita é escrita como .chs (simplificado) ou .cht (tradicional). As legendas .chi e .zh existentes contam como esta opção. Escolha uma vez só: mudar depois altera o significado dos novos arquivos .chi.",
+      "noSubtitleLink": "Defina em Fontes e monitoramento o que acontece com um vídeo sem legenda",
+      "moreFolders_one": "mais {{count}}",
+      "moreFolders_many": "mais {{count}}",
+      "moreFolders_other": "mais {{count}}",
+      "tags": {
+        "alsoInto": "Também para: {{languages}}",
+        "withoutVideo": "Sem vídeo: {{value}}"
+      },
+      "cards": {
+        "title": "Pastas de mídia",
+        "count_one": "{{count}} pasta de nível superior em {{path}}",
+        "count_many": "{{count}} pastas de nível superior em {{path}}",
+        "count_other": "{{count}} pastas de nível superior em {{path}}",
+        "refresh": "Atualizar",
+        "loadFailed": "Não foi possível ler as pastas de mídia: {{message}}",
+        "emptyPurpose": "Cada pasta de nível superior ganha aqui um cartão que mostra se ela é escaneada e o que roda sozinho nela. Monte uma pasta e depois atualize.",
+        "followGlobal_one": "{{folders}} segue as configurações globais.",
+        "followGlobal_many": "{{folders}} seguem as configurações globais.",
+        "followGlobal_other": "{{folders}} seguem as configurações globais.",
+        "showAll": "Mostrar todas as {{count}}",
+        "showFewer": "Mostrar menos",
+        "followsGlobal": "Segue as configurações globais",
+        "scanned": "Escaneada",
+        "rootOnly": "O modo Somente a raiz escaneia apenas os arquivos diretamente na pasta de mídia.",
+        "someSkipped": "Algumas subpastas são ignoradas.",
+        "someScanned": "Algumas subpastas são escaneadas.",
+        "newFolder": "Pasta nova",
+        "held": "retida até você escolher como tratá-la",
+        "choose": "Escolher…"
+      },
+      "defaults": {
+        "title": "Padrões para pastas sem configurações próprias",
+        "autoTranslate": "Traduzir legendas novas automaticamente",
+        "noSubtitle": "Quando um vídeo não tem legenda",
+        "overridden_one": "Alterado em {{count}} pasta ({{folders}})",
+        "overridden_many": "Alterado em {{count}} pastas ({{folders}})",
+        "overridden_other": "Alterado em {{count}} pastas ({{folders}})",
+        "holdHint": "Vale para cada pasta de nível superior, incluindo o botão Escanear. A Biblioteca então pergunta antes que qualquer coisa comece nessa pasta. 0 desativa a retenção."
+      },
+      "subfolders": {
+        "title": "Subpastas com configurações próprias",
+        "summary": "{{n}} ({{folders}})",
+        "summaryNone": "Nenhuma",
+        "none": "Nenhuma subpasta tem configurações próprias ainda.",
+        "pick": "Qualquer pasta",
+        "open": "Abrir configurações da pasta"
+      }
     },
     "notifications": {
       "title": "Notificações",
@@ -1565,7 +1613,6 @@
     "scan": "Escanear",
     "scanning": "Escaneando…",
     "scanHold": {
-      "title": "Varredura retida: {{total}} itens novos, acima do seu limite de {{limit}}",
       "translations_one": "{{n}} tradução",
       "translations_many": "{{n}} traduções",
       "translations_other": "{{n}} traduções",
@@ -1573,13 +1620,13 @@
       "transcriptions_many": "{{n}} transcrições",
       "transcriptions_other": "{{n}} transcrições",
       "both": "{{first}}, {{second}}",
-      "folder": "{{folder}}: {{work}}",
-      "moreFolders_one": "mais {{n}} pasta",
-      "moreFolders_many": "mais {{n}} pastas",
-      "moreFolders_other": "mais {{n}} pastas",
-      "detail": "{{breakdown}}. Nada foi iniciado.",
+      "detail": "Nada foi iniciado nestas pastas. Todas as outras pastas começaram normalmente.",
       "start": "Iniciar {{n}}",
-      "dismiss": "Dispensar"
+      "dismiss": "Dispensar",
+      "title_one": "Retido: {{total}} itens novos em {{count}} pasta, acima do seu limite de {{limit}}",
+      "title_many": "Retido: {{total}} itens novos em {{count}} pastas, cada uma acima do seu limite de {{limit}}",
+      "title_other": "Retido: {{total}} itens novos em {{count}} pastas, cada uma acima do seu limite de {{limit}}",
+      "startAll": "Iniciar todos os {{n}}"
     },
     "upload": "Enviar arquivo",
     "keyboardHint": "J e K ou as setas movem, Enter abre, Esc fecha.",
@@ -1602,7 +1649,12 @@
       "orphan": "Legenda sem vídeo",
       "noSubtitles": "Sem legendas",
       "failed": "{{langs}} falhou",
-      "notQueued": "Fora da fila"
+      "notQueued": "Fora da fila",
+      "manual": "Manual",
+      "sourceFile": "origem: {{file}}",
+      "sourceTrack": "origem: faixa {{track}} dentro do vídeo",
+      "sourceFallback": "{{source}} (alternativa: sem {{language}})",
+      "beforeNewOnly": "já estava aqui antes de {{date}}"
     },
     "empty": {
       "title": "Nenhuma mídia encontrada ainda",
@@ -1689,7 +1741,29 @@
       "pending_one": "{{count}} aguardando",
       "pending_many": "{{count}} aguardando",
       "pending_other": "{{count}} aguardando",
-      "resize": "Redimensionar a barra de pastas"
+      "resize": "Redimensionar a barra de pastas",
+      "tagNew": "Nova",
+      "tagNewOnly": "Só novos"
+    },
+    "newFolder": {
+      "title": "Pasta nova encontrada:",
+      "summary": "{{videos}} e {{subtitles}}. Nada foi iniciado. Como o SubSmelt deve tratar esta pasta?",
+      "summaryNoCount": "Nada foi iniciado. Como o SubSmelt deve tratar esta pasta?",
+      "videos_one": "{{n}} vídeo",
+      "videos_many": "{{n}} vídeos",
+      "videos_other": "{{n}} vídeos",
+      "subtitles_one": "{{n}} legenda",
+      "subtitles_many": "{{n}} legendas",
+      "subtitles_other": "{{n}} legendas",
+      "newOnlyDetail_one": "Deixar como está o {{n}} vídeo que já está aqui. Processar os vídeos adicionados de agora em diante.",
+      "newOnlyDetail_many": "Deixar como estão os {{n}} vídeos que já estão aqui. Processar os vídeos adicionados de agora em diante.",
+      "newOnlyDetail_other": "Deixar como estão os {{n}} vídeos que já estão aqui. Processar os vídeos adicionados de agora em diante.",
+      "followDetail_one": "Inicia agora cerca de {{n}} trabalho, como todas as outras pastas.",
+      "followDetail_many": "Inicia agora cerca de {{n}} trabalhos, como todas as outras pastas.",
+      "followDetail_other": "Inicia agora cerca de {{n}} trabalhos, como todas as outras pastas.",
+      "recommended": "Recomendado para pastas grandes",
+      "moreOptions": "Mais opções em Configurações da pasta",
+      "later": "Decidir depois"
     }
   },
   "llmStatus": {
@@ -1936,6 +2010,78 @@
     "blockers": {
       "speechDisabled": "O reconhecimento de fala está desativado",
       "backendMissing": "Falta a URL do servidor de transcrição"
+    }
+  },
+  "folderSettings": {
+    "title": "Configurações da pasta",
+    "button": "Configurações da pasta",
+    "appliesTo": "Vale para esta pasta e suas subpastas. Uma subpasta pode ter configurações próprias.",
+    "wholeLibrary": "Biblioteca inteira",
+    "fromGlobal": "configurações globais",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "Herdado de {{from}}: {{value}}",
+    "loadFailed": "Não foi possível carregar as configurações da pasta: {{message}}",
+    "on": "ativado",
+    "off": "desativado",
+    "remove": "Remover configurações da pasta",
+    "automation": {
+      "legend": "O que roda sozinho",
+      "follow": "Seguir as configurações globais",
+      "followParent": "Seguir a pasta superior",
+      "followDetail": "Tradução automática: {{translate}} · vídeos sem legenda: {{missing}}",
+      "newOnly": "Somente arquivos novos",
+      "newOnlyDetail_one": "Deixa como está o {{n}} vídeo que já está aqui e processa os vídeos adicionados de agora em diante. Inicie o antigo manualmente quando quiser.",
+      "newOnlyDetail_many": "Deixa como estão os {{n}} vídeos que já estão aqui e processa os vídeos adicionados de agora em diante. Inicie os antigos manualmente quando quiser.",
+      "newOnlyDetail_other": "Deixa como estão os {{n}} vídeos que já estão aqui e processa os vídeos adicionados de agora em diante. Inicie os antigos manualmente quando quiser.",
+      "newOnlyDetailNoCount": "Deixa como está o que já existe aqui e processa os vídeos adicionados de agora em diante.",
+      "newOnlySaved_one": "Vídeos que chegarem depois de {{date}} são processados automaticamente. O {{n}} que já estava aqui continua manual.",
+      "newOnlySaved_many": "Vídeos que chegarem depois de {{date}} são processados automaticamente. Os {{n}} que já estavam aqui continuam manuais.",
+      "newOnlySaved_other": "Vídeos que chegarem depois de {{date}} são processados automaticamente. Os {{n}} que já estavam aqui continuam manuais.",
+      "manual": "Somente manual",
+      "manualDetail": "Nada roda aqui a menos que você inicie.",
+      "followShort": "segue as configurações globais",
+      "newOnlySince": "somente arquivos novos, desde {{date}}",
+      "manualShort": "somente manual"
+    },
+    "source": {
+      "legend": "Legenda de origem",
+      "translateFrom": "Traduzir de",
+      "any": "qualquer legenda",
+      "anyOption": "Qualquer legenda",
+      "thenAny": "{{language}} e, se não houver, qualquer idioma",
+      "otherLanguages": "Se não houver legenda em {{language}}, usar a melhor em outro idioma",
+      "otherLanguagesHint": "Prefere uma legenda completa a uma forçada, um arquivo separado a uma faixa dentro do vídeo, a comum à SDH e, depois, a mais completa. Nunca usa uma que já esteja em um idioma para o qual esta pasta traduz."
+    },
+    "noSubtitle": {
+      "label": "Se não houver nenhuma legenda utilizável",
+      "ask": "Não fazer nada",
+      "transcribe": "Transcrever",
+      "transcribe_and_translate": "Transcrever e traduzir"
+    },
+    "languages": {
+      "legend": "Idiomas",
+      "global": "Das configurações globais: {{languages}}.",
+      "changeGlobally": "Alterar para tudo",
+      "extra": "Traduzir esta pasta também para",
+      "noneToAdd": "Todos os idiomas já estão ativados para a biblioteca inteira. Adicione outro idioma para escolhê-lo só para esta pasta.",
+      "fromParent": "de uma pasta superior"
+    },
+    "withoutVideo": {
+      "legend": "Legendas sem vídeo",
+      "on": "Traduzir",
+      "off": "Ignorar"
+    },
+    "corrections": {
+      "legend": "Correções",
+      "none": "Nenhuma lista de correções.",
+      "edit": "Editar correções"
+    },
+    "tag": {
+      "automation": "Automação: {{value}}",
+      "source": "Origem: {{value}}",
+      "noSubtitle": "Sem legenda: {{value}}",
+      "into": "Para: {{value}}",
+      "noLanguage": "nenhum idioma"
     }
   }
 }

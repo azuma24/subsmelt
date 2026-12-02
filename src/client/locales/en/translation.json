@@ -1610,7 +1610,7 @@
       "detail": "Nothing in these folders has started. Every other folder started as usual.",
       "start": "Start {{n}}",
       "dismiss": "Dismiss",
-      "title_one": "Held back: {{total}} new items in one folder, over your limit of {{limit}}",
+      "title_one": "Held back: {{total}} new items in {{count}} folder, over your limit of {{limit}}",
       "title_other": "Held back: {{total}} new items in {{count}} folders, each over your limit of {{limit}}",
       "startAll": "Start all {{n}}"
     },
@@ -1999,7 +1999,7 @@
       "newOnlyDetail_one": "Leaves the {{n}} video here alone and handles videos added from now on. Start the old one by hand when you want it.",
       "newOnlyDetail_other": "Leaves the {{n}} videos here alone and handles videos added from now on. Start the old ones by hand when you want them.",
       "newOnlyDetailNoCount": "Leaves what is here now alone and handles videos added from now on.",
-      "newOnlySaved_one": "Videos that arrive after {{date}} are handled automatically. The {{n}} that was already here stays manual.",
+      "newOnlySaved_one": "Videos that arrive after {{date}} are handled automatically. The {{n}} video already here stays manual.",
       "newOnlySaved_other": "Videos that arrive after {{date}} are handled automatically. The {{n}} already here stay manual.",
       "manual": "Manual only",
       "manualDetail": "Nothing here runs unless you start it.",

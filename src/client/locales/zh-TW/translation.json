@@ -464,6 +464,7 @@
     },
     "sources": {
       "title": "來源與監控",
+      "intro": "SubSmelt 掃描哪些資料夾，以及每個資料夾中自動執行什麼。",
       "scanProfiles": "掃描設定檔",
       "scanProfilesHint": "儲存並重新載入常用的資料夾選擇。",
       "profileNamePlaceholder": "動畫、電影、下載…",
@@ -530,7 +531,50 @@
       "preferredChinese": "偏好的中文",
       "chineseTraditional": "繁體中文（台灣）",
       "chineseSimplified": "簡體中文",
-      "preferredChineseHint": "以 .chi 標示，與大多數現有中文字幕一致；另一種字體則標示為 .chs（簡體）或 .cht（繁體）。現有的 .chi 與 .zh 字幕都算作此項。只需選擇一次：之後變更會改變新 .chi 檔案的意義。"
+      "preferredChineseHint": "以 .chi 標示，與大多數現有中文字幕一致；另一種字體則標示為 .chs（簡體）或 .cht（繁體）。現有的 .chi 與 .zh 字幕都算作此項。只需選擇一次：之後變更會改變新 .chi 檔案的意義。",
+      "noSubtitleLink": "在「來源與監控」中設定沒有字幕的影片要如何處理",
+      "moreFolders_one": "另外 {{count}} 個",
+      "moreFolders_other": "另外 {{count}} 個",
+      "tags": {
+        "alsoInto": "另譯為：{{languages}}",
+        "withoutVideo": "無影片：{{value}}"
+      },
+      "cards": {
+        "title": "媒體資料夾",
+        "count_one": "{{path}} 下有 {{count}} 個頂層資料夾",
+        "count_other": "{{path}} 下有 {{count}} 個頂層資料夾",
+        "refresh": "重新整理",
+        "loadFailed": "無法讀取媒體資料夾：{{message}}",
+        "emptyPurpose": "每個頂層資料夾都會在這裡顯示一張卡片，說明它是否會被掃描，以及其中自動執行什麼。掛載一個資料夾，然後重新整理。",
+        "followGlobal_one": "{{folders}} 依循全域設定。",
+        "followGlobal_other": "{{folders}} 依循全域設定。",
+        "showAll": "顯示全部 {{count}} 個",
+        "showFewer": "收合",
+        "followsGlobal": "依循全域設定",
+        "scanned": "納入掃描",
+        "rootOnly": "「僅根目錄」模式只掃描直接位於媒體資料夾中的檔案。",
+        "someSkipped": "部分子資料夾會被略過。",
+        "someScanned": "部分子資料夾會被掃描。",
+        "newFolder": "新資料夾",
+        "held": "已暫緩，等你選擇如何處理",
+        "choose": "選擇…"
+      },
+      "defaults": {
+        "title": "沒有個別設定的資料夾預設值",
+        "autoTranslate": "自動翻譯新字幕",
+        "noSubtitle": "影片沒有字幕時",
+        "overridden_one": "已在 {{count}} 個資料夾中個別設定（{{folders}}）",
+        "overridden_other": "已在 {{count}} 個資料夾中個別設定（{{folders}}）",
+        "holdHint": "適用於每個頂層資料夾，包括「掃描」按鈕。之後該資料夾中有任務要開始時，媒體庫會先詢問。設為 0 即關閉暫緩。"
+      },
+      "subfolders": {
+        "title": "有個別設定的子資料夾",
+        "summary": "{{n}}（{{folders}}）",
+        "summaryNone": "無",
+        "none": "目前還沒有子資料夾有自己的設定。",
+        "pick": "任一資料夾",
+        "open": "開啟資料夾設定"
+      }
     },
     "notifications": {
       "title": "通知",
@@ -1558,18 +1602,17 @@
     "scan": "掃描",
     "scanning": "掃描中…",
     "scanHold": {
-      "title": "掃描已暫緩：有 {{total}} 個新項目，超過你設定的上限 {{limit}}",
       "translations_one": "{{n}} 個翻譯",
       "translations_other": "{{n}} 個翻譯",
       "transcriptions_one": "{{n}} 個轉錄",
       "transcriptions_other": "{{n}} 個轉錄",
       "both": "{{first}}，{{second}}",
-      "folder": "{{folder}}：{{work}}",
-      "moreFolders_one": "另外 {{n}} 個資料夾",
-      "moreFolders_other": "另外 {{n}} 個資料夾",
-      "detail": "{{breakdown}}。尚未開始任何工作。",
+      "detail": "這些資料夾中尚未開始任何任務。其他資料夾已照常開始。",
       "start": "開始 {{n}} 個",
-      "dismiss": "略過"
+      "dismiss": "略過",
+      "title_one": "已暫緩：{{count}} 個資料夾中有 {{total}} 個新項目，超過每個資料夾的上限 {{limit}}",
+      "title_other": "已暫緩：{{count}} 個資料夾中有 {{total}} 個新項目，超過每個資料夾的上限 {{limit}}",
+      "startAll": "全部開始（{{n}} 個）"
     },
     "upload": "上傳檔案",
     "keyboardHint": "J 與 K 或方向鍵移動，Enter 開啟，Esc 關閉。",
@@ -1592,7 +1635,12 @@
       "orphan": "沒有影片的字幕",
       "noSubtitles": "沒有字幕",
       "failed": "{{langs}} 失敗",
-      "notQueued": "未加入佇列"
+      "notQueued": "未加入佇列",
+      "manual": "手動",
+      "sourceFile": "來源：{{file}}",
+      "sourceTrack": "來源：影片內的軌道 {{track}}",
+      "sourceFallback": "{{source}}（備援：沒有{{language}}）",
+      "beforeNewOnly": "{{date}} 之前就已存在"
     },
     "empty": {
       "title": "尚未找到媒體",
@@ -1672,7 +1720,25 @@
       "done_other": "已完成 {{count}}",
       "pending_one": "等待中 {{count}}",
       "pending_other": "等待中 {{count}}",
-      "resize": "調整資料夾側欄寬度"
+      "resize": "調整資料夾側欄寬度",
+      "tagNew": "新",
+      "tagNewOnly": "僅新檔案"
+    },
+    "newFolder": {
+      "title": "發現新資料夾：",
+      "summary": "{{videos}}、{{subtitles}}。尚未開始任何任務。SubSmelt 該如何處理這個資料夾？",
+      "summaryNoCount": "尚未開始任何任務。SubSmelt 該如何處理這個資料夾？",
+      "videos_one": "{{n}} 部影片",
+      "videos_other": "{{n}} 部影片",
+      "subtitles_one": "{{n}} 個字幕",
+      "subtitles_other": "{{n}} 個字幕",
+      "newOnlyDetail_one": "保留這裡現有的 {{n}} 部影片不動。處理從現在起新增的影片。",
+      "newOnlyDetail_other": "保留這裡現有的 {{n}} 部影片不動。處理從現在起新增的影片。",
+      "followDetail_one": "和其他資料夾一樣，立即開始約 {{n}} 個任務。",
+      "followDetail_other": "和其他資料夾一樣，立即開始約 {{n}} 個任務。",
+      "recommended": "建議用於大型資料夾",
+      "moreOptions": "更多選項請見資料夾設定",
+      "later": "稍後決定"
     }
   },
   "llmStatus": {
@@ -1910,6 +1976,76 @@
     "blockers": {
       "speechDisabled": "語音辨識已停用",
       "backendMissing": "未設定語音後端網址"
+    }
+  },
+  "folderSettings": {
+    "title": "資料夾設定",
+    "button": "資料夾設定",
+    "appliesTo": "適用於此資料夾及其子資料夾。子資料夾可以有自己的設定。",
+    "wholeLibrary": "整個媒體庫",
+    "fromGlobal": "全域設定",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "與 {{from}} 相同：{{value}}",
+    "loadFailed": "無法載入資料夾設定：{{message}}",
+    "on": "開啟",
+    "off": "關閉",
+    "remove": "移除資料夾設定",
+    "automation": {
+      "legend": "自動執行的內容",
+      "follow": "依循全域設定",
+      "followParent": "依循上層資料夾",
+      "followDetail": "自動翻譯：{{translate}} · 無字幕的影片：{{missing}}",
+      "newOnly": "僅新檔案",
+      "newOnlyDetail_one": "保留這裡現有的 {{n}} 部影片不動，處理從現在起新增的影片。需要時可手動開始舊影片。",
+      "newOnlyDetail_other": "保留這裡現有的 {{n}} 部影片不動，處理從現在起新增的影片。需要時可手動開始舊影片。",
+      "newOnlyDetailNoCount": "保留現有內容不動，處理從現在起新增的影片。",
+      "newOnlySaved_one": "{{date}} 之後加入的影片會自動處理。原有的 {{n}} 部仍需手動開始。",
+      "newOnlySaved_other": "{{date}} 之後加入的影片會自動處理。原有的 {{n}} 部仍需手動開始。",
+      "manual": "僅手動",
+      "manualDetail": "除非你手動開始，否則這裡不會執行任何任務。",
+      "followShort": "依循全域設定",
+      "newOnlySince": "僅新檔案，自 {{date}} 起",
+      "manualShort": "僅手動"
+    },
+    "source": {
+      "legend": "來源字幕",
+      "translateFrom": "翻譯來源",
+      "any": "任一字幕",
+      "anyOption": "任一字幕",
+      "thenAny": "{{language}}，沒有則用任一語言",
+      "otherLanguages": "如果沒有{{language}}字幕，使用其他語言中最好的字幕",
+      "otherLanguagesHint": "優先選擇完整字幕而非強制字幕、獨立檔案而非影片內的軌道、一般字幕而非 SDH，然後選最完整的。絕不選用本資料夾翻譯目標語言的字幕。"
+    },
+    "noSubtitle": {
+      "label": "如果完全沒有可用的字幕",
+      "ask": "不處理",
+      "transcribe": "轉錄",
+      "transcribe_and_translate": "轉錄並翻譯"
+    },
+    "languages": {
+      "legend": "語言",
+      "global": "來自全域設定：{{languages}}。",
+      "changeGlobally": "全域變更",
+      "extra": "此資料夾還要翻譯為",
+      "noneToAdd": "所有語言都已為整個媒體庫開啟。新增另一種語言後，即可只為此資料夾選擇它。",
+      "fromParent": "來自上層資料夾"
+    },
+    "withoutVideo": {
+      "legend": "沒有影片的字幕",
+      "on": "翻譯",
+      "off": "略過"
+    },
+    "corrections": {
+      "legend": "字幕校正",
+      "none": "沒有校正清單。",
+      "edit": "編輯校正"
+    },
+    "tag": {
+      "automation": "自動化：{{value}}",
+      "source": "來源：{{value}}",
+      "noSubtitle": "無字幕：{{value}}",
+      "into": "譯為：{{value}}",
+      "noLanguage": "無語言"
     }
   }
 }

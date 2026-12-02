@@ -464,6 +464,7 @@
     },
     "sources": {
       "title": "来源与监控",
+      "intro": "SubSmelt 扫描哪些文件夹，以及每个文件夹中自动运行什么。",
       "scanProfiles": "扫描配置",
       "scanProfilesHint": "保存并重新加载常用的文件夹选择。",
       "profileNamePlaceholder": "动漫、电影、下载…",
@@ -530,7 +531,50 @@
       "preferredChinese": "首选中文",
       "chineseTraditional": "繁体中文（台湾）",
       "chineseSimplified": "简体中文",
-      "preferredChineseHint": "以 .chi 标记，与大多数现有中文字幕一致；另一种字体则标记为 .chs（简体）或 .cht（繁体）。现有的 .chi 和 .zh 字幕都算作此项。只需选择一次：之后更改会改变新 .chi 文件的含义。"
+      "preferredChineseHint": "以 .chi 标记，与大多数现有中文字幕一致；另一种字体则标记为 .chs（简体）或 .cht（繁体）。现有的 .chi 和 .zh 字幕都算作此项。只需选择一次：之后更改会改变新 .chi 文件的含义。",
+      "noSubtitleLink": "在“来源与监控”中设置没有字幕的视频如何处理",
+      "moreFolders_one": "另外 {{count}} 个",
+      "moreFolders_other": "另外 {{count}} 个",
+      "tags": {
+        "alsoInto": "另译为：{{languages}}",
+        "withoutVideo": "无视频：{{value}}"
+      },
+      "cards": {
+        "title": "媒体文件夹",
+        "count_one": "{{path}} 下有 {{count}} 个顶层文件夹",
+        "count_other": "{{path}} 下有 {{count}} 个顶层文件夹",
+        "refresh": "刷新",
+        "loadFailed": "无法读取媒体文件夹：{{message}}",
+        "emptyPurpose": "每个顶层文件夹都会在这里显示一张卡片，说明它是否被扫描，以及其中自动运行什么。挂载一个文件夹，然后刷新。",
+        "followGlobal_one": "{{folders}} 遵循全局设置。",
+        "followGlobal_other": "{{folders}} 遵循全局设置。",
+        "showAll": "显示全部 {{count}} 个",
+        "showFewer": "收起",
+        "followsGlobal": "遵循全局设置",
+        "scanned": "纳入扫描",
+        "rootOnly": "“仅根目录”模式只扫描直接位于媒体文件夹中的文件。",
+        "someSkipped": "部分子文件夹会被跳过。",
+        "someScanned": "部分子文件夹会被扫描。",
+        "newFolder": "新文件夹",
+        "held": "已暂缓，等你选择如何处理",
+        "choose": "选择…"
+      },
+      "defaults": {
+        "title": "没有单独设置的文件夹的默认值",
+        "autoTranslate": "自动翻译新字幕",
+        "noSubtitle": "视频没有字幕时",
+        "overridden_one": "已在 {{count}} 个文件夹中单独设置（{{folders}}）",
+        "overridden_other": "已在 {{count}} 个文件夹中单独设置（{{folders}}）",
+        "holdHint": "适用于每个顶层文件夹，包括“扫描”按钮。之后该文件夹中有任务要开始时，媒体库会先询问。设为 0 则关闭暂缓。"
+      },
+      "subfolders": {
+        "title": "有单独设置的子文件夹",
+        "summary": "{{n}}（{{folders}}）",
+        "summaryNone": "无",
+        "none": "还没有子文件夹有自己的设置。",
+        "pick": "任意文件夹",
+        "open": "打开文件夹设置"
+      }
     },
     "notifications": {
       "title": "通知",
@@ -1558,18 +1602,17 @@
     "scan": "扫描",
     "scanning": "扫描中…",
     "scanHold": {
-      "title": "扫描已暂缓：有 {{total}} 个新项目，超过你设置的上限 {{limit}}",
       "translations_one": "{{n}} 个翻译",
       "translations_other": "{{n}} 个翻译",
       "transcriptions_one": "{{n}} 个转录",
       "transcriptions_other": "{{n}} 个转录",
       "both": "{{first}}，{{second}}",
-      "folder": "{{folder}}：{{work}}",
-      "moreFolders_one": "另外 {{n}} 个文件夹",
-      "moreFolders_other": "另外 {{n}} 个文件夹",
-      "detail": "{{breakdown}}。尚未开始任何任务。",
+      "detail": "这些文件夹中尚未开始任何任务。其他文件夹已照常开始。",
       "start": "开始 {{n}} 个",
-      "dismiss": "忽略"
+      "dismiss": "忽略",
+      "title_one": "已暂缓：{{count}} 个文件夹中有 {{total}} 个新项目，超过每个文件夹的上限 {{limit}}",
+      "title_other": "已暂缓：{{count}} 个文件夹中有 {{total}} 个新项目，超过每个文件夹的上限 {{limit}}",
+      "startAll": "全部开始（{{n}} 个）"
     },
     "upload": "上传文件",
     "keyboardHint": "J 和 K 或方向键移动，Enter 打开，Esc 关闭。",
@@ -1592,7 +1635,12 @@
       "orphan": "没有视频的字幕",
       "noSubtitles": "没有字幕",
       "failed": "{{langs}} 失败",
-      "notQueued": "未加入队列"
+      "notQueued": "未加入队列",
+      "manual": "手动",
+      "sourceFile": "来源：{{file}}",
+      "sourceTrack": "来源：视频内的轨道 {{track}}",
+      "sourceFallback": "{{source}}（后备：没有{{language}}）",
+      "beforeNewOnly": "{{date}} 之前就已存在"
     },
     "empty": {
       "title": "尚未找到媒体",
@@ -1672,7 +1720,25 @@
       "done_other": "已完成 {{count}}",
       "pending_one": "等待中 {{count}}",
       "pending_other": "等待中 {{count}}",
-      "resize": "调整文件夹侧栏宽度"
+      "resize": "调整文件夹侧栏宽度",
+      "tagNew": "新",
+      "tagNewOnly": "仅新文件"
+    },
+    "newFolder": {
+      "title": "发现新文件夹：",
+      "summary": "{{videos}}、{{subtitles}}。尚未开始任何任务。SubSmelt 应如何处理这个文件夹？",
+      "summaryNoCount": "尚未开始任何任务。SubSmelt 应如何处理这个文件夹？",
+      "videos_one": "{{n}} 个视频",
+      "videos_other": "{{n}} 个视频",
+      "subtitles_one": "{{n}} 个字幕",
+      "subtitles_other": "{{n}} 个字幕",
+      "newOnlyDetail_one": "保留这里现有的 {{n}} 个视频不动。处理从现在起添加的视频。",
+      "newOnlyDetail_other": "保留这里现有的 {{n}} 个视频不动。处理从现在起添加的视频。",
+      "followDetail_one": "像其他文件夹一样，立即开始约 {{n}} 个任务。",
+      "followDetail_other": "像其他文件夹一样，立即开始约 {{n}} 个任务。",
+      "recommended": "推荐用于大型文件夹",
+      "moreOptions": "更多选项见文件夹设置",
+      "later": "稍后决定"
     }
   },
   "llmStatus": {
@@ -1910,6 +1976,76 @@
     "blockers": {
       "speechDisabled": "语音辨识已停用",
       "backendMissing": "未设定语音后端网址"
+    }
+  },
+  "folderSettings": {
+    "title": "文件夹设置",
+    "button": "文件夹设置",
+    "appliesTo": "适用于此文件夹及其子文件夹。子文件夹可以有自己的设置。",
+    "wholeLibrary": "整个媒体库",
+    "fromGlobal": "全局设置",
+    "fromFolder": "{{folder}}",
+    "inheritValue": "与 {{from}} 相同：{{value}}",
+    "loadFailed": "无法加载文件夹设置：{{message}}",
+    "on": "开启",
+    "off": "关闭",
+    "remove": "移除文件夹设置",
+    "automation": {
+      "legend": "自动运行的内容",
+      "follow": "遵循全局设置",
+      "followParent": "遵循上级文件夹",
+      "followDetail": "自动翻译：{{translate}} · 无字幕的视频：{{missing}}",
+      "newOnly": "仅新文件",
+      "newOnlyDetail_one": "保留这里现有的 {{n}} 个视频不动，处理从现在起添加的视频。需要时可手动开始旧视频。",
+      "newOnlyDetail_other": "保留这里现有的 {{n}} 个视频不动，处理从现在起添加的视频。需要时可手动开始旧视频。",
+      "newOnlyDetailNoCount": "保留现有内容不动，处理从现在起添加的视频。",
+      "newOnlySaved_one": "{{date}} 之后加入的视频会自动处理。原有的 {{n}} 个仍需手动开始。",
+      "newOnlySaved_other": "{{date}} 之后加入的视频会自动处理。原有的 {{n}} 个仍需手动开始。",
+      "manual": "仅手动",
+      "manualDetail": "除非你手动开始，否则这里不会运行任何任务。",
+      "followShort": "遵循全局设置",
+      "newOnlySince": "仅新文件，自 {{date}} 起",
+      "manualShort": "仅手动"
+    },
+    "source": {
+      "legend": "源字幕",
+      "translateFrom": "翻译来源",
+      "any": "任意字幕",
+      "anyOption": "任意字幕",
+      "thenAny": "{{language}}，没有则用任意语言",
+      "otherLanguages": "如果没有{{language}}字幕，使用其他语言中最好的字幕",
+      "otherLanguagesHint": "优先选择完整字幕而非强制字幕、独立文件而非视频内的轨道、普通字幕而非 SDH，然后选最完整的。绝不选用本文件夹翻译目标语言的字幕。"
+    },
+    "noSubtitle": {
+      "label": "如果完全没有可用字幕",
+      "ask": "不处理",
+      "transcribe": "转录",
+      "transcribe_and_translate": "转录并翻译"
+    },
+    "languages": {
+      "legend": "语言",
+      "global": "来自全局设置：{{languages}}。",
+      "changeGlobally": "全局更改",
+      "extra": "此文件夹还要翻译为",
+      "noneToAdd": "所有语言都已为整个媒体库开启。添加另一种语言后，即可只为此文件夹选择它。",
+      "fromParent": "来自上级文件夹"
+    },
+    "withoutVideo": {
+      "legend": "没有视频的字幕",
+      "on": "翻译",
+      "off": "跳过"
+    },
+    "corrections": {
+      "legend": "字幕校正",
+      "none": "没有校正清单。",
+      "edit": "编辑校正"
+    },
+    "tag": {
+      "automation": "自动化：{{value}}",
+      "source": "来源：{{value}}",
+      "noSubtitle": "无字幕：{{value}}",
+      "into": "译为：{{value}}",
+      "noLanguage": "无语言"
     }
   }
 }
