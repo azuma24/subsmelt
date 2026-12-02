@@ -42,6 +42,17 @@ function codeLanguage(key: string, preferred: PreferredChinese): string {
   return key === "zh" ? preferredChineseKey(preferred) : key;
 }
 
+export function resolvedLanguage(label: string, preferred: PreferredChinese = "zh-TW"): string {
+  return codeLanguage(languageKey(label), preferred);
+}
+
+export function taskTargetLanguage(
+  task: Pick<TranslationTask, "target_lang" | "lang_code">,
+  preferred: PreferredChinese = "zh-TW",
+): string {
+  return codeLanguage(taskLanguageKey(task), preferred);
+}
+
 /**
  * Every language suffix that marks a file as this task's output: the code it
  * writes first, then the other spellings of its language and the codes it
@@ -53,7 +64,7 @@ export function fileLangCodes(task: TaskLanguage, preferred: PreferredChinese = 
   const key = taskLanguageKey(task);
   const language = codeLanguage(key, preferred);
   const former = (task.former_lang_codes ?? []).filter((code) => {
-    const named = codeLanguage(languageKey(code), preferred);
+    const named = resolvedLanguage(code, preferred);
     return !isKnownLanguage(named) || named === language;
   });
   const codes = [task.lang_code, ...languageFileAliases(key), ...former];

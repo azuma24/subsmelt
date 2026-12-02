@@ -15,7 +15,9 @@ process.env.CONFIG_DIR = path.join(root, "config");
 const config = await import("./config.js");
 const db = await import("./db.js");
 const { scanFolder, parseFolderSetting } = await import("./scanner.js");
-const { standardOutputFor, stripLangSuffix, findAnyCase, outputNameFor } = await import("./output-names.js");
+const { standardOutputFor, stripLangSuffix, findAnyCase, outputNameFor, isForcedSubtitleName } = await import(
+  "./output-names.js"
+);
 
 function library(name: string, files: string[]): string {
   const dir = path.join(mediaDir, name);
@@ -131,6 +133,68 @@ test("stripLangSuffix drops a language with an optional region or subtitle flag"
   assert.equal(stripLangSuffix("en.sdh"), "en.sdh");
 });
 
+test("a forced subtitle is told from a full one by its name", () => {
+  const cases: [string, boolean][] = [
+    ["Movie.forced", true],
+    ["Movie.en.forced", true],
+    ["Movie.forced.en", true],
+    ["Movie.eng.signs", true],
+    ["Movie.ENG.Songs", true],
+    ["Movie.en", false],
+    ["Movie.en.sdh", false],
+    ["Movie", false],
+    ["Signs", false],
+    ["Movie.Signs", false],
+    ["The.Forced.March", false],
+  ];
+  for (const [stem, forced] of cases) assert.equal(isForcedSubtitleName(stem), forced, stem);
+});
+
+test("a forced subtitle is never a translation source, even as a video's only subtitle", async () => {
+  useTasks("zh");
+  const dir = library("forced-only", [
+    "Movie.mkv",
+    "Movie.en.forced.srt",
+    "Film.mkv",
+    "Film.en.forced.srt",
+    "Film.english.sdh.srt",
+  ]);
+
+  assert.deepEqual(await scan(dir), {
+    "Film.mkv": ["Film.en.forced.srt", "Film.english.sdh.srt"],
+    "Movie.mkv": ["Movie.en.forced.srt"],
+  });
+  assert.deepEqual(jobsIn(dir), [["Film.english.sdh.srt", "Film.zh.srt"]]);
+});
+
+test("a subtitle already in a task's language is not translated into it; another Chinese script is", async () => {
+  useLanguages(["English", "eng"], ["Traditional Chinese", "zh-TW"]);
+  const dir = library("same-language", [
+    "Hearing.mkv",
+    "Hearing.eng.sdh.srt",
+    "Mainland.mkv",
+    "Mainland.zh-CN.srt",
+    "Taipei.mkv",
+    "Taipei.chi.srt",
+  ]);
+  const { files } = await scanFolder(true);
+  const tasks = (video: string) =>
+    files
+      .find((file) => file.videoName === video)
+      ?.subtitles.flatMap((sub) => sub.tasks.map((task) => [task.langCode, task.status]));
+
+  assert.deepEqual(jobsIn(dir), [
+    ["Hearing.eng.sdh.srt", "Hearing.chi.srt"],
+    ["Mainland.zh-CN.srt", "Mainland.chi.srt"],
+    ["Mainland.zh-CN.srt", "Mainland.eng.srt"],
+    ["Taipei.chi.srt", "Taipei.eng.srt"],
+  ]);
+  assert.deepEqual(tasks("Taipei.mkv"), [
+    ["eng", "pending"],
+    ["chi", "skipped"],
+  ]);
+});
+
 test("every code a task can write is read back as a language suffix", async () => {
   for (const code of [
     "en",
@@ -174,10 +238,7 @@ test("flagged and region-coded subtitles match their video, and the full subtitl
     "Drama.mkv": ["Drama.zh-TW.srt"],
     "Movie.mkv": ["Movie.en.forced.srt", "Movie.en.srt"],
   });
-  assert.deepEqual(jobsIn(dir), [
-    ["Drama.zh-TW.srt", "Drama.zh.srt"],
-    ["Movie.en.srt", "Movie.zh.srt"],
-  ]);
+  assert.deepEqual(jobsIn(dir), [["Movie.en.srt", "Movie.zh.srt"]]);
 });
 
 test("with no enabled task a video's subtitle is still listed, with no languages and no job", async () => {
@@ -563,8 +624,7 @@ test("script and numeric region subtags and Bazarr's zt are read as languages", 
   useLanguages(["Traditional Chinese", "zh-TW"]);
   const dir = library("bazarr-zt", ["Movie.mkv", "Movie.en.srt", "Movie.zt.srt", "Clip.mkv", "Clip.zh-Hant-TW.srt"]);
   assert.deepEqual(await scan(dir), { "Clip.mkv": ["Clip.zh-Hant-TW.srt"], "Movie.mkv": ["Movie.en.srt"] });
-  // Movie has its Chinese already; Clip's output drops the whole language tag.
-  assert.deepEqual(jobsIn(dir), [["Clip.zh-Hant-TW.srt", "Clip.chi.srt"]]);
+  assert.deepEqual(jobsIn(dir), []);
 });
 
 test("a queued Traditional job for .chi moves to .cht once Simplified is preferred, so it never writes Simplified's name", async (t) => {

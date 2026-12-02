@@ -3,12 +3,19 @@ import path from "node:path";
 import { getSetting, getTasks, preferredChinese, setSetting, type TranslationTask } from "./config.js";
 import { createJob, listJobPathsAndStatuses, listJobTaskStatuses, resetJob } from "./db.js";
 import { parseRules, resolveDirectoryRule } from "./directory-rules.js";
-import { fileLangCodes } from "./language-codes.js";
+import { fileLangCodes, resolvedLanguage, taskTargetLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { errorMessage } from "./errors.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import { loadTitleSidecar, getTitle, pruneTitleSidecarQueued, type TitleSidecar } from "./translator/title-sidecar.js";
-import { findAnyCase, stripLangSuffix, taskOutputName, taskOutputNames } from "./output-names.js";
+import {
+  findAnyCase,
+  isForcedSubtitleName,
+  langSuffixOf,
+  stripLangSuffix,
+  taskOutputName,
+  taskOutputNames,
+} from "./output-names.js";
 import { caseKey, mediaRelativeDir, normalizeMediaSubfolder, resolveMediaSubfolder } from "./media-paths.js";
 import { createSubtitleIntakeDecider, intakeCompanionStem, matchSubtitleIntakeRule } from "./subtitle-intake.js";
 import { parseSubtitleIntakeRules, type SubtitleIntakeDecision } from "../shared/subtitle-intake.js";
@@ -449,6 +456,23 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
     }
   }
 
+  const existingOutput = (srtPath: string, task: TranslationTask) =>
+    taskOutputNames(srtPath, task)
+      .map((name) => scannedPath(path.join(path.dirname(srtPath), name)))
+      .find(Boolean) ?? null;
+  const translates = (srtPath: string) => {
+    const stem = path.basename(srtPath, path.extname(srtPath));
+    if (isForcedSubtitleName(stem)) return () => false;
+    const preferred = preferredChinese();
+    const suffix = langSuffixOf(stem);
+    const language = suffix ? resolvedLanguage(suffix, preferred) : null;
+    return (task: TranslationTask) => {
+      const alreadyInTargetLanguage = taskTargetLanguage(task, preferred) === language;
+      const outputShownAsDone = existingOutput(srtPath, task) !== null;
+      return !alreadyInTargetLanguage || outputShownAsDone;
+    };
+  };
+
   const sourcePlans = new Map<string, { videoPath: string | null; effectiveTasks: TranslationTask[] }>();
   for (const srtPath of sourcesShortestFirst) {
     const videoPath = matchingVideo(srtPath);
@@ -467,7 +491,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
         if (task && !effectiveTasks.some((entry) => entry.id === id)) effectiveTasks.push(task);
       }
     }
-    sourcePlans.set(srtPath, { videoPath, effectiveTasks });
+    sourcePlans.set(srtPath, { videoPath, effectiveTasks: effectiveTasks.filter(translates(srtPath)) });
   }
   // Only source subtitles without a video need their own modification time.
   const orphanMtimes = await statMtimes(
@@ -617,10 +641,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
       for (const task of shownTasks) {
         // The name this task writes, or the file already there under an older spelling.
         const writtenPath = path.join(dir, taskOutputName(srtPath, task));
-        const existingPath =
-          taskOutputNames(srtPath, task)
-            .map((name) => scannedPath(path.join(dir, name)))
-            .find(Boolean) ?? null;
+        const existingPath = existingOutput(srtPath, task);
         const outputOwner = outputOwners.get(caseKey(writtenPath));
         const ownsOutput = !outputOwner || (outputOwner.srtPath === srtPath && outputOwner.taskId === task.id);
         const existingOwner = existingPath ? outputOwners.get(caseKey(existingPath)) : undefined;

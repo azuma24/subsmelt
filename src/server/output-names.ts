@@ -80,14 +80,38 @@ function isLangSuffix(token: string): boolean {
   return true;
 }
 
-/** Strip a trailing language suffix and one flag after it: "Movie.en", "Movie.zh-TW", "Movie.en.sdh" → "Movie" */
-export function stripLangSuffix(stem: string): string {
-  const parts = stem.split(".");
+function langSuffixIndex(parts: string[]): number {
   const last = parts.length - 1;
   // A flag follows a language ("Movie.en.hi"); alone, "hi" is Hindi's code.
   const flagged = FLAG_SUFFIXES.has(parts[last].toLowerCase()) && last > 1 && isLangSuffix(parts[last - 1]);
   const langAt = flagged ? last - 1 : last;
-  return langAt > 0 && isLangSuffix(parts[langAt]) ? parts.slice(0, langAt).join(".") : stem;
+  return langAt > 0 && isLangSuffix(parts[langAt]) ? langAt : -1;
+}
+
+/** Strip a trailing language suffix and one flag after it: "Movie.en", "Movie.zh-TW", "Movie.en.sdh" → "Movie" */
+export function stripLangSuffix(stem: string): string {
+  const parts = stem.split(".");
+  const langAt = langSuffixIndex(parts);
+  return langAt > 0 ? parts.slice(0, langAt).join(".") : stem;
+}
+
+export function langSuffixOf(stem: string): string | null {
+  const parts = stem.split(".");
+  const langAt = langSuffixIndex(parts);
+  return langAt > 0 ? parts[langAt] : null;
+}
+
+const SIGNS_ONLY_FLAGS = new Set(["signs", "songs"]);
+
+export function isForcedSubtitleName(stem: string): boolean {
+  const parts = stem.split(".");
+  if (parts.length < 2) return false;
+  const last = parts[parts.length - 1];
+  const before = parts.length > 2 ? parts[parts.length - 2] : "";
+  const forced = (part: string) => part.toLowerCase() === "forced";
+  const signsOnly = (part: string) => SIGNS_ONLY_FLAGS.has(part.toLowerCase());
+  if (forced(last)) return true;
+  return (signsOnly(last) && isLangSuffix(before)) || ((forced(before) || signsOnly(before)) && isLangSuffix(last));
 }
 
 /** Apply output pattern substitution */
