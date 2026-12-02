@@ -6,12 +6,18 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.11] — 2026-12-03
+
 ### Translation
 
 - Each LLM connection can set its own **Parallel chunks**, from 1 to 32: how many chunk requests its server gets at once. Leave it empty to use the global value. A connection still never gets more than its context window holds. The value holds wherever that server's requests are counted: a file translated on it, its share of a file split across connections, and chunks that fall back to it from another connection, which before arrived at the other connection's count.
 - **Find maximum**, beside the field, tests how many requests the server handles at once. It reads the limit the server reports (SGLang, tensorfold, llama.cpp, and vLLM in dev mode), then sends 1, 2, 4, 8, 16 and 32 short test translations at once, never past that limit, and shows each step's tokens per second and median time as it finishes. It stops when more requests add less than 10% throughput, a request fails, requests take more than three times as long, or a step runs past 8 seconds, so a run takes under a minute. It recommends the lowest value within 90% of the best throughput, and **Use** puts it in the field. It refuses to start while that server is translating a job, and stops if a job starts on it. Cancel stops it at once.
 - The global **Parallel chunks** setting now goes up to 32 instead of 8.
 - API: `POST /api/connections/benchmark` takes the same body as `POST /api/test-connection`, answers `202` with a `runId`, and sends progress as `connection:benchmark` events on `/api/events`. A second run, or a run on a server that is translating, gets `409`. `DELETE /api/connections/benchmark` cancels the run, and `POST /api/connections/benchmark/limit` returns the server's reported limit and the steps a run would take.
+
+### Queue
+
+- A long job list, such as a Queue with hundreds of jobs, scrolls with the page instead of in a short box of its own that looked cut off. Rows near the screen are still the only ones drawn.
 
 ## [0.9.10] — 2026-12-02
 
