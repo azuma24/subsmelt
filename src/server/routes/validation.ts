@@ -98,11 +98,24 @@ export type LogsQuery = {
   level?: string;
   category?: string;
   jobId?: number;
+  from?: string;
+  to?: string;
+  pattern?: string;
   limit: number;
   offset: number;
 };
 
-const LOGS_QUERY_KEYS = ["level", "category", "job_id", "limit", "offset"] as const;
+const LOGS_QUERY_KEYS = ["level", "category", "job_id", "from", "to", "pattern", "limit", "offset"] as const;
+
+/** An ISO timestamp in the form the logs table stores, or undefined when absent. */
+function parseLogTime(value: string | undefined, key: string): Parsed<string | undefined> {
+  if (value === undefined) return { ok: true, value: undefined };
+  const ms = Date.parse(value);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value) || !Number.isFinite(ms)) {
+    return { ok: false, error: `${key} must be an ISO timestamp` };
+  }
+  return { ok: true, value: new Date(ms).toISOString() };
+}
 
 /** Query of GET /api/logs. Repeated keys (`level[]=a&level[]=b`) arrive as arrays. */
 export function parseLogsQuery(query: Record<string, unknown>): Parsed<LogsQuery> {
@@ -112,7 +125,13 @@ export function parseLogsQuery(query: Record<string, unknown>): Parsed<LogsQuery
       return { ok: false, error: `${key} must be a single value` };
     }
   }
-  const { level, category, job_id, limit, offset } = query as Partial<Record<(typeof LOGS_QUERY_KEYS)[number], string>>;
+  const { level, category, job_id, from, to, pattern, limit, offset } = query as Partial<
+    Record<(typeof LOGS_QUERY_KEYS)[number], string>
+  >;
+  const parsedFrom = parseLogTime(from, "from");
+  if (!parsedFrom.ok) return parsedFrom;
+  const parsedTo = parseLogTime(to, "to");
+  if (!parsedTo.ok) return parsedTo;
   const parsedJobId = job_id === undefined ? NaN : parseInt(job_id, 10);
   return {
     ok: true,
@@ -120,6 +139,9 @@ export function parseLogsQuery(query: Record<string, unknown>): Parsed<LogsQuery
       level,
       category,
       jobId: Number.isFinite(parsedJobId) ? parsedJobId : undefined,
+      from: parsedFrom.value,
+      to: parsedTo.value,
+      pattern: pattern || undefined,
       limit: parseBoundedNonNegativeInt(limit, 100, MAX_LOG_LIMIT),
       offset: parseBoundedNonNegativeInt(offset, 0, MAX_LOG_OFFSET),
     },

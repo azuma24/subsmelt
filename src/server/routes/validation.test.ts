@@ -61,14 +61,49 @@ test("validateOutputPattern accepts filename templates and defaults, rejects med
 });
 
 test("parseLogsQuery reads the log filters", () => {
-  assert.deepEqual(parseLogsQuery({ level: "error", category: "queue", job_id: "7", limit: "25", offset: "50" }), {
-    ok: true,
-    value: { level: "error", category: "queue", jobId: 7, limit: 25, offset: 50 },
-  });
+  assert.deepEqual(
+    parseLogsQuery({
+      level: "error",
+      category: "queue",
+      job_id: "7",
+      from: "2026-12-02T10:00:00Z",
+      to: "2026-12-02T11:00:00.000Z",
+      pattern: "Queue stalled for #s",
+      limit: "25",
+      offset: "50",
+    }),
+    {
+      ok: true,
+      value: {
+        level: "error",
+        category: "queue",
+        jobId: 7,
+        from: "2026-12-02T10:00:00.000Z",
+        to: "2026-12-02T11:00:00.000Z",
+        pattern: "Queue stalled for #s",
+        limit: 25,
+        offset: 50,
+      },
+    },
+  );
   assert.deepEqual(parseLogsQuery({}), {
     ok: true,
-    value: { level: undefined, category: undefined, jobId: undefined, limit: 100, offset: 0 },
+    value: {
+      level: undefined,
+      category: undefined,
+      jobId: undefined,
+      from: undefined,
+      to: undefined,
+      pattern: undefined,
+      limit: 100,
+      offset: 0,
+    },
   });
+});
+
+test("parseLogsQuery refuses a time bound that is not an ISO timestamp", () => {
+  assert.deepEqual(parseLogsQuery({ from: "yesterday" }), { ok: false, error: "from must be an ISO timestamp" });
+  assert.deepEqual(parseLogsQuery({ to: "1733130000000" }), { ok: false, error: "to must be an ISO timestamp" });
 });
 
 test("parseLogsQuery rejects repeated or nested query values", () => {

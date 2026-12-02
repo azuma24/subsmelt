@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { setLogDb } from "./logger.js";
 import type { JobRow, LogRow } from "../shared/jobs.js";
+import { logPattern } from "./log-pattern.js";
 import { caseKey } from "./media-paths.js";
 import { hasAutomaticTranslationRestrictions, isAutomaticTranslationAllowed } from "./transcription/review-gate.js";
 
@@ -15,6 +16,7 @@ db.pragma("foreign_keys = ON");
 db.function("review_allows_translation", (subtitle: string, video: string | null, taskId: number) =>
   Number(isAutomaticTranslationAllowed(subtitle, video ?? undefined, taskId)),
 );
+db.function("log_pattern", { deterministic: true }, logPattern);
 
 // --- Schema: Jobs ---
 
@@ -531,6 +533,11 @@ export function getLogs(opts?: {
   level?: string;
   category?: string;
   jobId?: number;
+  /** ISO bounds, `from` inclusive and `to` exclusive. */
+  from?: string;
+  to?: string;
+  /** A masked message, as GET /api/logs/summary reports its problems. */
+  pattern?: string;
   limit?: number;
   offset?: number;
 }): LogRow[] {
@@ -548,6 +555,19 @@ export function getLogs(opts?: {
   if (typeof opts?.jobId === "number" && Number.isFinite(opts.jobId)) {
     sql += " AND job_id = ?";
     vals.push(opts.jobId);
+  }
+
+  if (opts?.from) {
+    sql += " AND timestamp >= ?";
+    vals.push(opts.from);
+  }
+  if (opts?.to) {
+    sql += " AND timestamp < ?";
+    vals.push(opts.to);
+  }
+  if (opts?.pattern) {
+    sql += " AND log_pattern(message) = ?";
+    vals.push(opts.pattern);
   }
 
   sql += " ORDER BY id DESC";

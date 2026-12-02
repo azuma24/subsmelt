@@ -74,6 +74,16 @@ export type {
   UsageReport,
 } from "../shared/usage";
 export { USAGE_KINDS, USAGE_RANGES } from "../shared/usage";
+export type {
+  LogBucket,
+  LogCategoryCounts,
+  LogCounts,
+  LogLevel,
+  LogProblem,
+  LogSummary,
+  LogSummaryRange,
+} from "../shared/logs";
+export { LOG_LEVELS, LOG_SUMMARY_RANGES } from "../shared/logs";
 import type { Cooldown } from "../shared/youtube";
 
 export type YoutubeCooldown = Pick<Cooldown, "until" | "cause">;

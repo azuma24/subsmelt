@@ -12,11 +12,11 @@ import { getScanHold } from "./scan-hold.js";
 import { registerFolderSettingsRoutes } from "./routes/folder-settings.js";
 import { logger } from "./logger.js";
 import { crossSiteGuard, createIngressGuard } from "./cross-site-guard.js";
-import db, { getLogs, clearLogs, resetInterruptedJobs } from "./db.js";
+import db, { resetInterruptedJobs } from "./db.js";
 import { addSSEClient } from "./sse.js";
 import { notifyTest } from "./notify.js";
 import { getWatcherStatus, syncWatcher } from "./watcher.js";
-import { parseLogsQuery } from "./routes/validation.js";
+import { registerLogsRoutes } from "./routes/logs.js";
 
 import { registerSettingsTasksRoutes } from "./routes/settings-tasks.js";
 import { registerConvertBatchRoutes } from "./routes/convert-batches.js";
@@ -124,18 +124,7 @@ registerTranslationBatchRoutes(app);
 registerEmbeddedSubtitleRoutes(app);
 registerCorrectionsRoutes(app);
 
-// ======== Logs ========
-app.get("/api/logs", (req, res) => {
-  const query = parseLogsQuery(req.query);
-  if (!query.ok) return res.status(400).json({ error: query.error });
-  res.json(getLogs(query.value));
-});
-
-app.delete("/api/logs", (_req, res) => {
-  clearLogs();
-  logger.info("system", "Logs cleared");
-  res.json({ ok: true });
-});
+registerLogsRoutes(app);
 
 registerModelsRoutes(app);
 registerLlmStatusRoutes(app);
