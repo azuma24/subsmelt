@@ -302,6 +302,10 @@ async function decideSubtitleIntake(
     const fallback = invalidSidecar ? null : await otherLanguageSource(NO_TRACKS);
     return fallback ?? decision("unsupported");
   }
+  if (rule.kind === "any") {
+    const sidecarOutranksEveryTrack = await otherLanguageSource(NO_TRACKS);
+    if (sidecarOutranksEveryTrack) return sidecarOutranksEveryTrack;
+  }
   let probe: EmbeddedSubtitleProbe;
   try {
     const identity = await embeddedVideoIdentity(video);

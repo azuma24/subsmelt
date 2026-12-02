@@ -50,7 +50,7 @@ put("Locked/Sealed.avi");
 put("Locked/Sealed.en.srt", srt("Sealed"));
 fs.chmodSync(path.join(movies, "Locked"), 0o555);
 fs.mkdirSync(path.join(media, "Shows"));
-fs.writeFileSync(path.join(media, "Shows", "Firefly.avi"), "");
+fs.writeFileSync(path.join(media, "Shows", "Firefly.mkv"), "not a video");
 fs.writeFileSync(path.join(media, "Shows", "Firefly.fr.srt"), srt("Bonjour"));
 
 const { VIDEO_SETTLE_MS } = await import("../embedded-subtitles.js");
@@ -165,7 +165,7 @@ test("a subtitle already in the target language is never a source", async () => 
   assert.deepEqual(english.translate, { sidecar: 0, fallback: 1, embedded: 0 });
 });
 
-test("a folder without a source language reads its best subtitle in any language", async () => {
+test("a folder without a source language reads its best subtitle file without opening the video", async () => {
   const counts = await preview({ folder: "Shows", scope: "folder" });
   assert.deepEqual(counts.source, { kind: "any" });
   assert.deepEqual(counts.translate, { sidecar: 1, fallback: 0, embedded: 0 });
