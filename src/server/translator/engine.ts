@@ -707,7 +707,7 @@ export async function translateFile(opts: TranslateFileOptions): Promise<void> {
               provider: refineConn.provider,
               lang: opts.lang,
               additional: effectiveAdditional,
-              temperature: opts.temperature,
+              temperature: refineConn.temperature ?? opts.temperature,
               abortSignal: attemptSignal,
               disableToolCalls: opts.disableToolCalls,
               requestTimeoutMs: jobTimeoutMs,
@@ -888,12 +888,12 @@ export async function testConnection(opts: {
   model: string;
   provider?: CloudProvider;
   cutOffRetryEffort?: string;
+  temperature: number;
 }): Promise<{ ok: boolean; message: string }> {
   try {
     const result = await translateSingle("Hello, how are you?", {
       ...opts,
       systemPrompt: "Translate to Traditional Chinese (Taiwan).",
-      temperature: 0.3,
     });
     return { ok: true, message: `Success: "${result}"` };
   } catch (error) {

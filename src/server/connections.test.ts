@@ -159,3 +159,34 @@ test("a local connection retries a cut-off reply at low effort unless it says ot
     "the stored choice is kept as stored",
   );
 });
+
+test("a connection's temperature reaches the pool only as a number from 0 to 2", () => {
+  const connection = (id: string, temperature?: unknown) => ({
+    id,
+    provider: "local",
+    model: "m",
+    endpoint: "http://llm.test/v1",
+    temperature,
+  });
+  const { pool } = resolveConnectionPool({
+    llm_mode: "fallback",
+    llm_connections: JSON.stringify([
+      connection("serenity", 1.2),
+      connection("cold", 0),
+      connection("unset"),
+      connection("text", "0.6"),
+      connection("too-hot", 3),
+    ]),
+  });
+
+  assert.deepEqual(
+    pool.map((conn) => [conn.id, conn.temperature]),
+    [
+      ["serenity", 1.2],
+      ["cold", 0],
+      ["unset", undefined],
+      ["text", undefined],
+      ["too-hot", undefined],
+    ],
+  );
+});

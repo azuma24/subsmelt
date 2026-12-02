@@ -56,7 +56,7 @@ export async function writeJobTitle(
           model: opts.connection.model || "",
           provider: opts.connection.provider,
           systemPrompt: titleTranslationPrompt(opts.targetLang || "English"),
-          temperature: opts.temperature,
+          temperature: opts.connection.temperature ?? opts.temperature,
           disableToolCalls: opts.disableToolCalls,
           requestTimeoutMs: opts.requestTimeoutMs,
           abortSignal: opts.abortSignal,

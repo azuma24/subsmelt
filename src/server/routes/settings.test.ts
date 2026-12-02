@@ -93,6 +93,31 @@ test("malformed connection settings stay private and recover through a valid sav
   assert.equal((await saveSettings({ llm_connections: "[]" })).status, 200);
 });
 
+test("a connection's own temperature saves, comes back, and is refused outside 0 to 2", async () => {
+  const connection = { id: "serenity", provider: "local", model: "m", endpoint: "http://llm.test/v1" };
+  const save = (temperature: unknown) =>
+    saveSettings({ llm_connections: JSON.stringify([{ ...connection, temperature }]) });
+
+  assert.equal((await save(0.6)).status, 200);
+  assert.equal(JSON.parse((await getSettings()).llm_connections)[0].temperature, 0.6);
+
+  for (const invalid of [2.5, -0.1, "0.6", null]) {
+    const refused = await save(invalid);
+    assert.equal(refused.status, 400, JSON.stringify(invalid));
+    assert.match((await refused.json()).error, /llm_connections/);
+  }
+  assert.equal(JSON.parse(getSetting("llm_connections"))[0].temperature, 0.6);
+
+  // Leaving the field empty sends no temperature, which clears it.
+  assert.equal((await save(undefined)).status, 200);
+  assert.equal("temperature" in JSON.parse((await getSettings()).llm_connections)[0], false);
+
+  // A connection saved before the field existed reads as having none.
+  setSetting("llm_connections", JSON.stringify([connection]));
+  assert.equal("temperature" in JSON.parse((await getSettings()).llm_connections)[0], false);
+  assert.equal((await saveSettings({ llm_connections: "[]" })).status, 200);
+});
+
 test("out-of-range numeric settings are refused with the allowed range, and nothing in the request is saved", async () => {
   const cases: [string, string, RegExp][] = [
     ["chunk_size", "0", /chunk_size must be a whole number from 1 to 500/],

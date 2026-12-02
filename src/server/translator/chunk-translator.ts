@@ -100,6 +100,7 @@ export function createChunkTranslator(deps: ChunkTranslatorDeps) {
       for (const conn of usable) {
         if (hooks.skip?.(conn)) continue;
         hooks.onConnection?.(conn);
+        const baseTemperature = conn.temperature ?? deps.temperature;
         const signal = hooks.signal ?? jobSignal;
         const server = serverOf(conn);
         let sharedServer = false;
@@ -108,7 +109,7 @@ export function createChunkTranslator(deps: ChunkTranslatorDeps) {
         function requestBatch(cues: string[], attempt: number) {
           const temperature = Math.max(
             0.1,
-            Math.min(2, deps.temperature + (attempt - 1) * 0.15 + (Math.random() - 0.5) * 0.1),
+            Math.min(2, baseTemperature + (attempt - 1) * 0.15 + (Math.random() - 0.5) * 0.1),
           );
           const inFlight = (chunksInFlight.get(server) ?? 0) + 1;
           chunksInFlight.set(server, inFlight);
@@ -198,7 +199,7 @@ export function createChunkTranslator(deps: ChunkTranslatorDeps) {
                     provider: conn.provider,
                     cutOffRetryEffort: conn.cutOffRetryEffort,
                     systemPrompt: deps.systemPrompt,
-                    temperature: deps.temperature,
+                    temperature: conn.temperature ?? deps.temperature,
                     abortSignal: signal,
                     disableToolCalls: deps.disableToolCalls,
                     requestTimeoutMs: deps.singleLineTimeoutMs,

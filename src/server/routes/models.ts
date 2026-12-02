@@ -1,7 +1,9 @@
 import type { Express } from "express";
 import { getAllSettings } from "../config.js";
+import { readSettings } from "../settings-schema.js";
 import { testConnection } from "../translator.js";
 import {
+  connectionTemperatureOf,
   effectiveCutOffRetryEffort,
   parseConnections,
   resolveConnectionPool,
@@ -234,11 +236,20 @@ export function registerModelsRoutes(app: Express): void {
       endpoint?: string;
       connectionId?: string;
       cutOffRetryEffort?: string;
+      temperature?: unknown;
     };
+    const globalTemperature = readSettings().temperature;
 
     // If the client passes explicit connection fields (e.g. a not-yet-saved
     // connection card), test those. Otherwise test the active connection.
-    let conn: { apiKey: string; apiHost: string; model: string; provider?: CloudProvider; cutOffRetryEffort?: string };
+    let conn: {
+      apiKey: string;
+      apiHost: string;
+      model: string;
+      provider?: CloudProvider;
+      cutOffRetryEffort?: string;
+      temperature: number;
+    };
     if (body.provider !== undefined || body.apiKey !== undefined || body.model !== undefined) {
       const provider = body.provider && body.provider !== "local" ? (body.provider as CloudProvider) : undefined;
       const apiHost = body.endpoint || settings.llm_endpoint || "http://localhost:8000/v1";
@@ -252,6 +263,7 @@ export function registerModelsRoutes(app: Express): void {
         model: body.model || "",
         provider,
         cutOffRetryEffort: effectiveCutOffRetryEffort(provider ?? "local", body.cutOffRetryEffort),
+        temperature: connectionTemperatureOf(body.temperature) ?? globalTemperature,
       };
     } else {
       const { pool } = resolveConnectionPool(settings);
@@ -263,11 +275,13 @@ export function registerModelsRoutes(app: Express): void {
             model: primary.model,
             provider: primary.provider,
             cutOffRetryEffort: primary.cutOffRetryEffort,
+            temperature: primary.temperature ?? globalTemperature,
           }
         : {
             apiKey: settings.api_key || "",
             apiHost: settings.llm_endpoint || "http://localhost:8000/v1",
             model: settings.model || "",
+            temperature: globalTemperature,
           };
     }
 

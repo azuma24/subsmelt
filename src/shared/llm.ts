@@ -23,6 +23,8 @@ export interface LlmConnection {
    * less" differs by server.
    */
   cutOffRetryEffort?: string;
+  /** Sampling temperature for this connection's translations, in the global setting's range; unset means the global one. */
+  temperature?: number;
 }
 
 export const CUT_OFF_RETRY_OFF = "off";
