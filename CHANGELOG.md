@@ -6,6 +6,12 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.12] — 2026-12-03
+
+### Library
+
+- On phones, a long file name stays inside its card and ends in “…”; the status and **Transcribe** sit on their own row below. Before, the name ran under the **No subtitles** badge and past the card’s edge, at every phone width including the iPhone Pro Max and the iPhone Duo folded or open.
+
 ## [0.9.11] — 2026-12-03
 
 ### Translation
