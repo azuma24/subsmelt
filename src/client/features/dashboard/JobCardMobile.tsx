@@ -104,7 +104,7 @@ export const JobCardMobile = memo(function JobCardMobile({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <JobStatusBadge job={job} />
-          {/* Secondary actions (pin, logs, delete) collapse into one menu — the
+          {/* Secondary actions (run next, logs, delete) collapse into one menu — the
               old stacked full-width buttons made every card ~3 rows taller. */}
           <RowActionsMenu
             items={[
@@ -112,14 +112,14 @@ export const JobCardMobile = memo(function JobCardMobile({
                 ? [
                     job.priority > 0
                       ? {
-                          label: t("dashboard.action.unpin"),
-                          onClick: () => jobActions.unpin(job.id),
-                          disabled: jobActions.isUnpinning,
+                          label: t("dashboard.action.moveBack"),
+                          onClick: () => jobActions.moveBack(job.id),
+                          disabled: jobActions.isMovingBack,
                         }
                       : {
-                          label: t("dashboard.action.pin"),
-                          onClick: () => jobActions.pin(job.id),
-                          disabled: jobActions.isPinning,
+                          label: t("dashboard.action.runNext"),
+                          onClick: () => jobActions.runNext(job.id),
+                          disabled: jobActions.isMovingNext,
                         },
                   ]
                 : []),

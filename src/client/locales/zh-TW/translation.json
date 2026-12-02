@@ -91,8 +91,6 @@
       "selectAll": "選取所有等待中的任務"
     },
     "action": {
-      "pin": "置頂",
-      "unpin": "取消置頂",
       "preview": "預覽",
       "retry": "重試",
       "cancel": "取消",
@@ -101,7 +99,9 @@
       "details": "詳細資料",
       "open": "開啟",
       "delete": "刪除",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "下一個執行",
+      "moveBack": "移回原位"
     },
     "scanPartial": "掃描未完成：無法讀取部分資料夾。結果可能不完整；請檢查資料夾存取權限並重試。",
     "scanPartialSummary": "部分結果：找到 {{subtitles}} 個適用字幕檔案；將建立 {{jobs}} 個新任務。",

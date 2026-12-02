@@ -249,8 +249,6 @@
       "selectAll": "Select all pending"
     },
     "action": {
-      "pin": "Pin",
-      "unpin": "Unpin",
       "preview": "Preview",
       "retry": "Retry",
       "cancel": "Cancel",
@@ -259,7 +257,9 @@
       "details": "Details",
       "open": "Open",
       "delete": "Delete",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "Run next",
+      "moveBack": "Move back"
     },
     "scanPartial": "Scan incomplete: some folders could not be read. Results may be missing; check folder access and retry.",
     "scanPartialSummary": "Partial results: {{subtitles}} applicable subtitle files found; {{jobs}} new jobs would be created.",

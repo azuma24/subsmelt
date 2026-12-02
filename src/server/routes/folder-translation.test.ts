@@ -213,7 +213,7 @@ test("queueing makes one low-priority batch of files the folder's automation and
 test("a job reading a track extracts it from the video when it runs", { skip: !hasFfmpeg }, async () => {
   const embedded = db.getJobs().find((job) => job.source_track !== null);
   assert.ok(embedded?.batch_id);
-  assert.equal((await post(`/api/jobs/${embedded.id}/pin`, {})).status, 200);
+  assert.equal((await post("/api/jobs/run-next", { ids: [embedded.id] })).status, 200);
   assert.equal((await post(`/api/translation-batches/${embedded.batch_id}/resume`, {})).status, 200);
   const deadline = Date.now() + 10_000;
   while (!fs.existsSync(embedded.srt_path) && Date.now() < deadline) await wait(20);

@@ -359,6 +359,7 @@ export function countPendingJobs(ids?: Set<number> | null): number {
 export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
   const values = ids && ids.size > 0 ? Array.from(ids) : [];
   const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
+  // The Queue view lists jobs in this order (src/shared/queue-order.ts); routes/run-next.test.ts keeps the two in step.
   const select = db.prepare(
     `SELECT * FROM jobs WHERE status = 'pending'${claimableFilter()}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
   );
@@ -457,26 +458,28 @@ export function forceAllJobs() {
   ).run();
 }
 
-export function pinJob(id: number) {
-  const max = db.prepare("SELECT MAX(priority) as m FROM jobs").get() as { m: number | null } | undefined;
-  const newPriority = Math.max(max?.m ?? AUTOMATIC_PRIORITY, AUTOMATIC_PRIORITY) + 1;
-  db.prepare("UPDATE jobs SET priority = ?, updated_at = datetime('now') WHERE id = ?").run(newPriority, id);
+/**
+ * Move pending jobs to the front of the queue, the first id first, in one
+ * transaction. A batch job moves ahead of automatic jobs too. Returns how many
+ * moved; ids that are not pending are left alone.
+ */
+export function runNextJobs(ids: number[]): number {
+  const pending = db.prepare("SELECT id FROM jobs WHERE id = ? AND status = 'pending'");
+  const top = db.prepare("SELECT MAX(priority) AS m FROM jobs WHERE status = 'pending'");
+  const setPriority = db.prepare("UPDATE jobs SET priority = ?, updated_at = datetime('now') WHERE id = ?");
+  return db.transaction(() => {
+    const moving = ids.filter((id) => pending.get(id) !== undefined);
+    const { m } = top.get() as { m: number | null };
+    const base = Math.max(m ?? AUTOMATIC_PRIORITY, AUTOMATIC_PRIORITY);
+    for (const [i, id] of moving.entries()) setPriority.run(base + moving.length - i, id);
+    return moving.length;
+  })();
 }
 
 export function unpinJob(id: number) {
   db.prepare(
     "UPDATE jobs SET priority = CASE WHEN batch_id IS NULL THEN ? ELSE ? END, updated_at = datetime('now') WHERE id = ?",
   ).run(AUTOMATIC_PRIORITY, BATCH_PRIORITY, id);
-}
-
-export function reorderJobs(jobIds: number[]) {
-  const stmt = db.prepare("UPDATE jobs SET priority = ?, updated_at = datetime('now') WHERE id = ?");
-  const tx = db.transaction(() => {
-    for (let i = 0; i < jobIds.length; i++) {
-      stmt.run(jobIds.length - i, jobIds[i]);
-    }
-  });
-  tx();
 }
 
 export function deleteJob(id: number): number {

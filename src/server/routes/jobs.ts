@@ -15,9 +15,8 @@ import {
   deleteJob,
   deleteJobs,
   clearFinishedJobs,
-  pinJob,
+  runNextJobs,
   unpinJob,
-  reorderJobs,
   type JobRow,
 } from "../db.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -196,25 +195,19 @@ export function registerJobsRoutes(app: Express): void {
     res.json({ ok: true, updated });
   });
 
-  app.post("/api/jobs/:id/pin", (req, res) => {
-    const id = parseInt(req.params.id, 10);
-    pinJob(id);
-    logger.info("queue", `Job #${id} pinned to top of queue`, id);
-    res.json({ ok: true });
+  // Run next: the selected pending jobs go to the front of the queue in the order given.
+  app.post("/api/jobs/run-next", (req, res) => {
+    const ids = parsePositiveIntegerArray((req.body as { ids?: unknown })?.ids);
+    if (!ids) return res.status(400).json({ error: "ids must be an array of positive integers" });
+    const moved = runNextJobs(ids);
+    logger.info("queue", `Moved ${moved} job${moved === 1 ? "" : "s"} to the front of the queue`);
+    res.json({ ok: true, moved, ignored: ids.length - moved });
   });
 
   app.post("/api/jobs/:id/unpin", (req, res) => {
     const id = parseInt(req.params.id, 10);
     unpinJob(id);
-    logger.info("queue", `Job #${id} unpinned`, id);
-    res.json({ ok: true });
-  });
-
-  app.post("/api/jobs/reorder", (req, res) => {
-    const { jobIds } = req.body;
-    const ids = parsePositiveIntegerArray(jobIds);
-    if (!ids) return res.status(400).json({ error: "jobIds must be an array of positive integers" });
-    reorderJobs(ids);
+    logger.info("queue", `Job #${id} moved back in the queue`, id);
     res.json({ ok: true });
   });
 

@@ -91,8 +91,6 @@
       "selectAll": "待機中のジョブをすべて選択"
     },
     "action": {
-      "pin": "優先",
-      "unpin": "優先解除",
       "preview": "プレビュー",
       "retry": "再試行",
       "cancel": "キャンセル",
@@ -101,7 +99,9 @@
       "details": "詳細",
       "open": "開く",
       "delete": "削除",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "次に実行",
+      "moveBack": "順番を戻す"
     },
     "scanPartial": "スキャンは不完全です。一部のフォルダーを読み取れませんでした。結果が欠けている可能性があります。アクセス権を確認して再試行してください。",
     "scanPartialSummary": "部分的な結果：対象字幕ファイル {{subtitles}} 件、新規ジョブ {{jobs}} 件を作成予定。",

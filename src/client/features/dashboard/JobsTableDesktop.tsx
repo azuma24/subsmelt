@@ -366,10 +366,10 @@ const JobsTableRow = memo(function JobsTableRow({
             </MiniBtn>
           )}
           {isPending && job.priority > 0 && (
-            <MiniBtn onClick={() => jobActions.unpin(job.id)}>{t("dashboard.action.unpin")}</MiniBtn>
+            <MiniBtn onClick={() => jobActions.moveBack(job.id)}>{t("dashboard.action.moveBack")}</MiniBtn>
           )}
           {isPending && job.priority <= 0 && (
-            <MiniBtn onClick={() => jobActions.pin(job.id)}>{t("dashboard.action.pin")}</MiniBtn>
+            <MiniBtn onClick={() => jobActions.runNext(job.id)}>{t("dashboard.action.runNext")}</MiniBtn>
           )}
           <RowActionsMenu
             items={[

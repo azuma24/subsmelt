@@ -21,8 +21,8 @@ export interface JobActions {
   retry: (id: number) => void;
   retranslate: (id: number) => void;
   cancel: (id: number) => void;
-  pin: (id: number) => void;
-  unpin: (id: number) => void;
+  runNext: (id: number) => void;
+  moveBack: (id: number) => void;
   // Confirms before deleting; resolves when the flow settles (cancel or done).
   remove: (id: number) => Promise<void>;
   classifyErrorReason: (error: string | null) => string;
@@ -31,8 +31,8 @@ export interface JobActions {
   isRetrying: boolean;
   isRetranslating: boolean;
   isCancelling: boolean;
-  isPinning: boolean;
-  isUnpinning: boolean;
+  isMovingNext: boolean;
+  isMovingBack: boolean;
   isDeleting: boolean;
 }
 
@@ -47,8 +47,8 @@ export function useJobActions(options: UseJobActionsOptions = {}): JobActions {
   const retryMutation = useMutationWithInvalidation((id: number) => api.retryJob(id));
   const forceMutation = useMutationWithInvalidation((id: number) => api.forceJob(id));
   const cancelMutation = useMutationWithInvalidation((id: number) => api.cancelJob(id));
-  const pinMutation = useMutationWithInvalidation((id: number) => api.pinJob(id));
-  const unpinMutation = useMutationWithInvalidation((id: number) => api.unpinJob(id));
+  const runNextMutation = useMutationWithInvalidation((id: number) => api.runJobsNext([id]));
+  const moveBackMutation = useMutationWithInvalidation((id: number) => api.moveJobBack(id));
   const deleteMutation = useMutationWithInvalidation((id: number) => api.deleteJobApi(id));
 
   const retry = useCallback(
@@ -81,18 +81,18 @@ export function useJobActions(options: UseJobActionsOptions = {}): JobActions {
     [cancelMutation.mutate, addToast, t, showError],
   );
 
-  const pin = useCallback(
+  const runNext = useCallback(
     (id: number) => {
-      pinMutation.mutate(id, { onError: () => showError("dashboard.toast.actionFailed") });
+      runNextMutation.mutate(id, { onError: () => showError("dashboard.toast.actionFailed") });
     },
-    [pinMutation.mutate, showError],
+    [runNextMutation.mutate, showError],
   );
 
-  const unpin = useCallback(
+  const moveBack = useCallback(
     (id: number) => {
-      unpinMutation.mutate(id, { onError: () => showError("dashboard.toast.actionFailed") });
+      moveBackMutation.mutate(id, { onError: () => showError("dashboard.toast.actionFailed") });
     },
-    [unpinMutation.mutate, showError],
+    [moveBackMutation.mutate, showError],
   );
 
   const remove = useCallback(
@@ -124,29 +124,29 @@ export function useJobActions(options: UseJobActionsOptions = {}): JobActions {
       retry,
       retranslate,
       cancel,
-      pin,
-      unpin,
+      runNext,
+      moveBack,
       remove,
       classifyErrorReason,
       isRetrying: retryMutation.isPending,
       isRetranslating: forceMutation.isPending,
       isCancelling: cancelMutation.isPending,
-      isPinning: pinMutation.isPending,
-      isUnpinning: unpinMutation.isPending,
+      isMovingNext: runNextMutation.isPending,
+      isMovingBack: moveBackMutation.isPending,
       isDeleting: deleteMutation.isPending,
     }),
     [
       retry,
       retranslate,
       cancel,
-      pin,
-      unpin,
+      runNext,
+      moveBack,
       remove,
       retryMutation.isPending,
       forceMutation.isPending,
       cancelMutation.isPending,
-      pinMutation.isPending,
-      unpinMutation.isPending,
+      runNextMutation.isPending,
+      moveBackMutation.isPending,
       deleteMutation.isPending,
     ],
   );

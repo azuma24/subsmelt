@@ -110,13 +110,13 @@ test("with auto-translate off, a queued folder runs, and a new automatic job sti
   assert.deepEqual(batches.listActiveBatches(), [], "a finished batch leaves the queue band");
 });
 
-test("pinning a batch job puts it ahead of automatic jobs; unpinning sends it back", async (t) => {
+test("running a batch job next puts it ahead of automatic jobs; moving it back sends it behind them", async (t) => {
   echo(t);
   folderOfEnglishSubtitles("Pinned", 2);
   const id = await queueFolder("Pinned", { paused: true });
   const [, second] = batchJobs(id).sort((a, b) => a.id - b.id);
   const automatic = addJob({ srtExists: true, outputExists: false });
-  assert.equal((await post(`/api/jobs/${second.id}/pin`)).status, 200);
+  assert.equal((await post("/api/jobs/run-next", { ids: [second.id] })).status, 200);
   assert.ok((db.getJob(second.id)?.priority ?? 0) > 0);
 
   const before = started().length;

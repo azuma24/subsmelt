@@ -65,3 +65,28 @@ test("the active job's row is highlighted and the others are not", () => {
   assert.doesNotMatch(rowTags[1], /accent-soft/, "done job row");
   assert.doesNotMatch(rowTags[3], /accent-soft/, "pending job row");
 });
+
+test("a waiting job offers Run next, and one already moved to the front offers Move back", () => {
+  const waiting = [
+    { ...job(4, "Episode 04.en.srt", "pending"), priority: 0 },
+    { ...job(5, "Episode 05.en.srt", "pending"), priority: 3 },
+  ];
+  const rows = gridRows(
+    renderPage(
+      <JobsTableDesktop
+        jobs={waiting}
+        currentJobId={null}
+        selectedIds={new Set()}
+        setSelectedIds={() => {}}
+        onPreview={() => {}}
+        onOpenLogs={() => {}}
+        onOpenDetails={() => {}}
+      />,
+      seed,
+    ).html,
+  );
+  assert.match(rows[1], />Run next</);
+  assert.doesNotMatch(rows[1], /Move back/);
+  assert.match(rows[2], />Move back</);
+  assert.doesNotMatch(rows[2], /Run next/);
+});

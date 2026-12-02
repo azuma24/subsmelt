@@ -91,8 +91,6 @@
       "selectAll": "Alle ausstehenden auswählen"
     },
     "action": {
-      "pin": "Anheften",
-      "unpin": "Lösen",
       "preview": "Vorschau",
       "retry": "Wiederholen",
       "cancel": "Abbrechen",
@@ -101,7 +99,9 @@
       "details": "Details",
       "open": "Öffnen",
       "delete": "Löschen",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "Als Nächstes",
+      "moveBack": "Zurückstellen"
     },
     "scanPartial": "Scan unvollständig: Einige Ordner konnten nicht gelesen werden. Ergebnisse können fehlen; Zugriff prüfen und erneut versuchen.",
     "scanPartialSummary": "Teilergebnisse: {{subtitles}} passende Untertiteldateien gefunden; {{jobs}} neue Aufträge würden erstellt.",

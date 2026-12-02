@@ -91,8 +91,6 @@
       "selectAll": "Sélectionner toutes les tâches en attente"
     },
     "action": {
-      "pin": "Épingler",
-      "unpin": "Désépingler",
       "preview": "Aperçu",
       "retry": "Réessayer",
       "cancel": "Annuler",
@@ -101,7 +99,9 @@
       "details": "Détails",
       "open": "Ouvrir",
       "delete": "Supprimer",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "Lancer ensuite",
+      "moveBack": "Remettre dans la file"
     },
     "scanPartial": "Analyse incomplète : certains dossiers sont illisibles. Des résultats peuvent manquer ; vérifiez les accès et réessayez.",
     "scanPartialSummary": "Résultats partiels : {{subtitles}} fichiers de sous-titres applicables trouvés ; {{jobs}} nouvelles tâches seraient créées.",

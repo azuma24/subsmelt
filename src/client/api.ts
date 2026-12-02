@@ -171,8 +171,13 @@ export const deleteJobsApi = (ids: number[]) =>
 /** Clears finished jobs: all of them, or only those among `ids` (one Library folder's). */
 export const clearJobs = (ids?: number[]) =>
   fetchJSON("/jobs/clear", { method: "POST", ...(ids ? { body: JSON.stringify({ ids }) } : {}) });
-export const pinJob = (id: number) => fetchJSON(`/jobs/${id}/pin`, { method: "POST" });
-export const unpinJob = (id: number) => fetchJSON(`/jobs/${id}/unpin`, { method: "POST" });
+/** Moves the pending jobs among `ids` to the front of the queue, the first id first. */
+export const runJobsNext = (ids: number[]) =>
+  fetchJSON<{ ok: boolean; moved: number; ignored: number }>("/jobs/run-next", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+export const moveJobBack = (id: number) => fetchJSON(`/jobs/${id}/unpin`, { method: "POST" });
 export const getJobPreview = (id: number, opts?: FetchOpts) => fetchJSON<JobPreview>(`/jobs/${id}/preview`, opts);
 
 // Manual cue edits — saves edited translated lines to the OUTPUT file.

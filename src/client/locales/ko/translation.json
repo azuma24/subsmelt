@@ -91,8 +91,6 @@
       "selectAll": "대기 중인 항목 모두 선택"
     },
     "action": {
-      "pin": "우선 고정",
-      "unpin": "고정 해제",
       "preview": "미리보기",
       "retry": "재시도",
       "cancel": "취소",
@@ -101,7 +99,9 @@
       "details": "세부정보",
       "open": "열기",
       "delete": "삭제",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "다음에 실행",
+      "moveBack": "순서 되돌리기"
     },
     "scanPartial": "스캔이 불완전합니다. 일부 폴더를 읽을 수 없습니다. 결과가 누락될 수 있으니 접근 권한을 확인하고 다시 시도하세요.",
     "scanPartialSummary": "일부 결과: 적용 가능한 자막 파일 {{subtitles}}개 발견, 새 작업 {{jobs}}개 생성 예정.",

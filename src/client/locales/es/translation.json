@@ -91,8 +91,6 @@
       "selectAll": "Seleccionar todos los pendientes"
     },
     "action": {
-      "pin": "Fijar",
-      "unpin": "Desfijar",
       "preview": "Vista previa",
       "retry": "Reintentar",
       "cancel": "Cancelar",
@@ -101,7 +99,9 @@
       "details": "Detalles",
       "open": "Abrir",
       "delete": "Eliminar",
-      "logs": "Logs"
+      "logs": "Logs",
+      "runNext": "Ejecutar a continuación",
+      "moveBack": "Devolver a la cola"
     },
     "scanPartial": "Escaneo incompleto: no se pudieron leer algunas carpetas. Pueden faltar resultados; comprueba el acceso y vuelve a intentarlo.",
     "scanPartialSummary": "Resultados parciales: {{subtitles}} archivos de subtítulos aplicables encontrados; se crearían {{jobs}} trabajos nuevos.",
