@@ -2,7 +2,12 @@ import type { Express, Request, Response } from "express";
 import { parseFolderPath, parseFolderSettingsInput } from "../../shared/folder-settings.js";
 import { getTasks } from "../config.js";
 import { errorMessage } from "../errors.js";
-import { listFolderSettings, removeFolderSettings, saveFolderSettings } from "../folder-settings.js";
+import {
+  FolderOutsideMedia,
+  listFolderSettings,
+  removeFolderSettings,
+  saveFolderSettings,
+} from "../folder-settings.js";
 import { scanAndEnqueue, type ScanRelease } from "../library-scan.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -35,9 +40,15 @@ export function registerFolderSettingsRoutes(app: Express): void {
     try {
       await saveFolderSettings(settings, MEDIA_DIR);
     } catch (error) {
-      return res
-        .status(400)
-        .json({ error: `Could not read ${settings.path || "the media folder"}: ${errorMessage(error)}` });
+      const folder = settings.path || "the media folder";
+      logger.warn("system", `Could not save the folder settings of ${folder}: ${errorMessage(error)}`);
+      if (error instanceof FolderOutsideMedia) {
+        return res.status(400).json({ error: "The folder must be inside the media folder." });
+      }
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        return res.status(404).json({ error: `${folder} was not found in the media folder.` });
+      }
+      return res.status(400).json({ error: `Could not read ${folder}.` });
     }
     rescan();
     res.json({ folders: listFolderSettings() });

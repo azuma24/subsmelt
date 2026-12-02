@@ -175,3 +175,20 @@ test("each choice for a new folder writes its settings and decides the folder", 
   await scanAndEnqueue("poll");
   assert.equal(jobCount("Choose new") + jobCount("Choose manual"), 0, "their backlog stays manual");
 });
+
+test("new files only refuses a folder that leads out of the media folder, and a missing one, without its path", async () => {
+  const outside = path.join(root, "outside");
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, "Private.mkv"), "video");
+  fs.symlinkSync(outside, path.join(media, "Escape"));
+
+  const escaped = await send("PUT", "/folder-settings", { ...inherit, path: "Escape", automation: "new_only" });
+  const missing = await send("PUT", "/folder-settings", { ...inherit, path: "Nowhere", automation: "new_only" });
+
+  assert.deepEqual([escaped.status, missing.status], [400, 404]);
+  for (const { body } of [escaped, missing]) {
+    assert.ok(!body.error.includes(root) && !body.error.includes(fs.realpathSync(root)), body.error);
+  }
+  assert.equal(await settingsOf("Escape"), undefined);
+  assert.equal(await settingsOf("Nowhere"), undefined);
+});

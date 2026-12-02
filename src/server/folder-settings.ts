@@ -21,7 +21,7 @@ import db from "./db.js";
 import { foldLegacyRules, RETIRED_FOLDER_RULE_KEYS } from "./folder-settings-migration.js";
 import { errorMessage } from "./errors.js";
 import { logger } from "./logger.js";
-import { caseKey } from "./media-paths.js";
+import { caseKey, resolveMediaSubfolder } from "./media-paths.js";
 
 interface FolderSettingsRow {
   path: string;
@@ -113,8 +113,11 @@ function ownSettings(folder: string): FolderSettings | undefined {
   return row ? fromRow({ ...row, baseline_videos: 0 }) : undefined;
 }
 
+export class FolderOutsideMedia extends Error {}
+
 async function baselineItems(folder: string, mediaDir: string): Promise<string[]> {
-  const root = path.join(mediaDir, folder);
+  const root = folder === "" ? mediaDir : resolveMediaSubfolder(folder, mediaDir);
+  if (root === null) throw new FolderOutsideMedia(`${folder} leads outside the media folder`);
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   return entries
     .filter((entry) => entry.isFile())
