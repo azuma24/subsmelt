@@ -6,6 +6,13 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+### Queue
+
+- The Library's **Pending** and **Translating** filters are one **Queue** filter. It lists the jobs translating now, then the waiting jobs in the order they will run, each with its place in line. A paused folder translation's jobs come last, marked **Paused · batch**. Links to the old filters open the Queue.
+- **Pin** is now **Run next** and **Unpin** is **Move back**. A job moved to the front shows **Next**. With waiting jobs selected, **Run next (N)** moves them all to the front, in the order the Queue lists them.
+- The queue band shows a line for each translating job, with its connection, progress and time left. It shows up to four, and links the rest to the Queue.
+- API: `POST /api/jobs/run-next` with `{ "ids": [...] }` replaces `POST /api/jobs/:id/pin` and the unused `POST /api/jobs/reorder`. It moves the pending jobs among `ids` to the front, the first id first, and returns how many moved and how many were ignored.
+
 ## [0.9.8] — 2026-12-02
 
 ### Folders
