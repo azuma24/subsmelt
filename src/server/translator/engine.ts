@@ -115,8 +115,8 @@ export interface TranslateFileOptions {
   onConnectionUsed?: (info: { id: string; label: string }) => void;
   /** Fired whenever a success comes from a different connection than the last one reported here. */
   onConnectionActive?: (info: { id: string; label: string }) => void;
-  /** Fired when a connection exhausts its retries and the job cascades to the next. */
-  onConnectionError?: (info: { id: string; label: string; error: string }) => void;
+  /** Fired when a connection exhausts its retries and the job cascades to the next. `invalidReply`: it answered, but the reply did not fit the chunk. */
+  onConnectionError?: (info: { id: string; label: string; error: string; invalidReply?: boolean }) => void;
   /** Fired when a connection fails its 5×/5s availability probe and is skipped. */
   onConnectionUnavailable?: (info: { id: string; label: string; error: string }) => void;
   /** Fired when repeated timeouts drop a connection for the rest of this job only. */

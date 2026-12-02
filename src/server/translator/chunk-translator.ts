@@ -36,7 +36,7 @@ export interface ChunkTranslatorDeps {
   markUsed: (conn: ResolvedConnection) => void;
   usageFor: (kind: UsageKind, conn: ResolvedConnection) => ((usage: TokenUsage) => void) | undefined;
   onRetry?: (attempt: number, error: unknown, backoff: number, maxRetries?: number) => void;
-  onConnectionError?: (info: { id: string; label: string; error: string }) => void;
+  onConnectionError?: (info: { id: string; label: string; error: string; invalidReply?: boolean }) => void;
 }
 
 const isAbort = (error: unknown) => {
@@ -78,7 +78,12 @@ export function createChunkTranslator(deps: ChunkTranslatorDeps) {
         message += `. Future batches on this connection will use up to ${reducedSize} cues per request`;
       }
     }
-    deps.onConnectionError?.({ id: conn.id, label: conn.label, error: message });
+    deps.onConnectionError?.({
+      id: conn.id,
+      label: conn.label,
+      error: message,
+      ...(error instanceof InvalidChunkTranslationError && { invalidReply: true }),
+    });
   }
 
   return {

@@ -262,9 +262,12 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<void> {
       const switched = conns.find((c) => c.id === id);
       if (switched) setJobConnection(job.id, { id, label, host: switched.apiHost, model: switched.model });
     },
-    onConnectionError: ({ id, label, error }) => {
-      logger.warn("translate", `LLM connection failed, cascading to next: ${label} (${id}) — ${error}`, job.id, {
-        stage: "llm_connection_error",
+    onConnectionError: ({ id, label, error, invalidReply }) => {
+      const message = invalidReply
+        ? `${label} (${id}) answered, but its reply did not fit the chunk; the next connection translates it — ${error}`
+        : `LLM connection failed, cascading to next: ${label} (${id}) — ${error}`;
+      logger.warn("translate", message, job.id, {
+        stage: invalidReply ? "llm_reply_mismatch" : "llm_connection_error",
       });
     },
     onConnectionUnavailable: ({ id, label, error }) => {
