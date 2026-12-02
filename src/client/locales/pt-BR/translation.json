@@ -130,7 +130,13 @@
       "retryFailed": "Falha ao tentar novamente: {{error}}",
       "jobsFailed": "{{count}} trabalhos falharam",
       "jobCancelled": "Trabalho cancelado — a fila continua",
-      "viewFailed": "Ver tarefas com falha"
+      "viewFailed": "Ver tarefas com falha",
+      "movedNext_one": "{{count}} trabalho vai para o início da fila.",
+      "movedNext_many": "{{count}} trabalhos vão para o início da fila.",
+      "movedNext_other": "{{count}} trabalhos vão para o início da fila.",
+      "movedNextIgnored_one": "{{count}} já não estava aguardando e ficou onde estava.",
+      "movedNextIgnored_many": "{{count}} já não estavam aguardando e ficaram onde estavam.",
+      "movedNextIgnored_other": "{{count}} já não estavam aguardando e ficaram onde estavam."
     },
     "confirm": {
       "clearTitle": "Limpar trabalhos concluídos",
@@ -296,7 +302,8 @@
       "position": "Posição {{n}} na fila"
     },
     "queueEmpty": "Nada aguardando ou sendo traduzido",
-    "queueEmptyHint": "As traduções na fila aguardam aqui na ordem em que serão executadas."
+    "queueEmptyHint": "As traduções na fila aguardam aqui na ordem em que serão executadas.",
+    "runNextSelected": "Executar em seguida ({{count}})"
   },
   "translation_languages": {
     "title": "Idiomas",

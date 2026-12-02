@@ -34,3 +34,8 @@ export function queueOrder(jobs: readonly QueueJob[], pausedBatchIds: ReadonlySe
   for (const job of pending.filter(isPaused)) places.set(job.id, "paused");
   return places;
 }
+
+/** The `ids` that are in the queue, in queue order, so a moved selection keeps the order it was listed in. */
+export function inQueueOrder(queue: ReadonlyMap<number, QueuePlace>, ids: ReadonlySet<number>): number[] {
+  return Array.from(queue.keys()).filter((id) => ids.has(id));
+}

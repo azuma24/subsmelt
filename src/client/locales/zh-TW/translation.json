@@ -130,7 +130,9 @@
       "retryFailed": "重試失敗：{{error}}",
       "jobsFailed": "{{count}} 個任務失敗",
       "jobCancelled": "工作已取消 — 佇列繼續",
-      "viewFailed": "檢視失敗的工作"
+      "viewFailed": "檢視失敗的工作",
+      "movedNext_other": "已將 {{count}} 個任務移到佇列最前面。",
+      "movedNextIgnored_other": "{{count}} 個已不在等待中，維持不變。"
     },
     "confirm": {
       "clearTitle": "清除已完成的任務",
@@ -295,7 +297,8 @@
       "position": "佇列第 {{n}} 位"
     },
     "queueEmpty": "沒有等待或正在翻譯的任務",
-    "queueEmptyHint": "排入佇列的翻譯會依執行順序在這裡等待。"
+    "queueEmptyHint": "排入佇列的翻譯會依執行順序在這裡等待。",
+    "runNextSelected": "接下來執行（{{count}}）"
   },
   "translation_languages": {
     "title": "語言",

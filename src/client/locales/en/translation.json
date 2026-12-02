@@ -288,7 +288,11 @@
       "retryFailed": "Retry failed: {{error}}",
       "jobsFailed": "{{count}} jobs failed",
       "jobCancelled": "Job cancelled — the queue continues",
-      "viewFailed": "View failed jobs"
+      "viewFailed": "View failed jobs",
+      "movedNext_one": "{{count}} job moves to the front of the queue.",
+      "movedNext_other": "{{count}} jobs move to the front of the queue.",
+      "movedNextIgnored_one": "{{count}} was no longer waiting and stayed put.",
+      "movedNextIgnored_other": "{{count}} were no longer waiting and stayed put."
     },
     "confirm": {
       "clearTitle": "Clear finished jobs",
@@ -453,7 +457,8 @@
       "position": "Place {{n}} in the queue"
     },
     "queueEmpty": "Nothing is waiting or translating",
-    "queueEmptyHint": "Queued translations wait here in the order they will run."
+    "queueEmptyHint": "Queued translations wait here in the order they will run.",
+    "runNextSelected": "Run next ({{count}})"
   },
   "translation_languages": {
     "title": "Languages",

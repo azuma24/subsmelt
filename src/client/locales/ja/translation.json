@@ -130,7 +130,9 @@
       "retryFailed": "再試行に失敗しました：{{error}}",
       "jobsFailed": "{{count}} 件のジョブが失敗しました",
       "jobCancelled": "ジョブをキャンセルしました — キューは続行します",
-      "viewFailed": "失敗したジョブを表示"
+      "viewFailed": "失敗したジョブを表示",
+      "movedNext_other": "{{count}} 件をキューの先頭に移動しました。",
+      "movedNextIgnored_other": "{{count}} 件はすでに待機中ではないため、そのままです。"
     },
     "confirm": {
       "clearTitle": "完了済みジョブをクリア",
@@ -295,7 +297,8 @@
       "position": "キューの {{n}} 番目"
     },
     "queueEmpty": "待機中・翻訳中のものはありません",
-    "queueEmptyHint": "キューに入れた翻訳は、実行される順にここで待機します。"
+    "queueEmptyHint": "キューに入れた翻訳は、実行される順にここで待機します。",
+    "runNextSelected": "次に実行（{{count}}）"
   },
   "translation_languages": {
     "title": "言語",

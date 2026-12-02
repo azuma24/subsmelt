@@ -130,7 +130,13 @@
       "retryFailed": "Échec de la nouvelle tentative : {{error}}",
       "jobsFailed": "{{count}} tâches ont échoué",
       "jobCancelled": "Tâche annulée — la file continue",
-      "viewFailed": "Voir les tâches en échec"
+      "viewFailed": "Voir les tâches en échec",
+      "movedNext_one": "{{count}} tâche passe en tête de file.",
+      "movedNext_many": "{{count}} tâches passent en tête de file.",
+      "movedNext_other": "{{count}} tâches passent en tête de file.",
+      "movedNextIgnored_one": "{{count}} n'était plus en attente et reste à sa place.",
+      "movedNextIgnored_many": "{{count}} n'étaient plus en attente et restent à leur place.",
+      "movedNextIgnored_other": "{{count}} n'étaient plus en attente et restent à leur place."
     },
     "confirm": {
       "clearTitle": "Effacer les tâches terminées",
@@ -296,7 +302,8 @@
       "position": "Position {{n}} dans la file"
     },
     "queueEmpty": "Rien en attente ni en cours de traduction",
-    "queueEmptyHint": "Les traductions en file attendent ici dans l'ordre où elles seront lancées."
+    "queueEmptyHint": "Les traductions en file attendent ici dans l'ordre où elles seront lancées.",
+    "runNextSelected": "Lancer ensuite ({{count}})"
   },
   "translation_languages": {
     "title": "Langues",

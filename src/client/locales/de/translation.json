@@ -130,7 +130,11 @@
       "retryFailed": "Wiederholung fehlgeschlagen: {{error}}",
       "jobsFailed": "{{count}} Aufträge fehlgeschlagen",
       "jobCancelled": "Job abgebrochen — die Warteschlange läuft weiter",
-      "viewFailed": "Fehlgeschlagene Aufträge anzeigen"
+      "viewFailed": "Fehlgeschlagene Aufträge anzeigen",
+      "movedNext_one": "{{count}} Auftrag rückt an den Anfang der Warteschlange.",
+      "movedNext_other": "{{count}} Aufträge rücken an den Anfang der Warteschlange.",
+      "movedNextIgnored_one": "{{count}} wartete nicht mehr und bleibt, wo er ist.",
+      "movedNextIgnored_other": "{{count}} warteten nicht mehr und bleiben, wo sie sind."
     },
     "confirm": {
       "clearTitle": "Erledigte Aufträge entfernen",
@@ -295,7 +299,8 @@
       "position": "Platz {{n}} in der Warteschlange"
     },
     "queueEmpty": "Nichts wartet oder wird übersetzt",
-    "queueEmptyHint": "Eingereihte Übersetzungen warten hier in der Reihenfolge, in der sie laufen."
+    "queueEmptyHint": "Eingereihte Übersetzungen warten hier in der Reihenfolge, in der sie laufen.",
+    "runNextSelected": "Als Nächstes ({{count}})"
   },
   "translation_languages": {
     "title": "Sprachen",

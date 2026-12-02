@@ -130,7 +130,13 @@
       "retryFailed": "Error al reintentar: {{error}}",
       "jobsFailed": "Fallaron {{count}} trabajos",
       "jobCancelled": "Trabajo cancelado — la cola continúa",
-      "viewFailed": "Ver trabajos fallidos"
+      "viewFailed": "Ver trabajos fallidos",
+      "movedNext_one": "{{count}} trabajo pasa al principio de la cola.",
+      "movedNext_many": "{{count}} trabajos pasan al principio de la cola.",
+      "movedNext_other": "{{count}} trabajos pasan al principio de la cola.",
+      "movedNextIgnored_one": "{{count}} ya no estaba en espera y se queda donde está.",
+      "movedNextIgnored_many": "{{count}} ya no estaban en espera y se quedan donde están.",
+      "movedNextIgnored_other": "{{count}} ya no estaban en espera y se quedan donde están."
     },
     "confirm": {
       "clearTitle": "Borrar trabajos terminados",
@@ -296,7 +302,8 @@
       "position": "Puesto {{n}} en la cola"
     },
     "queueEmpty": "Nada en espera ni traduciéndose",
-    "queueEmptyHint": "Las traducciones en cola esperan aquí en el orden en que se ejecutarán."
+    "queueEmptyHint": "Las traducciones en cola esperan aquí en el orden en que se ejecutarán.",
+    "runNextSelected": "Ejecutar a continuación ({{count}})"
   },
   "translation_languages": {
     "title": "Idiomas",

@@ -130,7 +130,9 @@
       "retryFailed": "재시도 실패: {{error}}",
       "jobsFailed": "작업 {{count}}개가 실패했습니다",
       "jobCancelled": "작업이 취소되었습니다 — 대기열 계속",
-      "viewFailed": "실패한 작업 보기"
+      "viewFailed": "실패한 작업 보기",
+      "movedNext_other": "{{count}}개 작업을 대기열 맨 앞으로 옮겼습니다.",
+      "movedNextIgnored_other": "{{count}}개는 더 이상 대기 중이 아니어서 그대로 둡니다."
     },
     "confirm": {
       "clearTitle": "완료된 작업 지우기",
@@ -295,7 +297,8 @@
       "position": "대기열 {{n}}번째"
     },
     "queueEmpty": "대기 중이거나 번역 중인 항목이 없습니다",
-    "queueEmptyHint": "대기열에 넣은 번역은 실행될 순서대로 여기서 기다립니다."
+    "queueEmptyHint": "대기열에 넣은 번역은 실행될 순서대로 여기서 기다립니다.",
+    "runNextSelected": "다음에 실행 ({{count}})"
   },
   "translation_languages": {
     "title": "언어",

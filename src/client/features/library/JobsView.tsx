@@ -34,7 +34,7 @@ import {
 } from "./file-entries";
 import { FileList } from "./FileList";
 import { selectCls } from "../../ui/SortControls";
-import { queueOrder } from "../../../shared/queue-order";
+import { inQueueOrder, queueOrder } from "../../../shared/queue-order";
 
 /** Apply only filters whose controls are available; keep selections for recovery. */
 export function visibleFileEntries(
@@ -119,6 +119,7 @@ export function JobsView({
   const libraryQuery = useLibraryQuery();
 
   const startSelectedMutation = useMutationWithInvalidation((ids: number[]) => api.startQueue(ids));
+  const runNextSelectedMutation = useMutationWithInvalidation((ids: number[]) => api.runJobsNext(ids));
   const clearJobsMutation = useMutationWithInvalidation((ids: number[] | undefined) => api.clearJobs(ids));
   const deleteSelectedMutation = useMutationWithInvalidation((ids: number[]) => api.deleteJobsApi(ids));
   const retrySelectedMutation = useMutationWithInvalidation((ids: number[]) => api.retryJobsApi(ids));
@@ -271,6 +272,20 @@ export function JobsView({
     try {
       await startSelectedMutation.mutateAsync(selectedPendingIds);
       addToast(t("dashboard.toast.runSelectedStarted", { count: selectedPendingIds.length }), "info");
+      setSelectedIds(new Set());
+    } catch (e) {
+      reportFailure(e);
+    }
+  };
+
+  const handleRunNextSelected = async () => {
+    if (selectedPendingIds.length === 0) return;
+    try {
+      const { moved, ignored } = await runNextSelectedMutation.mutateAsync(
+        inQueueOrder(queue, new Set(selectedPendingIds)),
+      );
+      const ignoredNote = ignored > 0 ? ` ${t("dashboard.toast.movedNextIgnored", { count: ignored })}` : "";
+      addToast(`${t("dashboard.toast.movedNext", { count: moved })}${ignoredNote}`, "info");
       setSelectedIds(new Set());
     } catch (e) {
       reportFailure(e);
@@ -611,6 +626,9 @@ export function JobsView({
                   {t("dashboard.runSelected", { count: selectedPendingCount })}
                 </ActionButton>
               )}
+              <ActionButton size="sm" onClick={handleRunNextSelected} busy={runNextSelectedMutation.isPending}>
+                {t("dashboard.runNextSelected", { count: selectedPendingCount })}
+              </ActionButton>
               <ActionButton
                 size="sm"
                 variant="danger"
