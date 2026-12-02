@@ -157,7 +157,7 @@ function BatchLine({ batch }: { batch: TranslationBatch }) {
   );
 }
 
-/** One line per translating job, two columns on wide screens so four jobs stay two lines tall. */
+/** One row per translating job, with the connection, bar and figures in aligned columns. */
 function ActiveJobLines({ jobs }: { jobs: Job[] }) {
   const { t } = useTranslation();
   // Progress arrives over SSE, but elapsed time advances on its own; tick so the
@@ -168,7 +168,7 @@ function ActiveJobLines({ jobs }: { jobs: Job[] }) {
     return () => clearInterval(timer);
   }, []);
   return (
-    <ul aria-label={t("app.currentlyTranslating")} className="grid gap-x-6 pb-2 lg:grid-cols-2">
+    <ul aria-label={t("app.currentlyTranslating")} className="flex flex-col gap-1 pb-2">
       {jobs.map((job) => (
         <ActiveJobLine key={job.id} job={job} now={now} />
       ))}
@@ -188,26 +188,26 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
   const connection = job.connection;
 
   return (
-    <li className="flex min-h-6 min-w-0 items-center gap-3">
+    <li className="flex min-h-7 min-w-0 items-center gap-3">
       <span id={nameId} className="min-w-0 flex-1 truncate text-sm text-text" title={job.srt_path}>
         {job.srt_path.split("/").pop()} → {job.lang_code}
       </span>
-      {connection && (
-        <span
-          className="max-w-24 shrink-0 truncate text-xs text-muted"
-          title={[connection.label, connection.model, connection.host].filter(Boolean).join(" — ")}
-        >
-          {connection.label}
-        </span>
-      )}
+      <span
+        className="w-24 shrink-0 truncate text-xs text-muted"
+        title={
+          connection ? [connection.label, connection.model, connection.host].filter(Boolean).join(" — ") : undefined
+        }
+      >
+        {connection?.label}
+      </span>
       <progress
         max={100}
         value={analysing ? undefined : pct}
         aria-labelledby={nameId}
-        className="meter w-16 shrink-0 sm:w-24"
+        className="meter w-20 shrink-0 sm:w-40"
       />
       <span
-        className="shrink-0 font-mono text-xs text-muted tabular-nums"
+        className="w-12 shrink-0 font-mono text-xs text-muted tabular-nums sm:w-32"
         title={eta ? t("dashboard.cuesPerMinute", { rate: Math.round(eta.cuesPerMinute) }) : undefined}
       >
         {analysing ? t("dashboard.analysing") : `${pct}%`}
