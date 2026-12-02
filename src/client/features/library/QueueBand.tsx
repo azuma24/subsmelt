@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation, type TFunction } from "../../i18n";
 import * as api from "../../api";
 import { useMutationWithInvalidation } from "../../hooks";
@@ -7,9 +8,14 @@ import type { TranslationBatch } from "../../../shared/translation-batches";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ActionButton } from "../../ui/primitives";
 import { elapsedSince, estimateJobEta, estimateQueueEta, formatEta, recentDurationsSeconds } from "../dashboard/eta";
+import { byStartTime } from "../../../shared/queue-order";
+import { dashboardHref } from "./dashboard-params";
 
 const RECENT_DURATION_SAMPLE = 20;
 const ETA_TICK_MS = 5_000;
+// The band stays on screen above every view, so it names at most this many
+// translating jobs and links the rest to the Queue.
+const MAX_ACTIVE_LINES = 4;
 
 interface QueueBandProps {
   jobs: Job[];
@@ -28,7 +34,8 @@ export function QueueBand({ jobs, batches, queueRunning, waitingForGpu, onRunAll
   const waiting = jobs.filter((job) => job.status === "pending");
   const unbatchedPending = waiting.filter((job) => job.batch_id === null);
   const runnable = waiting.filter((job) => job.batch_id === null || running.has(job.batch_id));
-  const activeJobs = jobs.filter((job) => job.status === "translating");
+  const activeJobs = jobs.filter((job) => job.status === "translating").sort(byStartTime);
+  const hiddenActive = activeJobs.length - MAX_ACTIVE_LINES;
   const canStop = queueRunning || waitingForGpu;
   if (!canStop && waiting.length === 0 && activeJobs.length === 0 && batches.length === 0) return null;
 
@@ -46,12 +53,16 @@ export function QueueBand({ jobs, batches, queueRunning, waitingForGpu, onRunAll
     <section aria-label={stateLabel} className="shrink-0 border-b border-border bg-surface-raised px-4">
       <div className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1">
         <span aria-hidden="true" title={stateLabel} className={`h-2 w-2 shrink-0 rounded-full ${stateDot}`} />
-        {activeJobs.length > 0 ? (
-          <ActiveJobLine job={activeJobs[0]} others={activeJobs.length - 1} />
-        ) : (
-          <span aria-live="polite" className="min-w-0 flex-1 text-sm font-medium text-text">
-            {stateLabel}
-          </span>
+        <span aria-live="polite" className="min-w-0 flex-1 text-sm font-medium text-text">
+          {stateLabel}
+        </span>
+        {hiddenActive > 0 && (
+          <Link
+            to={dashboardHref({ status: "queue" })}
+            className="inline-flex min-h-touch shrink-0 items-center text-xs font-medium text-accent hover:underline"
+          >
+            {t("dashboard.moreTranslating", { count: hiddenActive })}
+          </Link>
         )}
         {unbatchedPending.length > 0 && (
           <span
@@ -73,6 +84,7 @@ export function QueueBand({ jobs, batches, queueRunning, waitingForGpu, onRunAll
           )}
         </div>
       </div>
+      {activeJobs.length > 0 && <ActiveJobLines jobs={activeJobs.slice(0, MAX_ACTIVE_LINES)} />}
       {batches.map((batch) => (
         <BatchLine key={batch.id} batch={batch} />
       ))}
@@ -145,50 +157,64 @@ function BatchLine({ batch }: { batch: TranslationBatch }) {
   );
 }
 
-function ActiveJobLine({ job, others }: { job: Job; others: number }) {
+/** One line per translating job, two columns on wide screens so four jobs stay two lines tall. */
+function ActiveJobLines({ jobs }: { jobs: Job[] }) {
   const { t } = useTranslation();
   // Progress arrives over SSE, but elapsed time advances on its own; tick so the
-  // estimate keeps falling between cue updates instead of looking frozen.
+  // estimates keep falling between cue updates instead of looking frozen.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), ETA_TICK_MS);
     return () => clearInterval(timer);
   }, []);
+  return (
+    <ul aria-label={t("app.currentlyTranslating")} className="grid gap-x-6 pb-2 lg:grid-cols-2">
+      {jobs.map((job) => (
+        <ActiveJobLine key={job.id} job={job} now={now} />
+      ))}
+    </ul>
+  );
+}
 
+function ActiveJobLine({ job, now }: { job: Job; now: number }) {
+  const { t } = useTranslation();
+  const nameId = useId();
   // A file's cue count arrives before the analysis pass, so total_cues alone can't say it is running.
   const analysing = job.total_cues === 0 || (job.analyzing_since !== null && job.completed_cues === 0);
   const pct = analysing ? 0 : Math.round((job.completed_cues / job.total_cues) * 100);
   const elapsedMs = elapsedSince(job.started_at, now);
   const eta =
     elapsedMs === null ? null : estimateJobEta({ completed: job.completed_cues, total: job.total_cues, elapsedMs });
-  const name = job.srt_path.split("/").pop();
+  const connection = job.connection;
 
   return (
-    <div className="flex min-w-0 flex-1 basis-56 items-center gap-3" title={t("app.currentlyTranslating")}>
-      <span className="min-w-0 truncate text-sm font-medium text-text">
-        {name} → {job.lang_code}
+    <li className="flex min-h-6 min-w-0 items-center gap-3">
+      <span id={nameId} className="min-w-0 flex-1 truncate text-sm text-text" title={job.srt_path}>
+        {job.srt_path.split("/").pop()} → {job.lang_code}
       </span>
-      {others > 0 && <span className="shrink-0 text-xs text-muted">{`+${others}`}</span>}
-      <span
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={analysing ? undefined : pct}
-        aria-label={name}
-        className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-surface-highlight sm:w-24"
-      >
+      {connection && (
         <span
-          className={`block h-1 rounded-full ${analysing ? "w-full animate-pulse bg-accent-soft" : "bg-accent"}`}
-          style={analysing ? undefined : { width: `${pct}%` }}
-        />
-      </span>
+          className="max-w-24 shrink-0 truncate text-xs text-muted"
+          title={[connection.label, connection.model, connection.host].filter(Boolean).join(" — ")}
+        >
+          {connection.label}
+        </span>
+      )}
+      <progress
+        max={100}
+        value={analysing ? undefined : pct}
+        aria-labelledby={nameId}
+        className="meter w-16 shrink-0 sm:w-24"
+      />
       <span
-        className="min-w-0 truncate font-mono text-xs text-muted"
+        className="shrink-0 font-mono text-xs text-muted tabular-nums"
         title={eta ? t("dashboard.cuesPerMinute", { rate: Math.round(eta.cuesPerMinute) }) : undefined}
       >
         {analysing ? t("dashboard.analysing") : `${pct}%`}
-        {eta && ` · ${t("dashboard.etaLeft", { time: formatEta(eta.remainingMs) })}`}
+        {eta && (
+          <span className="hidden sm:inline">{` · ${t("dashboard.etaLeft", { time: formatEta(eta.remainingMs) })}`}</span>
+        )}
       </span>
-    </div>
+    </li>
   );
 }

@@ -286,8 +286,8 @@ test("the queue band offers Run all while jobs wait, and is absent when nothing 
     settings,
     library([episode]),
   ]);
-  assert.ok(running.text.includes("Episode 04.en.srt → zh-TW +1 40% 1 more in queue ⏹ Stop"));
-  assert.ok(!running.text.includes("Episode 05.en.srt →"), "only the first translating job is named");
+  assert.ok(running.text.includes("Queue running 1 more in queue ⏹ Stop Episode 04.en.srt → zh-TW 40%"));
+  assert.ok(running.text.includes("Episode 05.en.srt → zh-TW"), "every translating job has its own line");
   assert.ok(waiting.buttons.includes("▶ Run All"));
 
   const idle = renderPage(<LibraryPage />, [noJobs, settings, library([episode])]);

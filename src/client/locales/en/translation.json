@@ -458,7 +458,8 @@
     },
     "queueEmpty": "Nothing is waiting or translating",
     "queueEmptyHint": "Queued translations wait here in the order they will run.",
-    "runNextSelected": "Run next ({{count}})"
+    "runNextSelected": "Run next ({{count}})",
+    "moreTranslating": "+{{count}} more translating"
   },
   "translation_languages": {
     "title": "Languages",

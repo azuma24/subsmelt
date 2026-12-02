@@ -298,7 +298,8 @@
     },
     "queueEmpty": "沒有等待或正在翻譯的任務",
     "queueEmptyHint": "排入佇列的翻譯會依執行順序在這裡等待。",
-    "runNextSelected": "接下來執行（{{count}}）"
+    "runNextSelected": "接下來執行（{{count}}）",
+    "moreTranslating": "另有 {{count}} 個正在翻譯"
   },
   "translation_languages": {
     "title": "語言",

@@ -298,7 +298,8 @@
     },
     "queueEmpty": "待機中・翻訳中のものはありません",
     "queueEmptyHint": "キューに入れた翻訳は、実行される順にここで待機します。",
-    "runNextSelected": "次に実行（{{count}}）"
+    "runNextSelected": "次に実行（{{count}}）",
+    "moreTranslating": "ほか {{count}} 件を翻訳中"
   },
   "translation_languages": {
     "title": "言語",

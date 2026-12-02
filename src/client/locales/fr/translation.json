@@ -303,7 +303,8 @@
     },
     "queueEmpty": "Rien en attente ni en cours de traduction",
     "queueEmptyHint": "Les traductions en file attendent ici dans l'ordre où elles seront lancées.",
-    "runNextSelected": "Lancer ensuite ({{count}})"
+    "runNextSelected": "Lancer ensuite ({{count}})",
+    "moreTranslating": "+{{count}} autres en traduction"
   },
   "translation_languages": {
     "title": "Langues",

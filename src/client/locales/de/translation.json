@@ -300,7 +300,8 @@
     },
     "queueEmpty": "Nichts wartet oder wird übersetzt",
     "queueEmptyHint": "Eingereihte Übersetzungen warten hier in der Reihenfolge, in der sie laufen.",
-    "runNextSelected": "Als Nächstes ({{count}})"
+    "runNextSelected": "Als Nächstes ({{count}})",
+    "moreTranslating": "+{{count}} weitere in Übersetzung"
   },
   "translation_languages": {
     "title": "Sprachen",

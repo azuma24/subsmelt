@@ -298,7 +298,8 @@
     },
     "queueEmpty": "没有等待或正在翻译的任务",
     "queueEmptyHint": "排队的翻译会按运行顺序在这里等待。",
-    "runNextSelected": "接下来运行（{{count}}）"
+    "runNextSelected": "接下来运行（{{count}}）",
+    "moreTranslating": "另有 {{count}} 个正在翻译"
   },
   "translation_languages": {
     "title": "语言",

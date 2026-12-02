@@ -298,7 +298,8 @@
     },
     "queueEmpty": "대기 중이거나 번역 중인 항목이 없습니다",
     "queueEmptyHint": "대기열에 넣은 번역은 실행될 순서대로 여기서 기다립니다.",
-    "runNextSelected": "다음에 실행 ({{count}})"
+    "runNextSelected": "다음에 실행 ({{count}})",
+    "moreTranslating": "{{count}}개 더 번역 중"
   },
   "translation_languages": {
     "title": "언어",

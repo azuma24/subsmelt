@@ -273,6 +273,44 @@ html[data-theme="light"] {
     }
   }
 
+  /* Without a value the bar is indeterminate: a short segment slides along the
+     track, measured in track units (cqi). Reduced motion slows it rather than
+     stopping it, because without the animation the fill has no width. */
+  progress.meter {
+    container-type: inline-size;
+    --meter-sweep: 1.5s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    progress.meter {
+      --meter-sweep: 10s;
+    }
+  }
+  progress.meter:indeterminate {
+    --meter-animation: meter-indeterminate var(--meter-sweep) infinite linear;
+  }
+  progress.meter:indeterminate:dir(rtl) {
+    --meter-animation: meter-indeterminate var(--meter-sweep) infinite linear reverse;
+  }
+  progress.meter::-webkit-progress-value {
+    animation: var(--meter-animation, none);
+  }
+  progress.meter::-moz-progress-bar {
+    animation: var(--meter-animation, none);
+  }
+  @keyframes meter-indeterminate {
+    from,
+    to {
+      inline-size: 30%;
+      margin-right: auto;
+    }
+    from {
+      translate: -100%;
+    }
+    to {
+      translate: 100cqi;
+    }
+  }
+
   /* Tailwind 4 gives buttons the default cursor; this app's buttons are links to actions. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {

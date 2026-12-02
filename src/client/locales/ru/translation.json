@@ -306,7 +306,8 @@
     },
     "queueEmpty": "Ничего не ждёт и не переводится",
     "queueEmptyHint": "Переводы в очереди ждут здесь в том порядке, в котором будут запущены.",
-    "runNextSelected": "Запустить следующими ({{count}})"
+    "runNextSelected": "Запустить следующими ({{count}})",
+    "moreTranslating": "Ещё переводится: {{count}}"
   },
   "translation_languages": {
     "title": "Языки",

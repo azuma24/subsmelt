@@ -303,7 +303,8 @@
     },
     "queueEmpty": "Nada aguardando ou sendo traduzido",
     "queueEmptyHint": "As traduções na fila aguardam aqui na ordem em que serão executadas.",
-    "runNextSelected": "Executar em seguida ({{count}})"
+    "runNextSelected": "Executar em seguida ({{count}})",
+    "moreTranslating": "+{{count}} traduzindo"
   },
   "translation_languages": {
     "title": "Idiomas",
