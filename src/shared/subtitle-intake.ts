@@ -1,3 +1,5 @@
+import type { ResolvedSource } from "./folder-settings.js";
+
 export const SUBTITLE_INTAKE_FALLBACKS = ["off", "transcribe", "transcribe_and_translate"] as const;
 export type SubtitleIntakeFallback = (typeof SUBTITLE_INTAKE_FALLBACKS)[number];
 export type SubtitleIntakeAction =
@@ -18,11 +20,7 @@ export type SubtitleIntakeAction =
   | "asr_unavailable"
   | "no_speech";
 
-export interface SubtitleIntakeRule {
-  language: string;
-  fallback: SubtitleIntakeFallback;
-  otherLanguages: boolean;
-}
+export type SubtitleIntakeRule = ResolvedSource & { fallback: SubtitleIntakeFallback };
 
 export interface SubtitleIntakeDecision {
   action: SubtitleIntakeAction;

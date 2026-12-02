@@ -27,7 +27,7 @@ export type FileTranslationResult =
   | { kind: "already-queued"; jobId: number; taskId: number }
   | { kind: "rejected"; status: 400 | 404 | 409; error: string };
 
-type Rejected = Extract<FileTranslationResult, { kind: "rejected" }>;
+export type Rejected = Extract<FileTranslationResult, { kind: "rejected" }>;
 
 const reject = (status: Rejected["status"], error: string): Rejected => ({ kind: "rejected", status, error });
 
@@ -53,11 +53,11 @@ function checkSource(srtPath: string): Rejected | null {
 }
 
 /** A task to translate with: one that exists, or a new one saved only once the request is accepted. */
-type ResolvedTask =
+export type ResolvedTask =
   | { kind: "existing"; task: TranslationTask }
   | { kind: "new"; draft: { target_lang: string; lang_code: string; output_pattern: string } };
 
-function resolveTask(target: FileTranslationTarget): ResolvedTask | Rejected {
+export function resolveTask(target: FileTranslationTarget): ResolvedTask | Rejected {
   if ("taskId" in target) {
     const task = getTask(target.taskId);
     return task ? { kind: "existing", task } : reject(404, "Translation task not found");
@@ -83,7 +83,7 @@ function resolveTask(target: FileTranslationTarget): ResolvedTask | Rejected {
  * A language with no task gets a disabled one: the queue runs its jobs, but a
  * library scan never applies it to every subtitle.
  */
-function saveTask(resolved: ResolvedTask): TranslationTask {
+export function saveTask(resolved: ResolvedTask): TranslationTask {
   if (resolved.kind === "existing") return resolved.task;
   const { draft } = resolved;
   const { lastInsertRowid } = createTask({ ...draft, source_lang: AUTO_SOURCE_LANGUAGE, enabled: 0 });

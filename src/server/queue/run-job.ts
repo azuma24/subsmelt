@@ -27,6 +27,7 @@ import {
   getJobConnection,
 } from "./state.js";
 import { writeJobTitle } from "./titles.js";
+import { extractJobSource } from "./batch-source.js";
 import { workKey } from "../translator/work-key.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
 import { fileLangCodes } from "../language-codes.js";
@@ -96,6 +97,7 @@ export async function runJob(
 ): Promise<boolean> {
   const ctx = beginJob(job, conns, llmMode, reservedConnectionIds, splitFile);
   try {
+    await extractJobSource(job, ctx.abort.signal);
     const plan = await planJob(ctx);
     await translateJob(ctx, plan);
     settleJob(ctx);

@@ -21,6 +21,7 @@ import { parseLogsQuery } from "./routes/validation.js";
 import { registerSettingsTasksRoutes } from "./routes/settings-tasks.js";
 import { registerConvertBatchRoutes } from "./routes/convert-batches.js";
 import { registerJobsRoutes } from "./routes/jobs.js";
+import { registerTranslationBatchRoutes } from "./routes/translation-batches.js";
 import { registerWatcherRoutes } from "./routes/watcher.js";
 import { registerEmbeddedSubtitleRoutes } from "./routes/embedded-subtitles.js";
 import { registerCorrectionsRoutes } from "./routes/corrections.js";
@@ -119,6 +120,7 @@ app.get("/api/scan/preview", async (_req, res) => {
 });
 
 registerJobsRoutes(app);
+registerTranslationBatchRoutes(app);
 registerEmbeddedSubtitleRoutes(app);
 registerCorrectionsRoutes(app);
 

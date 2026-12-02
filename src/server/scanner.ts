@@ -233,7 +233,7 @@ function mtimeOf(file: string): number {
  * newer one (equal times: the shorter, then the first name). That keeps exactly
  * one source in any group of mutual translations.
  */
-function findTaskOutputs(srtFiles: string[], tasks: TranslationTask[]): Set<string> {
+export function findTaskOutputs(srtFiles: string[], tasks: Parameters<typeof taskOutputNames>[1][]): Set<string> {
   const producedBy = new Map<string, Set<string>>();
   for (const srtPath of srtFiles) {
     const outputs = new Set(
@@ -446,11 +446,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
               untranslatedSources: sources.filter((source) => !taskOutputs.has(caseKey(source))),
               allSidecars: sidecarsByVideo.get(video) ?? [],
               targetLanguages: tasksFor(folderOf(video)).map((task) => taskTargetLanguage(task, preferredChinese())),
-              rule: {
-                language: source.language,
-                otherLanguages: source.otherLanguages,
-                fallback: noSubtitle === "ask" ? "off" : noSubtitle,
-              },
+              rule: { ...source, fallback: noSubtitle === "ask" ? "off" : noSubtitle },
               preferredChinese: preferredChinese(),
               run: options.intake === "run" && !leftAlone(video),
               transcriptionAvailable: options.transcriptionAvailable === true && errors.length === 0,

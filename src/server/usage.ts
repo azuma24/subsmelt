@@ -116,7 +116,7 @@ function fillDays(rows: UsageDay[], first: Date, last: Date): UsageDay[] {
   return days;
 }
 
-function monthBudget(now: Date): UsageBudget | null {
+export function monthBudget(now: Date): UsageBudget | null {
   const monthlyTokens = readSettings().monthly_token_budget;
   if (monthlyTokens <= 0) return null;
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();

@@ -5,6 +5,7 @@ import {
   type EmbeddedSubtitleProbe,
   type EmbeddedSubtitleTrack,
 } from "../shared/embedded-subtitles.js";
+import type { ResolvedSource } from "../shared/folder-settings.js";
 import type { SubtitleIntakeDecision, SubtitleIntakeRule } from "../shared/subtitle-intake.js";
 import {
   allowsSubtitleFormat,
@@ -168,6 +169,9 @@ interface SubtitleIntakeOptions {
   run: boolean;
   transcriptionAvailable: boolean;
   signal?: AbortSignal;
+  skipEmbeddedTracks?: boolean;
+  onProbe?: (probe: EmbeddedSubtitleProbe) => void;
+  onTrack?: (track: EmbeddedSubtitleTrack) => void;
 }
 
 export function createSubtitleIntakeDecider() {
@@ -177,18 +181,64 @@ export function createSubtitleIntakeDecider() {
   return (options: SubtitleIntakeOptions) => decideSubtitleIntake(options, cachedAtStart);
 }
 
+interface BatchSourceOptions {
+  video: string;
+  sources: string[];
+  untranslatedSources: string[];
+  allSidecars: string[];
+  targetLanguage: string;
+  source: ResolvedSource;
+  embedded: boolean;
+  preferredChinese: PreferredChinese;
+  signal?: AbortSignal;
+}
+
+export interface BatchSource {
+  decision: SubtitleIntakeDecision;
+  tracks: EmbeddedSubtitleTrack[];
+  track?: EmbeddedSubtitleTrack;
+}
+
+export function createBatchSourceDecider() {
+  const cachedAtStart = new Map(probeCache);
+  return async ({ targetLanguage, source, embedded, ...options }: BatchSourceOptions): Promise<BatchSource> => {
+    let tracks: EmbeddedSubtitleTrack[] = [];
+    let track: EmbeddedSubtitleTrack | undefined;
+    const decision = await decideSubtitleIntake(
+      {
+        ...options,
+        skipEmbeddedTracks: !embedded,
+        targetLanguages: [targetLanguage],
+        rule: { ...source, fallback: "off" },
+        run: false,
+        transcriptionAvailable: false,
+        onProbe: (probe) => {
+          tracks = probe.tracks;
+        },
+        onTrack: (picked) => {
+          track = picked;
+        },
+      },
+      cachedAtStart,
+    );
+    return { decision, tracks, track };
+  };
+}
+
 async function decideSubtitleIntake(
   options: SubtitleIntakeOptions,
   cachedAtStart: ReadonlyMap<string, EmbeddedSubtitleProbe>,
 ): Promise<SubtitleIntakeDecision> {
   const { video, sources, allSidecars, rule, preferredChinese, signal } = options;
   signal?.throwIfAborted();
-  const language = languageKey(rule.language);
+  const language = rule.kind === "language" ? languageKey(rule.language) : "";
+  const otherLanguages = rule.kind === "any" || rule.otherLanguages;
   const decision = (
     action: SubtitleIntakeDecision["action"],
     extra: Omit<SubtitleIntakeDecision, "action" | "language"> = {},
   ): SubtitleIntakeDecision => ({ action, language, ...extra });
   const matches = (label: string) => {
+    if (rule.kind === "any") return false;
     const key = languageKey(label);
     return (
       key === language ||
@@ -203,6 +253,7 @@ async function decideSubtitleIntake(
   ) => {
     if (selected.isBitmap) return decision("bitmap");
     if (!selected.format || !allowsSubtitleFormat(selected.format)) return decision("unsupported");
+    options.onTrack?.(selected);
     const track = probe.tracks.indexOf(selected) + 1;
     const used = fallbackLanguage ? { fallbackLanguage } : {};
     try {
@@ -222,7 +273,7 @@ async function decideSubtitleIntake(
   };
 
   const otherLanguageSource = async (probe: EmbeddedSubtitleProbe): Promise<SubtitleIntakeDecision | null> => {
-    if (!rule.otherLanguages) return null;
+    if (!otherLanguages) return null;
     const candidates = await fallbackCandidates(options, probe.tracks, (label) => !matches(label));
     const pick = bestFallbackSource(candidates, options.targetLanguages);
     if (!pick) return null;
@@ -247,7 +298,7 @@ async function decideSubtitleIntake(
     invalidSidecar = true;
   }
 
-  if (!canProbeEmbeddedSubtitles(video)) {
+  if (options.skipEmbeddedTracks || !canProbeEmbeddedSubtitles(video)) {
     const fallback = invalidSidecar ? null : await otherLanguageSource(NO_TRACKS);
     return fallback ?? decision("unsupported");
   }
@@ -262,10 +313,11 @@ async function decideSubtitleIntake(
     return decision(error instanceof EmbeddedSubtitleError && error.status === 412 ? "settling" : "probe_failed");
   }
   signal?.throwIfAborted();
+  options.onProbe?.(probe);
   const full = probe.tracks.filter((track) => !trackIsForced(track));
   const matching = full.filter((track) => track.language && matches(track.language));
   const hasUnlabelledTrack = full.some((track) => !track.language);
-  if (matching.length > 1 || (hasUnlabelledTrack && !rule.otherLanguages)) return decision("ambiguous");
+  if (matching.length > 1 || (hasUnlabelledTrack && !otherLanguages)) return decision("ambiguous");
   if (matching[0]) return importTrack(probe, matching[0]);
 
   if (invalidSidecar) return decision("invalid_sidecar");

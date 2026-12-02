@@ -1,3 +1,5 @@
+import type { ResolvedSource } from "./folder-settings.js";
+
 export const BATCH_STATES = ["running", "paused", "cancelled", "done"] as const;
 export type BatchState = (typeof BATCH_STATES)[number];
 
@@ -49,7 +51,7 @@ export interface FolderTranslationEstimate {
 }
 
 export interface FolderTranslationPreview {
-  sourceRule: { language: string; otherLanguages: boolean } | null;
+  source: ResolvedSource;
   videos: number;
   translate: FolderTranslationSources;
   skip: FolderTranslationSkips;
