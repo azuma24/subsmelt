@@ -1,4 +1,13 @@
-import { memo, useCallback, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { useTranslation } from "../../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatDur } from "../../lib";
@@ -42,14 +51,16 @@ export const TD = "px-3 py-2 align-middle border-b border-border-subtle";
 // row are separate grid containers, so a `max-content` track resolves per row
 // and the columns drift out of alignment.
 export const GRID_COLS = "32px minmax(0,1fr) 140px 190px 160px 90px minmax(0,1fr)";
-// Estimated row height in px (matches py-2 padding + 13px line content).
+// Estimated row height in px: a two-line row with its 44px action buttons.
 // react-virtual measures actual heights, so this is only an initial estimate.
-const ROW_ESTIMATE = 46;
+const ROW_ESTIMATE = 61;
 // Above this many rows we window the list; below it we render everything so
 // small queues keep simple, fully-rendered behavior.
 const VIRTUALIZE_THRESHOLD = 200;
-// Cap the scroll viewport so the windowed list has a bounded height to scroll in.
-const MAX_VIEWPORT_PX = 640;
+/** The page's scroller, the app's <main>: a long list scrolls with the page instead of in a box of its own. */
+function pageScroller(element: HTMLElement): HTMLElement {
+  return element.closest("main") ?? (document.scrollingElement as HTMLElement);
+}
 
 export function JobsTableDesktop({
   jobs,
@@ -440,22 +451,33 @@ function VirtualJobRows({
   jobActions,
   queue,
 }: VirtualJobRowsProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  // How far down the page the list starts: what sits above it (filters, chips) can change height.
+  const [scrollMargin, setScrollMargin] = useState(0);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const page = pageScroller(list);
+    setScroller(page);
+    const measure = () =>
+      setScrollMargin(list.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(page);
+    for (const child of Array.from(page.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
   const virtualizer = useVirtualizer({
     count: jobs.length,
-    getScrollElement: () => scrollRef.current,
+    getScrollElement: () => scroller,
     estimateSize: () => ROW_ESTIMATE,
     overscan: 12,
+    scrollMargin,
   });
 
   return (
-    <div
-      ref={scrollRef}
-      // `scrollbarGutter: stable` reserves the scrollbar track so the windowed
-      // rows keep a constant content width and stay aligned with the header
-      // columns whether or not a classic (non-overlay) scrollbar is present.
-      style={{ maxHeight: MAX_VIEWPORT_PX, overflowY: "auto", scrollbarGutter: "stable" }}
-    >
+    <div ref={listRef}>
       <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
         {virtualizer.getVirtualItems().map((vitem) => {
           const job = jobs[vitem.index];
@@ -469,7 +491,7 @@ function VirtualJobRows({
                 top: 0,
                 left: 0,
                 width: "100%",
-                transform: `translateY(${vitem.start}px)`,
+                transform: `translateY(${vitem.start - scrollMargin}px)`,
               }}
             >
               <JobsTableRow
