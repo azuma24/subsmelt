@@ -1,4 +1,5 @@
 import type { SubtitleQualityIssue } from "./subtitle-quality.js";
+import type { TranslationBatch } from "./translation-batches.js";
 
 export type JobStatus = "pending" | "translating" | "done" | "error" | "skipped";
 
@@ -24,6 +25,8 @@ export interface JobRow {
   output_tokens: number | null;
   /** When the job was claimed (SQLite UTC timestamp); null while pending. */
   started_at: string | null;
+  batch_id: number | null;
+  source_track?: number | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -59,6 +62,7 @@ export interface JobsResponse {
   jobs: Job[];
   queueRunning: boolean;
   currentJobId: number | null;
+  batches: TranslationBatch[];
 }
 
 export interface QueueStatus {

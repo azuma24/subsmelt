@@ -22,6 +22,7 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     output_tokens: 0,
     est_cost: null,
     started_at: null,
+    batch_id: null,
     created_at: null,
     updated_at: null,
     target_lang: "",

@@ -52,6 +52,7 @@ import { alignShorterTranslation, inspectSubtitle, translatedSubtitleIssues } fr
 import { bilingualSrt, matchBilingualClocks } from "../translator/bilingual.js";
 import type { SubtitleQualityIssue } from "../../shared/subtitle-quality.js";
 import { queueFileTranslation, type FileTranslationTarget } from "../file-translation.js";
+import { listActiveBatches } from "../translation-batches.js";
 import { parsePositiveInteger, parsePositiveIntegerArray, sanitizeLanguageName } from "./validation.js";
 import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
@@ -108,6 +109,7 @@ export function registerJobsRoutes(app: Express): void {
       jobs: enrichJobs(getJobsForList()),
       queueRunning: isQueueRunning(),
       currentJobId: getCurrentJobId(),
+      batches: listActiveBatches(),
     });
   });
 

@@ -81,6 +81,28 @@ if (!jobColumns.some((c) => c.name === "output_claim")) {
   })();
 }
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS translation_batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('folder', 'subfolders')),
+    task_id INTEGER NOT NULL,
+    state TEXT NOT NULL DEFAULT 'running' CHECK (state IN ('running', 'paused', 'cancelled', 'done')),
+    total INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
+  )
+`);
+if (!jobColumns.some((c) => c.name === "batch_id")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN batch_id INTEGER REFERENCES translation_batches(id) ON DELETE SET NULL");
+}
+if (!jobColumns.some((c) => c.name === "source_track")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN source_track INTEGER");
+}
+db.exec("CREATE INDEX IF NOT EXISTS idx_jobs_batch ON jobs (batch_id, status) WHERE batch_id IS NOT NULL");
+
+export const AUTOMATIC_PRIORITY = 0;
+export const BATCH_PRIORITY = -1;
+
 // Queue workers claim pending jobs by status/priority rather than materializing
 // the full pending table on every poll.
 db.exec("CREATE INDEX IF NOT EXISTS idx_jobs_pending_priority ON jobs (status, priority DESC, created_at ASC, id ASC)");
@@ -158,13 +180,24 @@ export function createJob(job: {
   output_path: string;
   video_path: string | null;
   status?: string;
+  batch_id?: number;
+  source_track?: number | null;
 }) {
   return db
     .prepare(
-      `INSERT OR IGNORE INTO jobs (task_id, srt_path, output_path, video_path, status)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO jobs (task_id, srt_path, output_path, video_path, status, batch_id, priority, source_track)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(job.task_id, job.srt_path, job.output_path, job.video_path, job.status || "pending");
+    .run(
+      job.task_id,
+      job.srt_path,
+      job.output_path,
+      job.video_path,
+      job.status || "pending",
+      job.batch_id ?? null,
+      job.batch_id === undefined ? AUTOMATIC_PRIORITY : BATCH_PRIORITY,
+      job.source_track ?? null,
+    );
 }
 
 export function updateJob(
@@ -223,7 +256,7 @@ export function getJobs(status?: string): JobRow[] {
  *  KB-scale blob only the preview endpoint reads. Shipping it for every row
  *  of every poll inflated the payload for nothing. */
 const JOB_LIST_COLUMNS =
-  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections";
+  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, batch_id";
 
 export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
@@ -289,26 +322,36 @@ export function findJobForTask(
 }
 
 /** srt_path and status only — folder counts never need the other columns. */
-export function listJobPathsAndStatuses(): Array<{ srt_path: string; status: string }> {
-  return db.prepare("SELECT srt_path, status FROM jobs").all() as Array<{ srt_path: string; status: string }>;
+export function listJobPathsAndStatuses(): Array<{ srt_path: string; status: string; batch_id: number | null }> {
+  return db.prepare("SELECT srt_path, status, batch_id FROM jobs").all() as Array<{
+    srt_path: string;
+    status: string;
+    batch_id: number | null;
+  }>;
 }
 
-function pendingReviewFilter(): string {
-  return hasAutomaticTranslationRestrictions() ? " AND review_allows_translation(srt_path, video_path, task_id)" : "";
+const NOT_PAUSED =
+  " AND (batch_id IS NULL OR batch_id NOT IN (SELECT id FROM translation_batches WHERE state = 'paused'))";
+
+function claimableFilter(): string {
+  const review = hasAutomaticTranslationRestrictions()
+    ? " AND review_allows_translation(srt_path, video_path, task_id)"
+    : "";
+  return `${review}${NOT_PAUSED}`;
 }
 
 export function countPendingJobs(ids?: Set<number> | null): number {
-  const review = pendingReviewFilter();
+  const claimable = claimableFilter();
   if (!ids || ids.size === 0) {
     return (
-      db.prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${review}`).get() as { count: number }
+      db.prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${claimable}`).get() as { count: number }
     ).count;
   }
   const values = Array.from(ids);
   const placeholders = values.map(() => "?").join(",");
   return (
     db
-      .prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${review} AND id IN (${placeholders})`)
+      .prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${claimable} AND id IN (${placeholders})`)
       .get(...values) as { count: number }
   ).count;
 }
@@ -317,7 +360,7 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
   const values = ids && ids.size > 0 ? Array.from(ids) : [];
   const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
   const select = db.prepare(
-    `SELECT * FROM jobs WHERE status = 'pending'${pendingReviewFilter()}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
+    `SELECT * FROM jobs WHERE status = 'pending'${claimableFilter()}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
   );
   const claim = db.prepare(
     "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
@@ -359,6 +402,15 @@ export function resetJob(id: number, outputPath?: string): number {
        updated_at = datetime('now') WHERE id = ? AND status != 'translating'`,
     )
     .run(outputPath ?? null, outputPath ?? null, outputPath === undefined ? null : caseKey(outputPath), id).changes;
+}
+
+export function retryJobInBatch(id: number, batchId: number): number {
+  return db
+    .prepare(
+      `UPDATE jobs SET status = 'pending', batch_id = ?, priority = ?, completed_cues = 0, error = NULL,
+       duration_seconds = NULL, used_connections = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
+    )
+    .run(batchId, BATCH_PRIORITY, id).changes;
 }
 
 export function resetJobs(ids: number[]) {
@@ -407,12 +459,14 @@ export function forceAllJobs() {
 
 export function pinJob(id: number) {
   const max = db.prepare("SELECT MAX(priority) as m FROM jobs").get() as { m: number | null } | undefined;
-  const newPriority = (max?.m || 0) + 1;
+  const newPriority = Math.max(max?.m ?? AUTOMATIC_PRIORITY, AUTOMATIC_PRIORITY) + 1;
   db.prepare("UPDATE jobs SET priority = ?, updated_at = datetime('now') WHERE id = ?").run(newPriority, id);
 }
 
 export function unpinJob(id: number) {
-  db.prepare("UPDATE jobs SET priority = 0, updated_at = datetime('now') WHERE id = ?").run(id);
+  db.prepare(
+    "UPDATE jobs SET priority = CASE WHEN batch_id IS NULL THEN ? ELSE ? END, updated_at = datetime('now') WHERE id = ?",
+  ).run(AUTOMATIC_PRIORITY, BATCH_PRIORITY, id);
 }
 
 export function reorderJobs(jobIds: number[]) {

@@ -136,7 +136,7 @@ test("createDebouncedInvalidator batches duplicate keys until flushed", () => {
 
 const job = (id: number, status: string): Job =>
   ({ id, status, completed_cues: 0, total_cues: 0, error: null, connection: null }) as Job;
-const jobs = (...rows: Job[]): JobsResponse => ({ jobs: rows, queueRunning: true, currentJobId: null });
+const jobs = (...rows: Job[]): JobsResponse => ({ jobs: rows, queueRunning: true, currentJobId: null, batches: [] });
 
 test("job events patch only their job in the cached list", () => {
   const list = jobs(job(1, "translating"), job(2, "pending"));
@@ -190,7 +190,7 @@ test("the jobs list refetches at most once per jobs window; other queries keep t
 });
 
 test("the analysis phase patches the job without refetching the list", () => {
-  const list = { jobs: [makeJob({ id: 1, status: "translating" })], queueRunning: true, currentJobId: 1 };
+  const list = { jobs: [makeJob({ id: 1, status: "translating" })], queueRunning: true, currentJobId: 1, batches: [] };
   assert.deepEqual(getSSEInvalidationKeys("job:analyzing"), []);
   assert.equal(withJobEvent(list, "job:analyzing", { jobId: 1, since: 1234 })?.jobs[0].analyzing_since, 1234);
   const started = withJobEvent(list, "job:analyzing", { jobId: 1, since: 1234 });
@@ -201,6 +201,6 @@ test("the analysis phase patches the job without refetching the list", () => {
 });
 
 test("a job starting again clears a leftover analysis timer", () => {
-  const list = { jobs: [makeJob({ id: 1, analyzing_since: 1234 })], queueRunning: true, currentJobId: 1 };
+  const list = { jobs: [makeJob({ id: 1, analyzing_since: 1234 })], queueRunning: true, currentJobId: 1, batches: [] };
   assert.equal(withJobEvent(list, "job:start", { jobId: 1 })?.jobs[0].analyzing_since, null);
 });

@@ -20,6 +20,7 @@ const { emptyFolderSettings } = await import("../shared/folder-settings.js");
 const { previewLibraryScan } = await import("./library-scan.js");
 type FolderSettingsInput = import("../shared/folder-settings.js").FolderSettingsInput;
 const { requestStop } = await import("./queue.js");
+const { createBatch } = await import("./translation-batches.js");
 const { transcriptionWork } = await import("./transcription/work.js");
 const { VIDEO_SETTLE_MS } = await import("./embedded-subtitles.js");
 
@@ -284,6 +285,29 @@ test("jobs left over from before new files only don't hold back a new movie", as
 
   assert.deepEqual(heldFolders(), []);
   assert.equal(jobCount("Flooded"), 6, "the new movie is queued beside the five left over");
+});
+
+test("a big folder translation doesn't hold back the folder's next new file", async () => {
+  scanOnly(["Batched"]);
+  const [task] = config.getTasks();
+  const batchId = createBatch({ folder: "Batched", scope: "subfolders", taskId: task.id });
+  for (const name of ["Alien", "Brazil", "Casablanca", "Dune", "Eraserhead"]) {
+    addOneTranslation("Batched", name);
+    const srt = path.join(media, "Batched", `${name}.srt`);
+    db.createJob({
+      task_id: task.id,
+      srt_path: srt,
+      output_path: srt.replace(/\.srt$/, ".zh.srt"),
+      video_path: srt.replace(/\.srt$/, ".mkv"),
+      batch_id: batchId,
+    });
+  }
+
+  addOneTranslation("Batched", "Fargo");
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(heldFolders(), []);
+  assert.equal(jobCount("Batched"), 6, "the new movie is queued beside the batch");
 });
 
 test("after an upgrade, a big folder that already has jobs is held over the limit, not as new", async () => {

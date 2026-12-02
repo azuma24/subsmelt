@@ -48,7 +48,9 @@ export function earlierWork(autoTranslate: boolean, startsOnItsOwn: (file: strin
     if (folder !== null) foldersWithHistory.add(folder);
     if (queued && startsOnItsOwn(file)) queuedByFolder.set(folder, (queuedByFolder.get(folder) ?? 0) + 1);
   };
-  for (const job of listJobPathsAndStatuses()) note(job.srt_path, autoTranslate && job.status === "pending");
+  for (const job of listJobPathsAndStatuses()) {
+    note(job.srt_path, autoTranslate && job.status === "pending" && job.batch_id === null);
+  }
   for (const item of transcriptionWork.store.list()) {
     if (item.kind === "file") note(item.input, item.status === "queued");
   }

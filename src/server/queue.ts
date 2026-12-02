@@ -44,6 +44,7 @@ import { clearQueueRun, interruptedQueueRun, markQueueRun, writeQueueRun } from 
 import { recordUsage } from "./usage.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import { hasAutomaticTranslationRestrictions, isAutomaticTranslationAllowed } from "./transcription/review-gate.js";
+import { hasRunningBatchWork } from "./translation-batches.js";
 
 // The per-job state (what translates now, on which connection, what was
 // cancelled) lives in ./queue/state.ts; the routes read it through these.
@@ -157,16 +158,11 @@ export function requestJobCancel(jobId: number): boolean {
   return true;
 }
 
-/**
- * Picks up, in a fresh process, the jobs startup reset from translating back
- * to pending. With auto-translate on that is every pending job; otherwise only
- * the run the previous process died during, so jobs nobody started stay put.
- */
 export function resumeQueueOnBoot() {
-  const autoTranslate = getSetting("auto_translate") === "1";
+  const resumeAll = getSetting("auto_translate") === "1" || hasRunningBatchWork();
   const interrupted = interruptedQueueRun();
-  if (!autoTranslate && !interrupted) return;
-  const ids = autoTranslate ? undefined : (interrupted?.ids ?? undefined);
+  if (!resumeAll && !interrupted) return;
+  const ids = resumeAll ? undefined : (interrupted?.ids ?? undefined);
   const pending = countPendingJobs(ids ? new Set(ids) : null);
   if (pending === 0) {
     clearQueueRun();
