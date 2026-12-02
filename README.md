@@ -44,9 +44,11 @@ many media folders under `/media` as you like; SubSmelt scans it recursively.
 4. Use **Settings → Sources & Monitoring → Library watcher** to detect new
    videos and subtitles. The watcher uses file change events, scheduled scans,
    or both. Pausing it stops both detection methods and keeps their settings.
-   A top-level folder whose scan would start more translations and
-   transcriptions than **Hold a scan that would start more than** allows (50
-   by default) starts none of them, and the other folders carry on. The Library
+   A top-level folder whose new translations and transcriptions, together with
+   those it still has waiting to start, come to more than **Hold a scan that
+   would start more than** allows (50 by default) starts none of the new ones,
+   and the other folders carry on. A folder copied in over several scans is
+   held once its total passes the limit. The Library
    lists the held folders, each with **Start**, plus **Start all** and
    **Dismiss**. A new top-level folder over the limit asks first: new files
    only, follow the global settings, or manual only.

@@ -103,7 +103,24 @@ before(async () => {
   addOneTranscription("Quiet/Talkies", "Jazz Singer");
   addOneTranscription("Loud", "Concert");
   addOneTranscription("Copying", "Settled");
-  markTopFoldersSeen(["Movies", "Downloads", "Started", "Also held", "Dismissed", "Archive", "Hands off"]);
+  for (const batch of ["1", "2", "3"]) {
+    addOneTranslation(`Trickle/${batch}`, "Episode");
+    addOneTranscription(`Trickle/${batch}`, "Special");
+    addOneTranslation(`Finished/${batch}`, "Episode");
+    addOneTranscription(`Finished/${batch}`, "Special");
+  }
+  for (const name of ["Alien", "Brazil", "Casablanca", "Dune"]) addOneTranslation("Upgraded", name);
+  markTopFoldersSeen([
+    "Movies",
+    "Downloads",
+    "Started",
+    "Also held",
+    "Dismissed",
+    "Archive",
+    "Hands off",
+    "Trickle",
+    "Finished",
+  ]);
   await delay(VIDEO_SETTLE_MS + 200);
 });
 
@@ -208,6 +225,52 @@ test("a big folder no scan has seen waits as new, and a small one follows the gl
   assert.deepEqual(heldFolders(), [{ folder: "Fresh big", reason: "new_folder", notice: "shown" }]);
   assert.equal(jobCount("Fresh big"), 0);
   assert.equal(jobCount("Fresh small"), 1);
+});
+
+test("a folder that arrives a few files per poll is held once its waiting work passes the limit", async () => {
+  scanOnly(["Trickle/1"]);
+  await scanAndEnqueue("poll");
+  assert.deepEqual(heldFolders(), []);
+  assert.equal(jobCount("Trickle") + transcriptionCount("Trickle"), 2);
+
+  scanOnly(["Trickle/1", "Trickle/2"]);
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(getScanHold().folders, [
+    { folder: "Trickle", reason: "over_limit", translations: 1, transcriptions: 1, notice: "shown" },
+  ]);
+  assert.equal(jobCount("Trickle") + transcriptionCount("Trickle"), 2, "the work queued earlier is left as it is");
+});
+
+test("a folder whose earlier work has finished starts its next few files", async () => {
+  scanOnly(["Finished/1"]);
+  await scanAndEnqueue("poll");
+  for (const job of db.listJobTaskStatuses().filter((job) => inFolders(["Finished"])(job.srt_path))) {
+    fs.writeFileSync(job.output_path, "1\n00:00:01,000 --> 00:00:02,000\n你好\n");
+    db.updateJob(job.id, { status: "done" });
+  }
+  for (const item of transcriptionWork.store.list().filter((item) => inFolders(["Finished"])(item.input))) {
+    fs.writeFileSync(item.input.replace(/\.mkv$/, ".zh.srt"), "1\n00:00:01,000 --> 00:00:02,000\n你好\n");
+    transcriptionWork.store.update(item.id, { status: "succeeded" });
+  }
+
+  scanOnly(["Finished/1", "Finished/2"]);
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(heldFolders(), []);
+  assert.equal(jobCount("Finished/2") + transcriptionCount("Finished/2"), 2);
+});
+
+test("after an upgrade, a big folder that already has jobs is held over the limit, not as new", async () => {
+  const [task] = config.getTasks();
+  const alien = path.join(media, "Upgraded", "Alien.srt");
+  db.createJob({ task_id: task.id, srt_path: alien, output_path: `${alien}.zh.srt`, video_path: null, status: "done" });
+  for (const name of ["Eraserhead", "Fargo"]) addOneTranslation("Upgraded", name);
+  scanOnly(["Upgraded"]);
+
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(heldFolders(), [{ folder: "Upgraded", reason: "over_limit", notice: "shown" }]);
 });
 
 test("new files only leaves the backlog alone and handles what arrives after", async () => {

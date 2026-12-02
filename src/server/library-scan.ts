@@ -5,7 +5,7 @@ import { getTranscriptionBackendUrl } from "./routes/transcription.js";
 import path from "node:path";
 import { decidedTopFolders, folderPolicy, folderSettingsRevision, markTopFoldersSeen } from "./folder-settings.js";
 import { MEDIA_DIR, scanFolder, topFolder, walkLibrary, type ScanResult } from "./scanner.js";
-import { planHolds, recordHolds, scanWork } from "./scan-hold.js";
+import { earlierWork, planHolds, recordHolds, scanWork } from "./scan-hold.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
 import {
@@ -78,10 +78,12 @@ async function planWithSettledFolderSettings(signal?: AbortSignal) {
 async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: AbortSignal): Promise<ScanResult> {
   const { walk, draft, automatic, transcripts } = await planWithSettledFolderSettings(signal);
   const { auto_translate: autoTranslate, scan_hold_limit: limit } = readSettings();
+  const earlier = earlierWork(autoTranslate);
   const planned = planHolds(scanWork(automatic, transcripts, autoTranslate), {
     limit,
     release: release === "all" ? "all" : new Set(release),
-    decided: decidedTopFolders(),
+    decided: new Set([...decidedTopFolders(), ...earlier.known]),
+    waiting: earlier.waiting,
   });
   const held = new Set(planned.map((hold) => hold.folder));
   const result = walk.commit(held);

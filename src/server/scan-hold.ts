@@ -1,8 +1,10 @@
 import { heldCount, type HeldFolder, type HoldReason, type ScanHold } from "../shared/scan-hold.js";
+import { listJobPathsAndStatuses } from "./db.js";
 import { logger } from "./logger.js";
 import { topFolder, type ScannedFile } from "./scanner.js";
 import { broadcast } from "./sse.js";
-import type { WorkInput } from "./transcription/work.js";
+import { transcriptionHistory } from "./transcription-history.js";
+import { transcriptionWork, type WorkInput } from "./transcription/work.js";
 
 export interface ScanWork {
   key: string;
@@ -33,6 +35,29 @@ export function scanWork(files: ScannedFile[], transcripts: WorkInput[], autoTra
   return work;
 }
 
+export interface EarlierWork {
+  /** Automatic work each top folder has queued that has not started yet. */
+  waiting: ReadonlyMap<string | null, number>;
+  /** Top folders with any translation job or transcription on record. */
+  known: ReadonlySet<string>;
+}
+
+export function earlierWork(autoTranslate: boolean): EarlierWork {
+  const waiting = new Map<string | null, number>();
+  const known = new Set<string>();
+  const note = (file: string, waits: boolean) => {
+    const folder = topFolder(file);
+    if (folder !== null) known.add(folder);
+    if (waits) waiting.set(folder, (waiting.get(folder) ?? 0) + 1);
+  };
+  for (const job of listJobPathsAndStatuses()) note(job.srt_path, autoTranslate && job.status === "pending");
+  for (const item of transcriptionWork.store.list()) {
+    if (item.kind === "file") note(item.input, item.status === "queued");
+  }
+  for (const attempt of transcriptionHistory.listRecent(Number.POSITIVE_INFINITY)) note(attempt.inputPath, false);
+  return { waiting, known };
+}
+
 export interface PlannedHold {
   folder: string | null;
   reason: HoldReason;
@@ -45,7 +70,13 @@ export function planHolds(
     limit,
     release,
     decided,
-  }: { limit: number; release: "all" | ReadonlySet<string | null>; decided: ReadonlySet<string> },
+    waiting,
+  }: {
+    limit: number;
+    release: "all" | ReadonlySet<string | null>;
+    decided: ReadonlySet<string>;
+    waiting: EarlierWork["waiting"];
+  },
 ): PlannedHold[] {
   if (limit <= 0 || release === "all") return [];
   const byFolder = new Map<string | null, ScanWork[]>();
@@ -56,7 +87,7 @@ export function planHolds(
   }
   const held: PlannedHold[] = [];
   for (const [folder, items] of byFolder) {
-    if (items.length <= limit || release.has(folder)) continue;
+    if (items.length + (waiting.get(folder) ?? 0) <= limit || release.has(folder)) continue;
     const reason = folder === null || decided.has(folder) ? "over_limit" : "new_folder";
     held.push({ folder, reason, work: items });
   }
