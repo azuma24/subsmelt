@@ -36,6 +36,16 @@ export function useScanHoldQuery() {
   });
 }
 
+export const FOLDER_SETTINGS_QUERY_KEY = ["folder-settings"] as const;
+
+export function useFolderSettingsQuery() {
+  return useQuery({
+    queryKey: FOLDER_SETTINGS_QUERY_KEY,
+    queryFn: ({ signal }) => api.getFolderSettings({ signal }),
+    staleTime: 30_000,
+  });
+}
+
 export function useSettingsQuery() {
   return useQuery({ queryKey: ["settings"], queryFn: ({ signal }) => api.getSettings({ signal }), staleTime: 30_000 });
 }

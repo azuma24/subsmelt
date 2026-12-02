@@ -294,6 +294,35 @@ html[data-theme="light"] {
   }
 }
 
+/* Both overscroll rules keep a scroll inside the dialog or over its backdrop off the page. */
+dialog.side-sheet {
+  margin: 0 0 0 auto;
+  width: min(600px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elevation-2);
+  overflow: hidden;
+}
+dialog.side-sheet:modal {
+  overscroll-behavior: contain;
+}
+dialog.side-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: var(--animate-slide-in);
+}
+dialog.side-sheet::backdrop {
+  background: var(--scrim);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Toggle buttons sit edge to edge inside clipped segmented groups; an outset
    ring would be cut off, so theirs is drawn inside. */
 [aria-pressed]:focus-visible {

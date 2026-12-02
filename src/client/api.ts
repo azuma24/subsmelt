@@ -1,4 +1,5 @@
 import type { WatcherStatus } from "../shared/watcher";
+import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-settings";
 import type { ScanHold } from "../shared/scan-hold";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type {
@@ -103,8 +104,19 @@ export const deleteTask = (id: number) => fetchJSON(`/tasks/${id}`, { method: "D
 export const scanFolder = () => fetchJSON<ScanResult>("/scan", { method: "POST" });
 export const previewScan = (opts?: FetchOpts) => fetchJSON<ScanResult>("/scan/preview", opts);
 export const getScanHold = (opts?: FetchOpts) => fetchJSON<ScanHold>("/scan/hold", opts);
-export const startHeldScan = () => fetchJSON<ScanResult>("/scan/hold/start", { method: "POST" });
-export const dismissScanHold = () => fetchJSON<ScanHold>("/scan/hold/dismiss", { method: "POST" });
+export const startHeldScan = (folders?: (string | null)[]) =>
+  fetchJSON<ScanResult>("/scan/hold/start", { method: "POST", body: JSON.stringify({ folders }) });
+export const dismissScanHold = (folders?: (string | null)[]) =>
+  fetchJSON<ScanHold>("/scan/hold/dismiss", { method: "POST", body: JSON.stringify({ folders }) });
+
+export const getFolderSettings = (opts?: FetchOpts) =>
+  fetchJSON<{ folders: FolderSettingsEntry[] }>("/folder-settings", opts);
+export const saveFolderSettings = (settings: FolderSettingsInput) =>
+  fetchJSON<{ folders: FolderSettingsEntry[] }>("/folder-settings", { method: "PUT", body: JSON.stringify(settings) });
+export const removeFolderSettings = (folder: string) =>
+  fetchJSON<{ folders: FolderSettingsEntry[] }>(`/folder-settings?${new URLSearchParams({ path: folder })}`, {
+    method: "DELETE",
+  });
 export const getFolderTree = (opts?: FetchOpts) => fetchJSON<{ root: FolderNode }>("/folders/tree", opts);
 
 // Jobs

@@ -14,6 +14,8 @@ export function useInvalidateApp() {
       queryClient.invalidateQueries({ queryKey: ["logs"] });
       queryClient.invalidateQueries({ queryKey: ["transcription-history"] });
       queryClient.invalidateQueries({ queryKey: ["library"] });
+      queryClient.invalidateQueries({ queryKey: ["folder-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["scan-hold"] });
     },
     [queryClient],
   );
