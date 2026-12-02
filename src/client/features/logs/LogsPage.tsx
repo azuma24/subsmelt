@@ -14,6 +14,7 @@ import { ActiveLogFilters } from "./ActiveLogFilters";
 import { BackendLogView } from "./BackendLogView";
 import { applyPick, type ChartPick, EMPTY_LOG_FILTER, type LogListFilter } from "./log-charts";
 import { LogOverview } from "./LogOverview";
+import { logClockTime } from "./log-time";
 
 type LogSource = "app" | "backend";
 
@@ -391,17 +392,23 @@ const LEVEL_META: Record<string, { label: string; color: string }> = {
 };
 
 function LogRow({ entry, search }: { entry: LogEntry; search: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const parts = search ? highlightText(entry.message, search) : [entry.message];
   const meta = LEVEL_META[entry.level] || { label: entry.level.toUpperCase(), color: "text-muted" };
   return (
     // Phones stack the meta line above a full-width message; from md up the
-    // wrapper dissolves (contents) and the three cells sit in the row as before.
+    // wrapper dissolves (contents) and the cells sit in the row. Below sm the
+    // relative time goes first, so the clock time always stays.
     <div className="flex flex-col gap-1 border-b border-border-subtle py-2 font-mono text-xs md:flex-row md:gap-3">
       <div className="flex gap-3 md:contents">
-        <span className="w-[55px] shrink-0 cursor-default text-faint" title={fullTime(entry.timestamp)}>
-          {relativeTime(entry.timestamp)}
-        </span>
+        <time
+          dateTime={entry.timestamp}
+          title={fullTime(entry.timestamp)}
+          className="min-w-32 shrink-0 cursor-default whitespace-nowrap tabular-nums text-muted"
+        >
+          {logClockTime(entry.timestamp, i18n.language)}
+        </time>
+        <span className="hidden w-[55px] shrink-0 text-faint sm:inline">{relativeTime(entry.timestamp)}</span>
         <span className={`w-[40px] shrink-0 font-semibold ${meta.color}`}>{meta.label}</span>
         <span className="w-[60px] shrink-0 truncate text-faint">{entry.category}</span>
       </div>
