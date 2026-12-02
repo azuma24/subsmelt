@@ -47,6 +47,7 @@ const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 after(async () => {
+  await scanAndEnqueue("poll").catch(() => {});
   await delay(300);
   requestStop();
   await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));

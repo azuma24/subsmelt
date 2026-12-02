@@ -49,6 +49,7 @@ const config = await import("../config.js");
 const { migrateLegacyFolderRules } = await import("../folder-settings.js");
 const { registerFolderSettingsRoutes } = await import("./folder-settings.js");
 const { registerSettingsTasksRoutes } = await import("./settings-tasks.js");
+const { scanAndEnqueue } = await import("../library-scan.js");
 
 const app = express();
 app.use(express.json());
@@ -58,6 +59,8 @@ const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 after(async () => {
+  // A settings save starts a scan in the background; it must end before its folders go.
+  await scanAndEnqueue("poll").catch(() => {});
   await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   fs.rmSync(root, { recursive: true, force: true });
 });
