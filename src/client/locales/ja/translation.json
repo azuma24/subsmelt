@@ -65,12 +65,10 @@
     "retranslateVisible": "表示中を再翻訳（{{count}}）",
     "filter": {
       "all": "すべて",
-      "pending": "待機中",
-      "active": "処理中",
-      "translating": "処理中",
       "done": "完了",
       "errors": "エラー",
-      "error": "エラー"
+      "error": "エラー",
+      "queue": "キュー"
     },
     "status": {
       "done": "完了",
@@ -193,8 +191,6 @@
       "hideAnalysis": "非表示"
     },
     "stat": {
-      "pending": "待機中",
-      "translating": "翻訳中",
       "done": "完了",
       "errors": "エラー",
       "cost": "推定コスト"
@@ -293,7 +289,13 @@
     "etaLeft": "残り約{{time}}",
     "cuesPerMinute": "{{rate}} 字幕/分",
     "queueEta": "キュー全体で約{{time}}",
-    "queueLoadFailed": "ジョブキューを読み込めませんでした: {{message}}"
+    "queueLoadFailed": "ジョブキューを読み込めませんでした: {{message}}",
+    "queue": {
+      "next": "次",
+      "position": "キューの {{n}} 番目"
+    },
+    "queueEmpty": "待機中・翻訳中のものはありません",
+    "queueEmptyHint": "キューに入れた翻訳は、実行される順にここで待機します。"
   },
   "translation_languages": {
     "title": "言語",
@@ -1042,7 +1044,6 @@
     "outputPath": "出力パス",
     "duration": "所要時間",
     "priorityForce": "優先度 / 強制",
-    "pinned": "ピン留め",
     "normal": "通常",
     "forceEnabled": "強制再翻訳",
     "normalMode": "通常モード",
@@ -1808,7 +1809,8 @@
       "cancelTranslating_one": "翻訳中の {{n}} 件は停止します。後で再試行できます。",
       "cancelTranslating_other": "翻訳中の {{n}} 件は停止します。後で再試行できます。",
       "cancelFinished": "完了した翻訳は残ります。",
-      "waitingTag": "待機中 · 一括"
+      "waitingTag": "待機中 · 一括",
+      "pausedTag": "一時停止 · 一括"
     }
   },
   "llmStatus": {

@@ -183,12 +183,12 @@ test("?view=jobs lists every seeded job with its status filters and bulk actions
   assert.equal(selectedTab(page), "Jobs 4");
   assert.ok(page.text.includes("Episode 01.en.srt Traditional Chinese · zh-TW Done 100/100 cues"));
   assert.ok(page.text.includes("Episode 02.en.srt Traditional Chinese · zh-TW Error"));
-  assert.ok(page.text.includes("Episode 03.en.srt Traditional Chinese · zh-TW Pending"));
+  assert.ok(page.text.includes("Episode 03.en.srt Traditional Chinese · zh-TW #1 Place 1 in the queue Pending"));
   assert.ok(!page.text.includes("No jobs matching filter"));
   for (const label of [
     "All 4",
     "Not queued 1",
-    "Pending 1",
+    "Queue 1",
     "Done 1",
     "Errors 1",
     "Retry visible errors (1)",
@@ -197,6 +197,68 @@ test("?view=jobs lists every seeded job with its status filters and bulk actions
     assert.ok(page.buttons.includes(label), `missing button ${label}`);
   }
   assert.ok(!page.text.includes("Tokens"), "token usage lives in Settings > Usage");
+});
+
+const queued = (id: number, name: string, partial: Partial<Job>) => ({ ...job(id, name, "pending"), ...partial });
+
+const queueSeed: QuerySeed = [
+  [
+    ["jobs"],
+    {
+      jobs: [
+        queued(1, "Anchor.en.srt", { created_at: "2026-12-01 09:00:00" }),
+        queued(2, "Zebra.en.srt", { created_at: "2026-12-01 10:00:00" }),
+        queued(3, "Batch.en.srt", { created_at: "2026-12-01 08:00:00", batch_id: 7, priority: -1 }),
+        queued(4, "Held.en.srt", { created_at: "2026-12-01 07:00:00", batch_id: 8, priority: -1 }),
+        queued(5, "Moved.en.srt", { created_at: "2026-12-01 11:00:00", priority: 2 }),
+        { ...job(6, "Running.en.srt", "translating"), started_at: "2026-12-01 12:00:00" },
+        job(7, "Finished.en.srt", "done"),
+      ],
+      queueRunning: true,
+      currentJobId: 6,
+      batches: [
+        { id: 7, folder: "Serenity", state: "running", total: 1, settled: 0, translating: 0, failed: 0 },
+        { id: 8, folder: "Anchor", state: "paused", total: 1, settled: 0, translating: 0, failed: 0 },
+      ],
+    },
+  ],
+  [["tasks"], [zhTask]],
+  [["settings"], { _llm_configured: true, _media_dir: "/media" }],
+  library([]),
+];
+
+test("the Queue lists translating jobs, then waiting jobs in the order they run, then a paused batch", () => {
+  const page = renderPage(<LibraryPage />, queueSeed, { path: "/?status=queue" });
+  assert.match(page.html, /aria-pressed="true"[^>]*>Queue/);
+  assert.ok(page.buttons.includes("Queue 6"), "translating and pending jobs, a paused batch's included");
+  assert.ok(!page.buttons.some((label) => /^(Pending|Translating) \d/.test(label)), "one chip, not two");
+  const rows = [...page.text.matchAll(/(\S+)\.en\.srt Traditional/g)].map((match) => match[1]);
+  assert.deepEqual(rows, ["Running", "Moved", "Anchor", "Zebra", "Batch", "Held"]);
+  assert.ok(!page.text.includes("Finished"));
+  assert.ok(page.text.includes("Moved.en.srt Traditional Chinese · zh-TW #1 Place 1 in the queue Pending Next"));
+  assert.ok(page.text.includes("Zebra.en.srt Traditional Chinese · zh-TW #3 Place 3 in the queue Pending Run next"));
+  assert.ok(page.text.includes("Batch.en.srt Traditional Chinese · zh-TW #4 Place 4 in the queue Waiting · batch"));
+  assert.ok(page.text.includes("Held.en.srt Traditional Chinese · zh-TW Paused · batch"));
+});
+
+test("old Pending and Translating links open the Queue", () => {
+  for (const status of ["pending", "translating"]) {
+    const page = renderPage(<LibraryPage />, queueSeed, { path: `/?status=${status}` });
+    assert.match(page.html, /aria-pressed="true"[^>]*>Queue/, status);
+    assert.ok(page.text.includes("Held.en.srt"), status);
+  }
+});
+
+test("an empty Queue says what it is for", () => {
+  const page = renderPage(
+    <LibraryPage />,
+    configured.map((entry) => (entry[0][0] === "jobs" ? noJobs : entry)),
+    {
+      path: "/?status=queue",
+    },
+  );
+  assert.ok(page.text.includes("Nothing is waiting or translating"));
+  assert.ok(page.buttons.includes("Queue 0"));
 });
 
 test("?view=jobs&status=error shows only the failed job", () => {

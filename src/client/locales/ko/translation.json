@@ -65,12 +65,10 @@
     "retranslateVisible": "표시된 항목 재번역 ({{count}})",
     "filter": {
       "all": "전체",
-      "pending": "대기 중",
-      "active": "진행 중",
-      "translating": "진행 중",
       "done": "완료",
       "errors": "오류",
-      "error": "오류"
+      "error": "오류",
+      "queue": "대기열"
     },
     "status": {
       "done": "완료",
@@ -193,8 +191,6 @@
       "hideAnalysis": "숨기기"
     },
     "stat": {
-      "pending": "대기 중",
-      "translating": "번역 중",
       "done": "완료",
       "errors": "오류",
       "cost": "예상 비용"
@@ -293,7 +289,13 @@
     "etaLeft": "약 {{time}} 남음",
     "cuesPerMinute": "{{rate}} 자막/분",
     "queueEta": "대기열 약 {{time}}",
-    "queueLoadFailed": "작업 대기열을 불러오지 못했습니다: {{message}}"
+    "queueLoadFailed": "작업 대기열을 불러오지 못했습니다: {{message}}",
+    "queue": {
+      "next": "다음",
+      "position": "대기열 {{n}}번째"
+    },
+    "queueEmpty": "대기 중이거나 번역 중인 항목이 없습니다",
+    "queueEmptyHint": "대기열에 넣은 번역은 실행될 순서대로 여기서 기다립니다."
   },
   "translation_languages": {
     "title": "언어",
@@ -1042,7 +1044,6 @@
     "outputPath": "출력 경로",
     "duration": "소요 시간",
     "priorityForce": "우선순위 / 강제",
-    "pinned": "고정됨",
     "normal": "보통",
     "forceEnabled": "강제 재번역",
     "normalMode": "일반 모드",
@@ -1808,7 +1809,8 @@
       "cancelTranslating_one": "번역 중인 {{n}}개는 중지되며 나중에 다시 시도할 수 있습니다.",
       "cancelTranslating_other": "번역 중인 {{n}}개는 중지되며 나중에 다시 시도할 수 있습니다.",
       "cancelFinished": "완료된 번역은 남습니다.",
-      "waitingTag": "대기 중 · 일괄"
+      "waitingTag": "대기 중 · 일괄",
+      "pausedTag": "일시 중지 · 일괄"
     }
   },
   "llmStatus": {

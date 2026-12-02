@@ -4,6 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatDur } from "../../lib";
 import { useJobActions, type JobActions } from "../../hooks/useJobActions";
 import type { Job } from "../../types";
+import type { QueuePlace } from "../../../shared/queue-order";
 import { MiniBtn, ProgressSmall, RowActionsMenu } from "../../ui/primitives";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { AnalyzingLabel } from "./AnalyzingLabel";
@@ -26,6 +27,10 @@ interface JobsTableDesktopProps {
   leadingRows?: ReactNode;
   /** Whether `leadingRows` holds anything, so the empty-table message knows. */
   hasLeadingRows?: boolean;
+  /** Each queued job's place in line (queueOrder); other jobs have none. */
+  queue?: ReadonlyMap<number, QueuePlace>;
+  /** What an empty table says instead of "No jobs matching filter". */
+  emptyText?: string;
 }
 
 const TH = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.4px] text-faint border-b border-border";
@@ -58,6 +63,8 @@ export function JobsTableDesktop({
   onTranslateFile,
   leadingRows,
   hasLeadingRows = false,
+  queue,
+  emptyText,
 }: JobsTableDesktopProps) {
   const { t } = useTranslation();
   const jobActions = useJobActions({
@@ -149,7 +156,7 @@ export function JobsTableDesktop({
         {jobs.length === 0 && !hasLeadingRows && (
           <div role="row">
             <div role="cell" className="px-4 py-8 text-center text-xs text-faint">
-              {t("dashboard.noJobsMatchFilter")}
+              {emptyText ?? t("dashboard.noJobsMatchFilter")}
             </div>
           </div>
         )}
@@ -166,12 +173,14 @@ export function JobsTableDesktop({
             onOpenFile={onOpenFile}
             onTranslateFile={onTranslateFile}
             jobActions={jobActions}
+            queue={queue}
           />
         ) : (
           jobs.map((job) => (
             <JobsTableRow
               key={job.id}
               job={job}
+              place={queue?.get(job.id)}
               isActive={job.id === currentJobId}
               isSelected={selectedIds.has(job.id)}
               onToggle={toggleOne}
@@ -228,6 +237,7 @@ export function JobsTableSkeleton() {
 
 interface JobsTableRowProps {
   job: Job;
+  place?: QueuePlace;
   isActive: boolean;
   isSelected: boolean;
   onToggle: (id: number) => void;
@@ -246,6 +256,7 @@ interface JobsTableRowProps {
  */
 const JobsTableRow = memo(function JobsTableRow({
   job,
+  place,
   isActive,
   isSelected,
   onToggle,
@@ -302,7 +313,7 @@ const JobsTableRow = memo(function JobsTableRow({
       </div>
       <div className={TD} role="cell">
         <div className="flex flex-wrap items-center gap-2">
-          <JobStatusBadge job={job} />
+          <JobStatusBadge job={job} place={place} />
           {reason && (
             <span className="rounded-full bg-danger-soft px-2 py-1 text-xs text-danger">
               {t(`dashboard.errorReason.${reason}`)}
@@ -410,6 +421,7 @@ interface VirtualJobRowsProps {
   onOpenFile?: (job: Job) => void;
   onTranslateFile?: (job: Job) => void;
   jobActions: JobActions;
+  queue?: ReadonlyMap<number, QueuePlace>;
 }
 
 // Windowed body renderer: only the rows currently in (or near) the viewport are
@@ -426,6 +438,7 @@ function VirtualJobRows({
   onOpenFile,
   onTranslateFile,
   jobActions,
+  queue,
 }: VirtualJobRowsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -461,6 +474,7 @@ function VirtualJobRows({
             >
               <JobsTableRow
                 job={job}
+                place={queue?.get(job.id)}
                 isActive={job.id === currentJobId}
                 isSelected={selectedIds.has(job.id)}
                 onToggle={onToggle}

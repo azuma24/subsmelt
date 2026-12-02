@@ -65,12 +65,10 @@
     "retranslateVisible": "Перевести заново видимые ({{count}})",
     "filter": {
       "all": "Все",
-      "pending": "В ожидании",
-      "active": "В работе",
-      "translating": "В работе",
       "done": "Готово",
       "errors": "Ошибки",
-      "error": "Ошибки"
+      "error": "Ошибки",
+      "queue": "Очередь"
     },
     "status": {
       "done": "Готово",
@@ -193,8 +191,6 @@
       "hideAnalysis": "Скрыть"
     },
     "stat": {
-      "pending": "В ожидании",
-      "translating": "Перевод",
       "done": "Готово",
       "errors": "Ошибки",
       "cost": "Прим. стоимость"
@@ -295,7 +291,13 @@
     "etaLeft": "осталось ~{{time}}",
     "cuesPerMinute": "{{rate}} субтитров/мин",
     "queueEta": "~{{time}} на очередь",
-    "queueLoadFailed": "Не удалось загрузить очередь заданий: {{message}}"
+    "queueLoadFailed": "Не удалось загрузить очередь заданий: {{message}}",
+    "queue": {
+      "next": "Следующий",
+      "position": "Место в очереди: {{n}}"
+    },
+    "queueEmpty": "Ничего не ждёт и не переводится",
+    "queueEmptyHint": "Переводы в очереди ждут здесь в том порядке, в котором будут запущены."
   },
   "translation_languages": {
     "title": "Языки",
@@ -1062,7 +1064,6 @@
     "outputPath": "Путь вывода",
     "duration": "Длительность",
     "priorityForce": "Приоритет / принудительно",
-    "pinned": "Закреплено",
     "normal": "Обычный",
     "forceEnabled": "Принудительно",
     "normalMode": "Обычный режим",
@@ -1874,7 +1875,8 @@
       "cancelTranslating_many": "{{n}} переводов в работе будут остановлены, их можно повторить позже.",
       "cancelTranslating_other": "{{n}} перевода в работе будут остановлены, их можно повторить позже.",
       "cancelFinished": "Готовые переводы останутся.",
-      "waitingTag": "Ожидает · пакет"
+      "waitingTag": "Ожидает · пакет",
+      "pausedTag": "Приостановлено · пакет"
     }
   },
   "llmStatus": {

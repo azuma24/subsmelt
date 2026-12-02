@@ -223,12 +223,10 @@
     "retranslateVisible": "Re-translate visible ({{count}})",
     "filter": {
       "all": "All",
-      "pending": "Pending",
-      "active": "Active",
-      "translating": "Active",
       "done": "Done",
       "errors": "Errors",
-      "error": "Errors"
+      "error": "Errors",
+      "queue": "Queue"
     },
     "status": {
       "done": "Done",
@@ -351,8 +349,6 @@
       "hideAnalysis": "Hide"
     },
     "stat": {
-      "pending": "Pending",
-      "translating": "Translating",
       "done": "Done",
       "errors": "Errors",
       "cost": "Est. cost"
@@ -451,7 +447,13 @@
     "etaLeft": "~{{time}} left",
     "cuesPerMinute": "{{rate}} cues/min",
     "queueEta": "~{{time}} for the queue",
-    "queueLoadFailed": "Could not load the job queue: {{message}}"
+    "queueLoadFailed": "Could not load the job queue: {{message}}",
+    "queue": {
+      "next": "Next",
+      "position": "Place {{n}} in the queue"
+    },
+    "queueEmpty": "Nothing is waiting or translating",
+    "queueEmptyHint": "Queued translations wait here in the order they will run."
   },
   "translation_languages": {
     "title": "Languages",
@@ -1228,7 +1230,6 @@
     "outputPath": "Output path",
     "duration": "Duration",
     "priorityForce": "Priority / force",
-    "pinned": "Pinned",
     "normal": "Normal",
     "forceEnabled": "Force enabled",
     "normalMode": "Normal mode",
@@ -1808,7 +1809,8 @@
       "cancelTranslating_one": "{{n}} translation in progress stops and can be retried later.",
       "cancelTranslating_other": "{{n}} translations in progress stop and can be retried later.",
       "cancelFinished": "Translations already finished stay.",
-      "waitingTag": "Waiting · batch"
+      "waitingTag": "Waiting · batch",
+      "pausedTag": "Paused · batch"
     }
   },
   "llmStatus": {

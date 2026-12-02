@@ -33,6 +33,7 @@ export function fileMatchesStatus(entry: FileEntry, status: JobStatusFilter, tar
   if (status === "notQueued") return waiting && !entry.item.file.leftAlone;
   // Done includes a language the scan found already translated on disk ("skipped").
   if (status === "done") return tasks.some(({ status: s }) => languageState(s) === "done");
+  if (status === "queue") return tasks.some(({ status: s }) => s === "pending" || s === "translating");
   return tasks.some(({ status: s }) => s === status);
 }
 

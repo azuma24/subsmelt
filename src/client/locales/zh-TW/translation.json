@@ -65,12 +65,10 @@
     "retranslateVisible": "重新翻譯可見項（{{count}}）",
     "filter": {
       "all": "全部",
-      "pending": "等待中",
-      "active": "進行中",
-      "translating": "進行中",
       "done": "已完成",
       "errors": "錯誤",
-      "error": "錯誤"
+      "error": "錯誤",
+      "queue": "佇列"
     },
     "status": {
       "done": "已完成",
@@ -193,8 +191,6 @@
       "hideAnalysis": "收合"
     },
     "stat": {
-      "pending": "等待中",
-      "translating": "翻譯中",
       "done": "已完成",
       "errors": "錯誤",
       "cost": "預估費用"
@@ -293,7 +289,13 @@
     "etaLeft": "約剩 {{time}}",
     "cuesPerMinute": "{{rate}} 條/分鐘",
     "queueEta": "佇列約需 {{time}}",
-    "queueLoadFailed": "無法載入工作佇列：{{message}}"
+    "queueLoadFailed": "無法載入工作佇列：{{message}}",
+    "queue": {
+      "next": "下一個",
+      "position": "佇列第 {{n}} 位"
+    },
+    "queueEmpty": "沒有等待或正在翻譯的任務",
+    "queueEmptyHint": "排入佇列的翻譯會依執行順序在這裡等待。"
   },
   "translation_languages": {
     "title": "語言",
@@ -1042,7 +1044,6 @@
     "outputPath": "輸出路徑",
     "duration": "耗時",
     "priorityForce": "優先順序 / 強制",
-    "pinned": "已置頂",
     "normal": "一般",
     "forceEnabled": "強制重譯",
     "normalMode": "一般模式",
@@ -1808,7 +1809,8 @@
       "cancelTranslating_one": "正在翻譯的 {{n}} 個會停止，之後可以重試。",
       "cancelTranslating_other": "正在翻譯的 {{n}} 個會停止，之後可以重試。",
       "cancelFinished": "已完成的翻譯會保留。",
-      "waitingTag": "等待中 · 批次"
+      "waitingTag": "等待中 · 批次",
+      "pausedTag": "已暫停 · 批次"
     }
   },
   "llmStatus": {

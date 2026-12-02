@@ -3,16 +3,16 @@ export const DASHBOARD_VIEWS = ["jobs", "transcriptions"] as const;
 export type DashboardView = (typeof DASHBOARD_VIEWS)[number];
 
 /**
- * The Jobs view's status filter: job statuses, plus the two kinds of file rows
- * that have no job yet (see file-rows.ts).
+ * The Jobs view's status filter: job statuses, the kinds of file rows that
+ * have no job yet (see file-rows.ts), and the queue: translating and pending
+ * jobs together, in the order they run.
  */
 export const JOB_STATUS_FILTERS = [
   "all",
   "needsTranscription",
   "notQueued",
   "manual",
-  "pending",
-  "translating",
+  "queue",
   "done",
   "error",
   "skipped",
@@ -50,9 +50,12 @@ const LEGACY_FILTER_STATUS: Record<string, JobStatusFilter> = {
   needsTranscription: "needsTranscription",
   missingLanguage: "notQueued",
   error: "error",
-  inProgress: "translating",
+  inProgress: "queue",
   done: "done",
 };
+
+// Links from before Pending and Translating merged into the Queue.
+const LEGACY_STATUS: Record<string, JobStatusFilter> = { pending: "queue", translating: "queue" };
 
 function oneOf<T extends string>(allowed: readonly T[], value: string | null, fallback: T): T {
   return allowed.find((candidate) => candidate === value) ?? fallback;
@@ -63,7 +66,11 @@ export function parseDashboardParams(search: URLSearchParams): DashboardParams {
   const folder = search.get("folder")?.replace(/^\/+|\/+$/g, "") ?? "";
   return {
     view: oneOf(DASHBOARD_VIEWS, search.get("view"), DEFAULT_DASHBOARD_PARAMS.view),
-    status: oneOf(JOB_STATUS_FILTERS, search.get("status"), legacy ?? DEFAULT_DASHBOARD_PARAMS.status),
+    status: oneOf(
+      JOB_STATUS_FILTERS,
+      LEGACY_STATUS[search.get("status") ?? ""] ?? search.get("status"),
+      legacy ?? DEFAULT_DASHBOARD_PARAMS.status,
+    ),
     // view=files is a link from before Files became a row layout of the Jobs view.
     rows: oneOf(ROW_LAYOUTS, search.get("rows") ?? (search.get("view") === "files" ? "files" : null), "jobs"),
     sort: oneOf(FILE_SORTS, search.get("sort"), DEFAULT_DASHBOARD_PARAMS.sort),

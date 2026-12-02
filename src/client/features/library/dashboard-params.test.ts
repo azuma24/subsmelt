@@ -56,7 +56,7 @@ test("links to the removed Files view open the Jobs status that shows the same w
   });
   assert.deepEqual(parse("filter=inProgress"), {
     view: "jobs",
-    status: "translating",
+    status: "queue",
     rows: "jobs",
     sort: "name-asc",
     folder: "",
@@ -120,4 +120,11 @@ test("file sort is validated and round-trips in links", () => {
   assert.equal(parse("sort=invalid").sort, "name-asc");
   assert.equal(dashboardHref({ rows: "files", sort: "name-desc" }), "/?rows=files&sort=name-desc");
   assert.equal(dashboardHref({ sort: "name-asc" }), "/");
+});
+
+test("links to the old Pending and Translating filters open the Queue", () => {
+  for (const status of ["pending", "translating", "queue"]) {
+    assert.equal(parse(`status=${status}`).status, "queue", status);
+  }
+  assert.equal(dashboardHref({ status: "queue" }), "/?status=queue");
 });

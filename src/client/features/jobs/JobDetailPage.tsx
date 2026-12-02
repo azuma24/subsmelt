@@ -4,7 +4,7 @@ import { useJobPreview, useJobsQuery } from "../../hooks";
 import { formatDur } from "../../lib";
 import type { Job } from "../../types";
 import { DetailCard, EmptyHint, ProgressSmall } from "../../ui/primitives";
-import { JobStatusBadge } from "./JobStatusBadge";
+import { isRunNext, JobStatusBadge } from "./JobStatusBadge";
 
 export function JobDetailPage() {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ export function JobDetailPage() {
           <DetailCard label={t("app.duration")} value={job.duration_seconds ? formatDur(job.duration_seconds) : "—"} />
           <DetailCard
             label={t("app.priorityForce")}
-            value={`${job.priority > 0 ? t("app.pinned") : t("app.normal")} • ${job.force ? t("app.forceEnabled") : t("app.normalMode")}`}
+            value={`${isRunNext(job) ? t("dashboard.queue.next") : t("app.normal")} • ${job.force ? t("app.forceEnabled") : t("app.normalMode")}`}
           />
         </div>
         {job.status === "translating" && (

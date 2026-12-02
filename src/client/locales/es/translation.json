@@ -65,12 +65,10 @@
     "retranslateVisible": "Volver a traducir los visibles ({{count}})",
     "filter": {
       "all": "Todos",
-      "pending": "Pendientes",
-      "active": "Activos",
-      "translating": "Activos",
       "done": "Terminados",
       "errors": "Errores",
-      "error": "Errores"
+      "error": "Errores",
+      "queue": "Cola"
     },
     "status": {
       "done": "Terminado",
@@ -193,8 +191,6 @@
       "hideAnalysis": "Ocultar"
     },
     "stat": {
-      "pending": "Pendientes",
-      "translating": "Traduciendo",
       "done": "Terminados",
       "errors": "Errores",
       "cost": "Coste estimado"
@@ -294,7 +290,13 @@
     "etaLeft": "~{{time}} restante",
     "cuesPerMinute": "{{rate}} subtítulos/min",
     "queueEta": "~{{time}} para la cola",
-    "queueLoadFailed": "No se pudo cargar la cola de trabajos: {{message}}"
+    "queueLoadFailed": "No se pudo cargar la cola de trabajos: {{message}}",
+    "queue": {
+      "next": "Siguiente",
+      "position": "Puesto {{n}} en la cola"
+    },
+    "queueEmpty": "Nada en espera ni traduciéndose",
+    "queueEmptyHint": "Las traducciones en cola esperan aquí en el orden en que se ejecutarán."
   },
   "translation_languages": {
     "title": "Idiomas",
@@ -1052,7 +1054,6 @@
     "outputPath": "Ruta de salida",
     "duration": "Duración",
     "priorityForce": "Prioridad / forzado",
-    "pinned": "Fijado",
     "normal": "Normal",
     "forceEnabled": "Forzado activado",
     "normalMode": "Modo normal",
@@ -1841,7 +1842,8 @@
       "cancelTranslating_many": "Se detienen {{n}} traducciones en curso; puedes reintentarlas más tarde.",
       "cancelTranslating_other": "Se detienen {{n}} traducciones en curso; puedes reintentarlas más tarde.",
       "cancelFinished": "Las traducciones terminadas se conservan.",
-      "waitingTag": "En espera · lote"
+      "waitingTag": "En espera · lote",
+      "pausedTag": "En pausa · lote"
     }
   },
   "llmStatus": {

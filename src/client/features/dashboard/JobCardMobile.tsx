@@ -2,6 +2,7 @@ import { memo } from "react";
 import { useTranslation } from "../../i18n";
 import { useJobActions } from "../../hooks/useJobActions";
 import type { Job } from "../../types";
+import type { QueuePlace } from "../../../shared/queue-order";
 import { ActionButton, ProgressSmall, RowActionsMenu } from "../../ui/primitives";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { AnalyzingLabel } from "./AnalyzingLabel";
@@ -9,6 +10,8 @@ import { jobDerived } from "./job-derived";
 
 interface JobCardMobileProps {
   job: Job;
+  /** The job's place in line while it is queued. */
+  place?: QueuePlace;
   currentJobId: number | null;
   selected: boolean;
   onToggleSelected: (jobId: number) => void;
@@ -51,6 +54,7 @@ export function JobCardSkeleton() {
  */
 export const JobCardMobile = memo(function JobCardMobile({
   job,
+  place,
   currentJobId,
   selected,
   onToggleSelected,
@@ -103,7 +107,7 @@ export const JobCardMobile = memo(function JobCardMobile({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <JobStatusBadge job={job} />
+          <JobStatusBadge job={job} place={place} />
           {/* Secondary actions (run next, logs, delete) collapse into one menu — the
               old stacked full-width buttons made every card ~3 rows taller. */}
           <RowActionsMenu

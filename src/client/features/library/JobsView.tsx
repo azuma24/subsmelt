@@ -34,6 +34,7 @@ import {
 } from "./file-entries";
 import { FileList } from "./FileList";
 import { selectCls } from "../../ui/SortControls";
+import { queueOrder } from "../../../shared/queue-order";
 
 /** Apply only filters whose controls are available; keep selections for recovery. */
 export function visibleFileEntries(
@@ -124,6 +125,11 @@ export function JobsView({
   const forceSelectedMutation = useMutationWithInvalidation((ids: number[]) => api.forceJobsApi(ids));
 
   const allJobs: Job[] = useMemo(() => jobsQuery.data?.jobs || [], [jobsQuery.data]);
+  // Places count the whole queue, not only the folder shown: #1 is the job that runs next anywhere.
+  const queue = useMemo(() => {
+    const paused = (jobsQuery.data?.batches ?? []).filter((batch) => batch.state === "paused");
+    return queueOrder(allJobs, new Set(paused.map((batch) => batch.id)));
+  }, [allJobs, jobsQuery.data?.batches]);
   const mediaDir = str(settingsQuery.data?._media_dir, "/media");
   // The folder chosen in the sidebar narrows everything below it: the rows, the
   // status counts, the filter options and what the bulk actions act on.
@@ -165,6 +171,7 @@ export function JobsView({
     targetFilter,
     query,
     selectedIds,
+    queue,
     t,
   });
   const jobsById = useMemo(() => new Map(allJobs.map((job) => [job.id, job])), [allJobs]);
@@ -350,6 +357,10 @@ export function JobsView({
     });
   }, []);
 
+  // An empty Queue with no other filter says what the queue is for, not that a filter matched nothing.
+  const queueEmpty = status === "queue" && folderFilter === "" && targetFilter === "all" && query.trim() === "";
+  const emptyText = queueEmpty ? t("dashboard.queueEmpty") : undefined;
+
   const list = (() => {
     // Until the first /api/jobs response the list is unknown, not empty:
     // a skeleton or the failure, never the "no jobs" hint.
@@ -412,6 +423,8 @@ export function JobsView({
           onOpenFile={openFile}
           onTranslateFile={translateFile}
           hasLeadingRows={files.visible.length > 0}
+          queue={queue}
+          emptyText={emptyText}
           leadingRows={files.visible.map((row) => <FileRowDesktop key={row.key} row={row} actions={files.actions} />)}
         />
       );
@@ -419,7 +432,10 @@ export function JobsView({
     return (
       <div className="space-y-2 p-4">
         {filteredJobs.length === 0 && files.visible.length === 0 && (
-          <EmptyHint text={t("dashboard.noJobsMatchFilter")} subtext={t("dashboard.emptyJobsHint")} />
+          <EmptyHint
+            text={emptyText ?? t("dashboard.noJobsMatchFilter")}
+            subtext={queueEmpty ? t("dashboard.queueEmptyHint") : t("dashboard.emptyJobsHint")}
+          />
         )}
         {files.visible.map((row) => (
           <FileCardMobile key={row.key} row={row} actions={files.actions} />
@@ -428,6 +444,7 @@ export function JobsView({
           <JobCardMobile
             key={job.id}
             job={job}
+            place={queue.get(job.id)}
             currentJobId={currentJobId}
             selected={selectedIds.has(job.id)}
             onToggleSelected={toggleSelectedJob}

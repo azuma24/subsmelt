@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { TFunction } from "../../i18n";
 import type { Job } from "../../types";
 import type { JobStatusFilter } from "../library/dashboard-params";
+import type { QueuePlace } from "../../../shared/queue-order";
 
 export function parentFolderLabel(
   filePath: string,
@@ -39,6 +40,8 @@ interface DashboardDerivedStateInput {
   /** Search box text, matched against the subtitle's path; "" matches everything. */
   query?: string;
   selectedIds: Set<number>;
+  /** The whole queue in running order (queueOrder), which the Queue filter lists its jobs in. */
+  queue: ReadonlyMap<number, QueuePlace>;
   t: TFunction;
 }
 
@@ -70,6 +73,7 @@ export function useDashboardDerivedState({
   targetFilter,
   query = "",
   selectedIds,
+  queue,
   t,
 }: DashboardDerivedStateInput): DashboardDerivedState {
   // Each derived array below is memoized so the dashboard's frequent SSE-driven
@@ -109,10 +113,14 @@ export function useDashboardDerivedState({
       ),
     [jobs],
   );
+  const queueRank = useMemo(() => new Map(Array.from(queue.keys(), (id, rank) => [id, rank])), [queue]);
   const filteredJobs = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return jobs.filter((j) => {
-      const statusMatches = statusFilter === "all" || j.status === statusFilter;
+    const matching = jobs.filter((j) => {
+      const statusMatches =
+        statusFilter === "all" ||
+        j.status === statusFilter ||
+        (statusFilter === "queue" && (j.status === "pending" || j.status === "translating"));
       const folderMatches = folderInScope(
         parentFolderLabel(j.srt_path, mediaDir, t("dashboard.folderRoot"), t("dashboard.folderExternal")),
         folderFilter,
@@ -124,7 +132,9 @@ export function useDashboardDerivedState({
       const queryMatches = !needle || j.srt_path.toLowerCase().includes(needle);
       return statusMatches && folderMatches && targetMatches && queryMatches;
     });
-  }, [jobs, statusFilter, folderFilter, targetFilter, query, mediaDir, t]);
+    if (statusFilter !== "queue") return matching;
+    return matching.sort((a, b) => (queueRank.get(a.id) ?? 0) - (queueRank.get(b.id) ?? 0));
+  }, [jobs, statusFilter, folderFilter, targetFilter, query, mediaDir, queueRank, t]);
   const visiblePendingIds = useMemo(
     () => filteredJobs.filter((j) => j.status === "pending").map((j) => j.id),
     [filteredJobs],
@@ -157,15 +167,9 @@ export function useDashboardDerivedState({
         color: "text-text",
       },
       {
-        key: "pending",
-        label: t("dashboard.stat.pending"),
-        count: pendingJobs.length,
-        color: "text-warning",
-      },
-      {
-        key: "translating",
-        label: t("dashboard.stat.translating"),
-        count: activeJobs.length,
+        key: "queue",
+        label: t("dashboard.filter.queue"),
+        count: activeJobs.length + pendingJobs.length,
         color: "text-accent",
       },
       {
