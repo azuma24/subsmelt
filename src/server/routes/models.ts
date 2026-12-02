@@ -200,6 +200,81 @@ function modelIds(data: ModelListResponse | null | undefined): string[] {
     .filter((id): id is string => typeof id === "string");
 }
 
+/** The body of a test or benchmark request: a connection card's fields, or none for the active connection. */
+export interface ConnectionRequestBody {
+  provider?: string;
+  apiKey?: string;
+  model?: string;
+  endpoint?: string;
+  connectionId?: string;
+  cutOffRetryEffort?: string;
+  temperature?: unknown;
+}
+
+export interface RequestedConnection {
+  apiKey: string;
+  apiHost: string;
+  model: string;
+  provider?: CloudProvider;
+  cutOffRetryEffort?: string;
+  temperature: number;
+}
+
+/**
+ * The connection a test or benchmark request names. A body with connection
+ * fields (a card that may not be saved yet) is used as sent, borrowing the
+ * saved key per {@link resolveRequestApiKey}; an empty body means the active
+ * connection.
+ */
+export function requestedConnection(raw: unknown): { conn: RequestedConnection; connectionId?: string } {
+  const settings = getAllSettings();
+  const body = (raw || {}) as ConnectionRequestBody;
+  const globalTemperature = readSettings().temperature;
+
+  if (body.provider !== undefined || body.apiKey !== undefined || body.model !== undefined) {
+    const provider = body.provider && body.provider !== "local" ? (body.provider as CloudProvider) : undefined;
+    const apiHost = body.endpoint || settings.llm_endpoint || "http://localhost:8000/v1";
+    const apiKey = resolveRequestApiKey(
+      { apiKey: body.apiKey, connectionId: body.connectionId, provider: provider ?? "local", endpoint: apiHost },
+      parseConnections(settings),
+    );
+    return {
+      connectionId: typeof body.connectionId === "string" ? body.connectionId : undefined,
+      conn: {
+        apiKey: apiKey || "",
+        apiHost,
+        model: body.model || "",
+        provider,
+        cutOffRetryEffort: effectiveCutOffRetryEffort(provider ?? "local", body.cutOffRetryEffort),
+        temperature: connectionTemperatureOf(body.temperature) ?? globalTemperature,
+      },
+    };
+  }
+  const { pool } = resolveConnectionPool(settings);
+  const primary = pool[0];
+  if (!primary) {
+    return {
+      conn: {
+        apiKey: settings.api_key || "",
+        apiHost: settings.llm_endpoint || "http://localhost:8000/v1",
+        model: settings.model || "",
+        temperature: globalTemperature,
+      },
+    };
+  }
+  return {
+    connectionId: primary.id,
+    conn: {
+      apiKey: primary.apiKey,
+      apiHost: primary.apiHost,
+      model: primary.model,
+      provider: primary.provider,
+      cutOffRetryEffort: primary.cutOffRetryEffort,
+      temperature: primary.temperature ?? globalTemperature,
+    },
+  };
+}
+
 export function registerModelsRoutes(app: Express): void {
   // POST is the preferred path: the API key travels in the request body, never in
   // the URL/query string (which can leak via logs, proxies, Referer headers).
@@ -228,63 +303,7 @@ export function registerModelsRoutes(app: Express): void {
 
   // ======== Test Connection ========
   app.post("/api/test-connection", async (req, res) => {
-    const settings = getAllSettings();
-    const body = (req.body || {}) as {
-      provider?: string;
-      apiKey?: string;
-      model?: string;
-      endpoint?: string;
-      connectionId?: string;
-      cutOffRetryEffort?: string;
-      temperature?: unknown;
-    };
-    const globalTemperature = readSettings().temperature;
-
-    // If the client passes explicit connection fields (e.g. a not-yet-saved
-    // connection card), test those. Otherwise test the active connection.
-    let conn: {
-      apiKey: string;
-      apiHost: string;
-      model: string;
-      provider?: CloudProvider;
-      cutOffRetryEffort?: string;
-      temperature: number;
-    };
-    if (body.provider !== undefined || body.apiKey !== undefined || body.model !== undefined) {
-      const provider = body.provider && body.provider !== "local" ? (body.provider as CloudProvider) : undefined;
-      const apiHost = body.endpoint || settings.llm_endpoint || "http://localhost:8000/v1";
-      const apiKey = resolveRequestApiKey(
-        { apiKey: body.apiKey, connectionId: body.connectionId, provider: provider ?? "local", endpoint: apiHost },
-        parseConnections(settings),
-      );
-      conn = {
-        apiKey: apiKey || "",
-        apiHost,
-        model: body.model || "",
-        provider,
-        cutOffRetryEffort: effectiveCutOffRetryEffort(provider ?? "local", body.cutOffRetryEffort),
-        temperature: connectionTemperatureOf(body.temperature) ?? globalTemperature,
-      };
-    } else {
-      const { pool } = resolveConnectionPool(settings);
-      const primary = pool[0];
-      conn = primary
-        ? {
-            apiKey: primary.apiKey,
-            apiHost: primary.apiHost,
-            model: primary.model,
-            provider: primary.provider,
-            cutOffRetryEffort: primary.cutOffRetryEffort,
-            temperature: primary.temperature ?? globalTemperature,
-          }
-        : {
-            apiKey: settings.api_key || "",
-            apiHost: settings.llm_endpoint || "http://localhost:8000/v1",
-            model: settings.model || "",
-            temperature: globalTemperature,
-          };
-    }
-
+    const { conn } = requestedConnection(req.body);
     const result = await testConnection(conn);
     if (result.ok) logger.info("system", `Connection test passed: ${result.message}`);
     else logger.error("system", `Connection test failed: ${result.message}`);

@@ -26,6 +26,7 @@ import { registerWatcherRoutes } from "./routes/watcher.js";
 import { registerEmbeddedSubtitleRoutes } from "./routes/embedded-subtitles.js";
 import { registerCorrectionsRoutes } from "./routes/corrections.js";
 import { registerModelsRoutes } from "./routes/models.js";
+import { registerConnectionBenchmarkRoutes } from "./routes/connection-benchmark.js";
 import { registerLlmStatusRoutes } from "./routes/llm-status.js";
 import { registerYoutubeRoutes } from "./routes/youtube.js";
 import { registerUsageRoutes } from "./routes/usage.js";
@@ -127,6 +128,7 @@ registerCorrectionsRoutes(app);
 registerLogsRoutes(app);
 
 registerModelsRoutes(app);
+registerConnectionBenchmarkRoutes(app);
 registerLlmStatusRoutes(app);
 registerUsageRoutes(app);
 

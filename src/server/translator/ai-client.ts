@@ -511,6 +511,16 @@ function itemCountRule(count: number): string {
   return `There are exactly ${count} items. Return exactly ${count} strings, one per input item, in the same order. An item may contain a line break (\\n): keep it as one string with its line break. Never split one item into two strings or join two items into one.`;
 }
 
+/** The system prompt and user prompt of a chunk request that asks for plain JSON text rather than a tool call. */
+export function chunkTextRequest(systemPrompt: string, subtitles: string[], prefix = "") {
+  return {
+    system: systemPrompt + "\nReturn only JSON array of strings. No markdown, no prose.",
+    prompt:
+      `${prefix}Translate the following subtitles. Return ONLY a JSON array of translated strings with the exact same length and order as input. ${itemCountRule(subtitles.length)}\n\n` +
+      JSON.stringify(subtitles),
+  };
+}
+
 export async function translateChunk(
   subtitles: string[],
   opts: {
@@ -615,10 +625,7 @@ export async function translateChunk(
         temperature: opts.temperature,
         maxOutputTokens,
         cutOffRetry: cutOffRetryFor(opts),
-        system: opts.systemPrompt + "\nReturn only JSON array of strings. No markdown, no prose.",
-        prompt:
-          `${prefix}Translate the following subtitles. Return ONLY a JSON array of translated strings with the exact same length and order as input. ${lineCount}\n\n` +
-          JSON.stringify(subtitles),
+        ...chunkTextRequest(opts.systemPrompt, subtitles, prefix),
       },
       timeoutMs,
       opts.abortSignal,
