@@ -40,13 +40,13 @@ export interface EarlierWork {
   foldersWithHistory: ReadonlySet<string>;
 }
 
-export function earlierWork(autoTranslate: boolean): EarlierWork {
+export function earlierWork(autoTranslate: boolean, startsOnItsOwn: (file: string) => boolean): EarlierWork {
   const queuedByFolder = new Map<string | null, number>();
   const foldersWithHistory = new Set<string>();
   const note = (file: string, queued: boolean) => {
     const folder = topFolder(file);
     if (folder !== null) foldersWithHistory.add(folder);
-    if (queued) queuedByFolder.set(folder, (queuedByFolder.get(folder) ?? 0) + 1);
+    if (queued && startsOnItsOwn(file)) queuedByFolder.set(folder, (queuedByFolder.get(folder) ?? 0) + 1);
   };
   for (const job of listJobPathsAndStatuses()) note(job.srt_path, autoTranslate && job.status === "pending");
   for (const item of transcriptionWork.store.list()) {

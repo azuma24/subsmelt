@@ -110,7 +110,9 @@ before(async () => {
     addOneTranscription(`Finished/${batch}`, "Special");
   }
   for (const name of ["Alien", "Brazil", "Casablanca", "Dune"]) addOneTranslation("Upgraded", name);
+  for (const name of ["Alien", "Brazil", "Casablanca", "Dune", "Eraserhead"]) addOneTranslation("Flooded", name);
   markTopFoldersSeen([
+    "Flooded",
     "Movies",
     "Downloads",
     "Started",
@@ -259,6 +261,29 @@ test("a folder whose earlier work has finished starts its next few files", async
 
   assert.deepEqual(heldFolders(), []);
   assert.equal(jobCount("Finished/2") + transcriptionCount("Finished/2"), 2);
+});
+
+test("jobs left over from before new files only don't hold back a new movie", async () => {
+  scanOnly(["Flooded"]);
+  const [task] = config.getTasks();
+  for (const name of ["Alien", "Brazil", "Casablanca", "Dune", "Eraserhead"]) {
+    const srt = path.join(media, "Flooded", `${name}.srt`);
+    db.createJob({
+      task_id: task.id,
+      srt_path: srt,
+      output_path: srt.replace(/\.srt$/, ".zh.srt"),
+      video_path: null,
+      status: "pending",
+    });
+  }
+  await folderSettings("Flooded", { automation: "new_only", noSubtitle: "inherit" });
+
+  addOneTranslation("Flooded", "Fargo");
+  await delay(VIDEO_SETTLE_MS + 200);
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(heldFolders(), []);
+  assert.equal(jobCount("Flooded"), 6, "the new movie is queued beside the five left over");
 });
 
 test("after an upgrade, a big folder that already has jobs is held over the limit, not as new", async () => {

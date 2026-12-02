@@ -71,14 +71,14 @@ async function planWithSettledFolderSettings(signal?: AbortSignal) {
             ...(await intakeTranscripts(automatic, signal)),
           ])
         : [];
-    if (revision === folderSettingsRevision()) return { walk, draft, automatic, transcripts };
+    if (revision === folderSettingsRevision()) return { walk, draft, automatic, transcripts, policy };
   }
 }
 
 async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: AbortSignal): Promise<ScanResult> {
-  const { walk, draft, automatic, transcripts } = await planWithSettledFolderSettings(signal);
+  const { walk, draft, automatic, transcripts, policy } = await planWithSettledFolderSettings(signal);
   const { auto_translate: autoTranslate, scan_hold_limit: limit } = readSettings();
-  const earlier = earlierWork(autoTranslate);
+  const earlier = earlierWork(autoTranslate, (file) => !policy.leftAlone(file));
   const planned = planHolds(scanWork(automatic, transcripts, autoTranslate), {
     limit,
     release: release === "all" ? "all" : new Set(release),
