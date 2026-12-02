@@ -1,3 +1,4 @@
+import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
 import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-settings";
 import type { ScanHold } from "../shared/scan-hold";
@@ -252,7 +253,7 @@ export const deleteUsage = () => fetchJSON<UsageCleared>("/usage", { method: "DE
 // Connection test — no payload tests the active connection; a payload tests
 // the supplied (possibly unsaved) connection fields. `connectionId` names a
 // saved connection so the server can fall back to its stored key.
-export const testConnection = (payload?: {
+export interface ConnectionRequest {
   provider?: string;
   connectionId?: string;
   apiKey?: string;
@@ -260,11 +261,27 @@ export const testConnection = (payload?: {
   endpoint?: string;
   cutOffRetryEffort?: string;
   temperature?: number;
-}) =>
+}
+
+export const testConnection = (payload?: ConnectionRequest) =>
   fetchJSON<{ ok: boolean; message: string }>("/test-connection", {
     method: "POST",
     body: JSON.stringify(payload ?? {}),
   });
+
+/** The limit the connection's server reports and the steps a benchmark would run. */
+export const previewBenchmark = (payload: ConnectionRequest, opts: { signal?: AbortSignal } = {}) =>
+  fetchJSON<BenchmarkPreview>("/connections/benchmark/limit", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal: opts.signal,
+  });
+
+/** Starts a benchmark; its progress arrives as `connection:benchmark` SSE events tagged with `runId`. */
+export const startBenchmark = (payload: ConnectionRequest & { runId: string }) =>
+  fetchJSON<{ runId: string }>("/connections/benchmark", { method: "POST", body: JSON.stringify(payload) });
+
+export const cancelBenchmark = () => fetchJSON<{ cancelled: boolean }>("/connections/benchmark", { method: "DELETE" });
 
 export const getLlmStatus = (opts?: FetchOpts) => fetchJSON<LlmStatus>("/llm/status", opts);
 

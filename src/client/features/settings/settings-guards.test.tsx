@@ -61,10 +61,32 @@ test("a connection shows its own temperature with a way back to the global one, 
   };
   const page = renderPage(<ConnectionsPanel settings={settings} update={noop} addToast={noop} />);
 
-  const temperatureInputs = page.html.match(/<input[^>]*type="number"[^>]*>/g) ?? [];
+  const temperatureInputs = page.html.match(/<input[^>]*type="number"[^>]*step="0.1"[^>]*>/g) ?? [];
   assert.equal(temperatureInputs.length, 2);
   assert.match(temperatureInputs[0], /value="0.6"/);
   assert.match(temperatureInputs[1], /value=""/);
   assert.match(temperatureInputs[1], /placeholder="Global: 0.3"/);
   assert.equal(page.buttons.filter((label) => label === "Use global").length, 1);
+});
+
+test("a connection shows its own parallel chunks with a way back to the global value, and Find maximum", () => {
+  const connection = { provider: "local", apiKey: "", model: "m", endpoint: "http://llm.test/v1", enabled: true };
+  const settings = {
+    parallel_chunks: "4",
+    llm_mode: "fallback",
+    llm_connections: JSON.stringify([
+      { ...connection, id: "serenity", label: "Serenity", order: 0, parallelChunks: 16 },
+      { ...connection, id: "anchor", label: "Anchor", order: 1 },
+    ]),
+  };
+  const page = renderPage(<ConnectionsPanel settings={settings} update={noop} addToast={noop} />);
+
+  const inputs = page.html.match(/<input[^>]*type="number"[^>]*step="1"[^>]*>/g) ?? [];
+  assert.equal(inputs.length, 2);
+  assert.match(inputs[0], /value="16"/);
+  assert.match(inputs[0], /max="32"/);
+  assert.match(inputs[1], /value=""/);
+  assert.match(inputs[1], /placeholder="Global: 4"/);
+  assert.match(page.text, /How many chunk requests this server gets at once\. Find maximum tests what it handles\./);
+  assert.equal(page.buttons.filter((label) => label === "Find maximum").length, 2);
 });

@@ -8,8 +8,9 @@ import { str } from "../../lib/settings-value";
 import { Field, RowActionsMenu, Select } from "../../ui/primitives";
 import { FORM_CONTROL_CLS, FORM_LABEL_CLS } from "../../ui/form-classes";
 import { Icon } from "../../ui/Icon";
-import { DEFAULT_TEMPERATURE, isEnvPinned } from "./settings-model";
+import { DEFAULT_PARALLEL_CHUNKS, DEFAULT_TEMPERATURE, isEnvPinned } from "./settings-model";
 import { ToggleRow } from "./sections/shared";
+import { ParallelChunksField } from "./ConnectionBenchmark";
 import { useIsMobile } from "../../hooks";
 
 const PROVIDERS: LlmProvider[] = ["local", "openai", "anthropic", "gemini"];
@@ -60,6 +61,19 @@ function genId(): string {
   return `conn-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** A card as Test and Find maximum send it: a saved key stays on the server, named by `connectionId`. */
+function connectionRequest(c: LlmConnection): api.ConnectionRequest {
+  return {
+    provider: c.provider,
+    connectionId: c.id,
+    ...(c.apiKey !== REDACTED_SECRET ? { apiKey: c.apiKey } : {}),
+    model: c.model,
+    endpoint: c.endpoint,
+    cutOffRetryEffort: c.cutOffRetryEffort,
+    temperature: c.temperature,
+  };
+}
+
 function parseConnections(raw: unknown): LlmConnection[] {
   if (typeof raw !== "string" || !raw.trim()) return [];
   try {
@@ -89,6 +103,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
   const mode = ((settings.llm_mode as LlmMode) || "single") as LlmMode;
   const activeId = (settings.active_connection_id as string) || conns[0]?.id || "";
   const globalTemperature = str(settings.temperature, DEFAULT_TEMPERATURE);
+  const globalParallelChunks = str(settings.parallel_chunks, DEFAULT_PARALLEL_CHUNKS);
 
   const writeConns = (next: LlmConnection[]) => update("llm_connections", JSON.stringify(next));
 
@@ -166,15 +181,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
     setTestingByConn((s) => ({ ...s, [c.id]: true }));
     setTestResultByConn((s) => ({ ...s, [c.id]: undefined }));
     try {
-      const result = await api.testConnection({
-        provider: c.provider,
-        connectionId: c.id,
-        ...(c.apiKey !== REDACTED_SECRET ? { apiKey: c.apiKey } : {}),
-        model: c.model,
-        endpoint: c.endpoint,
-        cutOffRetryEffort: c.cutOffRetryEffort,
-        temperature: c.temperature,
-      });
+      const result = await api.testConnection(connectionRequest(c));
       setTestResultByConn((s) => ({ ...s, [c.id]: result }));
       addToast(`${c.label}: ${result.message}`, result.ok ? "success" : "error");
     } catch (e: unknown) {
@@ -258,6 +265,7 @@ export function ConnectionsPanel({ settings, update, addToast }: ConnectionsPane
               onFetchModels={() => fetchModels(c)}
               onTest={() => testConn(c)}
               globalTemperature={globalTemperature}
+              globalParallelChunks={globalParallelChunks}
               envPinned={
                 c.id === "local" && c.provider === "local"
                   ? Object.fromEntries(
@@ -307,6 +315,8 @@ interface ConnectionCardProps {
   onTest: () => void;
   /** The global temperature setting, which applies while the connection sets none. */
   globalTemperature: string;
+  /** The global parallel_chunks setting, which applies while the connection sets none. */
+  globalParallelChunks: string;
   /** Fields an environment variable sets, mapped to the variable's name. */
   envPinned: EnvPinnedFields;
 }
@@ -341,6 +351,7 @@ function ConnectionCard({
   onFetchModels,
   onTest,
   globalTemperature,
+  globalParallelChunks,
   envPinned,
 }: ConnectionCardProps) {
   const isMobile = useIsMobile();
@@ -552,37 +563,46 @@ function ConnectionCard({
             </div>
           )}
 
-          <div>
-            <label htmlFor={temperatureId} className={labelCls}>
-              {t("settings.connections.temperature")}
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id={temperatureId}
-                type="number"
-                inputMode="decimal"
-                min={TEMPERATURE_RANGE.min}
-                max={TEMPERATURE_RANGE.max}
-                step={0.1}
-                value={c.temperature ?? ""}
-                onChange={(e) => onPatch({ temperature: temperatureFromInput(e.target.value) })}
-                placeholder={t("settings.connections.temperaturePlaceholder", { value: globalTemperature })}
-                aria-describedby={temperatureHelpId}
-                className={`${selectCls} md:max-w-[160px]`}
-              />
-              {c.temperature !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => onPatch({ temperature: undefined })}
-                  className="min-h-touch shrink-0 rounded-sm border border-border bg-surface px-3 text-xs text-muted hover:text-text"
-                >
-                  {t("settings.connections.temperatureClear")}
-                </button>
-              )}
+          <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+            <div>
+              <label htmlFor={temperatureId} className={labelCls}>
+                {t("settings.connections.temperature")}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={temperatureId}
+                  type="number"
+                  inputMode="decimal"
+                  min={TEMPERATURE_RANGE.min}
+                  max={TEMPERATURE_RANGE.max}
+                  step={0.1}
+                  value={c.temperature ?? ""}
+                  onChange={(e) => onPatch({ temperature: temperatureFromInput(e.target.value) })}
+                  placeholder={t("settings.connections.temperaturePlaceholder", { value: globalTemperature })}
+                  aria-describedby={temperatureHelpId}
+                  className={`${selectCls} md:max-w-[160px]`}
+                />
+                {c.temperature !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => onPatch({ temperature: undefined })}
+                    className="min-h-touch shrink-0 rounded-sm border border-border bg-surface px-3 text-xs text-muted hover:text-text"
+                  >
+                    {t("settings.connections.temperatureClear")}
+                  </button>
+                )}
+              </div>
+              <p id={temperatureHelpId} className="mt-1 text-xs leading-6 text-faint">
+                {t("settings.connections.temperatureHelp")}
+              </p>
             </div>
-            <p id={temperatureHelpId} className="mt-1 text-xs leading-6 text-faint">
-              {t("settings.connections.temperatureHelp")}
-            </p>
+            <ParallelChunksField
+              value={c.parallelChunks}
+              globalValue={globalParallelChunks}
+              onChange={(parallelChunks) => onPatch({ parallelChunks })}
+              connectionLabel={c.label || t("settings.connections.connectionName")}
+              request={connectionRequest(c)}
+            />
           </div>
 
           {/* Test */}

@@ -4,6 +4,8 @@ import { DEFAULT_PROMPT } from "../../../app/constants";
 import { str } from "../../../lib/settings-value";
 import { ToggleRow } from "./shared";
 import { useIsMobile } from "../../../hooks";
+import { SETTINGS } from "../../../../shared/settings";
+import { DEFAULT_PARALLEL_CHUNKS } from "../settings-model";
 
 interface EngineSectionProps {
   settings: Record<string, unknown>;
@@ -86,12 +88,12 @@ export function EngineSection({ settings, updateAndSaveDebounced }: EngineSectio
             />
             <Field
               label={t("settings.translationEngine.parallelChunks")}
-              value={str(settings.parallel_chunks, "1")}
+              value={str(settings.parallel_chunks, DEFAULT_PARALLEL_CHUNKS)}
               onChange={(v) => updateAndSaveDebounced("parallel_chunks", v)}
-              help={t("settings.translationEngine.parallelChunksHint")}
+              help={`${t("settings.translationEngine.parallelChunksHint")} ${t("settings.connections.parallelChunksOverrideHint")}`}
               type="number"
-              min={1}
-              max={8}
+              min={SETTINGS.parallel_chunks.min}
+              max={SETTINGS.parallel_chunks.max}
             />
             <Field
               label={t("settings.translationEngine.requestTimeout")}

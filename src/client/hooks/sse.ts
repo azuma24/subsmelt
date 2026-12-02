@@ -25,7 +25,8 @@ export type SSEEventName =
   | "youtube:playlist"
   | "youtube:video"
   | "youtube:note"
-  | "youtube:cooldown";
+  | "youtube:cooldown"
+  | "connection:benchmark";
 
 export type SSEEventHandler = (type: SSEEventName, data: Record<string, unknown>) => void;
 
@@ -53,6 +54,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "youtube:video",
   "youtube:note",
   "youtube:cooldown",
+  "connection:benchmark",
 ];
 
 type QueryKey = readonly unknown[];
@@ -132,6 +134,9 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
     case "model:download":
       // Per-model download progress is consumed directly by the Model Manager
       // via onEvent; it should not trigger query refetches on every tick.
+      return [];
+    case "connection:benchmark":
+      // Read by the benchmark dialog alone.
       return [];
     case "youtube:playlist":
       return [["youtube"]];
@@ -368,7 +373,7 @@ function ensureSse(queryClient: ReturnType<typeof useQueryClient>): SseSingleton
 
         // Per-path transcription progress / per-model download progress are consumed
         // directly by their components via onEvent; they must not invalidate queries.
-        if (name === "transcription:progress" || name === "model:download") return;
+        if (name === "transcription:progress" || name === "model:download" || name === "connection:benchmark") return;
 
         if (name === "youtube:video") {
           const { videoId, playlistId, status, pct } = data as {

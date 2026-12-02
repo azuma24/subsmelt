@@ -143,6 +143,9 @@ export const REDACTED_SECRET = "__SUBSMELT_SECRET_REDACTED__";
 /** The server's default `temperature`, for a settings object that lacks one. */
 export const DEFAULT_TEMPERATURE = "0.3";
 
+/** The server's default `parallel_chunks`, for a settings object that lacks one. */
+export const DEFAULT_PARALLEL_CHUNKS = "1";
+
 /** Is `key` set by an environment variable? Its field is then read-only. */
 export function isEnvPinned(settings: ClientSettings, key: string): boolean {
   const pinned = settings._env_pinned;
