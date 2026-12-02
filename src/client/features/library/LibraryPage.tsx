@@ -206,6 +206,7 @@ export function LibraryPage() {
       {(waitingForGpu || (jobsQuery.data !== undefined && !jobsQuery.isError)) && (
         <QueueBand
           jobs={jobs}
+          batches={jobsQuery.data?.batches ?? []}
           queueRunning={queueRunning}
           waitingForGpu={waitingForGpu}
           onRunAll={() => void runAll()}

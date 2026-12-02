@@ -13,8 +13,12 @@ const JOB_TONE: Record<string, StatusTone> = {
   skipped: "warn",
 };
 
-export function jobStatusDescriptor(job: Pick<Job, "status" | "force" | "priority">, t: TFunction): StatusDescriptor {
-  const label = STATUS_LABEL_KEY[job.status] ? t(STATUS_LABEL_KEY[job.status]) : job.status;
+export function jobStatusDescriptor(
+  job: Pick<Job, "status" | "force" | "priority"> & Partial<Pick<Job, "batch_id">>,
+  t: TFunction,
+): StatusDescriptor {
+  const key = job.status === "pending" && job.batch_id ? "library.batch.waitingTag" : STATUS_LABEL_KEY[job.status];
+  const label = key ? t(key) : job.status;
   const icon = STATUS_ICON[job.status];
   const flags: StatusFlag[] = [];
   if (job.force) flags.push({ icon: "forced", label: t("app.forceEnabled") });

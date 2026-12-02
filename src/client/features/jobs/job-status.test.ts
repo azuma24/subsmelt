@@ -40,3 +40,14 @@ test("an unknown status falls back to its raw name with no glyph", () => {
     flags: [],
   });
 });
+
+test("a waiting job of a folder translation says it belongs to the batch", () => {
+  assert.equal(
+    jobStatusDescriptor({ status: "pending", force: 0, priority: -1, batch_id: 3 }, t).label,
+    "t:library.batch.waitingTag",
+  );
+  assert.equal(
+    jobStatusDescriptor({ status: "done", force: 0, priority: -1, batch_id: 3 }, t).label,
+    "t:dashboard.status.done",
+  );
+});

@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "../../i18n";
+import * as api from "../../api";
+import { useMutationWithInvalidation } from "../../hooks";
 import type { Job } from "../../types";
+import type { TranslationBatch } from "../../../shared/translation-batches";
+import { useConfirm } from "../../ui/ConfirmModal";
 import { ActionButton } from "../../ui/primitives";
 import { elapsedSince, estimateJobEta, estimateQueueEta, formatEta, recentDurationsSeconds } from "../dashboard/eta";
 
@@ -9,6 +13,7 @@ const ETA_TICK_MS = 5_000;
 
 interface QueueBandProps {
   jobs: Job[];
+  batches: TranslationBatch[];
   queueRunning: boolean;
   waitingForGpu: boolean;
   onRunAll: () => void;
@@ -17,17 +22,20 @@ interface QueueBandProps {
 }
 
 /** The live queue as one line above every view: what is translating, what waits, and Run all or Stop. */
-export function QueueBand({ jobs, queueRunning, waitingForGpu, onRunAll, onStop, busy }: QueueBandProps) {
+export function QueueBand({ jobs, batches, queueRunning, waitingForGpu, onRunAll, onStop, busy }: QueueBandProps) {
   const { t } = useTranslation();
-  const pendingJobs = jobs.filter((job) => job.status === "pending");
+  const running = new Set(batches.filter((batch) => batch.state === "running").map((batch) => batch.id));
+  const waiting = jobs.filter((job) => job.status === "pending");
+  const unbatchedPending = waiting.filter((job) => job.batch_id === null);
+  const runnable = waiting.filter((job) => job.batch_id === null || running.has(job.batch_id));
   const activeJobs = jobs.filter((job) => job.status === "translating");
   const canStop = queueRunning || waitingForGpu;
-  if (!canStop && pendingJobs.length === 0 && activeJobs.length === 0) return null;
+  if (!canStop && waiting.length === 0 && activeJobs.length === 0 && batches.length === 0) return null;
 
   const stateLabel = t(queueRunning ? "app.queueRunning" : waitingForGpu ? "youtube.status.gpuWait" : "app.queueIdle");
   const stateDot = queueRunning ? "bg-success animate-pulse" : waitingForGpu ? "bg-warning" : "bg-faint";
   const queueEtaMs = estimateQueueEta(
-    pendingJobs.length,
+    unbatchedPending.length,
     recentDurationsSeconds(
       jobs.filter((job) => job.status === "done"),
       RECENT_DURATION_SAMPLE,
@@ -35,38 +43,96 @@ export function QueueBand({ jobs, queueRunning, waitingForGpu, onRunAll, onStop,
   );
 
   return (
-    <section
-      aria-label={stateLabel}
-      className="flex min-h-touch shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface-raised px-4"
-    >
-      <span aria-hidden="true" title={stateLabel} className={`h-2 w-2 shrink-0 rounded-full ${stateDot}`} />
-      {activeJobs.length > 0 ? (
-        <ActiveJobLine job={activeJobs[0]} others={activeJobs.length - 1} />
-      ) : (
-        <span aria-live="polite" className="min-w-0 flex-1 text-sm font-medium text-text">
-          {stateLabel}
-        </span>
-      )}
-      {pendingJobs.length > 0 && (
-        <span
-          className="shrink-0 text-xs text-muted"
-          title={queueEtaMs === null ? undefined : t("dashboard.queueEta", { time: formatEta(queueEtaMs) })}
-        >
-          {t("dashboard.moreInQueue", { count: pendingJobs.length })}
-        </span>
-      )}
-      <div className="ml-auto">
-        {canStop ? (
-          <ActionButton variant="danger" size="sm" onClick={onStop} busy={busy}>
-            {t("dashboard.stop")}
-          </ActionButton>
+    <section aria-label={stateLabel} className="shrink-0 border-b border-border bg-surface-raised px-4">
+      <div className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1">
+        <span aria-hidden="true" title={stateLabel} className={`h-2 w-2 shrink-0 rounded-full ${stateDot}`} />
+        {activeJobs.length > 0 ? (
+          <ActiveJobLine job={activeJobs[0]} others={activeJobs.length - 1} />
         ) : (
-          <ActionButton variant="success" size="sm" onClick={onRunAll} busy={busy} disabled={pendingJobs.length === 0}>
-            {t("dashboard.runAll")}
-          </ActionButton>
+          <span aria-live="polite" className="min-w-0 flex-1 text-sm font-medium text-text">
+            {stateLabel}
+          </span>
         )}
+        {unbatchedPending.length > 0 && (
+          <span
+            className="shrink-0 text-xs text-muted"
+            title={queueEtaMs === null ? undefined : t("dashboard.queueEta", { time: formatEta(queueEtaMs) })}
+          >
+            {t("dashboard.moreInQueue", { count: unbatchedPending.length })}
+          </span>
+        )}
+        <div className="ml-auto">
+          {canStop ? (
+            <ActionButton variant="danger" size="sm" onClick={onStop} busy={busy}>
+              {t("dashboard.stop")}
+            </ActionButton>
+          ) : (
+            <ActionButton variant="success" size="sm" onClick={onRunAll} busy={busy} disabled={runnable.length === 0}>
+              {t("dashboard.runAll")}
+            </ActionButton>
+          )}
+        </div>
       </div>
+      {batches.map((batch) => (
+        <BatchLine key={batch.id} batch={batch} />
+      ))}
     </section>
+  );
+}
+
+function BatchLine({ batch }: { batch: TranslationBatch }) {
+  const { t, i18n } = useTranslation();
+  const { confirm } = useConfirm();
+  const progressId = useId();
+  const change = useMutationWithInvalidation(api.changeBatch);
+  const format = (n: number) => n.toLocaleString(i18n.language);
+  const folder = batch.folder === "" ? t("library.folders.all") : batch.folder.split("/").pop();
+  const paused = batch.state === "paused";
+
+  const cancel = async () => {
+    const ok = await confirm({
+      title: t("library.batch.cancelTitle", { folder, lang: batch.targetLang }),
+      message: t("library.batch.cancelMessage", {
+        count: batch.total - batch.settled,
+        n: format(batch.total - batch.settled),
+      }),
+      confirmLabel: t("library.batch.cancel"),
+      cancelLabel: t("library.batch.keep"),
+      danger: true,
+    });
+    if (ok) change.mutate({ id: batch.id, action: "cancel" });
+  };
+
+  return (
+    <div className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1 border-t border-border py-1">
+      <span className="shrink-0 rounded-full border border-accent-line bg-accent-soft px-2 text-xs font-medium text-accent">
+        {t("library.batch.tag")}
+      </span>
+      <span className="min-w-0 truncate text-sm font-medium text-text">
+        {folder} → {batch.targetLang}
+      </span>
+      <progress id={progressId} max={Math.max(batch.total, 1)} value={batch.settled} className="meter w-24 shrink-0" />
+      <label htmlFor={progressId} className="shrink-0 font-mono text-xs text-muted">
+        {t("library.batch.progress", { done: format(batch.settled), total: format(batch.total) })}
+        {batch.failed > 0 && ` · ${t("library.batch.failed", { count: batch.failed, n: format(batch.failed) })}`}
+      </label>
+      <span className="min-w-0 flex-1 basis-48 text-xs text-muted">
+        {paused ? t("library.batch.paused") : t("library.batch.lowPriority")}
+      </span>
+      <div className="ml-auto flex gap-2">
+        <ActionButton
+          variant="ghost"
+          size="sm"
+          busy={change.isPending}
+          onClick={() => change.mutate({ id: batch.id, action: paused ? "resume" : "pause" })}
+        >
+          {t(paused ? "library.batch.resume" : "library.batch.pause")}
+        </ActionButton>
+        <ActionButton variant="danger" size="sm" busy={change.isPending} onClick={() => void cancel()}>
+          {t("library.batch.cancel")}
+        </ActionButton>
+      </div>
+    </div>
   );
 }
 

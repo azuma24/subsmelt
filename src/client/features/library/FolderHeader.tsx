@@ -7,6 +7,7 @@ import { parseCorrectionRuleSets } from "../../../shared/corrections";
 import { listsForFolder } from "../corrections/model";
 import { folderTrail, type FolderStats } from "./folder-scope";
 import { folderTags, useFolderSettings } from "../folders/folder-model";
+import { TranslateFolderButton } from "./TranslateFolderDialog";
 
 /**
  * Above the list while one folder is shown: where it is (a breadcrumb back up
@@ -97,14 +98,17 @@ export function FolderHeader({
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="inline-flex min-h-touch shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-medium text-accent hover:bg-surface-highlight"
-        >
-          <Icon name="settings" size={16} />
-          {t("folderSettings.button")}
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <TranslateFolderButton folder={folder} onOpenSettings={onOpenSettings} />
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex min-h-touch items-center gap-2 rounded-sm px-3 text-sm font-medium text-accent hover:bg-surface-highlight"
+          >
+            <Icon name="settings" size={16} />
+            {t("folderSettings.button")}
+          </button>
+        </div>
       </div>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{t("library.corrections.title")}:</span>

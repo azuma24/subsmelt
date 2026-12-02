@@ -237,6 +237,42 @@ html[data-theme="light"] {
     border-color: var(--border);
   }
 
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: var(--scrim);
+  }
+
+  /* Each engine's fill needs its own rule. */
+  progress.meter {
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    block-size: 6px;
+    border-radius: 9999px;
+    background: var(--surface-3);
+  }
+  progress.meter::-webkit-progress-bar {
+    background: transparent;
+  }
+  progress.meter::-webkit-progress-value {
+    background: var(--accent);
+    border-radius: 9999px;
+    transition: inline-size var(--duration-base) var(--ease);
+  }
+  progress.meter::-moz-progress-bar {
+    background: var(--accent);
+    border-radius: 9999px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    progress.meter::-webkit-progress-value {
+      transition: none;
+    }
+  }
+
   /* Tailwind 4 gives buttons the default cursor; this app's buttons are links to actions. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {

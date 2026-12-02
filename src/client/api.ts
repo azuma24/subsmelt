@@ -1,6 +1,7 @@
 import type { WatcherStatus } from "../shared/watcher";
 import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-settings";
 import type { ScanHold } from "../shared/scan-hold";
+import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type {
   UsageCleared,
@@ -8,7 +9,7 @@ import type {
   UsageReport,
   FolderNode,
   JobPreview,
-  Job,
+  JobsResponse,
   LlmStatus,
   LogEntry,
   QueueStatus,
@@ -120,12 +121,7 @@ export const removeFolderSettings = (folder: string) =>
 export const getFolderTree = (opts?: FetchOpts) => fetchJSON<{ root: FolderNode }>("/folders/tree", opts);
 
 // Jobs
-export const getJobs = (opts?: FetchOpts) =>
-  fetchJSON<{
-    jobs: Job[];
-    queueRunning: boolean;
-    currentJobId: number | null;
-  }>("/jobs", opts);
+export const getJobs = (opts?: FetchOpts) => fetchJSON<JobsResponse>("/jobs", opts);
 export const retryJob = (id: number) => fetchJSON(`/jobs/${id}/retry`, { method: "POST" });
 export const forceJob = (id: number) => fetchJSON(`/jobs/${id}/force`, { method: "POST" });
 export const cancelJob = (id: number) => fetchJSON(`/jobs/${id}/cancel`, { method: "POST" });
@@ -138,6 +134,19 @@ export const translateFile = (payload: TranslateFileRequest) =>
     method: "POST",
     body: JSON.stringify(payload),
   });
+export const previewFolderTranslation = (request: FolderTranslationRequest, opts?: FetchOpts) =>
+  fetchJSON<FolderTranslationPreview>("/translation-batches/preview", {
+    ...opts,
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+export const queueFolderTranslation = (request: FolderTranslationRequest) =>
+  fetchJSON<{ ok: boolean; batchId: number; queued: number; taskId: number }>("/translation-batches", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+export const changeBatch = ({ id, action }: { id: number; action: "pause" | "resume" | "cancel" }) =>
+  fetchJSON<{ ok: boolean; state: BatchState }>(`/translation-batches/${id}/${action}`, { method: "POST" });
 export const retryJobsApi = (ids: number[]) =>
   fetchJSON<{ ok: boolean; updated: number }>("/jobs/retry-selected", {
     method: "POST",

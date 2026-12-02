@@ -113,3 +113,16 @@ test("files a folder leaves alone are Manual, and count as Manual instead of nee
   );
   assert.deepEqual(fileRowCounts(rows), { needsTranscription: 1, notQueued: 1, manual: 2 });
 });
+
+test("a video whose subtitle track a waiting batch job will read is that job's row, not a Manual one", () => {
+  const leftAlone = { reason: "before_new_only", folder: "Movies" } as const;
+  const archive: ScannedFile[] = [{ ...files[0], leftAlone }];
+  const reading = (status: Job["status"]) =>
+    new Map([[9, makeJob({ id: 9, status, batch_id: 2, video_path: "/media/Movies/Perfect.Days.mkv" })]]);
+  assert.deepEqual(fileRows(toLibraryItems(archive, MEDIA), reading("pending")), []);
+  assert.deepEqual(fileRows(toLibraryItems(archive, MEDIA), reading("translating")), []);
+  assert.deepEqual(
+    fileRows(toLibraryItems(archive, MEDIA), reading("error")).map((row) => fileRowStatus(row)),
+    ["manual"],
+  );
+});

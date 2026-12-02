@@ -21,8 +21,14 @@ export type FileRow =
     };
 
 export function fileRows(items: LibraryItem[], jobsById: Map<number, Job>): FileRow[] {
+  const videosAJobReads = new Set(
+    [...jobsById.values()]
+      .filter((job) => job.status === "pending" || job.status === "translating")
+      .map((job) => job.video_path),
+  );
   return items.flatMap((item): FileRow[] => {
     if (item.kind === "video" && item.file.subtitles.length === 0) {
+      if (videosAJobReads.has(item.file.videoPath)) return [];
       return [{ kind: "untranscribed", key: item.key, item, name: item.name, path: item.key, folder: item.folder }];
     }
     return item.file.subtitles.flatMap((subtitle) =>
