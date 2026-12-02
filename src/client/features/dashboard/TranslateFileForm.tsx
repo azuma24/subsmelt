@@ -1,30 +1,25 @@
-import { useMemo, useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import type { TranslateFileRequest } from "../../api";
-import type { Task, TaskStatus } from "../../types";
+import type { TaskStatus } from "../../types";
 import { useMutationWithInvalidation, useTasksQuery } from "../../hooks";
 import { useToast } from "../../ui/Toast";
 import { getErrorMessage } from "../../lib";
-import { TargetLanguageField } from "../convert/TargetLanguageField";
-import { resolveTargetLanguage, type LanguageResolution } from "../convert/resolve-language";
+import {
+  chosenLanguage,
+  translationTarget,
+  TranslateTargetField,
+  useTranslateChoice,
+  type TranslateChoice,
+} from "./TranslateTarget";
 
-/** What the person picked: one of their tasks, or a language typed into the field. */
-export type TranslateChoice = { kind: "task"; task: Task } | { kind: "language"; resolution: LanguageResolution };
-
-/** The chosen language, or null while a typed language is ambiguous or unknown. */
-function chosenLanguage(choice: TranslateChoice): { langCode: string; targetLang: string } | null {
-  if (choice.kind === "task") return { langCode: choice.task.lang_code, targetLang: choice.task.target_lang };
-  if (choice.resolution.status !== "resolved") return null;
-  const { code, promptName } = choice.resolution.language;
-  return { langCode: code, targetLang: promptName };
-}
+export type { TranslateChoice };
 
 /** The request for a choice, or null while a typed language is ambiguous or unknown. */
 export function translateFileRequest(srtPath: string, choice: TranslateChoice): TranslateFileRequest | null {
-  if (choice.kind === "task") return { srtPath, taskId: choice.task.id };
-  const language = chosenLanguage(choice);
-  return language && { srtPath, ...language };
+  const target = translationTarget(choice);
+  return target && { srtPath, ...target };
 }
 
 interface TranslateFileFormProps {
@@ -42,21 +37,13 @@ export function TranslateFileForm({ srtPath, existingTasks, onQueued, onCancel }
   const { t } = useTranslation();
   const { addToast } = useToast();
   const { data: tasks = [] } = useTasksQuery();
-  const [pickedTask, setPickedTask] = useState<Task | null>(null);
-  const [languageInput, setLanguageInput] = useState("");
-  const resolution = useMemo(() => resolveTargetLanguage(languageInput), [languageInput]);
+  const target = useTranslateChoice();
   const mutation = useMutationWithInvalidation(api.translateFile);
 
   const shownTaskIds = new Set(existingTasks.map((task) => task.taskId));
   const quickPicks = tasks.filter((task) => !shownTaskIds.has(task.id));
-  const choice: TranslateChoice = pickedTask ? { kind: "task", task: pickedTask } : { kind: "language", resolution };
-  const request = translateFileRequest(srtPath, choice);
-  const language = chosenLanguage(choice);
-
-  const typeLanguage = (value: string) => {
-    setPickedTask(null);
-    setLanguageInput(value);
-  };
+  const request = translateFileRequest(srtPath, target.choice);
+  const language = chosenLanguage(target.choice);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -86,37 +73,7 @@ export function TranslateFileForm({ srtPath, existingTasks, onQueued, onCancel }
 
   return (
     <form onSubmit={submit} className="mt-3 flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-3">
-      {quickPicks.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium text-muted">{t("scan.translateFile.yourTasks")}</span>
-          <div className="flex flex-wrap gap-2">
-            {quickPicks.map((task) => {
-              const active = pickedTask?.id === task.id;
-              return (
-                <button
-                  key={task.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setPickedTask(active ? null : task);
-                    setLanguageInput("");
-                  }}
-                  className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-text hover:border-accent-line"}`}
-                >
-                  {task.target_lang} · {task.lang_code}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      <TargetLanguageField
-        value={languageInput}
-        onChange={typeLanguage}
-        resolution={resolution}
-        recents={[]}
-        onPick={(entry) => typeLanguage(entry.code)}
-      />
+      <TranslateTargetField tasks={quickPicks} state={target} />
       {mutation.error && (
         <p role="alert" className="text-xs text-danger">
           {getErrorMessage(mutation.error)}
