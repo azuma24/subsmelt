@@ -75,12 +75,6 @@ function cachedProbe(
   return probe;
 }
 
-export function matchSubtitleIntakeRule(relativeFolder: string, rules: SubtitleIntakeRule[]) {
-  return rules.find(
-    ({ path: folder }) => folder === "" || relativeFolder === folder || relativeFolder.startsWith(`${folder}/`),
-  );
-}
-
 export function intakeCompanionStem(subtitle: string): string {
   return stripLangSuffix(path.parse(subtitle).name.replace(/\.(?:forced|signs|songs)$/i, ""));
 }

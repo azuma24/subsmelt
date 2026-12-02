@@ -1,7 +1,8 @@
 import { embeddedVideoIdentity, VIDEO_SETTLE_MS } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
 import { noSpeechVideos } from "../transcription-history.js";
-import type { ScanResult } from "../scanner.js";
+import type { NoSubtitleBehavior } from "../../shared/folder-settings.js";
+import type { ScannedFile } from "../scanner.js";
 import type { TranscribePostAction } from "../transcription-client.js";
 import { transcriptionWork, type WorkInput, type WorkRunner } from "./work.js";
 
@@ -28,16 +29,17 @@ export function enqueueTranscripts(inputs: WorkInput[], runner: WorkRunner = tra
 }
 
 export async function missingTranscripts(
-  result: ScanResult,
-  behavior: "ask" | "auto_transcribe" | "auto_transcribe_and_translate",
+  files: ScannedFile[],
+  behaviorFor: (video: string) => NoSubtitleBehavior,
   { silent = (path) => noSpeechVideos.has(path), requireSettled = true, signal }: MissingTranscriptOptions = {},
 ): Promise<WorkInput[]> {
-  if (behavior === "ask") return [];
-  const postAction: TranscribePostAction =
-    behavior === "auto_transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only";
-  const missing = result.files.flatMap(({ videoPath, subtitles, intake }) =>
-    videoPath && !intake && subtitles.length === 0 && !silent(videoPath) ? [videoPath] : [],
-  );
+  const postActions = new Map<string, TranscribePostAction>();
+  for (const { videoPath, subtitles, intake } of files) {
+    if (!videoPath || intake || subtitles.length > 0 || silent(videoPath)) continue;
+    const behavior = behaviorFor(videoPath);
+    if (behavior !== "ask") postActions.set(videoPath, behavior === "transcribe" ? "transcribe_only" : behavior);
+  }
+  const missing = [...postActions.keys()];
   const candidates = [];
   if (requireSettled) {
     const concurrency = 16;
@@ -61,13 +63,13 @@ export async function missingTranscripts(
   return candidates.map(({ input, videoRevision }) => ({
     kind: "file",
     input,
-    request: { postAction, ...(videoRevision && { videoRevision }) },
+    request: { postAction: postActions.get(input), ...(videoRevision && { videoRevision }) },
   }));
 }
 
-export async function intakeTranscripts(result: ScanResult, signal?: AbortSignal): Promise<WorkInput[]> {
+export async function intakeTranscripts(files: ScannedFile[], signal?: AbortSignal): Promise<WorkInput[]> {
   const inputs: WorkInput[] = [];
-  for (const { videoPath, intake } of result.files) {
+  for (const { videoPath, intake } of files) {
     signal?.throwIfAborted();
     if (
       !videoPath ||

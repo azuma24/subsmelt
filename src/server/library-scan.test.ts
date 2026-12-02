@@ -14,7 +14,11 @@ process.env.CONFIG_DIR = path.join(root, "config");
 const config = await import("./config.js");
 const db = await import("./db.js");
 const { scanAndEnqueue } = await import("./library-scan.js");
-const { dismissScanHold, getScanHold } = await import("./scan-hold.js");
+const { hideHeldFolders, getScanHold } = await import("./scan-hold.js");
+const { markTopFoldersSeen, saveFolderSettings } = await import("./folder-settings.js");
+const { emptyFolderSettings } = await import("../shared/folder-settings.js");
+const { previewLibraryScan } = await import("./library-scan.js");
+type FolderSettingsInput = import("../shared/folder-settings.js").FolderSettingsInput;
 const { requestStop } = await import("./queue.js");
 const { transcriptionWork } = await import("./transcription/work.js");
 const { VIDEO_SETTLE_MS } = await import("./embedded-subtitles.js");
@@ -45,6 +49,14 @@ const jobCount = (...folders: string[]) =>
   db.listJobTaskStatuses().filter((job) => inFolders(folders)(job.srt_path)).length;
 const transcriptionCount = (...folders: string[]) =>
   transcriptionWork.store.list().filter((item) => inFolders(folders)(item.input)).length;
+
+const folderSettings = (folder: string, settings: Partial<FolderSettingsInput>) =>
+  saveFolderSettings({ ...emptyFolderSettings(folder), ...settings }, media);
+const heldFolders = () => getScanHold().folders.map(({ folder, reason, notice }) => ({ folder, reason, notice }));
+const leftAloneIn = async (folder: string) =>
+  (await previewLibraryScan()).files
+    .filter((file) => inFolders([folder])(file.videoPath ?? file.subtitles[0].srtPath))
+    .map((file) => [path.basename(file.videoPath ?? file.subtitles[0].srtPath), file.leftAlone?.reason ?? null]);
 
 function scanOnly(folders: string[], settings: Record<string, string> = {}) {
   config.setSettings({
@@ -80,45 +92,51 @@ before(async () => {
   for (const name of ["E", "F"]) addOneTranscription("Queue only", name);
   for (const name of ["A", "B", "C", "D"]) addOneTranslation("Started", name);
   for (const name of ["A", "B", "C", "D"]) addOneTranslation("Dismissed", name);
+  for (const name of ["A", "B", "C", "D"]) addOneTranslation("Also held", name);
+  for (const name of ["A", "B", "C", "D"]) addOneTranslation("Fresh big", name);
+  addOneTranslation("Fresh small", "A");
+  for (const name of ["Alien", "Brazil", "Casablanca"]) addOneTranslation("Archive", name);
+  addOneTranscription("Archive", "Dune");
+  for (const name of ["Alien", "Brazil"]) addOneTranslation("Hands off", name);
+  addOneTranscription("Hands off", "Casablanca");
+  addOneTranscription("Quiet", "Silent film");
+  addOneTranscription("Quiet/Talkies", "Jazz Singer");
+  addOneTranscription("Loud", "Concert");
   addOneTranscription("Copying", "Settled");
+  markTopFoldersSeen(["Movies", "Downloads", "Started", "Also held", "Dismissed", "Archive", "Hands off"]);
   await delay(VIDEO_SETTLE_MS + 200);
 });
 
-test("a scan over the limit starts nothing and holds a summary by top-level folder", async () => {
+test("a folder over the limit waits while the other folders in the same scan start", async () => {
   scanOnly(["Movies", "Downloads"]);
 
   const result = await scanAndEnqueue("poll");
 
-  assert.equal(result.newJobs, 0);
-  assert.equal(jobCount("Movies", "Downloads"), 0);
-  assert.equal(transcriptionCount("Movies", "Downloads"), 0);
+  assert.equal(result.newJobs, 1);
+  assert.equal(jobCount("Movies"), 0);
+  assert.equal(transcriptionCount("Movies"), 0);
+  assert.equal(jobCount("Downloads"), 1);
   assert.deepEqual(getScanHold(), {
-    status: "held",
-    scan: {
-      limit: 3,
-      folders: [
-        { folder: "Movies", translations: 3, transcriptions: 2 },
-        { folder: "Downloads", translations: 1, transcriptions: 0 },
-      ],
-    },
+    limit: 3,
+    folders: [{ folder: "Movies", reason: "over_limit", translations: 3, transcriptions: 2, notice: "shown" }],
   });
 });
 
-test("a scan at the limit starts its work and clears the hold", async () => {
+test("a scan at the limit starts its work and holds nothing", async () => {
   scanOnly(["At limit"], { scan_hold_limit: "5" });
 
   const result = await scanAndEnqueue("poll");
 
   assert.equal(result.newJobs, 3);
   assert.equal(transcriptionCount("At limit"), 2);
-  assert.deepEqual(getScanHold(), { status: "clear" });
+  assert.deepEqual(getScanHold().folders, []);
 });
 
 test("a limit of 0 turns the hold off", async () => {
   scanOnly(["No limit"], { scan_hold_limit: "0" });
 
   assert.equal((await scanAndEnqueue("full")).newJobs, 5);
-  assert.deepEqual(getScanHold(), { status: "clear" });
+  assert.deepEqual(getScanHold().folders, []);
 });
 
 test("with auto-translate off, new translations do not count toward the limit", async () => {
@@ -128,49 +146,128 @@ test("with auto-translate off, new translations do not count toward the limit", 
 
   assert.equal(jobCount("Queue only"), 4, "jobs wait in the queue");
   assert.equal(transcriptionCount("Queue only"), 2);
-  assert.deepEqual(getScanHold(), { status: "clear" });
+  assert.deepEqual(getScanHold().folders, []);
 });
 
-test("Start runs a held scan once; the next scan is held again", async () => {
-  scanOnly(["Started"]);
+test("Start for one held folder runs it once and leaves the other held folder waiting", async () => {
+  scanOnly(["Started", "Also held"]);
   await scanAndEnqueue("poll");
-  assert.equal(getScanHold().status, "held");
+  assert.deepEqual(
+    heldFolders().map(({ folder }) => folder),
+    ["Also held", "Started"],
+  );
 
-  assert.equal((await scanAndEnqueue("past-hold")).newJobs, 4);
-  assert.deepEqual(getScanHold(), { status: "clear" });
+  assert.equal((await scanAndEnqueue("past-hold", undefined, ["Started"])).newJobs, 4);
+  assert.equal(jobCount("Also held"), 0);
+  assert.deepEqual(heldFolders(), [{ folder: "Also held", reason: "over_limit", notice: "shown" }]);
 
   for (const name of ["E", "F", "G", "H"]) addOneTranslation("Started", name);
   await scanAndEnqueue("poll");
   assert.equal(jobCount("Started"), 4);
-  assert.equal(getScanHold().status, "held");
+  assert.deepEqual(
+    heldFolders().map(({ folder }) => folder),
+    ["Also held", "Started"],
+  );
+
+  assert.equal((await scanAndEnqueue("past-hold")).newJobs, 8, "Start all");
+  assert.deepEqual(heldFolders(), []);
 });
 
-test("a dismissed hold stays hidden until a scan finds more held work", async () => {
+test("a dismissed folder stays hidden until a scan finds more of its held work", async () => {
   scanOnly(["Dismissed"]);
   await scanAndEnqueue("poll");
-  assert.equal(dismissScanHold().status, "dismissed");
+  assert.deepEqual(hideHeldFolders("all").folders[0].notice, "hidden");
 
   await scanAndEnqueue("poll");
-  assert.equal(getScanHold().status, "dismissed", "the same backlog does not nag again");
+  assert.equal(getScanHold().folders[0].notice, "hidden", "the same backlog does not nag again");
 
   addOneTranslation("Dismissed", "E");
   await scanAndEnqueue("poll");
-  const hold = getScanHold();
-  assert.equal(hold.status, "held");
-  assert.deepEqual(hold.status === "held" && hold.scan.folders, [
-    { folder: "Dismissed", translations: 5, transcriptions: 0 },
+  assert.deepEqual(getScanHold().folders, [
+    { folder: "Dismissed", reason: "over_limit", translations: 5, transcriptions: 0, notice: "shown" },
   ]);
   assert.equal(jobCount("Dismissed"), 0);
 });
 
-test("the Scan button shows a dismissed hold again", async () => {
+test("the Scan button shows a dismissed folder again", async () => {
   scanOnly(["Dismissed"]);
   await scanAndEnqueue("poll");
-  dismissScanHold();
+  hideHeldFolders(["Dismissed"]);
 
   await scanAndEnqueue("full");
 
-  assert.equal(getScanHold().status, "held");
+  assert.equal(getScanHold().folders[0].notice, "shown");
+});
+
+test("a big folder no scan has seen waits as new, and a small one follows the global settings", async () => {
+  scanOnly(["Fresh big", "Fresh small"]);
+
+  await scanAndEnqueue("poll");
+  await scanAndEnqueue("poll");
+
+  assert.deepEqual(heldFolders(), [{ folder: "Fresh big", reason: "new_folder", notice: "shown" }]);
+  assert.equal(jobCount("Fresh big"), 0);
+  assert.equal(jobCount("Fresh small"), 1);
+});
+
+test("new files only leaves the backlog alone and handles what arrives after", async () => {
+  scanOnly(["Archive"], { scan_hold_limit: "50" });
+  await folderSettings("Archive", { automation: "new_only", noSubtitle: "inherit" });
+
+  addOneTranslation("Archive", "Eraserhead");
+  addOneTranscription("Archive", "Fargo");
+  fs.writeFileSync(path.join(media, "Archive", "Alien.fr.srt"), "1\n00:00:01,000 --> 00:00:02,000\nBonjour\n");
+  await delay(VIDEO_SETTLE_MS + 200);
+  await scanAndEnqueue("poll");
+
+  const jobs = db.listJobTaskStatuses().filter((job) => inFolders(["Archive"])(job.srt_path));
+  assert.deepEqual(
+    jobs.map((job) => path.basename(job.srt_path)),
+    ["Eraserhead.srt"],
+    "a new subtitle for an old movie is not automatic",
+  );
+  assert.deepEqual(
+    transcriptionWork.store
+      .list()
+      .filter((item) => inFolders(["Archive"])(item.input))
+      .map((item) => path.basename(item.input)),
+    ["Fargo.mkv"],
+  );
+  assert.deepEqual(await leftAloneIn("Archive"), [
+    ["Alien.mkv", "before_new_only"],
+    ["Brazil.mkv", "before_new_only"],
+    ["Casablanca.mkv", "before_new_only"],
+    ["Dune.mkv", "before_new_only"],
+    ["Eraserhead.mkv", null],
+    ["Fargo.mkv", null],
+  ]);
+});
+
+test("manual starts nothing and keeps its folder out of the hold count", async () => {
+  scanOnly(["Hands off"]);
+  await folderSettings("Hands off", { automation: "manual" });
+
+  const result = await scanAndEnqueue("poll");
+
+  assert.equal(result.newJobs, 0);
+  assert.equal(jobCount("Hands off"), 0);
+  assert.equal(transcriptionCount("Hands off"), 0);
+  assert.deepEqual(heldFolders(), []);
+  assert.deepEqual(await leftAloneIn("Hands off"), [
+    ["Alien.mkv", "manual"],
+    ["Brazil.mkv", "manual"],
+    ["Casablanca.mkv", "manual"],
+  ]);
+});
+
+test("a folder's no-subtitle choice overrides the global one, down to its subfolders", async () => {
+  scanOnly(["Quiet", "Loud"], { scan_hold_limit: "50" });
+  await folderSettings("Quiet", { noSubtitle: "ask" });
+
+  await scanAndEnqueue("poll");
+
+  assert.equal(transcriptionCount("Quiet"), 0);
+  assert.equal(transcriptionCount("Loud"), 1);
 });
 
 test("the Scan button leaves a video that is still copying for a later scan", async () => {

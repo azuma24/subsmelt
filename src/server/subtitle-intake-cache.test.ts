@@ -30,8 +30,16 @@ test("an intake walk larger than the probe cache reuses unchanged probes", async
     childProcess.execFile = execFile;
     syncBuiltinESMExports();
   });
-  const { setSettings } = await import("./config.js");
-  setSettings({ subtitle_intake_rules: JSON.stringify([{ path: "", language: "eng", fallback: "off" }]) });
+  const { saveFolderSettings } = await import("./folder-settings.js");
+  const { emptyFolderSettings } = await import("../shared/folder-settings.js");
+  await saveFolderSettings(
+    {
+      ...emptyFolderSettings(""),
+      source: { kind: "language", language: "eng", otherLanguages: false },
+      noSubtitle: "ask",
+    },
+    process.env.MEDIA_DIR ?? "",
+  );
   const now = Date.now;
   t.mock.method(Date, "now", () => now() + 10_000);
   const count = 2_049;

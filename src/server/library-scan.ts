@@ -2,8 +2,10 @@ import { getAllSettings, getSetting } from "./config.js";
 import { logger } from "./logger.js";
 import { runQueueSafely } from "./queue.js";
 import { getTranscriptionBackendUrl } from "./routes/transcription.js";
-import { scanFolder, walkLibrary, type ScanResult } from "./scanner.js";
-import { clearScanHold, holdScan, scanWork } from "./scan-hold.js";
+import path from "node:path";
+import { decidedTopFolders, folderPolicy, folderSettingsRevision, markTopFoldersSeen } from "./folder-settings.js";
+import { MEDIA_DIR, scanFolder, topFolder, walkLibrary, type ScanResult } from "./scanner.js";
+import { planHolds, recordHolds, scanWork } from "./scan-hold.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
 import {
@@ -13,11 +15,18 @@ import {
   unclaimedTranscripts,
 } from "./transcription/scheduled.js";
 
-type ScanTrigger = "full" | "past-hold" | "watcher" | "poll";
-let inFlight: { trigger: ScanTrigger; signal?: AbortSignal; result: Promise<ScanResult> } | null = null;
+export type ScanTrigger = "full" | "past-hold" | "watcher" | "poll" | "settings";
+export type ScanRelease = "all" | (string | null)[];
+let inFlight: { trigger: ScanTrigger; release: string; signal?: AbortSignal; result: Promise<ScanResult> } | null =
+  null;
 
-export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: AbortSignal): Promise<ScanResult> {
+export async function scanAndEnqueue(
+  trigger: ScanTrigger = "full",
+  signal?: AbortSignal,
+  release: ScanRelease = "all",
+): Promise<ScanResult> {
   signal?.throwIfAborted();
+  const releaseKey = trigger === "past-hold" ? JSON.stringify(release) : "";
   // An event may refer to a file behind the current walk. Let the first
   // waiter start a follow-up and share it with events waiting on that walk.
   let needsFollowUp = trigger === "watcher";
@@ -25,7 +34,7 @@ export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: Abo
     const current = inFlight;
     // A manual scan must survive pausing either automatic source.
     const manual = trigger === "full" || trigger === "past-hold";
-    const share = manual ? current.trigger === trigger : !needsFollowUp;
+    const share = manual ? current.trigger === trigger && current.release === releaseKey : !needsFollowUp;
     try {
       const result = await current.result;
       if (share) return result;
@@ -35,8 +44,8 @@ export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: Abo
     signal?.throwIfAborted();
     needsFollowUp = false;
   }
-  const result = runScan(trigger, signal);
-  inFlight = { trigger, signal, result };
+  const result = runScan(trigger, trigger === "past-hold" ? release : [], signal);
+  inFlight = { trigger, release: releaseKey, signal, result };
   try {
     return await result;
   } finally {
@@ -44,29 +53,54 @@ export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: Abo
   }
 }
 
-async function runScan(trigger: ScanTrigger, signal?: AbortSignal): Promise<ScanResult> {
-  const typed = readSettings();
-  const transcriptionAvailable = typed.transcription_enabled && Boolean(getTranscriptionBackendUrl(getAllSettings()));
-  const walk = await walkLibrary({ intake: "run", transcriptionAvailable, signal });
-  const draft = walk.draft();
-  const transcripts =
-    draft.complete && transcriptionAvailable
-      ? unclaimedTranscripts([
-          ...(await missingTranscripts(draft, typed.transcription_missing_subtitle_behavior, { signal })),
-          ...(await intakeTranscripts(draft, signal)),
-        ])
-      : [];
+async function planWithSettledFolderSettings(signal?: AbortSignal) {
+  for (;;) {
+    const revision = folderSettingsRevision();
+    const typed = readSettings();
+    const transcriptionAvailable = typed.transcription_enabled && Boolean(getTranscriptionBackendUrl(getAllSettings()));
+    const policy = folderPolicy(MEDIA_DIR);
+    const walk = await walkLibrary({ intake: "run", transcriptionAvailable, signal, policy });
+    const draft = walk.draft();
+    const automatic = draft.files.filter((file) => !file.leftAlone);
+    const noSubtitleFor = (video: string) =>
+      policy.at(path.relative(path.resolve(MEDIA_DIR), path.dirname(video)).split(path.sep).join("/")).noSubtitle.value;
+    const transcripts =
+      draft.complete && transcriptionAvailable
+        ? unclaimedTranscripts([
+            ...(await missingTranscripts(automatic, noSubtitleFor, { signal })),
+            ...(await intakeTranscripts(automatic, signal)),
+          ])
+        : [];
+    if (revision === folderSettingsRevision()) return { walk, draft, automatic, transcripts };
+  }
+}
+
+async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: AbortSignal): Promise<ScanResult> {
+  const { walk, draft, automatic, transcripts } = await planWithSettledFolderSettings(signal);
   const { auto_translate: autoTranslate, scan_hold_limit: limit } = readSettings();
-  const work = scanWork(draft, transcripts, autoTranslate);
-  let result: ScanResult;
-  if (trigger !== "past-hold" && limit > 0 && work.length > limit) {
-    holdScan(work, limit, { reopenDismissed: trigger === "full" });
-    result = { ...draft, newJobs: 0 };
-  } else {
-    result = walk.commit();
-    if (result.newJobs > 0 && autoTranslate) setTimeout(() => runQueueSafely(), 100);
-    enqueueTranscripts(transcripts);
-    clearScanHold();
+  const planned = planHolds(scanWork(automatic, transcripts, autoTranslate), {
+    limit,
+    release: release === "all" ? "all" : new Set(release),
+    decided: decidedTopFolders(),
+  });
+  const held = new Set(planned.map((hold) => hold.folder));
+  const result = walk.commit(held);
+  if (result.newJobs > 0 && autoTranslate) setTimeout(() => runQueueSafely(), 100);
+  enqueueTranscripts(transcripts.filter(({ input }) => !held.has(topFolder(input))));
+  recordHolds(planned, limit, { reopenHidden: trigger === "full" });
+  if (result.complete) {
+    const waitingAsNew = new Set(planned.filter((hold) => hold.reason === "new_folder").map((hold) => hold.folder));
+    const walked = draft.files.flatMap((file) => [
+      file.videoPath,
+      ...file.subtitles.map((subtitle) => subtitle.srtPath),
+    ]);
+    markTopFoldersSeen(
+      new Set(
+        walked
+          .map((file) => (file ? topFolder(file) : null))
+          .filter((folder): folder is string => folder !== null && !waitingAsNew.has(folder)),
+      ),
+    );
   }
   broadcast("scan:complete", {
     newJobs: result.newJobs,

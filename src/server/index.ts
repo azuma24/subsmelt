@@ -8,7 +8,8 @@ import { isQueueRunning, resumeQueueOnBoot } from "./queue.js";
 import { transcriptionHistory } from "./transcription-history.js";
 import { transcriptionWork } from "./transcription/work.js";
 import { previewLibraryScan, scanAndEnqueue } from "./library-scan.js";
-import { dismissScanHold, getScanHold } from "./scan-hold.js";
+import { getScanHold } from "./scan-hold.js";
+import { registerFolderSettingsRoutes } from "./routes/folder-settings.js";
 import { logger } from "./logger.js";
 import { crossSiteGuard, createIngressGuard } from "./cross-site-guard.js";
 import db, { getLogs, clearLogs, resetInterruptedJobs } from "./db.js";
@@ -89,6 +90,7 @@ app.get("/api/events", (_req, res) => {
 
 registerSettingsTasksRoutes(app);
 registerWatcherRoutes(app);
+registerFolderSettingsRoutes(app);
 registerConvertBatchRoutes(app);
 
 app.get("/api/folders/tree", async (_req, res) => {
@@ -106,18 +108,6 @@ app.post("/api/scan", async (_req, res) => {
 
 app.get("/api/scan/hold", (_req, res) => {
   res.json(getScanHold());
-});
-
-app.post("/api/scan/hold/start", async (_req, res) => {
-  try {
-    res.json(await scanAndEnqueue("past-hold"));
-  } catch (error) {
-    res.status(400).json({ error: errorMessage(error) });
-  }
-});
-
-app.post("/api/scan/hold/dismiss", (_req, res) => {
-  res.json(dismissScanHold());
 });
 
 app.get("/api/scan/preview", async (_req, res) => {

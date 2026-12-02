@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getSetting, getTasks, preferredChinese, setSetting, type TranslationTask } from "./config.js";
 import { createJob, listJobPathsAndStatuses, listJobTaskStatuses, resetJob } from "./db.js";
-import { parseRules, resolveDirectoryRule } from "./directory-rules.js";
+import { folderPolicy, type FolderPolicy } from "./folder-settings.js";
 import { fileLangCodes, resolvedLanguage, taskTargetLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { errorMessage } from "./errors.js";
@@ -17,12 +17,17 @@ import {
   taskOutputNames,
 } from "./output-names.js";
 import { caseKey, mediaRelativeDir, normalizeMediaSubfolder, resolveMediaSubfolder } from "./media-paths.js";
-import { createSubtitleIntakeDecider, intakeCompanionStem, matchSubtitleIntakeRule } from "./subtitle-intake.js";
-import { parseSubtitleIntakeRules, type SubtitleIntakeDecision } from "../shared/subtitle-intake.js";
+import { createSubtitleIntakeDecider, intakeCompanionStem } from "./subtitle-intake.js";
+import type { SubtitleIntakeDecision } from "../shared/subtitle-intake.js";
 import { hasAutomaticTranslationRestrictions, isAutomaticTranslationAllowed } from "./transcription/review-gate.js";
 import type { FolderCounts, FolderNode, ScannedFile, ScanResult, ScanTaskState } from "../shared/scan.js";
 
 export const MEDIA_DIR = process.env.MEDIA_DIR || "/media";
+
+export function topFolder(file: string): string | null {
+  const parts = path.relative(path.resolve(MEDIA_DIR), file).split(path.sep);
+  return parts.length > 1 ? parts[0] : null;
+}
 
 export type { FolderCounts, FolderNode, ScannedFile, ScanResult };
 
@@ -271,6 +276,7 @@ function youtubeFolder(): string | null {
 
 interface ScanOptions {
   intake?: "preview" | "run";
+  policy?: FolderPolicy;
   transcriptionAvailable?: boolean;
   signal?: AbortSignal;
   translateVideo?: string;
@@ -279,7 +285,7 @@ interface ScanOptions {
 export interface LibraryWalk {
   draft(): ScanResult;
   /** Plans again without awaiting, so the job rows and review gate it reads are current when it writes. */
-  commit(): ScanResult;
+  commit(held?: ReadonlySet<string | null>): ScanResult;
 }
 
 export async function scanFolder(createJobs = true, options?: ScanOptions): Promise<ScanResult> {
@@ -301,10 +307,23 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const enabledTasks = tasks.filter((t: TranslationTask) => t.enabled);
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
 
-  // Per-directory translation control.
-  const directoryRules = parseRules(getSetting("directory_rules") || "[]");
-  const globalTranslateWithoutVideo = getSetting("translate_without_video") === "on";
   const mediaRoot = path.resolve(MEDIA_DIR);
+  const policy = options?.policy ?? folderPolicy(MEDIA_DIR);
+  const folderOf = (file: string) =>
+    path
+      .relative(mediaRoot, path.resolve(path.dirname(file)))
+      .split(path.sep)
+      .join("/");
+  const tasksFor = (folder: string) => {
+    const tasks = [...enabledTasks];
+    for (const { taskId } of policy.at(folder).extraTasks) {
+      const task = tasksById.get(taskId);
+      if (task && !tasks.some((entry) => entry.id === taskId)) tasks.push(task);
+    }
+    return tasks;
+  };
+  const leftAlone = (item: string) =>
+    translateVideo && path.resolve(item) === translateVideo ? undefined : policy.leftAlone(item);
   // Tasks used for output-file detection: every task, enabled or not. A
   // disabled task's translation is still a translation, and read as a source
   // it would show its video twice and translate the same language again.
@@ -385,13 +404,12 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
     .filter((srtPath) => !taskOutputs.has(caseKey(srtPath)))
     .sort((a, b) => path.basename(a).length - path.basename(b).length);
   const intakeDecisions = new Map<string, SubtitleIntakeDecision>();
+  const intakeVideos = options?.intake
+    ? videoFiles.filter((video) => policy.at(folderOf(video)).source.value.kind === "language")
+    : [];
   if (options?.intake) {
-    const rules = parseSubtitleIntakeRules(getSetting("subtitle_intake_rules")).sort(
-      (a, b) => b.path.length - a.path.length,
-    );
-    if (rules.length > 0) {
+    if (intakeVideos.length > 0) {
       const decideSubtitleIntake = createSubtitleIntakeDecider();
-      const targetLanguages = enabledTasks.map((task) => taskTargetLanguage(task, preferredChinese()));
       const sourcesByVideo = new Map<string, string[]>();
       const sidecarsByVideo = new Map<string, string[]>();
       const sourcesAdded = new Set(sourcesShortestFirst);
@@ -414,25 +432,27 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
         }
       }
       // The shared FFprobe gate also bounds simultaneous preview and run requests.
-      for (let start = 0; start < videoFiles.length; start += 3) {
+      for (let start = 0; start < intakeVideos.length; start += 3) {
         const decisions = await Promise.all(
-          videoFiles.slice(start, start + 3).map(async (video) => {
-            const relativeFolder = path
-              .relative(mediaRoot, path.resolve(path.dirname(video)))
-              .split(path.sep)
-              .join("/");
-            const rule = matchSubtitleIntakeRule(relativeFolder, rules);
-            if (!rule) return null;
+          intakeVideos.slice(start, start + 3).map(async (video) => {
+            const settings = policy.at(folderOf(video));
+            const source = settings.source.value;
+            if (source.kind !== "language") return null;
+            const noSubtitle = settings.noSubtitle.value;
             const sources = sourcesByVideo.get(video) ?? [];
             const decision = await decideSubtitleIntake({
               video,
               sources,
               untranslatedSources: sources.filter((source) => !taskOutputs.has(caseKey(source))),
               allSidecars: sidecarsByVideo.get(video) ?? [],
-              targetLanguages,
-              rule,
+              targetLanguages: tasksFor(folderOf(video)).map((task) => taskTargetLanguage(task, preferredChinese())),
+              rule: {
+                language: source.language,
+                otherLanguages: source.otherLanguages,
+                fallback: noSubtitle === "ask" ? "off" : noSubtitle,
+              },
               preferredChinese: preferredChinese(),
-              run: options.intake === "run",
+              run: options.intake === "run" && !leftAlone(video),
               transcriptionAvailable: options.transcriptionAvailable === true && errors.length === 0,
               signal,
             });
@@ -480,21 +500,11 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const sourcePlans = new Map<string, { videoPath: string | null; effectiveTasks: TranslationTask[] }>();
   for (const srtPath of sourcesShortestFirst) {
     const videoPath = matchingVideo(srtPath);
-    const relDir = path
-      .relative(mediaRoot, path.resolve(path.dirname(srtPath)))
-      .split(path.sep)
-      .join("/");
-    const resolved = resolveDirectoryRule(relDir, directoryRules, globalTranslateWithoutVideo);
+    const folder = folderOf(srtPath);
     const effectiveTasks: TranslationTask[] = [];
     const intake = videoPath ? intakeDecisions.get(videoPath) : undefined;
     const chosen = !intake || intake.file === path.basename(srtPath);
-    if (chosen && (videoPath || resolved.translateWithoutVideo)) {
-      effectiveTasks.push(...enabledTasks);
-      for (const id of resolved.extraTaskIds) {
-        const task = tasksById.get(id);
-        if (task && !effectiveTasks.some((entry) => entry.id === id)) effectiveTasks.push(task);
-      }
-    }
+    if (chosen && (videoPath || policy.at(folder).withoutVideo.value)) effectiveTasks.push(...tasksFor(folder));
     sourcePlans.set(srtPath, { videoPath, effectiveTasks: effectiveTasks.filter(translates(srtPath)) });
   }
   // Only source subtitles without a video need their own modification time.
@@ -507,7 +517,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const videoMtimes = await statMtimes(videoFiles, signal);
   signal?.throwIfAborted();
 
-  const plan = (createJobs: boolean): ScanResult => {
+  const plan = (createJobs: boolean, held: ReadonlySet<string | null> = new Set()): ScanResult => {
     // Record media discovery with the rest of the synchronous scan writes.
     if (createJobs && videoFiles.length > 0 && getSetting("media_scanned") !== "1") {
       setSetting("media_scanned", "1");
@@ -517,12 +527,14 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
     const grouped = new Map<string, ScannedFile>();
     // Pre-populate video entries (even those without subtitles).
     for (const vf of videoFiles) {
+      const alone = leftAlone(vf);
       grouped.set(vf, {
         videoPath: vf,
         videoName: path.basename(vf),
         videoMtime: videoMtimes.get(vf) ?? null,
         subtitles: [],
         ...(intakeDecisions.has(vf) ? { intake: intakeDecisions.get(vf) } : {}),
+        ...(alone && { leftAlone: alone }),
       });
     }
 
@@ -620,14 +632,17 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
 
       const groupKey = videoPath || `orphan:${srtPath}`;
       if (!grouped.has(groupKey)) {
+        const alone = leftAlone(srtPath);
         grouped.set(groupKey, {
           videoPath,
           videoName: videoPath ? path.basename(videoPath) : null,
           videoMtime: videoPath ? (videoMtimes.get(videoPath) ?? null) : null,
           subtitleMtime: videoPath ? undefined : (orphanMtimes.get(srtPath) ?? null),
           subtitles: [],
+          ...(alone && { leftAlone: alone }),
         });
       }
+      const startsOnItsOwn = !grouped.get(groupKey)!.leftAlone && !held.has(topFolder(srtPath));
 
       const subtitleEntry: ScannedFile["subtitles"][0] = {
         srtPath,
@@ -687,7 +702,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
         }
 
         // Create job if needed
-        if (status === "new") {
+        if (status === "new" && startsOnItsOwn) {
           if (!createJobs) {
             newJobs++;
           } else if (existingJob) {
@@ -785,5 +800,5 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
 
     return { files, newJobs, totalSubtitles: srtFiles.length, complete: errors.length === 0, errors };
   };
-  return { draft: () => plan(false), commit: () => plan(true) };
+  return { draft: () => plan(false), commit: (held) => plan(true, held) };
 }

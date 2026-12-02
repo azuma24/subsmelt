@@ -1,7 +1,6 @@
-import path from "node:path";
-import { heldTotal, type HeldFolder, type HeldScan, type ScanHold } from "../shared/scan-hold.js";
+import { heldCount, type HeldFolder, type HoldReason, type ScanHold } from "../shared/scan-hold.js";
 import { logger } from "./logger.js";
-import { MEDIA_DIR, type ScanResult } from "./scanner.js";
+import { topFolder, type ScannedFile } from "./scanner.js";
 import { broadcast } from "./sse.js";
 import type { WorkInput } from "./transcription/work.js";
 
@@ -11,19 +10,11 @@ export interface ScanWork {
   kind: "translations" | "transcriptions";
 }
 
-type HoldState = { status: "clear" } | { status: "held" | "dismissed"; scan: HeldScan; keys: ReadonlySet<string> };
-
-let state: HoldState = { status: "clear" };
-
-function topFolder(file: string): string | null {
-  const parts = path.relative(path.resolve(MEDIA_DIR), file).split(path.sep);
-  return parts.length > 1 ? parts[0] : null;
-}
-
-export function scanWork(draft: ScanResult, transcripts: WorkInput[], autoTranslate: boolean): ScanWork[] {
+export function scanWork(files: ScannedFile[], transcripts: WorkInput[], autoTranslate: boolean): ScanWork[] {
   const work: ScanWork[] = [];
   if (autoTranslate) {
-    for (const file of draft.files) {
+    for (const file of files) {
+      if (file.leftAlone) continue;
       for (const subtitle of file.subtitles) {
         for (const task of subtitle.tasks) {
           if (task.status !== "new") continue;
@@ -42,48 +33,89 @@ export function scanWork(draft: ScanResult, transcripts: WorkInput[], autoTransl
   return work;
 }
 
-function largestFoldersFirst(work: ScanWork[]): HeldFolder[] {
-  const byFolder = new Map<string | null, HeldFolder>();
-  for (const { folder, kind } of work) {
-    const entry = byFolder.get(folder) ?? { folder, translations: 0, transcriptions: 0 };
-    entry[kind] += 1;
-    byFolder.set(folder, entry);
-  }
-  const size = (entry: HeldFolder) => entry.translations + entry.transcriptions;
-  return [...byFolder.values()].sort((a, b) => size(b) - size(a) || (a.folder ?? "").localeCompare(b.folder ?? ""));
+export interface PlannedHold {
+  folder: string | null;
+  reason: HoldReason;
+  work: ScanWork[];
 }
+
+export function planHolds(
+  work: ScanWork[],
+  {
+    limit,
+    release,
+    decided,
+  }: { limit: number; release: "all" | ReadonlySet<string | null>; decided: ReadonlySet<string> },
+): PlannedHold[] {
+  if (limit <= 0 || release === "all") return [];
+  const byFolder = new Map<string | null, ScanWork[]>();
+  for (const item of work) {
+    const items = byFolder.get(item.folder) ?? [];
+    items.push(item);
+    byFolder.set(item.folder, items);
+  }
+  const held: PlannedHold[] = [];
+  for (const [folder, items] of byFolder) {
+    if (items.length <= limit || release.has(folder)) continue;
+    const reason = folder === null || decided.has(folder) ? "over_limit" : "new_folder";
+    held.push({ folder, reason, work: items });
+  }
+  return held;
+}
+
+let limitShown = 0;
+let held = new Map<string | null, { entry: HeldFolder; keys: ReadonlySet<string> }>();
 
 export function getScanHold(): ScanHold {
-  return state.status === "clear" ? state : { status: state.status, scan: state.scan };
+  const size = (entry: HeldFolder) => heldCount(entry);
+  const folders = [...held.values()]
+    .map(({ entry }) => entry)
+    .sort((a, b) => size(b) - size(a) || (a.folder ?? "").localeCompare(b.folder ?? ""));
+  return { limit: limitShown, folders };
 }
 
-function update(next: HoldState): void {
+function update(next: typeof held, limit: number): void {
   const before = JSON.stringify(getScanHold());
-  state = next;
+  held = next;
+  limitShown = limit;
   const after = getScanHold();
   if (JSON.stringify(after) !== before) broadcast("scan:hold", after);
 }
 
-export function holdScan(work: ScanWork[], limit: number, { reopenDismissed }: { reopenDismissed: boolean }): void {
-  const keys = new Set(work.map((item) => item.key));
-  const scan: HeldScan = { limit, folders: largestFoldersFirst(work) };
-  const previous = state;
-  const grew = previous.status === "clear" || [...keys].some((key) => !previous.keys.has(key));
-  if (previous.status === "dismissed" && !grew && !reopenDismissed) {
-    update({ status: "dismissed", scan, keys: previous.keys });
-    return;
+export function recordHolds(planned: PlannedHold[], limit: number, { reopenHidden }: { reopenHidden: boolean }): void {
+  const next: typeof held = new Map();
+  for (const { folder, reason, work } of planned) {
+    const keys = new Set(work.map((item) => item.key));
+    const previous = held.get(folder);
+    const grew = !previous || [...keys].some((key) => !previous.keys.has(key));
+    const staysHidden = previous?.entry.notice === "hidden" && !grew && !reopenHidden;
+    const count = (kind: ScanWork["kind"]) => work.filter((item) => item.kind === kind).length;
+    next.set(folder, {
+      entry: {
+        folder,
+        reason,
+        translations: count("translations"),
+        transcriptions: count("transcriptions"),
+        notice: staysHidden ? "hidden" : "shown",
+      },
+      keys: staysHidden ? previous.keys : keys,
+    });
+    if (!previous) {
+      logger.info(
+        "scan",
+        `Held back ${work.length} new items in ${folder ?? "the media folder"}, over the limit of ${limit}`,
+      );
+    }
   }
-  if (previous.status !== "held") {
-    logger.info("scan", `Scan held back: ${heldTotal(scan)} new items, over the limit of ${limit}`);
-  }
-  update({ status: "held", scan, keys });
+  update(next, limit);
 }
 
-export function clearScanHold(): void {
-  if (state.status !== "clear") update({ status: "clear" });
-}
-
-export function dismissScanHold(): ScanHold {
-  if (state.status === "held") update({ ...state, status: "dismissed" });
+export function hideHeldFolders(folders: "all" | (string | null)[]): ScanHold {
+  const next = new Map(held);
+  for (const [folder, value] of held) {
+    if (folders === "all" || folders.includes(folder))
+      next.set(folder, { ...value, entry: { ...value.entry, notice: "hidden" } });
+  }
+  update(next, limitShown);
   return getScanHold();
 }

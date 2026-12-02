@@ -2,7 +2,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { getAllSettings, getTasks, envPinnedSettingKeys } from "../config.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { parseRules, resolveDirectoryRule } from "../directory-rules.js";
+import { folderPolicy } from "../folder-settings.js";
 import { parseCorrectionRuleSets } from "../../shared/corrections.js";
 import { matchProcessingProfile, parseProcessingProfiles } from "../../shared/processing-profiles.js";
 import type { TranslationTask } from "../../shared/tasks.js";
@@ -155,10 +155,12 @@ export function createWorkPlan(item: WorkInput, settings = getAllSettings()): Wo
   let targets: PlannedTarget[] | undefined;
   if (targeted) {
     const tasks = getTasks();
-    const inherited = resolveDirectoryRule(folder, parseRules(settings.directory_rules || "[]"), false);
+    const extraTaskIds = folderPolicy(MEDIA_DIR)
+      .at(folder)
+      .extraTasks.map((entry) => entry.taskId);
     const taskIds =
       profile?.targetTaskIds ??
-      tasks.filter((task) => task.enabled || inherited.extraTaskIds.includes(task.id)).map((task) => task.id);
+      tasks.filter((task) => task.enabled || extraTaskIds.includes(task.id)).map((task) => task.id);
     targets = [...new Set(taskIds)].map((id) => {
       const task = tasks.find((entry) => entry.id === id);
       if (!task) throw new Error(`Translation task ${id} was not found`);

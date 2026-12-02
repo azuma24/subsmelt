@@ -1,17 +1,18 @@
+export type HoldReason = "over_limit" | "new_folder";
+
 export interface HeldFolder {
-  /** null for files directly in the media folder. */
   folder: string | null;
+  reason: HoldReason;
   translations: number;
   transcriptions: number;
+  notice: "shown" | "hidden";
 }
 
-export interface HeldScan {
+export interface ScanHold {
   limit: number;
   folders: HeldFolder[];
 }
 
-export type ScanHold = { status: "clear" } | { status: "held" | "dismissed"; scan: HeldScan };
-
-export function heldTotal(scan: HeldScan): number {
-  return scan.folders.reduce((sum, folder) => sum + folder.translations + folder.transcriptions, 0);
+export function heldCount(folder: HeldFolder): number {
+  return folder.translations + folder.transcriptions;
 }

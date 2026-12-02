@@ -18,6 +18,16 @@ const { setSettings, createTask, deleteTask, getTasks, updateTask } = await impo
 const { scanFolder } = await import("./scanner.js");
 const { scanAndEnqueue } = await import("./library-scan.js");
 const { getJobs } = await import("./db.js");
+const { saveFolderSettings } = await import("./folder-settings.js");
+const { emptyFolderSettings } = await import("../shared/folder-settings.js");
+type NoSubtitle = import("../shared/folder-settings.js").NoSubtitleChoice;
+
+function sourceRule(folder: string, language: string, noSubtitle: NoSubtitle, otherLanguages = false) {
+  return saveFolderSettings(
+    { ...emptyFolderSettings(folder), source: { kind: "language", language, otherLanguages }, noSubtitle },
+    media,
+  );
+}
 const { assertSubtitleIntakeStillMissing } = await import("./subtitle-intake.js");
 const { enqueueTranscripts, missingTranscripts } = await import("./transcription/scheduled.js");
 type WorkRunner = import("./transcription/work.js").WorkRunner;
@@ -56,11 +66,9 @@ test(
       scan_mode: "recursive",
       auto_translate: "0",
       transcription_enabled: "0",
-      subtitle_intake_rules: JSON.stringify([
-        { path: "Opted in", language: "en", fallback: "transcribe_and_translate" },
-        { path: "Opted in/French", language: "fra", fallback: "off" },
-      ]),
     });
+    await sourceRule("Opted in", "en", "transcribe_and_translate");
+    await sourceRule("Opted in/French", "fra", "ask");
     updateTask(1, { enabled: 0 });
     createTask({
       source_lang: "Automatic",
@@ -124,13 +132,13 @@ test(
       },
     } as unknown as WorkRunner;
     const unsettled = { silent: () => false, requireSettled: false };
-    enqueueTranscripts(await missingTranscripts(snapshot, "auto_transcribe", unsettled), runner);
+    enqueueTranscripts(await missingTranscripts(snapshot.files, () => "transcribe", unsettled), runner);
     assert.deepEqual(
       inputs.map((input) => input.input),
       [legacy],
     );
     claimed.add(legacy);
-    enqueueTranscripts(await missingTranscripts(snapshot, "auto_transcribe_and_translate", unsettled), runner);
+    enqueueTranscripts(await missingTranscripts(snapshot.files, () => "transcribe_and_translate", unsettled), runner);
     assert.equal(inputs.length, 1, "scheduled scans leave work awaiting review alone");
 
     await assertSubtitleIntakeStillMissing(video("Absent"), revision);
@@ -209,11 +217,9 @@ test(
     setSettings({
       scan_mode: "selected",
       scan_folders: JSON.stringify(["Fallback"]),
-      subtitle_intake_rules: JSON.stringify([
-        { path: "Fallback", language: "en", fallback: "off", otherLanguages: true },
-        { path: "Fallback/Strict", language: "en", fallback: "off" },
-      ]),
     });
+    await sourceRule("Fallback", "en", "ask", true);
+    await sourceRule("Fallback/Strict", "en", "ask");
     deleteTask(getTasks().find((task) => task.lang_code === "jpn")?.id ?? -1);
     createTask({
       source_lang: "Automatic",
@@ -303,5 +309,44 @@ test(
       ["Tracks.kor.srt", "Tracks.chi.srt"],
       ["Untagged.srt", "Untagged.chi.srt"],
     ]);
+  },
+);
+
+test(
+  "the other-language fallback skips a subtitle already in one of the folder's extra languages",
+  requireFfmpeg,
+  async () => {
+    const dir = path.join(media, "Fallback extra");
+    mkdirSync(dir, { recursive: true });
+    setSettings({ scan_mode: "selected", scan_folders: JSON.stringify(["Fallback extra"]) });
+    const korean = createTask({
+      source_lang: "Automatic",
+      target_lang: "Korean",
+      lang_code: "kor",
+      output_pattern: "{{name}}.{{lang_code}}.srt",
+      enabled: 0,
+    }).lastInsertRowid;
+    await saveFolderSettings(
+      {
+        ...emptyFolderSettings("Fallback extra"),
+        source: { kind: "language", language: "en", otherLanguages: true },
+        noSubtitle: "ask",
+        extraTaskIds: [korean],
+      },
+      media,
+    );
+    const cues = (count: number) =>
+      Array.from({ length: count }, (_, i) => `${i + 1}\n00:00:0${i},100 --> 00:00:0${i},900\nLine ${i + 1}\n`).join(
+        "\n",
+      );
+    writeFileSync(path.join(dir, "Seoul.ko.srt"), cues(3));
+    writeFileSync(path.join(dir, "Seoul.ja.srt"), cues(1));
+    makeVideo(path.join(dir, "Seoul.mkv"), []);
+    await wait(2_050);
+
+    const preview = await scanFolder(false, options);
+
+    const { file, fallbackLanguage } = preview.files.find((row) => row.videoName === "Seoul.mkv")?.intake ?? {};
+    assert.deepEqual({ file, fallbackLanguage }, { file: "Seoul.ja.srt", fallbackLanguage: "ja" });
   },
 );

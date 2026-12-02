@@ -28,7 +28,6 @@ import { normalizeMediaSubfolder } from "../media-paths.js";
 import { getWatcherStatus, syncWatcher } from "../watcher.js";
 import { parseTaskUpdate, settingError, validateOutputPattern } from "./validation.js";
 import { correctionRuleSetsErrors } from "../../shared/corrections.js";
-import { subtitleIntakeRulesError } from "../../shared/subtitle-intake.js";
 import { SECRET_SETTING_KEYS } from "../settings-schema.js";
 
 // Which keys are secrets is part of the settings schema (src/shared/settings.ts).
@@ -156,8 +155,7 @@ export function registerSettingsTasksRoutes(app: Express): void {
       // blocks saving something else.
       const valueError =
         settingError(key, resolved) ??
-        (key === "correction_rule_sets" ? correctionRuleSetsErrors(resolved).join("; ") || null : null) ??
-        (key === "subtitle_intake_rules" ? subtitleIntakeRulesError(resolved) : null);
+        (key === "correction_rule_sets" ? correctionRuleSetsErrors(resolved).join("; ") || null : null);
       if (valueError) {
         invalid.push(valueError);
         continue;
