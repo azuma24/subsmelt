@@ -239,44 +239,43 @@ export function LogsPage() {
 
       {source === "backend" && <BackendLogView query={backendLogsQuery} follow={follow} />}
 
-      {/* Charts above the list, capped so the list always keeps room to tail. */}
+      {/* Below the header the page scrolls as one: the overview at its full height pushes the list down. */}
       {source === "app" && (
-        <div className="max-h-[55vh] shrink-0 overflow-y-auto border-b border-border px-4">
-          <Accordion title={t("logs.overview.title")} defaultOpen={!isMobile} variant="inline">
-            <div className="pb-3">
-              <LogOverview filter={filter} onPick={pickFromChart} />
-            </div>
-          </Accordion>
-        </div>
-      )}
-      {source === "app" && (filter.slice || filter.category || filter.problem) && (
-        <div className="shrink-0 px-4 pt-2">
-          <ActiveLogFilters filter={filter} onChange={setFilter} />
-        </div>
-      )}
-
-      {source === "app" && logsQuery.isError && (
-        <div className="px-4 pt-2 md:px-4">
-          <InlineError onRetry={() => void logsQuery.refetch()} />
-        </div>
-      )}
-
-      {source === "app" &&
-        (chronologicalLogs.length === 0 ? (
-          <div className="flex-1 overflow-y-auto px-4 py-2 md:px-4">
-            <div className="px-4 py-12 text-center text-sm text-faint">
-              {search
-                ? t("logs.noLogsSearch")
-                : jobIdFilter
-                  ? t("logs.noLogsForJob")
-                  : level || category || filter.slice || filter.problem
-                    ? t("logs.noLogsFiltered")
-                    : t("logs.noLogs")}
-            </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="border-b border-border px-4">
+            <Accordion title={t("logs.overview.title")} defaultOpen={!isMobile} variant="inline">
+              <div className="pb-3">
+                <LogOverview filter={filter} onPick={pickFromChart} />
+              </div>
+            </Accordion>
           </div>
-        ) : (
-          <LogList logs={chronologicalLogs} search={search} follow={follow} />
-        ))}
+          {(filter.slice || filter.category || filter.problem) && (
+            <div className="px-4 pt-2">
+              <ActiveLogFilters filter={filter} onChange={setFilter} />
+            </div>
+          )}
+          {logsQuery.isError && (
+            <div className="px-4 pt-2 md:px-4">
+              <InlineError onRetry={() => void logsQuery.refetch()} />
+            </div>
+          )}
+          {chronologicalLogs.length === 0 ? (
+            <div className={LIST_VIEWPORT}>
+              <div className="px-4 py-12 text-center text-sm text-faint">
+                {search
+                  ? t("logs.noLogsSearch")
+                  : jobIdFilter
+                    ? t("logs.noLogsForJob")
+                    : level || category || filter.slice || filter.problem
+                      ? t("logs.noLogsFiltered")
+                      : t("logs.noLogs")}
+              </div>
+            </div>
+          ) : (
+            <LogList logs={chronologicalLogs} search={search} follow={follow} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -285,6 +284,8 @@ export function LogsPage() {
 // mounted). Below it we render everything so small log views stay simple and
 // fully rendered, which also avoids virtualization edge cases at low counts.
 const VIRTUALIZE_THRESHOLD = 200;
+// The list keeps its own scroll box, so follow can pin the newest entry while the page scrolls past the overview.
+const LIST_VIEWPORT = "h-[calc(100dvh-10rem)] min-h-80 overflow-y-auto px-4 py-2";
 // Initial per-row height guess. Log rows are variable height because long
 // messages wrap onto multiple lines, so this is only a starting estimate —
 // `virtualizer.measureElement` remeasures each mounted row's true height.
@@ -318,7 +319,7 @@ function PlainLogList({ logs, search, follow }: { logs: LogEntry[]; search: stri
   }, [logs.length, follow]);
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-2 md:px-4">
+    <div ref={scrollRef} className={LIST_VIEWPORT}>
       <div>
         {logs.map((entry) => (
           <LogRow key={entry.id} entry={entry} search={search} />
@@ -357,7 +358,7 @@ function VirtualLogList({ logs, search, follow }: { logs: LogEntry[]; search: st
       // Bounded scroll viewport for the windowed rows. `scrollbarGutter: stable`
       // reserves the scrollbar track so row width stays constant as the windowed
       // content changes height.
-      className="flex-1 overflow-y-auto px-4 py-2 md:px-4"
+      className={LIST_VIEWPORT}
       style={{ scrollbarGutter: "stable" }}
     >
       <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
@@ -404,11 +405,13 @@ function LogRow({ entry, search }: { entry: LogEntry; search: string }) {
         <time
           dateTime={entry.timestamp}
           title={fullTime(entry.timestamp)}
-          className="min-w-32 shrink-0 cursor-default whitespace-nowrap tabular-nums text-muted"
+          className="min-w-20 shrink-0 cursor-default whitespace-nowrap tabular-nums text-muted"
         >
           {logClockTime(entry.timestamp, i18n.language)}
         </time>
-        <span className="hidden w-[55px] shrink-0 text-faint sm:inline">{relativeTime(entry.timestamp)}</span>
+        <span className="hidden w-20 shrink-0 whitespace-nowrap text-faint sm:inline">
+          {relativeTime(entry.timestamp)}
+        </span>
         <span className={`w-[40px] shrink-0 font-semibold ${meta.color}`}>{meta.label}</span>
         <span className="w-[60px] shrink-0 truncate text-faint">{entry.category}</span>
       </div>
