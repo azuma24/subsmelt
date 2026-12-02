@@ -527,6 +527,10 @@
       "autoScanIntervalHint": "指定した間隔で変更を確認します。0 にすると定期スキャンが無効になります。",
       "autoTranslate": "新しいファイルを自動翻訳",
       "autoTranslateHint": "オンの場合、新しく検出された字幕はすぐに翻訳を開始します。オフにするとキューに追加するだけになり、「すべて実行」または「選択を実行」で手動開始します。",
+      "scanHoldBefore": "開始する項目が",
+      "scanHoldAfter": "件を超えるスキャンを保留する",
+      "scanHoldHint": "すべてのフォルダ、スキャンボタン、ウォッチャー、定期スキャンに適用されます。保留したスキャンは、ライブラリで「開始」を押すまで何も開始しません。0 にすると保留しません。",
+      "scanHoldInvalid": "0 から {{max}} までの整数を入力してください。",
       "translateWithoutVideo": "動画のない字幕を翻訳する",
       "translateWithoutVideoHint": "グローバルの既定値：オンにすると、対応する動画がない字幕ファイルがどこでも翻訳されます。ディレクトリルールでフォルダーごとに上書きできます。",
       "dirRules": {
@@ -1590,6 +1594,20 @@
     "searchLabel": "ライブラリを検索",
     "scan": "スキャン",
     "scanning": "スキャン中…",
+    "scanHold": {
+      "title": "スキャンを保留しました：新しい項目が {{total}} 件あり、上限の {{limit}} 件を超えています",
+      "translations_one": "翻訳 {{n}} 件",
+      "translations_other": "翻訳 {{n}} 件",
+      "transcriptions_one": "文字起こし {{n}} 件",
+      "transcriptions_other": "文字起こし {{n}} 件",
+      "both": "{{first}}、{{second}}",
+      "folder": "{{folder}}：{{work}}",
+      "moreFolders_one": "ほか {{n}} フォルダ",
+      "moreFolders_other": "ほか {{n}} フォルダ",
+      "detail": "{{breakdown}}。まだ何も開始していません。",
+      "start": "{{n}} 件を開始",
+      "dismiss": "閉じる"
+    },
     "upload": "ファイルをアップロード",
     "keyboardHint": "J と K または矢印キーで移動、Enter で開く、Esc で閉じる。",
     "filter": {

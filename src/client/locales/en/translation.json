@@ -685,6 +685,10 @@
       "autoScanIntervalHint": "Check for changes on this schedule. Set to 0 to turn off polling.",
       "autoTranslate": "Auto-translate new files",
       "autoTranslateHint": "When on, newly detected subtitles start translating immediately. Turn off to just queue them and run manually with Run All or Run Selected.",
+      "scanHoldBefore": "Hold a scan that would start more than",
+      "scanHoldAfter": "items",
+      "scanHoldHint": "Applies to every folder, the Scan button, the watcher and scheduled scans. A held scan starts nothing until you press Start in the Library. 0 turns the hold off.",
+      "scanHoldInvalid": "Enter a whole number from 0 to {{max}}.",
       "translateWithoutVideo": "Translate subtitles without a video",
       "translateWithoutVideoHint": "Global default: when on, subtitle files with no matching video are translated everywhere. Directory Rules can override this per folder.",
       "dirRules": {
@@ -1590,6 +1594,20 @@
     "searchLabel": "Search the library",
     "scan": "Scan",
     "scanning": "Scanning…",
+    "scanHold": {
+      "title": "Scan held back: {{total}} new items, over your limit of {{limit}}",
+      "translations_one": "{{n}} translation",
+      "translations_other": "{{n}} translations",
+      "transcriptions_one": "{{n}} transcription",
+      "transcriptions_other": "{{n}} transcriptions",
+      "both": "{{first}}, {{second}}",
+      "folder": "{{folder}}: {{work}}",
+      "moreFolders_one": "{{n}} more folder",
+      "moreFolders_other": "{{n}} more folders",
+      "detail": "{{breakdown}}. Nothing has started.",
+      "start": "Start {{n}}",
+      "dismiss": "Dismiss"
+    },
     "upload": "Upload file",
     "keyboardHint": "J and K or the arrow keys move, Enter opens, Esc closes.",
     "filter": {

@@ -26,6 +26,16 @@ export function useWatcherStatusQuery() {
   });
 }
 
+export const SCAN_HOLD_QUERY_KEY = ["scan-hold"] as const;
+
+export function useScanHoldQuery() {
+  return useQuery({
+    queryKey: SCAN_HOLD_QUERY_KEY,
+    queryFn: ({ signal }) => api.getScanHold({ signal }),
+    refetchInterval: useSsePollInterval(30_000, 300_000),
+  });
+}
+
 export function useSettingsQuery() {
   return useQuery({ queryKey: ["settings"], queryFn: ({ signal }) => api.getSettings({ signal }), staleTime: 30_000 });
 }

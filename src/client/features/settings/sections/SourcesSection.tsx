@@ -9,6 +9,7 @@ import { str } from "../../../lib/settings-value";
 import { watcherLabelKey } from "../../../lib/watcher-status";
 import { MediaSourcesPanel } from "../MediaSourcesPanel";
 import { NotificationsFields } from "./NotificationsFields";
+import { ScanHoldLimitField } from "./ScanHoldLimitField";
 import { ToggleRow, labelCls } from "./shared";
 import { WATCHER_STATUS_QUERY_KEY, useIsMobile, useWatcherStatusQuery } from "../../../hooks";
 
@@ -29,9 +30,10 @@ interface SourcesSectionProps {
  *
  * This section deliberately mixes both save mechanisms, exactly as it did
  * inline: the media-source pickers and the auto-translate toggle write through
- * `updateAndSave`/`updateManyAndSave` (immediate), while the four Advanced
- * fields (extensions, scan interval, token budget) use plain `update` and are
- * persisted by the topbar Save button.
+ * `updateAndSave`/`updateManyAndSave` (immediate) and the scan hold limit
+ * saves as it is typed, while the four Advanced fields (extensions, scan
+ * interval, token budget) use plain `update` and are persisted by the topbar
+ * Save button.
  */
 export function SourcesSection({
   settings,
@@ -105,6 +107,10 @@ export function SourcesSection({
         description={t("settings.sources.autoTranslateHint")}
         checked={str(settings.auto_translate, "1") === "1"}
         onChange={(checked) => updateAndSave("auto_translate", checked ? "1" : "0")}
+      />
+      <ScanHoldLimitField
+        value={str(settings.scan_hold_limit, "50")}
+        onChange={(value) => updateAndSaveDebounced("scan_hold_limit", value)}
       />
       <div className="space-y-2">
         <label htmlFor="preferred-chinese" className={labelCls}>

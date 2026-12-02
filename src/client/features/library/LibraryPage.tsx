@@ -39,6 +39,7 @@ import { folderStats, statsFor } from "./folder-scope";
 import { QueueBand } from "./QueueBand";
 import { QuickStart } from "./QuickStart";
 import { ScanConfirmModal } from "./ScanConfirmModal";
+import { ScanHoldBanner } from "./ScanHoldBanner";
 import { useScanFlow } from "./useScanFlow";
 import { ScanWarning } from "./ScanWarning";
 
@@ -204,6 +205,7 @@ export function LibraryPage() {
           busy={startQueueMutation.isPending || stopQueueMutation.isPending}
         />
       )}
+      <ScanHoldBanner />
       {jobsQuery.data !== undefined && !jobsQuery.isError && (
         <QuickStart
           jobs={jobs}

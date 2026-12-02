@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import { getErrorMessage } from "../../lib";
-import { LIBRARY_QUERY_KEY, useMutationWithInvalidation } from "../../hooks";
+import { LIBRARY_QUERY_KEY, SCAN_HOLD_QUERY_KEY, useMutationWithInvalidation } from "../../hooks";
 import { useToast } from "../../ui/Toast";
 import type { ScanResult } from "../../types";
 import { summarizeScanFolders, type ScanPlan } from "./ScanConfirmModal";
@@ -39,9 +39,14 @@ export function useScanFlow() {
       const result = await scanMutation.mutateAsync();
       store(result);
       setPlan(null);
+      const hold = await queryClient.fetchQuery({
+        queryKey: SCAN_HOLD_QUERY_KEY,
+        queryFn: ({ signal }) => api.getScanHold({ signal }),
+        staleTime: 0,
+      });
       if (result.complete === false) {
         addToast(scanPartialMessage(t, result.errors), "error", { persistent: true, key: "scan:partial" });
-      } else {
+      } else if (hold.status !== "held") {
         addToast(t("dashboard.toast.scanComplete", { total: result.totalSubtitles, newJobs: result.newJobs }), "info");
       }
     } catch (e) {

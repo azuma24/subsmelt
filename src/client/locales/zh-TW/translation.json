@@ -527,6 +527,10 @@
       "autoScanIntervalHint": "依此間隔檢查變更。設為 0 可關閉輪詢。",
       "autoTranslate": "自動翻譯新檔案",
       "autoTranslateHint": "啟用時，新偵測到的字幕會立即開始翻譯。關閉則只會加入佇列，之後請手動用「全部執行」或「執行選取」啟動。",
+      "scanHoldBefore": "當掃描將啟動超過",
+      "scanHoldAfter": "個項目時暫緩",
+      "scanHoldHint": "適用於所有資料夾、掃描按鈕、檔案監看和定時掃描。暫緩的掃描在你於媒體庫按下「開始」之前不會啟動任何工作。設為 0 則不暫緩。",
+      "scanHoldInvalid": "請輸入 0 到 {{max}} 之間的整數。",
       "translateWithoutVideo": "翻譯沒有影片的字幕",
       "translateWithoutVideoHint": "全域預設：開啟後，沒有相符影片的字幕檔會在所有位置被翻譯。目錄規則可依資料夾覆寫此設定。",
       "dirRules": {
@@ -1590,6 +1594,20 @@
     "searchLabel": "搜尋媒體庫",
     "scan": "掃描",
     "scanning": "掃描中…",
+    "scanHold": {
+      "title": "掃描已暫緩：有 {{total}} 個新項目，超過你設定的上限 {{limit}}",
+      "translations_one": "{{n}} 個翻譯",
+      "translations_other": "{{n}} 個翻譯",
+      "transcriptions_one": "{{n}} 個轉錄",
+      "transcriptions_other": "{{n}} 個轉錄",
+      "both": "{{first}}，{{second}}",
+      "folder": "{{folder}}：{{work}}",
+      "moreFolders_one": "另外 {{n}} 個資料夾",
+      "moreFolders_other": "另外 {{n}} 個資料夾",
+      "detail": "{{breakdown}}。尚未開始任何工作。",
+      "start": "開始 {{n}} 個",
+      "dismiss": "略過"
+    },
     "upload": "上傳檔案",
     "keyboardHint": "J 與 K 或方向鍵移動，Enter 開啟，Esc 關閉。",
     "filter": {

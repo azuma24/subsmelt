@@ -527,6 +527,10 @@
       "autoScanIntervalHint": "In diesem Intervall nach Änderungen suchen. 0 deaktiviert die geplante Prüfung.",
       "autoTranslate": "Neue Dateien automatisch übersetzen",
       "autoTranslateHint": "Wenn aktiv, werden neu erkannte Untertitel sofort übersetzt. Schalte es aus, um sie nur einzureihen und manuell mit „Alle starten“ oder „Auswahl starten“ auszuführen.",
+      "scanHoldBefore": "Einen Scan zurückhalten, der mehr als",
+      "scanHoldAfter": "Elemente starten würde",
+      "scanHoldHint": "Gilt für jeden Ordner, die Scan-Schaltfläche, den Watcher und geplante Scans. Ein zurückgehaltener Scan startet nichts, bis Sie in der Bibliothek auf Starten klicken. 0 schaltet die Sperre aus.",
+      "scanHoldInvalid": "Geben Sie eine ganze Zahl von 0 bis {{max}} ein.",
       "translateWithoutVideo": "Untertitel ohne Video übersetzen",
       "translateWithoutVideoHint": "Globale Voreinstellung: Wenn aktiviert, werden Untertiteldateien ohne passendes Video überall übersetzt. Verzeichnisregeln können dies pro Ordner überschreiben.",
       "dirRules": {
@@ -1590,6 +1594,20 @@
     "searchLabel": "Mediathek durchsuchen",
     "scan": "Scannen",
     "scanning": "Wird gescannt…",
+    "scanHold": {
+      "title": "Scan zurückgehalten: {{total}} neue Elemente, mehr als Ihr Limit von {{limit}}",
+      "translations_one": "{{n}} Übersetzung",
+      "translations_other": "{{n}} Übersetzungen",
+      "transcriptions_one": "{{n}} Transkription",
+      "transcriptions_other": "{{n}} Transkriptionen",
+      "both": "{{first}}, {{second}}",
+      "folder": "{{folder}}: {{work}}",
+      "moreFolders_one": "{{n}} weiterer Ordner",
+      "moreFolders_other": "{{n}} weitere Ordner",
+      "detail": "{{breakdown}}. Noch wurde nichts gestartet.",
+      "start": "{{n}} starten",
+      "dismiss": "Ausblenden"
+    },
     "upload": "Datei hochladen",
     "keyboardHint": "J und K oder die Pfeiltasten bewegen, Enter öffnet, Esc schließt.",
     "filter": {

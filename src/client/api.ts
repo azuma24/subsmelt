@@ -1,4 +1,5 @@
 import type { WatcherStatus } from "../shared/watcher";
+import type { ScanHold } from "../shared/scan-hold";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type {
   UsageCleared,
@@ -101,6 +102,9 @@ export const deleteTask = (id: number) => fetchJSON(`/tasks/${id}`, { method: "D
 // Scanner
 export const scanFolder = () => fetchJSON<ScanResult>("/scan", { method: "POST" });
 export const previewScan = (opts?: FetchOpts) => fetchJSON<ScanResult>("/scan/preview", opts);
+export const getScanHold = (opts?: FetchOpts) => fetchJSON<ScanHold>("/scan/hold", opts);
+export const startHeldScan = () => fetchJSON<ScanResult>("/scan/hold/start", { method: "POST" });
+export const dismissScanHold = () => fetchJSON<ScanHold>("/scan/hold/dismiss", { method: "POST" });
 export const getFolderTree = (opts?: FetchOpts) => fetchJSON<{ root: FolderNode }>("/folders/tree", opts);
 
 // Jobs

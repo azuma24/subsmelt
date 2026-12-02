@@ -16,6 +16,7 @@ export type SSEEventName =
   | "queue:stopped"
   | "queue:failed"
   | "scan:complete"
+  | "scan:hold"
   | "watcher:status"
   | "job:stopped"
   | "transcription:progress"
@@ -42,6 +43,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "queue:stopped",
   "queue:failed",
   "scan:complete",
+  "scan:hold",
   "watcher:status",
   "job:stopped",
   "transcription:progress",
@@ -115,6 +117,8 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       return [["watcher-status"], ["settings"]];
     case "scan:complete":
       return [["jobs"], ["queue-status"], ["logs"], ["settings"], ["transcription-history"], ["library"]];
+    case "scan:hold":
+      return [["scan-hold"]];
     case "transcription:progress":
       // Per-path progress is consumed directly by the dashboard component via
       // onEvent; it should not trigger query refetches on every tick.

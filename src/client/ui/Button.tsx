@@ -5,7 +5,7 @@ interface ActionButtonProps {
   children: ReactNode;
   onClick: () => void;
   className?: string;
-  variant?: "primary" | "success" | "danger" | "ghost" | "warning";
+  variant?: "primary" | "success" | "danger" | "ghost" | "warning" | "attention" | "quiet";
   size?: "sm" | "md";
   disabled?: boolean;
   busy?: boolean;
@@ -26,6 +26,8 @@ export function ActionButton({
     danger: "bg-transparent text-danger border border-danger-line hover:bg-danger-soft",
     ghost: "bg-surface-raised hover:bg-surface-highlight text-text border border-border",
     warning: "bg-warning-soft hover:brightness-110 text-warning border border-warning-line",
+    attention: "bg-warning hover:brightness-110 text-accent-text font-semibold",
+    quiet: "bg-transparent hover:bg-surface-highlight text-text",
   }[variant];
   const sizeCls = size === "sm" ? "px-3 py-2 text-xs" : "px-4 py-3 text-sm";
   return (

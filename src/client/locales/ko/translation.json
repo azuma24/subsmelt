@@ -527,6 +527,10 @@
       "autoScanIntervalHint": "이 간격으로 변경 사항을 확인합니다. 0으로 설정하면 예약 검색을 끕니다.",
       "autoTranslate": "새 파일 자동 번역",
       "autoTranslateHint": "켜면 새로 감지된 자막이 바로 번역을 시작합니다. 끄면 대기열에만 추가되며 모두 실행 또는 선택 항목 실행으로 직접 실행합니다.",
+      "scanHoldBefore": "시작할 항목이",
+      "scanHoldAfter": "개를 넘는 스캔 보류",
+      "scanHoldHint": "모든 폴더, 스캔 버튼, 감시자, 예약 스캔에 적용됩니다. 보류된 스캔은 라이브러리에서 시작을 누를 때까지 아무것도 시작하지 않습니다. 0이면 보류하지 않습니다.",
+      "scanHoldInvalid": "0부터 {{max}}까지의 정수를 입력하세요.",
       "translateWithoutVideo": "동영상 없이 자막 번역",
       "translateWithoutVideoHint": "전역 기본값: 켜면 일치하는 동영상이 없는 자막 파일이 모든 곳에서 번역됩니다. 디렉터리 규칙으로 폴더별로 이를 재정의할 수 있습니다.",
       "dirRules": {
@@ -1590,6 +1594,20 @@
     "searchLabel": "라이브러리 검색",
     "scan": "스캔",
     "scanning": "스캔 중…",
+    "scanHold": {
+      "title": "스캔 보류됨: 새 항목 {{total}}개로 한도 {{limit}}개를 넘었습니다",
+      "translations_one": "번역 {{n}}개",
+      "translations_other": "번역 {{n}}개",
+      "transcriptions_one": "받아쓰기 {{n}}개",
+      "transcriptions_other": "받아쓰기 {{n}}개",
+      "both": "{{first}}, {{second}}",
+      "folder": "{{folder}}: {{work}}",
+      "moreFolders_one": "폴더 {{n}}개 더",
+      "moreFolders_other": "폴더 {{n}}개 더",
+      "detail": "{{breakdown}}. 아직 시작된 작업은 없습니다.",
+      "start": "{{n}}개 시작",
+      "dismiss": "닫기"
+    },
     "upload": "파일 업로드",
     "keyboardHint": "J와 K 또는 화살표 키로 이동, Enter로 열기, Esc로 닫기.",
     "filter": {
