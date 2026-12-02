@@ -1,21 +1,23 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import * as api from "../../../api";
-import { getErrorMessage } from "../../../lib";
-import { useToast } from "../../../ui/Toast";
+import { useMemo, useState, type ReactNode } from "react";
+import { useFolderTreeQuery } from "../../../hooks";
 import { useTranslation } from "../../../i18n";
-import { Accordion, ActionButton, Field, Select } from "../../../ui/primitives";
 import { str } from "../../../lib/settings-value";
-import { watcherLabelKey } from "../../../lib/watcher-status";
+import { Icon } from "../../../ui/Icon";
+import { FolderSettingsDrawer, type FolderSettingsTarget } from "../../folders/FolderSettingsDrawer";
+import { useFolderSettings } from "../../folders/folder-model";
+import { findFolderNode } from "../../library/folder-scope";
 import { MediaSourcesPanel } from "../MediaSourcesPanel";
+import { FolderCards } from "../media-sources/FolderCards";
+import { FolderDefaults } from "../media-sources/FolderDefaults";
+import { folderList } from "../media-sources/folder-summary";
+import { parseScanScope, toggleScanned } from "../media-sources/model";
+import { ScanProfilesSection } from "../media-sources/ScanProfilesSection";
+import { SubfolderSettingsList, subfolderRecords } from "../media-sources/SubfolderSettingsList";
+import { useWatcherStatusText, WatcherFields } from "../media-sources/WatcherFields";
 import { NotificationsFields } from "./NotificationsFields";
-import { ScanHoldLimitField } from "./ScanHoldLimitField";
-import { ToggleRow, labelCls } from "./shared";
-import { WATCHER_STATUS_QUERY_KEY, useIsMobile, useWatcherStatusQuery } from "../../../hooks";
 
 interface SourcesSectionProps {
   settings: Record<string, unknown>;
-  /** Deferred writer — the Advanced fields here still wait for the topbar Save. */
   update: (key: string, value: unknown) => void;
   updateAndSave: (key: string, value: unknown) => void;
   updateManyAndSave: (updates: Record<string, unknown>) => void;
@@ -25,16 +27,6 @@ interface SourcesSectionProps {
   notificationTestResult: { ok: boolean; message: string } | null;
 }
 
-/**
- * Sources & Monitoring.
- *
- * This section deliberately mixes both save mechanisms, exactly as it did
- * inline: the media-source pickers and the auto-translate toggle write through
- * `updateAndSave`/`updateManyAndSave` (immediate) and the scan hold limit
- * saves as it is typed, while the four Advanced fields (extensions, scan
- * interval, token budget) use plain `update` and are persisted by the topbar
- * Save button.
- */
 export function SourcesSection({
   settings,
   update,
@@ -45,150 +37,77 @@ export function SourcesSection({
   testingNotification,
   notificationTestResult,
 }: SourcesSectionProps) {
-  const isMobile = useIsMobile();
-  const { t } = useTranslation();
-  const { addToast } = useToast();
-  const queryClient = useQueryClient();
-  const watcherQuery = useWatcherStatusQuery();
-  const watcher = watcherQuery.data;
-  const [togglingWatcher, setTogglingWatcher] = useState(false);
-  const statusDetails = [];
-  if (!watcherQuery.isError && watcher?.running) {
-    if (watcher.fileEvents === "watching") statusDetails.push(t("settings.sources.watcherFileEvents"));
-    if (watcher.fileEvents === "starting") statusDetails.push(t("app.watcherStarting"));
-    if (watcher.fileEvents === "unavailable") statusDetails.push(t("settings.sources.watcherFileEventsUnavailable"));
-    if (watcher.pollIntervalMinutes > 0) {
-      statusDetails.push(t("settings.sources.watcherPollCadence", { minutes: watcher.pollIntervalMinutes }));
-    }
-  }
-
-  const toggleWatcher = async () => {
-    if (!watcher || togglingWatcher) return;
-    setTogglingWatcher(true);
-    try {
-      await api.setWatcherEnabled(!watcher.enabled);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: WATCHER_STATUS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ["settings"] }),
-      ]);
-    } catch (error) {
-      addToast(t("settings.watcherError", { message: getErrorMessage(error) }), "error");
-    } finally {
-      setTogglingWatcher(false);
-    }
-  };
+  const { t, i18n } = useTranslation();
+  const tree = useFolderTreeQuery();
+  const watcherStatus = useWatcherStatusText();
+  const subfolders = subfolderRecords(useFolderSettings().entries).map((record) => record.path);
+  const [target, setTarget] = useState<FolderSettingsTarget | null>(null);
+  const mediaDir = str(settings._media_dir, "/media");
+  const scanMode = str(settings.scan_mode, "recursive");
+  const scanFolders = str(settings.scan_folders);
+  const scanExcludeFolders = str(settings.scan_exclude_folders);
+  const scope = useMemo(
+    () => parseScanScope(scanMode, scanFolders, scanExcludeFolders),
+    [scanMode, scanFolders, scanExcludeFolders],
+  );
+  const root = tree.data?.root;
+  const openFolder = (folder: string) => setTarget({ folder, videoCount: findFolderNode(root, folder)?.counts.videos });
 
   return (
     <>
-      <MediaSourcesPanel
-        mediaDir={str(settings._media_dir, "/media")}
-        scanMode={str(settings.scan_mode, "recursive")}
-        scanFolders={str(settings.scan_folders)}
-        scanExcludeFolders={str(settings.scan_exclude_folders)}
-        scanProfiles={str(settings.scan_profiles, "[]")}
-        directoryRules={str(settings.directory_rules, "[]")}
-        subtitleIntakeRules={str(settings.subtitle_intake_rules, "[]")}
-        onScanModeChange={(mode) => updateAndSave("scan_mode", mode)}
-        onScanFoldersChange={(folders) => updateAndSave("scan_folders", folders)}
-        onScanExcludeFoldersChange={(folders) => updateAndSave("scan_exclude_folders", folders)}
-        onScanScopeChange={(scope) =>
-          updateManyAndSave({
-            scan_mode: scope.scanMode,
-            scan_folders: scope.scanFolders,
-            scan_exclude_folders: scope.scanExcludeFolders,
-          })
-        }
-        onScanProfilesChange={(profiles) => updateAndSave("scan_profiles", profiles)}
-        onDirectoryRulesChange={(rules) => updateAndSave("directory_rules", rules)}
-        onSubtitleIntakeRulesChange={(rules) => updateAndSave("subtitle_intake_rules", rules)}
+      <FolderCards
+        mediaDir={mediaDir}
+        tree={tree}
+        scope={scope}
+        onToggleScanned={(folder) => updateManyAndSave(toggleScanned(scope, folder))}
+        onOpen={openFolder}
       />
-      <ToggleRow
-        title={t("settings.sources.autoTranslate")}
-        description={t("settings.sources.autoTranslateHint")}
-        checked={str(settings.auto_translate, "1") === "1"}
-        onChange={(checked) => updateAndSave("auto_translate", checked ? "1" : "0")}
+      <FolderDefaults
+        settings={settings}
+        updateAndSave={updateAndSave}
+        updateAndSaveDebounced={updateAndSaveDebounced}
       />
-      <ScanHoldLimitField
-        value={str(settings.scan_hold_limit, "50")}
-        onChange={(value) => updateAndSaveDebounced("scan_hold_limit", value)}
-      />
-      <div className="space-y-2">
-        <label htmlFor="preferred-chinese" className={labelCls}>
-          {t("settings.sources.preferredChinese")}
-        </label>
-        <Select
-          id="preferred-chinese"
-          value={str(settings.preferred_chinese, "zh-TW")}
-          onChange={(value) => updateAndSave("preferred_chinese", value)}
-          className="min-h-touch md:max-w-[320px]"
-        >
-          <option value="zh-TW">{t("settings.sources.chineseTraditional")}</option>
-          <option value="zh-CN">{t("settings.sources.chineseSimplified")}</option>
-        </Select>
-        <p className="text-xs leading-5 text-muted">{t("settings.sources.preferredChineseHint")}</p>
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface-raised px-3 py-3">
-        <div>
-          <p className="text-sm font-medium text-text">{t("settings.sources.fileWatcher")}</p>
-          <p className="mt-1 text-xs text-muted">{t("settings.sources.fileWatcherDesc")}</p>
-          <p role="status" className="mt-2 text-xs text-muted">
-            {[t(watcherLabelKey(watcher, watcherQuery.isError)), ...statusDetails].join(" · ")}
-          </p>
-        </div>
-        <ActionButton
-          variant={watcher?.enabled ? "ghost" : "success"}
-          size="sm"
-          disabled={!watcher || watcherQuery.isError || togglingWatcher}
-          onClick={() => void toggleWatcher()}
-        >
-          {t(watcher?.enabled ? "settings.watcherPause" : "settings.watcherStart")}
-        </ActionButton>
-      </div>
-      {/* Video/subtitle extensions + auto-scan interval → Advanced accordion */}
-      <Accordion title={t("settings.advanced")}>
-        <div className="space-y-4">
-          <ToggleRow
-            title={t("settings.sources.watcherFileEvents")}
-            description={t("settings.sources.watcherFileEventsHint")}
-            checked={str(settings.watch_enabled, "0") === "1"}
-            onChange={(checked) => updateAndSave("watch_enabled", checked ? "1" : "0")}
+      <div className="divide-y divide-border rounded-md border border-border">
+        <MoreGroup title={t("settings.sources.scanMode")} value={t(`settings.sources.profileMode.${scope.mode}`)}>
+          <MediaSourcesPanel
+            mediaDir={mediaDir}
+            root={root}
+            scope={scope}
+            onScanModeChange={(mode) => updateAndSave("scan_mode", mode)}
+            onScopeChange={updateManyAndSave}
           />
-          <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"} md:max-w-[480px]`}>
-            <Field
-              label={t("settings.sources.videoExtensions")}
-              value={str(settings.video_extensions)}
-              onChange={(v) => update("video_extensions", v)}
-              help={t("settings.sources.videoExtensionsHint")}
-            />
-            <Field
-              label={t("settings.sources.subtitleExtensions")}
-              value={str(settings.subtitle_extensions)}
-              onChange={(v) => update("subtitle_extensions", v)}
-              help={t("settings.sources.subtitleExtensionsHint")}
-            />
-          </div>
-          <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"} md:max-w-[420px]`}>
-            <Field
-              label={t("settings.sources.autoScanInterval")}
-              value={str(settings.auto_scan_interval, "0")}
-              onChange={(v) => update("auto_scan_interval", v)}
-              help={t("settings.sources.autoScanIntervalHint")}
-              type="number"
-              min={0}
-              max={10080}
-            />
-            <Field
-              label={t("settings.sources.monthlyTokenBudget")}
-              value={str(settings.monthly_token_budget, "0")}
-              onChange={(v) => update("monthly_token_budget", v)}
-              help={t("settings.sources.monthlyTokenBudgetHint")}
-              type="number"
-              min={0}
-              max={1000000000000}
-            />
-          </div>
-        </div>
-      </Accordion>
+        </MoreGroup>
+        <MoreGroup title={t("settings.sources.fileWatcher")} value={watcherStatus}>
+          <WatcherFields settings={settings} update={update} updateAndSave={updateAndSave} />
+        </MoreGroup>
+        <MoreGroup
+          title={t("settings.sources.subfolders.title")}
+          value={
+            subfolders.length === 0
+              ? t("settings.sources.subfolders.summaryNone")
+              : t("settings.sources.subfolders.summary", {
+                  n: subfolders.length,
+                  folders: folderList(subfolders, t, i18n.language),
+                })
+          }
+        >
+          <SubfolderSettingsList root={root} onOpen={openFolder} />
+        </MoreGroup>
+        <MoreGroup title={t("settings.sources.scanProfiles")}>
+          <ScanProfilesSection
+            rawProfiles={str(settings.scan_profiles, "[]")}
+            current={{ scanMode: scope.mode, scanFolders, scanExcludeFolders }}
+            onProfilesChange={(profiles) => updateAndSave("scan_profiles", profiles)}
+            onLoad={(loaded) =>
+              updateManyAndSave({
+                scan_mode: loaded.scanMode,
+                scan_folders: loaded.scanFolders,
+                scan_exclude_folders: loaded.scanExcludeFolders,
+              })
+            }
+          />
+        </MoreGroup>
+      </div>
       <NotificationsFields
         settings={settings}
         updateAndSave={updateAndSave}
@@ -197,6 +116,20 @@ export function SourcesSection({
         testing={testingNotification}
         testResult={notificationTestResult}
       />
+      <FolderSettingsDrawer target={target} onClose={() => setTarget(null)} />
     </>
+  );
+}
+
+function MoreGroup({ title, value, children }: { title: string; value?: string; children: ReactNode }) {
+  return (
+    <details name="sources-more" className="group">
+      <summary className="flex min-h-touch cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+        <Icon name="chevron-right" className="text-muted transition-transform duration-fast group-open:rotate-90" />
+        <span className="font-medium text-text">{title}</span>
+        {value && <span className="min-w-0 truncate text-muted">· {value}</span>}
+      </summary>
+      <div className="px-4 pt-1 pb-4">{children}</div>
+    </details>
   );
 }

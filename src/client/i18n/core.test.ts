@@ -21,16 +21,16 @@ test("keys are dotted paths, placeholders interpolate, and a missing key comes b
 
 test("plural forms follow each language's own categories, with _zero for a count of zero", () => {
   const en = createI18n({ language: "en", fallback: "en", bundles: { en: locale("en") } });
-  const key = "settings.sources.dirRules.chipLangs";
-  assert.equal(en.t(key, { count: 1 }), "1 language");
-  assert.equal(en.t(key, { count: 3 }), "3 languages");
-  assert.equal(en.t(key, { count: 0 }), "0 languages");
+  const key = "library.folders.files";
+  assert.equal(en.t(key, { count: 1 }), "1 file");
+  assert.equal(en.t(key, { count: 3 }), "3 files");
+  assert.equal(en.t(key, { count: 0 }), "0 files");
 
   const ru = createI18n({ language: "ru", fallback: "en", bundles: { en: locale("en"), ru: locale("ru") } });
-  assert.equal(ru.t(key, { count: 1 }), "1 язык");
-  assert.equal(ru.t(key, { count: 3 }), "3 языка");
-  assert.equal(ru.t(key, { count: 5 }), "5 языков");
-  assert.equal(ru.t(key, { count: 21 }), "21 язык");
+  assert.equal(ru.t(key, { count: 1 }), "1 файл");
+  assert.equal(ru.t(key, { count: 3 }), "3 файла");
+  assert.equal(ru.t(key, { count: 5 }), "5 файлов");
+  assert.equal(ru.t(key, { count: 21 }), "21 файл");
 
   // A language with a zero category (Arabic's CLDR rules) picks its _zero form; the bundle here is
   // synthetic because no shipped locale uses one.

@@ -1,24 +1,6 @@
 import type { FolderNode } from "../../../types";
 
-/**
- * Pure data model behind the Sources → Media sources editor.
- *
- * These types and helpers were file-local to a 941-line `MediaSourcesPanel.tsx`.
- * Splitting them out is behaviour-preserving: every function below is copied
- * verbatim, so the on-the-wire shapes of `scan_profiles` and `directory_rules`
- * are unchanged.
- */
-
 export type ScanMode = "recursive" | "root_only" | "selected";
-export type TriState = "inherit" | "on" | "off";
-
-export interface DirectoryRule {
-  id: string;
-  path: string;
-  enabled: boolean;
-  translateWithoutVideo: TriState;
-  taskIds: number[];
-}
 
 export interface ScanProfile {
   id: string;
@@ -28,37 +10,12 @@ export interface ScanProfile {
   scanExcludeFolders: string;
 }
 
-export const TRI_STATES: TriState[] = ["inherit", "on", "off"];
 export const SCAN_MODES: ScanMode[] = ["recursive", "root_only", "selected"];
 
-export const createRuleId = (): string =>
+export const createProfileId = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-export const createProfileId = createRuleId;
-
-export const parseDirectoryRules = (raw: string): DirectoryRule[] => {
-  try {
-    const value = JSON.parse(raw || "[]");
-    if (!Array.isArray(value)) return [];
-    return value
-      .filter((r) => r && typeof r === "object" && typeof r.id === "string")
-      .map((r) => ({
-        id: r.id as string,
-        path: typeof r.path === "string" ? r.path.replace(/^\/+|\/+$/g, "") : "",
-        enabled: r.enabled !== false,
-        translateWithoutVideo: (TRI_STATES as string[]).includes(r.translateWithoutVideo)
-          ? (r.translateWithoutVideo as TriState)
-          : "inherit",
-        taskIds: Array.isArray(r.taskIds) ? r.taskIds.filter((n: unknown) => typeof n === "number") : [],
-      }));
-  } catch {
-    return [];
-  }
-};
-
-export const serializeDirectoryRules = (rules: DirectoryRule[]): string => JSON.stringify(rules);
 
 // Stored as a JSON array so a folder name may contain a comma. Settings
 // written before 0.6.0 hold a comma-separated list, which still reads.
@@ -148,4 +105,49 @@ export function hasDescendant(path: string, folders: string[]): boolean {
 
 export function withoutPathAndDescendants(folders: string[], path: string): string[] {
   return folders.filter((folder) => folder !== path && !folder.startsWith(`${path}/`));
+}
+
+export interface ScanScope {
+  mode: ScanMode;
+  selected: string[];
+  excluded: string[];
+}
+
+export type ScanScopePatch = Partial<Record<"scan_folders" | "scan_exclude_folders", string>>;
+
+export function parseScanScope(mode: string, scanFolders: string, scanExcludeFolders: string): ScanScope {
+  return {
+    mode: (SCAN_MODES as string[]).includes(mode) ? (mode as ScanMode) : "recursive",
+    selected: parseFolders(scanFolders),
+    excluded: parseFolders(scanExcludeFolders),
+  };
+}
+
+export function isScanned({ mode, selected, excluded }: ScanScope, path: string): boolean {
+  if (mode === "root_only") return false;
+  return (mode === "recursive" || pathMatchesScope(path, selected)) && !pathMatchesScope(path, excluded);
+}
+
+export function toggleIncluded({ selected, excluded }: ScanScope, folder: string): ScanScopePatch {
+  if (excluded.includes(folder)) {
+    return { scan_exclude_folders: serializeFolders(withoutPathAndDescendants(excluded, folder)) };
+  }
+  if (selected.includes(folder)) {
+    return { scan_folders: serializeFolders(withoutPathAndDescendants(selected, folder)) };
+  }
+  if (pathMatchesScope(folder, selected)) {
+    return { scan_exclude_folders: serializeFolders([...excluded, folder]) };
+  }
+  return { scan_folders: serializeFolders([...withoutPathAndDescendants(selected, folder), folder]) };
+}
+
+export function toggleExcluded({ excluded }: ScanScope, folder: string): ScanScopePatch {
+  if (excluded.includes(folder)) {
+    return { scan_exclude_folders: serializeFolders(withoutPathAndDescendants(excluded, folder)) };
+  }
+  return { scan_exclude_folders: serializeFolders([...withoutPathAndDescendants(excluded, folder), folder]) };
+}
+
+export function toggleScanned(scope: ScanScope, folder: string): ScanScopePatch {
+  return scope.mode === "selected" ? toggleIncluded(scope, folder) : toggleExcluded(scope, folder);
 }

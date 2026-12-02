@@ -25,7 +25,7 @@ export function ScanHoldLimitField({ value, onChange }: { value: string; onChang
   };
 
   return (
-    <div className="rounded-sm border border-border bg-surface-raised px-3 py-3">
+    <div className="px-4 py-3">
       <label htmlFor={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-text">
         <span>{t("settings.sources.scanHoldBefore")}</span>
         <input
@@ -46,7 +46,7 @@ export function ScanHoldLimitField({ value, onChange }: { value: string; onChang
       <p id={`${id}-help`} className={`mt-2 text-xs ${invalid ? "text-danger" : "text-muted"}`}>
         {invalid
           ? t("settings.sources.scanHoldInvalid", { max: max.toLocaleString(i18n.language) })
-          : t("settings.sources.scanHoldHint")}
+          : t("settings.sources.defaults.holdHint")}
       </p>
     </div>
   );

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "../../../i18n";
 import { Accordion, Field, Select } from "../../../ui/primitives";
 import { str } from "../../../lib/settings-value";
@@ -43,10 +44,6 @@ export function SttDeviceFields({ settings, update, model, host }: SttAdvancedFi
   );
 }
 
-/**
- * Device/compute/concurrency, line shaping, VAD and the two fallback
- * behaviours. Collapsed by default, like every other "Advanced" accordion.
- */
 export function SttAdvancedFields({ settings, update, model, host }: SttAdvancedFieldsProps) {
   const isMobile = useIsMobile();
   const { t } = useTranslation();
@@ -103,21 +100,13 @@ export function SttAdvancedFields({ settings, update, model, host }: SttAdvanced
             onChange={(checked) => update("transcription_use_vad", checked ? "1" : "0")}
           />
         )}
+        <Link
+          to="/settings?section=sources"
+          className="inline-flex min-h-touch items-center text-sm font-medium text-accent underline"
+        >
+          {t("settings.sources.noSubtitleLink")}
+        </Link>
         <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"} md:max-w-[480px]`}>
-          <div>
-            <label className={labelCls}>{t("settings.transcription.missingSubtitleBehavior")}</label>
-            <Select
-              ariaLabel={t("settings.transcription.missingSubtitleBehavior")}
-              value={str(settings.transcription_missing_subtitle_behavior, "ask")}
-              onChange={(value) => update("transcription_missing_subtitle_behavior", value)}
-            >
-              <option value="ask">{t("settings.transcription.missingAsk")}</option>
-              <option value="auto_transcribe">{t("settings.transcription.missingAutoTranscribe")}</option>
-              <option value="auto_transcribe_and_translate">
-                {t("settings.transcription.missingAutoTranscribeTranslate")}
-              </option>
-            </Select>
-          </div>
           <div>
             <label className={labelCls}>{t("settings.transcription.lowRamBehavior")}</label>
             <Select

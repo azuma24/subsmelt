@@ -54,7 +54,6 @@ export interface ClientSettings {
   scan_folders?: string;
   scan_exclude_folders?: string;
   scan_profiles?: string; // JSON array
-  directory_rules?: string; // JSON array
   translate_without_video?: string; // "on" | "off"
   auto_scan_interval?: string;
   monthly_token_budget?: string;

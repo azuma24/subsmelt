@@ -279,7 +279,7 @@ export function SettingsPage() {
       content: <CorrectionsSection settings={settings} updateAndSave={updateAndSave} />,
     },
     sources: {
-      description: t("settings.sources.description"),
+      description: t("settings.sources.intro"),
       content: (
         <SourcesSection
           settings={settings}
