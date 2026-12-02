@@ -17,6 +17,7 @@ export interface TranslationBatch {
   createdAt: string;
   total: number;
   settled: number;
+  translating: number;
   failed: number;
 }
 

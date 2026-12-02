@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { type Bundle, createI18n } from "../../i18n";
+import en from "../../locales/en/translation.json";
 import { renderPage } from "../../test-render";
 import { makeJob } from "../../test-fixtures";
 import type { FolderTranslationPreview as Preview, TranslationBatch } from "../../../shared/translation-batches";
 import { FolderTranslationPreview } from "./FolderTranslationPreview";
-import { QueueBand } from "./QueueBand";
+import { batchCancelMessage, QueueBand } from "./QueueBand";
 import { TranslateFolderButton } from "./TranslateFolderDialog";
 
 const preview = (partial: Partial<Preview> = {}): Preview => ({
@@ -85,6 +87,7 @@ const batch = (partial: Partial<TranslationBatch> = {}): TranslationBatch => ({
   createdAt: "2026-12-02 10:00:00",
   total: 1050,
   settled: 230,
+  translating: 1,
   failed: 0,
   ...partial,
 });
@@ -112,4 +115,17 @@ test("the queue band gives each folder translation its own line with progress an
   const paused = render([batch({ state: "paused", failed: 3 })]);
   assert.match(paused.text, /230 \/ 1,050 · 3 failed Paused/);
   assert.deepEqual(paused.buttons.slice(-2), ["Resume", "Cancel batch"]);
+});
+
+test("cancelling counts the translation in progress apart from the ones still waiting", () => {
+  const { t } = createI18n({ language: "en", fallback: "en", bundles: { en: en as Bundle } });
+  const format = (n: number) => n.toLocaleString("en");
+  assert.equal(
+    batchCancelMessage(batch(), t, format),
+    "819 translations still waiting are removed. 1 translation in progress stops and can be retried later. Translations already finished stay.",
+  );
+  assert.equal(
+    batchCancelMessage(batch({ total: 3, settled: 2, translating: 1 }), t, format),
+    "1 translation in progress stops and can be retried later. Translations already finished stay.",
+  );
 });

@@ -1834,9 +1834,13 @@
       "cancel": "Annuler le lot",
       "keep": "Garder le lot",
       "cancelTitle": "Annuler {{folder}} → {{lang}} ?",
-      "cancelMessage_one": "{{n}} traduction en attente est retirée. Les traductions terminées restent.",
-      "cancelMessage_many": "{{n}} traductions en attente sont retirées. Les traductions terminées restent.",
-      "cancelMessage_other": "{{n}} traductions en attente sont retirées. Les traductions terminées restent.",
+      "cancelWaiting_one": "{{n}} traduction en attente est retirée.",
+      "cancelWaiting_many": "{{n}} traductions en attente sont retirées.",
+      "cancelWaiting_other": "{{n}} traductions en attente sont retirées.",
+      "cancelTranslating_one": "{{n}} traduction en cours s’arrête ; vous pourrez la relancer plus tard.",
+      "cancelTranslating_many": "{{n}} traductions en cours s’arrêtent ; vous pourrez les relancer plus tard.",
+      "cancelTranslating_other": "{{n}} traductions en cours s’arrêtent ; vous pourrez les relancer plus tard.",
+      "cancelFinished": "Les traductions terminées restent.",
       "waitingTag": "En attente · lot"
     }
   },

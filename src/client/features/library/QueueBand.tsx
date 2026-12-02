@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { useTranslation } from "../../i18n";
+import { useTranslation, type TFunction } from "../../i18n";
 import * as api from "../../api";
 import { useMutationWithInvalidation } from "../../hooks";
 import type { Job } from "../../types";
@@ -80,6 +80,18 @@ export function QueueBand({ jobs, batches, queueRunning, waitingForGpu, onRunAll
   );
 }
 
+export function batchCancelMessage(batch: TranslationBatch, t: TFunction, format: (n: number) => string): string {
+  const waiting = batch.total - batch.settled - batch.translating;
+  return [
+    waiting > 0 && t("library.batch.cancelWaiting", { count: waiting, n: format(waiting) }),
+    batch.translating > 0 &&
+      t("library.batch.cancelTranslating", { count: batch.translating, n: format(batch.translating) }),
+    t("library.batch.cancelFinished"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function BatchLine({ batch }: { batch: TranslationBatch }) {
   const { t, i18n } = useTranslation();
   const { confirm } = useConfirm();
@@ -92,10 +104,7 @@ function BatchLine({ batch }: { batch: TranslationBatch }) {
   const cancel = async () => {
     const ok = await confirm({
       title: t("library.batch.cancelTitle", { folder, lang: batch.targetLang }),
-      message: t("library.batch.cancelMessage", {
-        count: batch.total - batch.settled,
-        n: format(batch.total - batch.settled),
-      }),
+      message: batchCancelMessage(batch, t, format),
       confirmLabel: t("library.batch.cancel"),
       cancelLabel: t("library.batch.keep"),
       danger: true,

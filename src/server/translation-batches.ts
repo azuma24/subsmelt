@@ -14,6 +14,7 @@ interface BatchRow {
   total: number;
   created_at: string;
   open: number;
+  translating: number;
   failed: number;
 }
 
@@ -48,6 +49,7 @@ export function listActiveBatches(): TranslationBatch[] {
     .prepare(
       `SELECT b.id, b.folder, b.scope, b.task_id, b.state, b.total, b.created_at,
         COUNT(CASE WHEN j.status IN ('pending', 'translating') THEN 1 END) AS open,
+        COUNT(CASE WHEN j.status = 'translating' THEN 1 END) AS translating,
         COUNT(CASE WHEN j.status = 'error' THEN 1 END) AS failed
       FROM translation_batches b LEFT JOIN jobs j ON j.batch_id = b.id
       WHERE b.state IN ('running', 'paused') GROUP BY b.id ORDER BY b.id`,
@@ -65,6 +67,7 @@ export function listActiveBatches(): TranslationBatch[] {
     createdAt: row.created_at,
     total: row.total,
     settled: Math.max(0, row.total - row.open),
+    translating: row.translating,
     failed: row.failed,
   }));
 }

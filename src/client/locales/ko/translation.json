@@ -1803,8 +1803,11 @@
       "cancel": "일괄 번역 취소",
       "keep": "유지",
       "cancelTitle": "{{folder}} → {{lang}}을(를) 취소할까요?",
-      "cancelMessage_one": "대기 중인 번역 {{n}}개가 삭제됩니다. 완료된 번역은 남습니다.",
-      "cancelMessage_other": "대기 중인 번역 {{n}}개가 삭제됩니다. 완료된 번역은 남습니다.",
+      "cancelWaiting_one": "대기 중인 번역 {{n}}개가 삭제됩니다.",
+      "cancelWaiting_other": "대기 중인 번역 {{n}}개가 삭제됩니다.",
+      "cancelTranslating_one": "번역 중인 {{n}}개는 중지되며 나중에 다시 시도할 수 있습니다.",
+      "cancelTranslating_other": "번역 중인 {{n}}개는 중지되며 나중에 다시 시도할 수 있습니다.",
+      "cancelFinished": "완료된 번역은 남습니다.",
       "waitingTag": "대기 중 · 일괄"
     }
   },

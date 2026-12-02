@@ -1803,8 +1803,11 @@
       "cancel": "取消批次",
       "keep": "保留批次",
       "cancelTitle": "取消 {{folder}} → {{lang}}？",
-      "cancelMessage_one": "將移除 {{n}} 個仍在等待的翻譯。已完成的翻譯會保留。",
-      "cancelMessage_other": "將移除 {{n}} 個仍在等待的翻譯。已完成的翻譯會保留。",
+      "cancelWaiting_one": "將移除 {{n}} 個仍在等待的翻譯。",
+      "cancelWaiting_other": "將移除 {{n}} 個仍在等待的翻譯。",
+      "cancelTranslating_one": "正在翻譯的 {{n}} 個會停止，之後可以重試。",
+      "cancelTranslating_other": "正在翻譯的 {{n}} 個會停止，之後可以重試。",
+      "cancelFinished": "已完成的翻譯會保留。",
       "waitingTag": "等待中 · 批次"
     }
   },

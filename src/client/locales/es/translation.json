@@ -1834,9 +1834,13 @@
       "cancel": "Cancelar lote",
       "keep": "Mantener lote",
       "cancelTitle": "¿Cancelar {{folder}} → {{lang}}?",
-      "cancelMessage_one": "Se quita {{n}} traducción en espera. Las traducciones terminadas se conservan.",
-      "cancelMessage_many": "Se quitan {{n}} traducciones en espera. Las traducciones terminadas se conservan.",
-      "cancelMessage_other": "Se quitan {{n}} traducciones en espera. Las traducciones terminadas se conservan.",
+      "cancelWaiting_one": "Se quita {{n}} traducción en espera.",
+      "cancelWaiting_many": "Se quitan {{n}} traducciones en espera.",
+      "cancelWaiting_other": "Se quitan {{n}} traducciones en espera.",
+      "cancelTranslating_one": "Se detiene {{n}} traducción en curso; puedes reintentarla más tarde.",
+      "cancelTranslating_many": "Se detienen {{n}} traducciones en curso; puedes reintentarlas más tarde.",
+      "cancelTranslating_other": "Se detienen {{n}} traducciones en curso; puedes reintentarlas más tarde.",
+      "cancelFinished": "Las traducciones terminadas se conservan.",
       "waitingTag": "En espera · lote"
     }
   },

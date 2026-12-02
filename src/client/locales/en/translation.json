@@ -1803,8 +1803,11 @@
       "cancel": "Cancel batch",
       "keep": "Keep batch",
       "cancelTitle": "Cancel {{folder}} → {{lang}}?",
-      "cancelMessage_one": "{{n}} translation still waiting is removed. Translations already finished stay.",
-      "cancelMessage_other": "{{n}} translations still waiting are removed. Translations already finished stay.",
+      "cancelWaiting_one": "{{n}} translation still waiting is removed.",
+      "cancelWaiting_other": "{{n}} translations still waiting are removed.",
+      "cancelTranslating_one": "{{n}} translation in progress stops and can be retried later.",
+      "cancelTranslating_other": "{{n}} translations in progress stop and can be retried later.",
+      "cancelFinished": "Translations already finished stay.",
       "waitingTag": "Waiting · batch"
     }
   },

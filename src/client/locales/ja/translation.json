@@ -1803,8 +1803,11 @@
       "cancel": "一括翻訳をキャンセル",
       "keep": "続ける",
       "cancelTitle": "{{folder}} → {{lang}} をキャンセルしますか?",
-      "cancelMessage_one": "待機中の翻訳 {{n}} 件を取り消します。完了した翻訳は残ります。",
-      "cancelMessage_other": "待機中の翻訳 {{n}} 件を取り消します。完了した翻訳は残ります。",
+      "cancelWaiting_one": "待機中の翻訳 {{n}} 件を取り消します。",
+      "cancelWaiting_other": "待機中の翻訳 {{n}} 件を取り消します。",
+      "cancelTranslating_one": "翻訳中の {{n}} 件は停止します。後で再試行できます。",
+      "cancelTranslating_other": "翻訳中の {{n}} 件は停止します。後で再試行できます。",
+      "cancelFinished": "完了した翻訳は残ります。",
       "waitingTag": "待機中 · 一括"
     }
   },

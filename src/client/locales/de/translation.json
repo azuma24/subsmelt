@@ -1803,8 +1803,11 @@
       "cancel": "Stapel abbrechen",
       "keep": "Stapel behalten",
       "cancelTitle": "{{folder}} → {{lang}} abbrechen?",
-      "cancelMessage_one": "{{n}} wartende Übersetzung wird entfernt. Fertige Übersetzungen bleiben.",
-      "cancelMessage_other": "{{n}} wartende Übersetzungen werden entfernt. Fertige Übersetzungen bleiben.",
+      "cancelWaiting_one": "{{n}} wartende Übersetzung wird entfernt.",
+      "cancelWaiting_other": "{{n}} wartende Übersetzungen werden entfernt.",
+      "cancelTranslating_one": "{{n}} laufende Übersetzung wird abgebrochen und lässt sich später erneut starten.",
+      "cancelTranslating_other": "{{n}} laufende Übersetzungen werden abgebrochen und lassen sich später erneut starten.",
+      "cancelFinished": "Fertige Übersetzungen bleiben.",
       "waitingTag": "Wartet · Stapel"
     }
   },

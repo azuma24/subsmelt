@@ -153,7 +153,11 @@ test("pause holds the waiting jobs, resume runs them, cancel removes the rest an
   assert.equal((await post(`/api/translation-batches/${id}/resume`)).status, 200);
   await answerAllUntil(held, () => db.getJob(first.id)?.status === "done");
   await waitFor(() => db.getJob(second.id)?.status === "translating", "the second job to start");
-  assert.equal(batches.listActiveBatches()[0].settled, 1);
+  assert.deepEqual(
+    batches.listActiveBatches().map((batch) => [batch.settled, batch.translating]),
+    [[1, 1]],
+    "the job translating now is neither settled nor waiting",
+  );
 
   assert.deepEqual(await post(`/api/translation-batches/${id}/cancel`), {
     status: 200,
