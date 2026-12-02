@@ -44,6 +44,9 @@ many media folders under `/media` as you like; SubSmelt scans it recursively.
 4. Use **Settings → Sources & Monitoring → Library watcher** to detect new
    videos and subtitles. The watcher uses file change events, scheduled scans,
    or both. Pausing it stops both detection methods and keeps their settings.
+   A scan that would start more translations and transcriptions than
+   **Hold a scan that would start more than** allows (50 by default) starts
+   none of them: the Library shows what it found, with **Start** and **Dismiss**.
 
 Use **Find embedded tracks** in a Library video's panel to import a text
 subtitle from MKV or MP4 as a sidecar. **Convert** can check staged files for

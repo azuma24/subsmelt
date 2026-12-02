@@ -76,6 +76,8 @@ export const SETTINGS = {
   watch_enabled: flag,
   watcher_paused: flag,
   auto_translate: flag,
+  // A scan that would start more items than this starts none of them. 0 turns the hold off.
+  scan_hold_limit: int(0, 100_000),
   show_subtitle_warnings: flag,
   video_extensions: s,
   subtitle_extensions: s,

@@ -2,12 +2,18 @@ import { getAllSettings, getSetting } from "./config.js";
 import { logger } from "./logger.js";
 import { runQueueSafely } from "./queue.js";
 import { getTranscriptionBackendUrl } from "./routes/transcription.js";
-import { scanFolder, type ScanResult } from "./scanner.js";
+import { scanFolder, walkLibrary, type ScanResult } from "./scanner.js";
+import { clearScanHold, holdScan, scanWork } from "./scan-hold.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
-import { enqueueTranscripts, intakeTranscripts, missingTranscripts } from "./transcription/scheduled.js";
+import {
+  enqueueTranscripts,
+  intakeTranscripts,
+  missingTranscripts,
+  unclaimedTranscripts,
+} from "./transcription/scheduled.js";
 
-type ScanTrigger = "full" | "watcher" | "poll";
+type ScanTrigger = "full" | "past-hold" | "watcher" | "poll";
 let inFlight: { trigger: ScanTrigger; signal?: AbortSignal; result: Promise<ScanResult> } | null = null;
 
 export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: AbortSignal): Promise<ScanResult> {
@@ -18,7 +24,8 @@ export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: Abo
   while (inFlight) {
     const current = inFlight;
     // A manual scan must survive pausing either automatic source.
-    const share = trigger === "full" ? current.trigger === "full" : !needsFollowUp;
+    const manual = trigger === "full" || trigger === "past-hold";
+    const share = manual ? current.trigger === trigger : !needsFollowUp;
     try {
       const result = await current.result;
       if (share) return result;
@@ -40,30 +47,40 @@ export async function scanAndEnqueue(trigger: ScanTrigger = "full", signal?: Abo
 async function runScan(trigger: ScanTrigger, signal?: AbortSignal): Promise<ScanResult> {
   const typed = readSettings();
   const transcriptionAvailable = typed.transcription_enabled && Boolean(getTranscriptionBackendUrl(getAllSettings()));
-  const result = await scanFolder(true, { intake: "run", transcriptionAvailable, signal });
-  // These translation jobs are committed. Let them run even if the watcher
-  // is paused during the remaining subtitle checks.
-  if (result.newJobs > 0 && getSetting("auto_translate") === "1") setTimeout(() => runQueueSafely(), 100);
-  try {
-    if (result.complete && transcriptionAvailable) {
-      enqueueTranscripts(await missingTranscripts(result, typed.transcription_missing_subtitle_behavior, { signal }));
-      enqueueTranscripts(await intakeTranscripts(result, signal));
-    }
-    return result;
-  } finally {
-    broadcast("scan:complete", {
-      newJobs: result.newJobs,
-      total: result.totalSubtitles,
-      complete: result.complete,
-      errors: result.errors,
-    });
-    if (trigger === "watcher") {
-      for (const error of result.errors) {
-        logger.warn("scan", `Watcher scan could not read ${error.path}: ${error.message}`);
-      }
-      if (result.newJobs > 0) logger.info("scan", `Watcher: ${result.newJobs} new jobs queued`);
-    }
+  const walk = await walkLibrary({ intake: "run", transcriptionAvailable, signal });
+  const draft = walk.draft();
+  const transcripts =
+    draft.complete && transcriptionAvailable
+      ? unclaimedTranscripts([
+          ...(await missingTranscripts(draft, typed.transcription_missing_subtitle_behavior, { signal })),
+          ...(await intakeTranscripts(draft, signal)),
+        ])
+      : [];
+  const { auto_translate: autoTranslate, scan_hold_limit: limit } = readSettings();
+  const work = scanWork(draft, transcripts, autoTranslate);
+  let result: ScanResult;
+  if (trigger !== "past-hold" && limit > 0 && work.length > limit) {
+    holdScan(work, limit, { reopenDismissed: trigger === "full" });
+    result = { ...draft, newJobs: 0 };
+  } else {
+    result = walk.commit();
+    if (result.newJobs > 0 && autoTranslate) setTimeout(() => runQueueSafely(), 100);
+    enqueueTranscripts(transcripts);
+    clearScanHold();
   }
+  broadcast("scan:complete", {
+    newJobs: result.newJobs,
+    total: result.totalSubtitles,
+    complete: result.complete,
+    errors: result.errors,
+  });
+  if (trigger === "watcher") {
+    for (const error of result.errors) {
+      logger.warn("scan", `Watcher scan could not read ${error.path}: ${error.message}`);
+    }
+    if (result.newJobs > 0) logger.info("scan", `Watcher: ${result.newJobs} new jobs queued`);
+  }
+  return result;
 }
 
 export function previewLibraryScan(): Promise<ScanResult> {
