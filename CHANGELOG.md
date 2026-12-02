@@ -13,6 +13,10 @@ under `whisper-v<version>` with the same version number.
 - The queue band shows a line for each translating job, with its connection, progress and time left. It shows up to four, and links the rest to the Queue.
 - API: `POST /api/jobs/run-next` with `{ "ids": [...] }` replaces `POST /api/jobs/:id/pin` and the unused `POST /api/jobs/reorder`. It moves the pending jobs among `ids` to the front, the first id first, and returns how many moved and how many were ignored.
 
+### Translation
+
+- Each LLM connection can set its own **Temperature**, from 0 to 2, which overrides the global one for the chunks, single lines, refinement and titles that connection translates. Leave it empty to use the global temperature. Some models translate more reliably at their recommended temperature. A retried chunk still raises the temperature from the connection's own value. Context analysis keeps its fixed temperature. **Test** uses the connection's temperature, or the global one when it sets none.
+
 ## [0.9.8] — 2026-12-02
 
 ### Folders
