@@ -6,6 +6,8 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.9] — 2026-12-02
+
 ### Queue
 
 - The Library's **Pending** and **Translating** filters are one **Queue** filter. It lists the jobs translating now, then the waiting jobs in the order they will run, each with its place in line. A paused folder translation's jobs come last, marked **Paused · batch**. Links to the old filters open the Queue.
