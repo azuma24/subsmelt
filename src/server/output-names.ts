@@ -101,17 +101,20 @@ export function langSuffixOf(stem: string): string | null {
   return langAt > 0 ? parts[langAt] : null;
 }
 
-const SIGNS_ONLY_FLAGS = new Set(["signs", "songs"]);
+const FORCED_FLAG = /^(?:forced|signs|songs)$/i;
 
-export function isForcedSubtitleName(stem: string): boolean {
+/**
+ * Whether a subtitle holds only forced or signs-and-songs lines. Only the part
+ * of its name after its video's name counts, so a film called "Love.Songs" or
+ * "The.Forced" keeps its full subtitles. With no video, the flag must follow
+ * a language: "Movie.en.forced".
+ */
+export function isForcedSubtitleName(stem: string, isVideoStem: (stem: string) => boolean): boolean {
   const parts = stem.split(".");
-  if (parts.length < 2) return false;
-  const last = parts[parts.length - 1];
-  const before = parts.length > 2 ? parts[parts.length - 2] : "";
-  const forced = (part: string) => part.toLowerCase() === "forced";
-  const signsOnly = (part: string) => SIGNS_ONLY_FLAGS.has(part.toLowerCase());
-  if (forced(last)) return true;
-  return (signsOnly(last) && isLangSuffix(before)) || ((forced(before) || signsOnly(before)) && isLangSuffix(last));
+  for (let end = parts.length; end > 0; end--) {
+    if (isVideoStem(parts.slice(0, end).join("."))) return parts.slice(end).some((part) => FORCED_FLAG.test(part));
+  }
+  return parts.length > 2 && FORCED_FLAG.test(parts[parts.length - 1]) && isLangSuffix(parts[parts.length - 2]);
 }
 
 /** Apply output pattern substitution */

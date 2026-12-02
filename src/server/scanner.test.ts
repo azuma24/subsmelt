@@ -133,21 +133,60 @@ test("stripLangSuffix drops a language with an optional region or subtitle flag"
   assert.equal(stripLangSuffix("en.sdh"), "en.sdh");
 });
 
-test("a forced subtitle is told from a full one by its name", () => {
-  const cases: [string, boolean][] = [
-    ["Movie.forced", true],
-    ["Movie.en.forced", true],
-    ["Movie.forced.en", true],
-    ["Movie.eng.signs", true],
-    ["Movie.ENG.Songs", true],
-    ["Movie.en", false],
-    ["Movie.en.sdh", false],
-    ["Movie", false],
-    ["Signs", false],
-    ["Movie.Signs", false],
-    ["The.Forced.March", false],
+test("a forced subtitle is told from a full one by the part of its name after the video's", () => {
+  const cases: [string, string | null, boolean][] = [
+    ["Movie.forced", "Movie", true],
+    ["Movie.en.forced", "Movie", true],
+    ["Movie.forced.en", "Movie", true],
+    ["Movie.eng.signs", "Movie", true],
+    ["Movie.Signs", "Movie", true],
+    ["Love.Songs.en", "Love.Songs", false],
+    ["Vital.Signs.en", "Vital.Signs", false],
+    ["The.Forced.en", "The.Forced", false],
+    ["Signs.en", "Signs", false],
+    ["Movie.en.forced", null, true],
+    ["Movie.eng.signs", null, true],
+    ["Movie.ENG.Songs", null, true],
+    ["Love.Songs.en", null, false],
+    ["Vital.Signs.en", null, false],
+    ["The.Forced.en", null, false],
+    ["The.Forced", null, false],
+    ["Signs.en", null, false],
+    ["Movie.forced.en", null, false],
+    ["Movie.en", null, false],
+    ["Movie.en.sdh", null, false],
+    ["Movie", null, false],
+    ["The.Forced.March", null, false],
   ];
-  for (const [stem, forced] of cases) assert.equal(isForcedSubtitleName(stem), forced, stem);
+  for (const [stem, video, forced] of cases) {
+    assert.equal(
+      isForcedSubtitleName(stem, (candidate) => candidate === video),
+      forced,
+      `${stem} beside ${video}`,
+    );
+  }
+});
+
+test("a film whose title has Songs, Signs or Forced in it is translated", async () => {
+  useTasks("zh");
+  const dir = library("forced-titles", [
+    "Love.Songs.mkv",
+    "Love.Songs.en.srt",
+    "Vital.Signs.mkv",
+    "Vital.Signs.en.srt",
+    "The.Forced.mkv",
+    "The.Forced.en.srt",
+    "Movie.mkv",
+    "Movie.forced.en.srt",
+  ]);
+
+  await scanFolder(true);
+
+  assert.deepEqual(jobsIn(dir), [
+    ["Love.Songs.en.srt", "Love.Songs.zh.srt"],
+    ["The.Forced.en.srt", "The.Forced.zh.srt"],
+    ["Vital.Signs.en.srt", "Vital.Signs.zh.srt"],
+  ]);
 });
 
 test("a forced subtitle is never a translation source, even as a video's only subtitle", async () => {

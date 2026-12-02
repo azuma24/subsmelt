@@ -486,7 +486,8 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
       .find(Boolean) ?? null;
   const translates = (srtPath: string) => {
     const stem = path.basename(srtPath, path.extname(srtPath));
-    if (isForcedSubtitleName(stem)) return () => false;
+    const dir = path.dirname(srtPath);
+    if (isForcedSubtitleName(stem, (videoStem) => videoIndex.has(`${dir}/${videoStem}`))) return () => false;
     const preferred = preferredChinese();
     const suffix = langSuffixOf(stem);
     const language = suffix ? resolvedLanguage(suffix, preferred) : null;
