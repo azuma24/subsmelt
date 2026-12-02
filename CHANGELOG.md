@@ -6,6 +6,10 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+### Folder settings
+
+- The first start moves the saved directory rules and subtitle source rules into folder settings and removes them from `config.json`. Their original values are kept in `config.json.pre-folder-settings.bak`, next to `config.json`. The log line for the move names that file. An extra language whose task no longer exists is left out.
+
 ## [0.9.7] — 2026-11-26
 
 ### Translation

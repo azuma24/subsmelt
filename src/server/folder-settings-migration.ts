@@ -93,6 +93,7 @@ const NO_SUBTITLE_FROM_FALLBACK: Record<LegacyIntakeRule["fallback"], NoSubtitle
 export function foldLegacyRules(
   directoryRulesRaw: string,
   intakeRulesRaw: string,
+  taskExists: (id: number) => boolean,
 ): { folders: FolderSettings[]; dropped: string[] } {
   const folders = new Map<string, FolderSettings>();
   const dropped: string[] = [];
@@ -110,7 +111,10 @@ export function foldLegacyRules(
     }
     const record = recordAt(rule.path);
     if (record.withoutVideo === "inherit") record.withoutVideo = rule.translateWithoutVideo;
-    for (const id of rule.taskIds) if (!record.extraTaskIds.includes(id)) record.extraTaskIds.push(id);
+    for (const id of rule.taskIds) {
+      if (!taskExists(id)) dropped.push(`extra language of deleted task ${id} for "${rule.path || "/"}"`);
+      else if (!record.extraTaskIds.includes(id)) record.extraTaskIds.push(id);
+    }
   }
   const intakePaths = new Set<string>();
   for (const rule of parseJsonArray(intakeRulesRaw)) {

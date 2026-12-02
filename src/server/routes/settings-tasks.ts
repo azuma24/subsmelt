@@ -19,6 +19,7 @@ import {
   persistableConnections,
 } from "../config.js";
 import { deletePendingJobsForTask, getPendingJobOutputsForTask } from "../db.js";
+import { removeTaskFromFolderSettings } from "../folder-settings.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { standardTaskLangCode } from "../language-codes.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -229,6 +230,7 @@ export function registerSettingsTasksRoutes(app: Express): void {
   app.delete("/api/tasks/:id", (req, res) => {
     const id = parseInt(req.params.id, 10);
     deleteTask(id);
+    removeTaskFromFolderSettings(id);
     const outputs = getPendingJobOutputsForTask(id);
     const removedJobs = deletePendingJobsForTask(id);
     for (const output of outputs) removeJobPartialOutput(output);

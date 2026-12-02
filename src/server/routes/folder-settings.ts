@@ -31,15 +31,13 @@ export function registerFolderSettingsRoutes(app: Express): void {
     const parsed = parseFolderSettingsInput(req.body);
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
     const taskIds = new Set(getTasks().map((task) => task.id));
-    if (!parsed.value.extraTaskIds.every((id) => taskIds.has(id))) {
-      return res.status(400).json({ error: "An extra language names a task that does not exist." });
-    }
+    const settings = { ...parsed.value, extraTaskIds: parsed.value.extraTaskIds.filter((id) => taskIds.has(id)) };
     try {
-      await saveFolderSettings(parsed.value, MEDIA_DIR);
+      await saveFolderSettings(settings, MEDIA_DIR);
     } catch (error) {
       return res
         .status(400)
-        .json({ error: `Could not read ${parsed.value.path || "the media folder"}: ${errorMessage(error)}` });
+        .json({ error: `Could not read ${settings.path || "the media folder"}: ${errorMessage(error)}` });
     }
     rescan();
     res.json({ folders: listFolderSettings() });

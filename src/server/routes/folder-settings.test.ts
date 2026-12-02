@@ -128,7 +128,7 @@ test("the drawer saves automation and subtitle settings in one request, and remo
   assert.equal(await settingsOf("Drawer"), undefined);
 });
 
-test("a save that names a missing task or an unsafe folder is refused", async () => {
+test("a save for an unsafe folder is refused, and one naming a missing task saves without it", async () => {
   assert.equal(
     (await send("PUT", "/folder-settings", { ...inherit, path: "../etc", automation: "manual" })).status,
     400,
@@ -136,8 +136,11 @@ test("a save that names a missing task or an unsafe folder is refused", async ()
   assert.equal(
     (await send("PUT", "/folder-settings", { ...inherit, path: "Drawer", extraTaskIds: [9999], automation: "manual" }))
       .status,
-    400,
+    200,
   );
+  assert.deepEqual((await settingsOf("Drawer")).extraTaskIds, []);
+  await send("DELETE", "/folder-settings?path=Drawer");
+  await scanAndEnqueue("poll");
 });
 
 test("each choice for a new folder writes its settings and decides the folder", async () => {

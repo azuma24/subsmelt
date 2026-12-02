@@ -41,6 +41,7 @@ function oldIntake(
   };
 }
 
+const anyTask = () => true;
 const directoryRules: OldDirectoryRule[] = [
   { id: "root", path: "", enabled: true, translateWithoutVideo: "inherit", taskIds: [7] },
   { id: "anime", path: "Anime", enabled: true, translateWithoutVideo: "on", taskIds: [2] },
@@ -76,7 +77,7 @@ for (const globals of [
   { withoutVideo: false, missing: "transcribe_and_translate" as const },
 ]) {
   test(`migrated rules decide every folder as the old rules did (videoless ${globals.withoutVideo}, missing ${globals.missing})`, () => {
-    const { folders: migrated } = foldLegacyRules(JSON.stringify(directoryRules), JSON.stringify(intakeRules));
+    const { folders: migrated } = foldLegacyRules(JSON.stringify(directoryRules), JSON.stringify(intakeRules), anyTask);
     const records = new Map(migrated.map((record) => [record.path, record]));
     const defaults: FolderDefaults = {
       autoTranslate: true,
@@ -111,6 +112,7 @@ test("the fold drops disabled and duplicate rules, names them, and keeps no reco
       { id: "empty", path: "Nothing", enabled: true, translateWithoutVideo: "inherit", taskIds: [] },
     ]),
     JSON.stringify(intakeRules),
+    anyTask,
   );
   assert.deepEqual(migrated.map((record) => record.path).sort(), [
     "",
@@ -136,5 +138,5 @@ test("the fold drops disabled and duplicate rules, names them, and keeps no reco
 });
 
 test("unreadable saved rules fold to nothing", () => {
-  assert.deepEqual(foldLegacyRules("not json", "{}"), { folders: [], dropped: [] });
+  assert.deepEqual(foldLegacyRules("not json", "{}", anyTask), { folders: [], dropped: [] });
 });

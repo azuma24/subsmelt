@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -15,9 +16,10 @@ import {
   type TriState,
 } from "../shared/folder-settings.js";
 import type { LeftAlone } from "../shared/scan.js";
-import { getSetting, removeSettings } from "./config.js";
+import { getConfigFilePath, getSetting, getTasks, removeSettings } from "./config.js";
 import db from "./db.js";
 import { foldLegacyRules, RETIRED_FOLDER_RULE_KEYS } from "./folder-settings-migration.js";
+import { errorMessage } from "./errors.js";
 import { logger } from "./logger.js";
 import { caseKey } from "./media-paths.js";
 
@@ -214,18 +216,46 @@ export function markTopFoldersSeen(names: Iterable<string>): void {
   })();
 }
 
-function migrateLegacyFolderRules(): void {
+export function removeTaskFromFolderSettings(taskId: number): void {
+  const records = listFolderSettings().filter((record) => record.extraTaskIds.includes(taskId));
+  if (records.length === 0) return;
+  db.transaction(() => {
+    for (const record of records) {
+      const kept = { ...record, extraTaskIds: record.extraTaskIds.filter((id) => id !== taskId) };
+      if (inheritsEverything(kept)) deleteRecord.run(record.path);
+      else upsert.run(toRow(kept));
+    }
+  })();
+  revision++;
+}
+
+export function migrateLegacyFolderRules(): void {
   const saved = RETIRED_FOLDER_RULE_KEYS.map((key) => getSetting(key));
   if (saved.every((value) => !value || value === "[]")) {
     removeSettings(RETIRED_FOLDER_RULE_KEYS);
     return;
   }
-  const { folders, dropped } = foldLegacyRules(saved[0], saved[1]);
+  // Written once: a later run never replaces the copy of the first rules.
+  const backup = `${getConfigFilePath()}.pre-folder-settings.bak`;
+  const rules = Object.fromEntries(RETIRED_FOLDER_RULE_KEYS.map((key, index) => [key, saved[index]]));
+  try {
+    writeFileSync(backup, `${JSON.stringify(rules, null, 2)}\n`, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      logger.error(
+        "system",
+        `Folder settings: kept the old folder rules, which could not be backed up: ${errorMessage(error)}`,
+      );
+      return;
+    }
+  }
+  const taskIds = new Set(getTasks().map((task) => task.id));
+  const { folders, dropped } = foldLegacyRules(saved[0], saved[1], (id) => taskIds.has(id));
   db.transaction(() => {
     for (const folder of folders) insertIfAbsent.run(toRow(folder));
   })();
   removeSettings(RETIRED_FOLDER_RULE_KEYS);
-  logger.info("system", `Moved ${folders.length} folder rules into folder settings`);
+  logger.info("system", `Moved ${folders.length} folder rules into folder settings. The old rules are in ${backup}`);
   for (const note of dropped) logger.warn("system", `Folder settings: left out the ${note}, which had no effect`);
 }
 
