@@ -152,7 +152,8 @@ export function useDashboardDerivedState({
   );
 
   // The Jobs view's status filter. `skipped` is appended only when such jobs
-  // exist, so the row does not grow a permanently-zero filter.
+  // exist or it is the selected filter, so the row does not grow a
+  // permanently-zero filter yet a link to it still shows which one is on.
   const statusSegments = useMemo<StatusSegment[]>(
     () => [
       {
@@ -179,7 +180,7 @@ export function useDashboardDerivedState({
         count: errorJobs.length,
         color: "text-danger",
       },
-      ...(skippedJobs.length > 0
+      ...(skippedJobs.length > 0 || statusFilter === "skipped"
         ? [
             {
               key: "skipped" as const,
@@ -190,7 +191,16 @@ export function useDashboardDerivedState({
           ]
         : []),
     ],
-    [jobs.length, pendingJobs.length, activeJobs.length, doneJobs.length, errorJobs.length, skippedJobs.length, t],
+    [
+      jobs.length,
+      pendingJobs.length,
+      activeJobs.length,
+      doneJobs.length,
+      errorJobs.length,
+      skippedJobs.length,
+      statusFilter,
+      t,
+    ],
   );
 
   return {

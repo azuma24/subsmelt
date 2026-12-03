@@ -282,6 +282,13 @@ test("?view=jobs&status=error shows only the failed job", () => {
   assert.match(page.html, /aria-pressed="true"[^>]*>Errors/);
 });
 
+test("a link to Skipped keeps its chip, selected, while no job is skipped", () => {
+  const page = renderPage(<LibraryPage />, configured, { path: "/?status=skipped" });
+  assert.match(page.html, /aria-pressed="true"[^>]*>Skipped/);
+  assert.ok(page.buttons.includes("Skipped 0"));
+  assert.ok(!renderPage(<LibraryPage />, configured).buttons.some((label) => label.startsWith("Skipped")));
+});
+
 test("a link to a status or a folder leaves the Filters panel closed", () => {
   const filtersPanel = (html: string) => html.match(/aria-expanded="(\w+)"[^>]*><span>Filters<\/span>/)?.[1];
   for (const isMobile of [false, true]) {

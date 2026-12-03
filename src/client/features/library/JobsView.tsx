@@ -23,6 +23,7 @@ import { LibraryPanel } from "./LibraryPanel";
 import { LibraryEmpty } from "./LibraryStates";
 import type { LibraryItem } from "./library-model";
 import { useLibraryFiles } from "./useLibraryFiles";
+import { useSelectedChipInView } from "./useSelectedChipInView";
 import type { RowLayout } from "./dashboard-params";
 import {
   fileEntries,
@@ -242,6 +243,8 @@ export function JobsView({
           count: entries.filter((entry) => fileMatchesStatus(entry, segment.key, targetFilter)).length,
         }))
       : segments;
+
+  const chipRowRef = useSelectedChipInView(status, shownSegments.map((segment) => segment.key).join(" "));
 
   // A job with no Library file (a Convert upload) has no file panel; its details stand in.
   const openFile = useCallback(
@@ -552,6 +555,7 @@ export function JobsView({
             )}
             {!(rows === "files" && jobsUnavailable) && (
               <div
+                ref={chipRowRef}
                 role="group"
                 aria-label={t("dashboard.filtersLabel")}
                 className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3"
