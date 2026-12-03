@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { WatcherStatus } from "../../../shared/watcher";
 import { useSettingsQuery, useWatcherStatusQuery } from "../../hooks";
 import { useTranslation, type TFunction } from "../../i18n";
+import { useNow } from "../../lib/use-now";
 import { msUntilNextScan } from "../../lib/watcher-status";
 import { formatEta } from "../dashboard/eta";
 
 // The countdown is shown in minutes, so a half-minute tick keeps it honest.
-const TICK_MS = 30_000;
+export const COUNTDOWN_TICK_MS = 30_000;
 const SOON_MS = 60_000;
 export const AUTOMATION_SETTINGS_HREF = "/settings?section=sources";
 
@@ -33,11 +33,7 @@ export function AutomationStatus() {
   const { t } = useTranslation();
   const watcher = useWatcherStatusQuery().data;
   const settings = useSettingsQuery().data as Record<string, unknown> | undefined;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow(COUNTDOWN_TICK_MS);
   if (!watcher?.running) return null;
 
   return (

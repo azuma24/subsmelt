@@ -1,7 +1,9 @@
 import { useId } from "react";
 import { useWatcherStatusQuery } from "../../../hooks";
 import { useTranslation } from "../../../i18n";
+import { useNow } from "../../../lib/use-now";
 import { msUntilNextScan } from "../../../lib/watcher-status";
+import { COUNTDOWN_TICK_MS } from "../../library/AutomationStatus";
 import { formatEta } from "../../dashboard/eta";
 import { SELECT } from "./controls";
 
@@ -30,7 +32,7 @@ export function ScanScheduleRow({
   const id = useId();
   const watcher = useWatcherStatusQuery().data;
   const custom = !CHOICES.some((choice) => choice.minutes === value);
-  const wait = msUntilNextScan(watcher, Date.now());
+  const wait = msUntilNextScan(watcher, useNow(COUNTDOWN_TICK_MS));
   const note =
     value === "0"
       ? t("settings.sources.scanEvery.offNote")
