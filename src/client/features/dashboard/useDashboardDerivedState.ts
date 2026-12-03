@@ -61,7 +61,6 @@ export interface DashboardDerivedState {
   visibleErrorIds: number[];
   visibleDoneIds: number[];
   visibleRetranslatableIds: number[];
-  hasQueueFilters: boolean;
   statusSegments: StatusSegment[];
 }
 
@@ -151,10 +150,6 @@ export function useDashboardDerivedState({
     () => filteredJobs.filter((j) => j.status === "done" || j.status === "skipped").map((j) => j.id),
     [filteredJobs],
   );
-  const hasQueueFilters = useMemo(
-    () => statusFilter !== "all" || folderFilter !== "" || targetFilter !== "all" || query.trim() !== "",
-    [statusFilter, folderFilter, targetFilter, query],
-  );
 
   // The Jobs view's status filter. `skipped` is appended only when such jobs
   // exist, so the row does not grow a permanently-zero filter.
@@ -214,7 +209,6 @@ export function useDashboardDerivedState({
     visibleErrorIds,
     visibleDoneIds,
     visibleRetranslatableIds,
-    hasQueueFilters,
     statusSegments,
   };
 }

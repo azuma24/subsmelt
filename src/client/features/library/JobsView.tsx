@@ -175,7 +175,6 @@ export function JobsView({
     visiblePendingIds,
     visibleErrorIds,
     visibleRetranslatableIds,
-    hasQueueFilters,
     statusSegments,
   } = useDashboardDerivedState({
     jobs,
@@ -580,19 +579,15 @@ export function JobsView({
             )}
             {!(rows === "files" && jobsUnavailable) && (
               <QueueToolbar
-                hasQueueFilters={hasQueueFilters}
+                // The folder picker shares the sidebar's folder, so only the language is the panel's own filter.
+                filtersActive={targetFilter !== "all"}
                 folderFilter={folderFilter}
                 targetFilter={targetFilter}
                 folderOptions={allFolderOptions}
                 targetOptions={allTargetOptions}
                 onFolderFilterChange={setFolderFilter}
                 onTargetFilterChange={setTargetFilter}
-                onClearFilters={() => {
-                  onStatusChange("all");
-                  setFolderFilter("");
-                  setTargetFilter("all");
-                  setQuery("");
-                }}
+                onClearFilters={() => setTargetFilter("all")}
                 // The bulk actions act on job rows; Files rows show none of them.
                 visiblePendingIds={rows === "jobs" ? visiblePendingIds : []}
                 visibleErrorIds={rows === "jobs" ? visibleErrorIds : []}

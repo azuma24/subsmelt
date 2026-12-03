@@ -282,6 +282,17 @@ test("?view=jobs&status=error shows only the failed job", () => {
   assert.match(page.html, /aria-pressed="true"[^>]*>Errors/);
 });
 
+test("a link to a status or a folder leaves the Filters panel closed", () => {
+  const filtersPanel = (html: string) => html.match(/aria-expanded="(\w+)"[^>]*><span>Filters<\/span>/)?.[1];
+  for (const isMobile of [false, true]) {
+    for (const path of ["/?status=error", "/?folder=Show", "/?status=done&folder=Show"]) {
+      const page = renderPage(<LibraryPage />, configured, { path, isMobile });
+      assert.equal(filtersPanel(page.html), "false", `${path} on ${isMobile ? "a phone" : "desktop"}`);
+      assert.ok(!page.text.includes("All translations"), `${path}: the panel's controls are not rendered`);
+    }
+  }
+});
+
 test("the queue band offers Run all while jobs wait, and is absent when nothing is queued", () => {
   const waiting = renderPage(<LibraryPage />, configured);
   assert.ok(waiting.text.includes("Queue idle 1 more in queue ▶ Run All"));

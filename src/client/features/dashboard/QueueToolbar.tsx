@@ -4,7 +4,8 @@ import { Accordion, ActionButton, Select } from "../../ui/primitives";
 const chipClass = "w-full md:w-auto";
 
 interface QueueToolbarProps {
-  hasQueueFilters: boolean;
+  /** Whether the panel's own filters narrow the list; the status chips and the sidebar folder do not count. */
+  filtersActive: boolean;
   folderFilter: string;
   targetFilter: string;
   folderOptions: string[];
@@ -26,7 +27,7 @@ interface QueueToolbarProps {
 }
 
 export function QueueToolbar({
-  hasQueueFilters,
+  filtersActive,
   folderFilter,
   targetFilter,
   folderOptions,
@@ -99,7 +100,7 @@ export function QueueToolbar({
       )}
 
       {/* L3: Filters accordion — folder + target selects + clear filters. */}
-      <Accordion title={t("dashboard.filtersLabel")} defaultOpen={hasQueueFilters}>
+      <Accordion title={t("dashboard.filtersLabel")} defaultOpen={filtersActive}>
         <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="min-w-0">
             <span className="mb-1 block text-xs uppercase tracking-wide text-faint">
@@ -133,7 +134,7 @@ export function QueueToolbar({
               variant="ghost"
               className="w-full"
               onClick={onClearFilters}
-              disabled={!hasQueueFilters}
+              disabled={!filtersActive}
             >
               {t("dashboard.clearQueueFilters")}
             </ActionButton>
