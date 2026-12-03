@@ -193,13 +193,18 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
     elapsedMs === null ? null : estimateJobEta({ completed: job.completed_cues, total: job.total_cues, elapsedMs });
   const connection = job.connection;
 
+  // Phones have no room for the connection column, so the name's tooltip carries it there.
   return (
     <li className="flex min-h-7 min-w-0 items-center gap-3">
-      <span id={nameId} className="min-w-0 flex-1 truncate text-sm text-text" title={job.srt_path}>
+      <span
+        id={nameId}
+        className="min-w-0 flex-1 truncate text-sm text-text"
+        title={[job.srt_path, connection?.label].filter(Boolean).join(" · ")}
+      >
         {job.srt_path.split("/").pop()} → {job.lang_code}
       </span>
       <span
-        className="w-24 shrink-0 truncate text-xs text-muted"
+        className="hidden w-24 shrink-0 truncate text-xs text-muted sm:block"
         title={
           connection ? [connection.label, connection.model, connection.host].filter(Boolean).join(" — ") : undefined
         }
@@ -210,10 +215,10 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
         max={100}
         value={analysing ? undefined : pct}
         aria-labelledby={nameId}
-        className="meter w-20 shrink-0 sm:w-40"
+        className="meter w-16 shrink-0 sm:w-40"
       />
       <span
-        className="w-12 shrink-0 font-mono text-xs text-muted tabular-nums sm:w-32"
+        className="shrink-0 whitespace-nowrap font-mono text-xs text-muted tabular-nums sm:w-32 sm:whitespace-normal"
         title={eta ? t("dashboard.cuesPerMinute", { rate: Math.round(eta.cuesPerMinute) }) : undefined}
       >
         {analysing ? t("dashboard.analysing") : `${pct}%`}
