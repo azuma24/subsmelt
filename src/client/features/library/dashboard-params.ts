@@ -29,7 +29,8 @@ export type FileSort = (typeof FILE_SORTS)[number];
 /** The home page's state, kept in the URL so a view or status can be linked and survives reload. */
 export interface DashboardParams {
   view: DashboardView;
-  status: JobStatusFilter;
+  /** The status filter someone chose, or null when none was: then the page opens where the work is (openingStatus). */
+  status: JobStatusFilter | null;
   rows: RowLayout;
   sort: FileSort;
   /** The folder shown, media-relative ("AnKor/Tutorials"), with its subfolders; empty for the whole library. */
@@ -38,7 +39,7 @@ export interface DashboardParams {
 
 export const DEFAULT_DASHBOARD_PARAMS: Readonly<DashboardParams> = {
   view: "jobs",
-  status: "all",
+  status: null,
   rows: "jobs",
   sort: "name-asc",
   folder: "",
@@ -57,6 +58,15 @@ const LEGACY_FILTER_STATUS: Record<string, JobStatusFilter> = {
 // Links from before Pending and Translating merged into the Queue.
 const LEGACY_STATUS: Record<string, JobStatusFilter> = { pending: "queue", translating: "queue" };
 
+function chosenStatus(value: string | null): JobStatusFilter | null {
+  return JOB_STATUS_FILTERS.find((candidate) => candidate === value) ?? null;
+}
+
+/** With no filter chosen, the Library opens on the Queue while anything is translating or waiting, else on All. */
+export function openingStatus(chosen: JobStatusFilter | null, queuedJobs: number): JobStatusFilter {
+  return chosen ?? (queuedJobs > 0 ? "queue" : "all");
+}
+
 function oneOf<T extends string>(allowed: readonly T[], value: string | null, fallback: T): T {
   return allowed.find((candidate) => candidate === value) ?? fallback;
 }
@@ -66,11 +76,7 @@ export function parseDashboardParams(search: URLSearchParams): DashboardParams {
   const folder = search.get("folder")?.replace(/^\/+|\/+$/g, "") ?? "";
   return {
     view: oneOf(DASHBOARD_VIEWS, search.get("view"), DEFAULT_DASHBOARD_PARAMS.view),
-    status: oneOf(
-      JOB_STATUS_FILTERS,
-      LEGACY_STATUS[search.get("status") ?? ""] ?? search.get("status"),
-      legacy ?? DEFAULT_DASHBOARD_PARAMS.status,
-    ),
+    status: chosenStatus(LEGACY_STATUS[search.get("status") ?? ""] ?? search.get("status")) ?? legacy ?? null,
     // view=files is a link from before Files became a row layout of the Jobs view.
     rows: oneOf(ROW_LAYOUTS, search.get("rows") ?? (search.get("view") === "files" ? "files" : null), "jobs"),
     sort: oneOf(FILE_SORTS, search.get("sort"), DEFAULT_DASHBOARD_PARAMS.sort),
@@ -84,7 +90,7 @@ export function dashboardSearchParams(params: Partial<DashboardParams>): URLSear
   const search = new URLSearchParams();
   for (const key of ["view", "status", "rows", "sort", "folder"] as const) {
     const value = params[key];
-    if (value !== undefined && value !== DEFAULT_DASHBOARD_PARAMS[key]) search.set(key, value);
+    if (value !== undefined && value !== null && value !== DEFAULT_DASHBOARD_PARAMS[key]) search.set(key, value);
   }
   if (params.folder === "all") search.set("folderScope", "path");
   return search;

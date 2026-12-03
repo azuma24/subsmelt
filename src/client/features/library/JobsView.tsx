@@ -37,6 +37,19 @@ import { selectCls } from "../../ui/SortControls";
 import { inQueueOrder, queueOrder } from "../../../shared/queue-order";
 
 /** Apply only filters whose controls are available; keep selections for recovery. */
+// What needs someone comes first: the work under way, then failures, then files
+// nobody has started, then the finished lists people only look things up in.
+const SEGMENT_ORDER: readonly JobStatusFilter[] = [
+  "queue",
+  "error",
+  "needsTranscription",
+  "notQueued",
+  "manual",
+  "done",
+  "skipped",
+  "all",
+];
+
 export function visibleFileEntries(
   entries: FileEntry[],
   status: JobStatusFilter,
@@ -204,9 +217,7 @@ export function JobsView({
       ),
     [targetOptions, files.targets, entryOptions.targets],
   );
-  // The file statuses sit right after All: they are the work nobody has started.
   const fileSegmentCount = files.counts.needsTranscription + files.counts.notQueued + files.counts.manual;
-  const [allSegment, ...jobSegments] = statusSegments;
   const fileSegments = [
     { key: "needsTranscription" as const, label: t("library.filter.needsTranscription"), color: "text-warning" },
     { key: "notQueued" as const, label: t("library.row.notQueued"), color: "text-muted" },
@@ -214,7 +225,12 @@ export function JobsView({
   ]
     .map((segment) => ({ ...segment, count: files.counts[segment.key] }))
     .filter((segment) => segment.count > 0 || status === segment.key);
-  const segments = [{ ...allSegment, count: allSegment.count + fileSegmentCount }, ...fileSegments, ...jobSegments];
+  const segments = [
+    ...statusSegments.map((segment) =>
+      segment.key === "all" ? { ...segment, count: segment.count + fileSegmentCount } : segment,
+    ),
+    ...fileSegments,
+  ].sort((a, b) => SEGMENT_ORDER.indexOf(a.key) - SEGMENT_ORDER.indexOf(b.key));
   const visibleEntries = useMemo(
     () => visibleFileEntries(entries, status, targetFilter, query, folderFilter, rootLabel, fileSort, jobsUnavailable),
     [entries, status, targetFilter, query, folderFilter, rootLabel, fileSort, jobsUnavailable],

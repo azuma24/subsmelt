@@ -27,6 +27,7 @@ import { fileRows } from "./file-rows";
 import { relativeFolder, toLibraryItems } from "./library-model";
 import {
   dashboardSearchParams,
+  openingStatus,
   parseDashboardParams,
   type DashboardParams,
   type DashboardView,
@@ -85,6 +86,8 @@ export function LibraryPage() {
 
   const jobs: Job[] = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data]);
   const jobsById = useMemo(() => new Map(jobs.map((job) => [job.id, job])), [jobs]);
+  const queuedJobs = jobs.filter((job) => job.status === "pending" || job.status === "translating").length;
+  const status = openingStatus(params.status, queuedJobs);
   const queueRunning = Boolean(queueStatusQuery.data?.running ?? jobsQuery.data?.queueRunning ?? false);
   const waitingForGpu = queueStatusQuery.data?.waitingForGpu === true;
   const currentJobId = queueStatusQuery.data?.currentJobId ?? jobsQuery.data?.currentJobId ?? null;
@@ -283,8 +286,8 @@ export function LibraryPage() {
               />
             )}
             <JobsView
-              status={params.status}
-              onStatusChange={(status) => setParams({ status })}
+              status={status}
+              onStatusChange={(next) => setParams({ status: next })}
               rows={params.rows}
               onRowsChange={(rows) => setParams({ rows })}
               fileSort={params.sort}

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dashboardHref, parseDashboardParams } from "./dashboard-params";
+import { dashboardHref, openingStatus, parseDashboardParams } from "./dashboard-params";
 
 const parse = (query: string) => parseDashboardParams(new URLSearchParams(query));
 
-test("an empty query is the Jobs view with nothing filtered", () => {
-  assert.deepEqual(parse(""), { view: "jobs", status: "all", rows: "jobs", sort: "name-asc", folder: "" });
+test("an empty query is the Jobs view with no filter chosen", () => {
+  assert.deepEqual(parse(""), { view: "jobs", status: null, rows: "jobs", sort: "name-asc", folder: "" });
 });
 
 test("known values are read from the query", () => {
@@ -18,7 +18,7 @@ test("known values are read from the query", () => {
   });
   assert.deepEqual(parse("view=transcriptions"), {
     view: "transcriptions",
-    status: "all",
+    status: null,
     rows: "jobs",
     sort: "name-asc",
     folder: "",
@@ -35,7 +35,7 @@ test("known values are read from the query", () => {
 test("links to the removed Files view open the Jobs status that shows the same work", () => {
   assert.deepEqual(parse("view=files"), {
     view: "jobs",
-    status: "all",
+    status: null,
     rows: "files",
     sort: "name-asc",
     folder: "",
@@ -73,7 +73,7 @@ test("links to the removed Files view open the Jobs status that shows the same w
 test("unknown values fall back to the defaults", () => {
   assert.deepEqual(parse("view=activity&filter=bogus&status=ERROR"), {
     view: "jobs",
-    status: "all",
+    status: null,
     rows: "jobs",
     sort: "name-asc",
     folder: "",
@@ -82,7 +82,7 @@ test("unknown values fall back to the defaults", () => {
 
 test("hrefs omit defaults", () => {
   assert.equal(dashboardHref({}), "/");
-  assert.equal(dashboardHref({ view: "jobs", status: "all", rows: "jobs" }), "/");
+  assert.equal(dashboardHref({ view: "jobs", status: null, rows: "jobs" }), "/");
   assert.equal(dashboardHref({ view: "jobs", status: "error", rows: "jobs" }), "/?status=error");
   assert.equal(dashboardHref({ view: "transcriptions" }), "/?view=transcriptions");
   assert.equal(dashboardHref({ rows: "files" }), "/?rows=files");
@@ -127,4 +127,16 @@ test("links to the old Pending and Translating filters open the Queue", () => {
     assert.equal(parse(`status=${status}`).status, "queue", status);
   }
   assert.equal(dashboardHref({ status: "queue" }), "/?status=queue");
+});
+
+test("with no filter chosen the Library opens on the Queue while it has work, else on All", () => {
+  assert.equal(openingStatus(null, 3), "queue");
+  assert.equal(openingStatus(null, 0), "all");
+});
+
+test("a chosen filter, All included, stays put in the link whatever the queue holds", () => {
+  assert.equal(dashboardHref({ status: "all" }), "/?status=all");
+  assert.equal(parse("status=all").status, "all");
+  assert.equal(openingStatus("all", 3), "all");
+  assert.equal(openingStatus("done", 0), "done");
 });

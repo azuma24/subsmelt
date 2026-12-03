@@ -156,11 +156,24 @@ const selectedTab = (page: { html: string }) =>
     .replace(/<[^>]+>/g, " ")
     .trim();
 
-test("the home page opens on the Jobs view, with the library's unqueued files among the jobs", () => {
+test("the home page opens on the Queue while a job waits, its status chips ordered by what needs someone", () => {
   const page = renderPage(<LibraryPage />, configured);
   assert.equal(selectedTab(page), "Jobs 4");
   assert.ok(page.buttons.includes("Files"), "Files is a row layout of the Jobs view");
   assert.ok(!page.buttons.includes("Transcriptions"), "no Transcriptions view while transcription is off");
+  assert.match(page.html, /aria-pressed="true"[^>]*>Queue/);
+  assert.ok(page.text.includes("Episode 03.en.srt"), "the waiting job is in view");
+  assert.ok(!page.text.includes("Episode 02.en.srt"), "a failed job is not in the Queue");
+  const chips = ["Queue 1", "Errors 1", "Not queued 1", "Done 1", "All 4"].map((label) => page.buttons.indexOf(label));
+  assert.ok(
+    chips.every((at, i) => at >= 0 && (i === 0 || at > chips[i - 1])),
+    `chip order ${page.buttons.join(" | ")}`,
+  );
+});
+
+test("All, once chosen, lists the library's unqueued files among the jobs", () => {
+  const page = renderPage(<LibraryPage />, configured, { path: "/?status=all" });
+  assert.match(page.html, /aria-pressed="true"[^>]*>All/);
   assert.ok(page.text.includes("Severance.S02E08.Sweet.Vitriol.1080p.ATVP.WEB-DL.en.srt"));
   assert.ok(page.text.includes("Episode 02.en.srt"));
 });
@@ -178,8 +191,8 @@ test("a fresh install shows the setup checklist, and its Jobs view says the queu
   assert.ok(jobs.buttons.includes("All 0"));
 });
 
-test("?view=jobs lists every seeded job with its status filters and bulk actions", () => {
-  const page = renderPage(<LibraryPage />, configured, { path: "/?view=jobs" });
+test("?status=all lists every seeded job with its status filters and bulk actions", () => {
+  const page = renderPage(<LibraryPage />, configured, { path: "/?view=jobs&status=all" });
   assert.equal(selectedTab(page), "Jobs 4");
   assert.ok(page.text.includes("Episode 01.en.srt Traditional Chinese · zh-TW Done 100/100 cues"));
   assert.ok(page.text.includes("Episode 02.en.srt Traditional Chinese · zh-TW Error"));
@@ -371,7 +384,7 @@ test("the setup checklist lists only the steps left, with progress beside its ti
 });
 
 test("?rows=files lists one row per file with a chip per language, and filters count files", () => {
-  const page = renderPage(<LibraryPage />, configured, { path: "/?rows=files" });
+  const page = renderPage(<LibraryPage />, configured, { path: "/?rows=files&status=all" });
   assert.match(page.html, /aria-pressed="true"[^>]*>Files/);
   assert.ok(page.text.includes("Severance.S02E08.Sweet.Vitriol.1080p.ATVP.WEB-DL.mkv TV/Severance/Season 02"));
   assert.match(page.html, /<\/svg>chi/);
