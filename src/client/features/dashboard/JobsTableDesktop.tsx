@@ -51,9 +51,11 @@ export const TD = "px-3 py-2 align-middle border-b border-border-subtle";
 // row are separate grid containers, so a `max-content` track resolves per row
 // and the columns drift out of alignment. File is the one flexible track; the
 // table is a size container, and Target, Progress, then Time join only once the
-// File column keeps room for a readable name beside them.
+// File column keeps room for a readable name beside them. Below the narrowest
+// layout (a 768px window, or a widened folder sidebar) File keeps 12rem and the
+// table scrolls sideways rather than squeezing the name away.
 export const GRID_ROW =
-  "grid grid-cols-[32px_minmax(0,1fr)_160px_224px] @3xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_224px] @4xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_140px_224px] @6xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_140px_80px_224px]";
+  "grid grid-cols-[32px_minmax(12rem,1fr)_160px_224px] @3xl:grid-cols-[32px_minmax(12rem,1fr)_120px_160px_224px] @4xl:grid-cols-[32px_minmax(12rem,1fr)_120px_160px_140px_224px] @6xl:grid-cols-[32px_minmax(12rem,1fr)_120px_160px_140px_80px_224px]";
 /** Visibility of the Target, Progress and Time cells, in step with GRID_ROW's tracks. */
 export const TARGET_CELL = "hidden @3xl:block";
 export const PROGRESS_CELL = "hidden @4xl:flex";
@@ -131,7 +133,7 @@ export function JobsTableDesktop({
   const shouldVirtualize = jobs.length > VIRTUALIZE_THRESHOLD;
 
   return (
-    <div className="@container">
+    <div className="@container overflow-x-auto">
       <div className="text-sm" role="table">
         {/* Header row — shares the grid template with body rows for column alignment. */}
         <div role="row" className={GRID_ROW}>
@@ -220,7 +222,7 @@ const SKELETON_ROWS = 5;
 export function JobsTableSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className="@container" role="status" aria-busy="true" aria-label={t("errors.loading")}>
+    <div className="@container overflow-x-auto" role="status" aria-busy="true" aria-label={t("errors.loading")}>
       <span className="sr-only">{t("errors.loading")}</span>
       <div className="text-sm" aria-hidden="true">
         {Array.from({ length: SKELETON_ROWS }, (_, i) => (
