@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { Icon } from "../../ui/Icon";
 import { MiniBtn, RowActionsMenu, StatusBadge, type StatusDescriptor } from "../../ui/primitives";
 import type { TFunction } from "../../i18n";
-import { GRID_COLS, TD } from "../dashboard/JobsTableDesktop";
+import { GRID_ROW, PROGRESS_CELL, TARGET_CELL, TD, TIME_CELL } from "../dashboard/JobsTableDesktop";
 import { fileRowStatus, type FileRow } from "./file-rows";
 import { formatSince, sourceLanguageName, useFolderSettings } from "../folders/folder-model";
 
@@ -93,19 +93,19 @@ export const FileRowDesktop = memo(function FileRowDesktop({
 }) {
   const { t } = useTranslation();
   return (
-    <div role="row" className="grid items-stretch hover:bg-surface-raised" style={{ gridTemplateColumns: GRID_COLS }}>
+    <div role="row" className={`${GRID_ROW} items-stretch hover:bg-surface-raised`}>
       <div className={TD} role="cell" />
       <div className={`${TD} flex min-w-0 items-center`} role="cell">
         <FileName row={row} onOpen={actions.onOpen} />
       </div>
-      <div className={`${TD} text-xs text-faint`} role="cell">
+      <div className={`${TD} ${TARGET_CELL} text-xs text-faint`} role="cell">
         {row.kind === "unqueued" ? `${row.task.targetLang} · ${row.task.langCode}` : ""}
       </div>
       <div className={TD} role="cell">
         <StatusBadge status={rowStatus(row, t)} />
       </div>
-      <div className={TD} role="cell" />
-      <div className={TD} role="cell" />
+      <div className={`${TD} ${PROGRESS_CELL}`} role="cell" />
+      <div className={`${TD} ${TIME_CELL}`} role="cell" />
       <div className={`${TD} flex items-center`} role="cell">
         <RowAction row={row} actions={actions} />
       </div>

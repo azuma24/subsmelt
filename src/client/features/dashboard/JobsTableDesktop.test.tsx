@@ -28,7 +28,7 @@ const seed: QuerySeed = [[["jobs"], { jobs, queueRunning: true, currentJobId: 2 
 
 /** Splits the rendered table into its grid rows: header first, then one per job. */
 function gridRows(html: string): string[] {
-  const parts = html.split(/<div[^>]*role="row"[^>]*grid-template-columns[^>]*>/);
+  const parts = html.split(/<div[^>]*role="row"[^>]*>/);
   return parts.slice(1);
 }
 
@@ -58,7 +58,7 @@ test("each job renders its cells inside one grid row", () => {
 
 test("the active job's row is highlighted and the others are not", () => {
   const html = renderTable().html;
-  const rowTags = Array.from(html.matchAll(/<div[^>]*role="row"[^>]*grid-template-columns[^>]*>/g), (m) => m[0]);
+  const rowTags = Array.from(html.matchAll(/<div[^>]*role="row"[^>]*>/g), (m) => m[0]);
 
   assert.equal(rowTags.length, 1 + jobs.length);
   assert.match(rowTags[2], /bg-accent-soft/, "translating job row");

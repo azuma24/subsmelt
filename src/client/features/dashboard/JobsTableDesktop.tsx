@@ -49,8 +49,15 @@ export const TD = "px-3 py-2 align-middle border-b border-border-subtle";
 // pixel-aligned. Column order: select | file | target | status | progress |
 // time | actions. Every track must be either fixed or fr — the header and each
 // row are separate grid containers, so a `max-content` track resolves per row
-// and the columns drift out of alignment.
-export const GRID_COLS = "32px minmax(0,1fr) 140px 190px 160px 90px minmax(0,1fr)";
+// and the columns drift out of alignment. File is the one flexible track; the
+// table is a size container, and Target, Progress, then Time join only once the
+// File column keeps room for a readable name beside them.
+export const GRID_ROW =
+  "grid grid-cols-[32px_minmax(0,1fr)_160px_224px] @3xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_224px] @4xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_140px_224px] @6xl:grid-cols-[32px_minmax(0,1fr)_120px_160px_140px_80px_224px]";
+/** Visibility of the Target, Progress and Time cells, in step with GRID_ROW's tracks. */
+export const TARGET_CELL = "hidden @3xl:block";
+export const PROGRESS_CELL = "hidden @4xl:flex";
+export const TIME_CELL = "hidden @6xl:block";
 // Estimated row height in px: a two-line row with its 44px action buttons.
 // react-virtual measures actual heights, so this is only an initial estimate.
 const ROW_ESTIMATE = 61;
@@ -124,12 +131,10 @@ export function JobsTableDesktop({
   const shouldVirtualize = jobs.length > VIRTUALIZE_THRESHOLD;
 
   return (
-    <div className="overflow-x-auto">
-      {/* Fixed tracks sum to 612px; 900px keeps the two flexible columns
-          (file, actions) usable before horizontal scroll kicks in. */}
-      <div className="min-w-[900px] text-sm" role="table">
+    <div className="@container">
+      <div className="text-sm" role="table">
         {/* Header row — shares the grid template with body rows for column alignment. */}
-        <div role="row" className="grid" style={{ gridTemplateColumns: GRID_COLS }}>
+        <div role="row" className={GRID_ROW}>
           <div className={TH} role="columnheader">
             <input
               type="checkbox"
@@ -146,16 +151,16 @@ export function JobsTableDesktop({
           <div className={TH} role="columnheader">
             {t("dashboard.col.file")}
           </div>
-          <div className={TH} role="columnheader">
+          <div className={`${TH} ${TARGET_CELL}`} role="columnheader">
             {t("dashboard.col.target")}
           </div>
           <div className={TH} role="columnheader">
             {t("dashboard.col.status")}
           </div>
-          <div className={TH} role="columnheader">
+          <div className={`${TH} ${PROGRESS_CELL}`} role="columnheader">
             {t("dashboard.col.progress")}
           </div>
-          <div className={TH} role="columnheader">
+          <div className={`${TH} ${TIME_CELL}`} role="columnheader">
             {t("dashboard.col.time")}
           </div>
           <div className={TH} role="columnheader">
@@ -215,25 +220,25 @@ const SKELETON_ROWS = 5;
 export function JobsTableSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto" role="status" aria-busy="true" aria-label={t("errors.loading")}>
+    <div className="@container" role="status" aria-busy="true" aria-label={t("errors.loading")}>
       <span className="sr-only">{t("errors.loading")}</span>
-      <div className="min-w-[900px] text-sm" aria-hidden="true">
+      <div className="text-sm" aria-hidden="true">
         {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-          <div key={i} className="grid items-center" style={{ gridTemplateColumns: GRID_COLS }}>
+          <div key={i} className={`${GRID_ROW} items-center`}>
             <div className={TD} />
             <div className={TD}>
               <div className="h-4 w-3/4 rounded-sm bg-surface-highlight" />
             </div>
-            <div className={TD}>
+            <div className={`${TD} ${TARGET_CELL}`}>
               <div className="h-3 w-24 rounded-sm bg-surface-raised" />
             </div>
             <div className={TD}>
               <div className="h-6 w-20 rounded-full bg-surface-raised" />
             </div>
-            <div className={TD}>
+            <div className={`${TD} ${PROGRESS_CELL}`}>
               <div className="h-3 w-16 rounded-sm bg-surface-raised" />
             </div>
-            <div className={TD}>
+            <div className={`${TD} ${TIME_CELL}`}>
               <div className="h-3 w-10 rounded-sm bg-surface-raised" />
             </div>
             <div className={TD}>
@@ -282,7 +287,7 @@ const JobsTableRow = memo(function JobsTableRow({
   const { srtName, pct, isPending, isSkipped, reason, connectionText, connectionTitle } = jobDerived(job);
   const highlight = isActive || isSelected ? "bg-accent-soft" : "hover:bg-surface-raised";
   return (
-    <div role="row" className={`grid items-stretch ${highlight}`} style={{ gridTemplateColumns: GRID_COLS }}>
+    <div role="row" className={`${GRID_ROW} items-stretch ${highlight}`}>
       <div className={`${TD} flex items-center`} role="cell">
         {isPending && (
           <input
@@ -319,7 +324,7 @@ const JobsTableRow = memo(function JobsTableRow({
             names ("Traditional Chinese (Taiwan)") take a second line. One muted
             line — the queue mostly shares a single target, so this column is
             context, not content. */}
-      <div className={`${TD} text-xs text-faint`} role="cell">
+      <div className={`${TD} ${TARGET_CELL} text-xs text-faint`} role="cell">
         {job.target_lang} · {job.lang_code}
       </div>
       <div className={TD} role="cell">
@@ -332,7 +337,7 @@ const JobsTableRow = memo(function JobsTableRow({
           )}
         </div>
       </div>
-      <div className={`${TD} flex flex-col items-start justify-center gap-1`} role="cell">
+      <div className={`${TD} ${PROGRESS_CELL} flex-col items-start justify-center gap-1`} role="cell">
         {job.status === "translating" ? (
           <>
             {job.analyzing_since && job.completed_cues === 0 ? (
@@ -356,14 +361,14 @@ const JobsTableRow = memo(function JobsTableRow({
           </span>
         ) : null}
       </div>
-      <div className={`${TD} font-mono text-xs text-muted whitespace-nowrap`} role="cell">
+      <div className={`${TD} ${TIME_CELL} font-mono text-xs text-muted whitespace-nowrap`} role="cell">
         {job.duration_seconds ? formatDur(job.duration_seconds) : ""}
       </div>
       <div className={TD} role="cell">
         {/* One primary action per status; everything else lives behind the ⋯
               menu. 46 rows of Preview/Re-translate/Details/× was visual noise,
               and the delete glyph wrapped onto its own orphan line. */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(job.status === "done" || job.status === "translating") && (
             <MiniBtn onClick={() => onPreview(job.id)}>{t("dashboard.action.preview")}</MiniBtn>
           )}
