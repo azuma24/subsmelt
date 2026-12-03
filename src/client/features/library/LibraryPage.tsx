@@ -168,7 +168,7 @@ export function LibraryPage() {
   const files = libraryQuery.data?.files;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-full flex-col">
       {/* Phones show "Library" in the bottom tab bar and have no sidebar, so the
           title is screen-reader only there and the LLM status takes its place. */}
       <PageHeader

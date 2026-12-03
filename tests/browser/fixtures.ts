@@ -24,6 +24,8 @@ interface AppFixture {
   start: () => Promise<void>;
   stop: () => Promise<void>;
   enqueue: (name: string) => Promise<number>;
+  /** Writes a subtitle into the library without queueing it. */
+  addSubtitle: (name: string) => void;
   jobs: () => Promise<BrowserJob[]>;
   settings: () => Promise<Record<string, string>>;
   completeWhileStopped: (jobId: number) => void;
@@ -192,6 +194,9 @@ async function createApp(browserName: string): Promise<{ app: AppFixture; dispos
     heldCalls: () => calls,
     jobs: async () => (await get<{ jobs: BrowserJob[] }>("/api/jobs")).jobs,
     settings: () => get<Record<string, string>>("/api/settings"),
+    addSubtitle: (name) => {
+      fs.writeFileSync(path.join(mediaDirectory, name), "1\n00:00:00,000 --> 00:00:02,000\nA fictional greeting.\n");
+    },
     enqueue: async (name) => {
       const srtPath = path.join(mediaDirectory, name);
       fs.writeFileSync(srtPath, "1\n00:00:00,000 --> 00:00:02,000\nA fictional greeting.\n");

@@ -1,15 +1,5 @@
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from "react";
+import { memo, useCallback, type Dispatch, type ReactElement, type SetStateAction } from "react";
 import { useTranslation } from "../../i18n";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatDur } from "../../lib";
 import { useJobActions, type JobActions } from "../../hooks/useJobActions";
 import type { Job } from "../../types";
@@ -19,6 +9,7 @@ import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { AnalyzingLabel } from "./AnalyzingLabel";
 import { jobDerived } from "./job-derived";
 import { Icon } from "../../ui/Icon";
+import { PageWindowedList } from "../../ui/PageWindowedList";
 
 interface JobsTableDesktopProps {
   jobs: Job[];
@@ -32,10 +23,8 @@ interface JobsTableDesktopProps {
   onOpenFile?: (job: Job) => void;
   /** Opens that panel with its "Translate to…" form, to add another language. */
   onTranslateFile?: (job: Job) => void;
-  /** Rows rendered before the jobs on the same grid: Library files with no job yet. */
-  leadingRows?: ReactNode;
-  /** Whether `leadingRows` holds anything, so the empty-table message knows. */
-  hasLeadingRows?: boolean;
+  /** Keyed rows rendered before the jobs on the same grid: Library files with no job yet. */
+  leadingRows?: ReactElement[];
   /** Each queued job's place in line (queueOrder); other jobs have none. */
   queue?: ReadonlyMap<number, QueuePlace>;
   /** What an empty table says instead of "No jobs match these filters". */
@@ -63,13 +52,8 @@ export const TIME_CELL = "hidden @6xl:block";
 // Estimated row height in px: a two-line row with its 44px action buttons.
 // react-virtual measures actual heights, so this is only an initial estimate.
 const ROW_ESTIMATE = 61;
-// Above this many rows we window the list; below it we render everything so
-// small queues keep simple, fully-rendered behavior.
-const VIRTUALIZE_THRESHOLD = 200;
-/** The page's scroller, the app's <main>: a long list scrolls with the page instead of in a box of its own. */
-function pageScroller(element: HTMLElement): HTMLElement {
-  return element.closest("main") ?? (document.scrollingElement as HTMLElement);
-}
+/** One body row: a leading file row, already rendered, or a job. */
+type TableItem = { key: string; row: ReactElement } | { key: string; job: Job };
 
 export function JobsTableDesktop({
   jobs,
@@ -81,8 +65,7 @@ export function JobsTableDesktop({
   onOpenDetails,
   onOpenFile,
   onTranslateFile,
-  leadingRows,
-  hasLeadingRows = false,
+  leadingRows = [],
   queue,
   emptyText,
 }: JobsTableDesktopProps) {
@@ -130,7 +113,10 @@ export function JobsTableDesktop({
     });
   };
 
-  const shouldVirtualize = jobs.length > VIRTUALIZE_THRESHOLD;
+  const items: TableItem[] = [
+    ...leadingRows.map((row) => ({ key: `file:${row.key}`, row })),
+    ...jobs.map((job) => ({ key: `job:${job.id}`, job })),
+  ];
 
   return (
     <div className="@container overflow-x-auto">
@@ -170,47 +156,37 @@ export function JobsTableDesktop({
           </div>
         </div>
 
-        {leadingRows}
-        {jobs.length === 0 && !hasLeadingRows && (
+        {items.length === 0 && (
           <div role="row">
             <div role="cell" className="px-4 py-8 text-center text-xs text-faint">
               {emptyText ?? t("dashboard.noJobsMatchFilter")}
             </div>
           </div>
         )}
-
-        {jobs.length > 0 && shouldVirtualize ? (
-          <VirtualJobRows
-            jobs={jobs}
-            currentJobId={currentJobId}
-            selectedIds={selectedIds}
-            onToggle={toggleOne}
-            onPreview={onPreview}
-            onOpenLogs={onOpenLogs}
-            onOpenDetails={onOpenDetails}
-            onOpenFile={onOpenFile}
-            onTranslateFile={onTranslateFile}
-            jobActions={jobActions}
-            queue={queue}
-          />
-        ) : (
-          jobs.map((job) => (
-            <JobsTableRow
-              key={job.id}
-              job={job}
-              place={queue?.get(job.id)}
-              isActive={job.id === currentJobId}
-              isSelected={selectedIds.has(job.id)}
-              onToggle={toggleOne}
-              onPreview={onPreview}
-              onOpenLogs={onOpenLogs}
-              onOpenDetails={onOpenDetails}
-              onOpenFile={onOpenFile}
-              onTranslateFile={onTranslateFile}
-              jobActions={jobActions}
-            />
-          ))
-        )}
+        <PageWindowedList
+          items={items}
+          itemKey={(item) => item.key}
+          estimateSize={ROW_ESTIMATE}
+          renderItem={(item) =>
+            "row" in item ? (
+              item.row
+            ) : (
+              <JobsTableRow
+                job={item.job}
+                place={queue?.get(item.job.id)}
+                isActive={item.job.id === currentJobId}
+                isSelected={selectedIds.has(item.job.id)}
+                onToggle={toggleOne}
+                onPreview={onPreview}
+                onOpenLogs={onOpenLogs}
+                onOpenDetails={onOpenDetails}
+                onOpenFile={onOpenFile}
+                onTranslateFile={onTranslateFile}
+                jobActions={jobActions}
+              />
+            )
+          }
+        />
       </div>
     </div>
   );
@@ -427,97 +403,3 @@ const JobsTableRow = memo(function JobsTableRow({
     </div>
   );
 });
-
-interface VirtualJobRowsProps {
-  jobs: Job[];
-  currentJobId: number | null;
-  selectedIds: Set<number>;
-  onToggle: (id: number) => void;
-  onPreview: (jobId: number) => void;
-  onOpenLogs: (jobId: number) => void;
-  onOpenDetails: (job: Job) => void;
-  onOpenFile?: (job: Job) => void;
-  onTranslateFile?: (job: Job) => void;
-  jobActions: JobActions;
-  queue?: ReadonlyMap<number, QueuePlace>;
-}
-
-// Windowed body renderer: only the rows currently in (or near) the viewport are
-// mounted. Rows are absolutely positioned inside a spacer whose height equals
-// the virtualizer's total size, producing the standard top/bottom spacer effect.
-function VirtualJobRows({
-  jobs,
-  currentJobId,
-  selectedIds,
-  onToggle,
-  onPreview,
-  onOpenLogs,
-  onOpenDetails,
-  onOpenFile,
-  onTranslateFile,
-  jobActions,
-  queue,
-}: VirtualJobRowsProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  // How far down the page the list starts: what sits above it (filters, chips) can change height.
-  const [scrollMargin, setScrollMargin] = useState(0);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const page = pageScroller(list);
-    setScroller(page);
-    const measure = () =>
-      setScrollMargin(list.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(page);
-    for (const child of Array.from(page.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, []);
-  const virtualizer = useVirtualizer({
-    count: jobs.length,
-    getScrollElement: () => scroller,
-    estimateSize: () => ROW_ESTIMATE,
-    overscan: 12,
-    scrollMargin,
-  });
-
-  return (
-    <div ref={listRef}>
-      <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
-        {virtualizer.getVirtualItems().map((vitem) => {
-          const job = jobs[vitem.index];
-          return (
-            <div
-              key={job.id}
-              data-index={vitem.index}
-              ref={virtualizer.measureElement}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${vitem.start - scrollMargin}px)`,
-              }}
-            >
-              <JobsTableRow
-                job={job}
-                place={queue?.get(job.id)}
-                isActive={job.id === currentJobId}
-                isSelected={selectedIds.has(job.id)}
-                onToggle={onToggle}
-                onPreview={onPreview}
-                onOpenLogs={onOpenLogs}
-                onOpenDetails={onOpenDetails}
-                onOpenFile={onOpenFile}
-                onTranslateFile={onTranslateFile}
-                jobActions={jobActions}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

@@ -3,6 +3,10 @@ import { Icon } from "../../ui/Icon";
 import { EmptyHint } from "../../ui/primitives";
 import type { FileEntry } from "./file-entries";
 import { LanguageChip } from "./LanguageChip";
+import { PageWindowedList } from "../../ui/PageWindowedList";
+
+// A first guess at a row's height in px: a two-line name and folder; each row is measured once shown.
+const FILE_ROW_ESTIMATE = 57;
 
 interface FileListProps {
   entries: FileEntry[];
@@ -25,19 +29,22 @@ export function FileList({ entries, emptyText, rootLabel, onOpen, disabled, pend
     );
   }
   return (
-    <ul className="divide-y divide-border-subtle">
-      {entries.map((entry) => (
-        <li key={entry.item.key}>
-          <FileSummary
-            entry={entry}
-            rootLabel={rootLabel}
-            onOpen={onOpen}
-            disabled={disabled}
-            needsReview={entry.item.kind === "video" && pendingReviewsByPath?.has(entry.item.key)}
-          />
-        </li>
-      ))}
-    </ul>
+    <PageWindowedList
+      as="ul"
+      items={entries}
+      itemKey={(entry) => entry.item.key}
+      estimateSize={FILE_ROW_ESTIMATE}
+      renderItem={(entry) => (
+        <FileSummary
+          entry={entry}
+          rootLabel={rootLabel}
+          onOpen={onOpen}
+          disabled={disabled}
+          needsReview={entry.item.kind === "video" && pendingReviewsByPath?.has(entry.item.key)}
+          className="border-b border-border-subtle"
+        />
+      )}
+    />
   );
 }
 

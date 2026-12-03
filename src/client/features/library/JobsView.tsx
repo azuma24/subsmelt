@@ -19,6 +19,8 @@ import type { UseManualTranscriptionResult } from "../dashboard/useManualTranscr
 import { Icon } from "../../ui/Icon";
 import { useLibraryQuery } from "../../hooks";
 import { FileCardMobile, FileRowDesktop } from "./FileRows";
+import type { FileRow } from "./file-rows";
+import { PageWindowedList } from "../../ui/PageWindowedList";
 import { LibraryPanel } from "./LibraryPanel";
 import { LibraryEmpty } from "./LibraryStates";
 import type { LibraryItem } from "./library-model";
@@ -36,6 +38,12 @@ import {
 import { FileList } from "./FileList";
 import { selectCls } from "../../ui/SortControls";
 import { inQueueOrder, queueOrder } from "../../../shared/queue-order";
+
+/** A phone card: a Library file with no job yet, or a job. */
+type MobileItem = FileRow | Job;
+// First guesses at a phone card's height and the space between cards, in px; each card is measured once shown.
+const MOBILE_CARD_ESTIMATE = 120;
+const MOBILE_CARD_GAP = 8;
 
 // What needs someone comes first: the work under way, then failures, then files
 // nobody has started, then the finished lists people only look things up in.
@@ -456,7 +464,6 @@ export function JobsView({
           onOpenDetails={onOpenDetails}
           onOpenFile={openFile}
           onTranslateFile={translateFile}
-          hasLeadingRows={files.visible.length > 0}
           queue={queue}
           emptyText={emptyText}
           leadingRows={files.visible.map((row) => <FileRowDesktop key={row.key} row={row} actions={files.actions} />)}
@@ -464,31 +471,37 @@ export function JobsView({
       );
     }
     return (
-      <div className="space-y-2 p-4">
+      <div className="p-4">
         {filteredJobs.length === 0 && files.visible.length === 0 && (
           <EmptyHint
             text={emptyText}
             subtext={status === "queue" && !narrowed ? t("dashboard.queueEmptyHint") : undefined}
           />
         )}
-        {files.visible.map((row) => (
-          <FileCardMobile key={row.key} row={row} actions={files.actions} />
-        ))}
-        {filteredJobs.map((job) => (
-          <JobCardMobile
-            key={job.id}
-            job={job}
-            place={queue.get(job.id)}
-            currentJobId={currentJobId}
-            selected={selectedIds.has(job.id)}
-            onToggleSelected={toggleSelectedJob}
-            onPreview={onPreview}
-            onOpenLogs={onOpenLogs}
-            onOpenDetails={onOpenDetails}
-            onOpenFile={openFile}
-            onTranslateFile={translateFile}
-          />
-        ))}
+        <PageWindowedList<MobileItem>
+          items={[...files.visible, ...filteredJobs]}
+          itemKey={(item) => ("key" in item ? `file:${item.key}` : `job:${item.id}`)}
+          estimateSize={MOBILE_CARD_ESTIMATE}
+          gap={MOBILE_CARD_GAP}
+          renderItem={(item) =>
+            "key" in item ? (
+              <FileCardMobile row={item} actions={files.actions} />
+            ) : (
+              <JobCardMobile
+                job={item}
+                place={queue.get(item.id)}
+                currentJobId={currentJobId}
+                selected={selectedIds.has(item.id)}
+                onToggleSelected={toggleSelectedJob}
+                onPreview={onPreview}
+                onOpenLogs={onOpenLogs}
+                onOpenDetails={onOpenDetails}
+                onOpenFile={openFile}
+                onTranslateFile={translateFile}
+              />
+            )
+          }
+        />
       </div>
     );
   })();
@@ -507,81 +520,84 @@ export function JobsView({
           <LibraryEmpty />
         ) : (
           <>
-            <div className="flex items-center gap-2 border-b border-border px-4 pt-3">
-              <div
-                role="group"
-                aria-label={t("library.view.jobs")}
-                className="flex shrink-0 rounded-sm border border-border p-1"
-              >
-                {(["jobs", "files"] as const).map((layout) => (
-                  <button
-                    key={layout}
-                    type="button"
-                    aria-pressed={rows === layout}
-                    onClick={() => onRowsChange(layout)}
-                    className={`min-h-[36px] rounded-sm px-3 text-sm transition-colors duration-fast ${rows === layout ? "bg-text font-medium text-surface" : "text-muted hover:text-text"}`}
-                  >
-                    {t(`library.view.${layout}`)}
-                  </button>
-                ))}
-              </div>
-              <label className="flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-sm border border-border bg-surface-raised px-3 focus-within:border-accent">
-                <Icon name="search" className="text-muted" />
-                <span className="sr-only">{t("library.searchLabel")}</span>
-                <input
-                  ref={searchRef}
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("library.search")}
-                  className="min-w-0 flex-1 bg-transparent text-sm text-text outline-hidden placeholder:text-muted"
-                />
-                <kbd className="hidden rounded-sm border border-border px-1 font-mono text-xs text-muted sm:inline">
-                  /
-                </kbd>
-              </label>
-            </div>
-            {rows === "files" && jobsUnavailable && !jobsQuery.isError && (
-              <p role="status" className="p-4 text-sm text-muted">
-                {t("errors.loading")} {t("library.jobsUnavailable")}
-              </p>
-            )}
-            {rows === "files" && jobsUnavailable && jobsQuery.isError && (
-              <div className="p-4">
-                <InlineError
-                  message={`${t("dashboard.queueLoadFailed", { message: getErrorMessage(jobsQuery.error) })} ${t("library.jobsUnavailable")}`}
-                  onRetry={() => void jobsQuery.refetch()}
-                />
-              </div>
-            )}
-            {!(rows === "files" && jobsUnavailable) && (
-              <div
-                ref={chipRowRef}
-                role="group"
-                aria-label={t("dashboard.filtersLabel")}
-                className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3"
-              >
-                {shownSegments.map((segment) => {
-                  const selected = segment.key === status;
-                  return (
+            {/* The search and status chips stay at the top while a long list scrolls under them. */}
+            <div className="bg-canvas md:sticky md:top-[var(--page-header-h,0px)] md:z-10">
+              <div className="flex items-center gap-2 border-b border-border px-4 pt-3">
+                <div
+                  role="group"
+                  aria-label={t("library.view.jobs")}
+                  className="flex shrink-0 rounded-sm border border-border p-1"
+                >
+                  {(["jobs", "files"] as const).map((layout) => (
                     <button
-                      key={segment.key}
+                      key={layout}
                       type="button"
-                      aria-pressed={selected}
-                      onClick={() => onStatusChange(segment.key)}
-                      className={`inline-flex min-h-touch shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors duration-fast ${selected ? "border-text bg-text text-surface" : "border-border bg-surface text-text hover:bg-surface-raised"}`}
+                      aria-pressed={rows === layout}
+                      onClick={() => onRowsChange(layout)}
+                      className={`min-h-[36px] rounded-sm px-3 text-sm transition-colors duration-fast ${rows === layout ? "bg-text font-medium text-surface" : "text-muted hover:text-text"}`}
                     >
-                      {segment.label}
-                      <span
-                        className={`font-mono text-xs tabular-nums ${selected ? "text-surface" : segment.count === 0 ? "text-muted" : segment.color}`}
-                      >
-                        {segment.count}
-                      </span>
+                      {t(`library.view.${layout}`)}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+                <label className="flex min-h-touch min-w-0 flex-1 items-center gap-2 rounded-sm border border-border bg-surface-raised px-3 focus-within:border-accent">
+                  <Icon name="search" className="text-muted" />
+                  <span className="sr-only">{t("library.searchLabel")}</span>
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("library.search")}
+                    className="min-w-0 flex-1 bg-transparent text-sm text-text outline-hidden placeholder:text-muted"
+                  />
+                  <kbd className="hidden rounded-sm border border-border px-1 font-mono text-xs text-muted sm:inline">
+                    /
+                  </kbd>
+                </label>
               </div>
-            )}
+              {rows === "files" && jobsUnavailable && !jobsQuery.isError && (
+                <p role="status" className="p-4 text-sm text-muted">
+                  {t("errors.loading")} {t("library.jobsUnavailable")}
+                </p>
+              )}
+              {rows === "files" && jobsUnavailable && jobsQuery.isError && (
+                <div className="p-4">
+                  <InlineError
+                    message={`${t("dashboard.queueLoadFailed", { message: getErrorMessage(jobsQuery.error) })} ${t("library.jobsUnavailable")}`}
+                    onRetry={() => void jobsQuery.refetch()}
+                  />
+                </div>
+              )}
+              {!(rows === "files" && jobsUnavailable) && (
+                <div
+                  ref={chipRowRef}
+                  role="group"
+                  aria-label={t("dashboard.filtersLabel")}
+                  className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3"
+                >
+                  {shownSegments.map((segment) => {
+                    const selected = segment.key === status;
+                    return (
+                      <button
+                        key={segment.key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onStatusChange(segment.key)}
+                        className={`inline-flex min-h-touch shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors duration-fast ${selected ? "border-text bg-text text-surface" : "border-border bg-surface text-text hover:bg-surface-raised"}`}
+                      >
+                        {segment.label}
+                        <span
+                          className={`font-mono text-xs tabular-nums ${selected ? "text-surface" : segment.count === 0 ? "text-muted" : segment.color}`}
+                        >
+                          {segment.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             {!(rows === "files" && jobsUnavailable) && (
               <QueueToolbar
                 // The folder picker shares the sidebar's folder, so only the language is the panel's own filter.

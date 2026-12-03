@@ -6,6 +6,13 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.16] — 2026-12-03
+
+### Library
+
+- A long Library list stays fast. Only the rows near the screen are drawn, for files with no job yet as well as jobs, on the desktop table, phone cards and the Files layout. With a 3,376-file Movies folder showing 1,485 videos with no subtitles, the page holds about 800 elements instead of 46,000, and switching status chips takes about 75 ms instead of 800 ms. Before, only job rows were windowed, and only on the desktop table.
+- On a tablet or desktop the folder panel, the search box and the status chips stay in view while the list scrolls, just below the page header.
+
 ## [0.9.15] — 2026-12-03
 
 ### Library

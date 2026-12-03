@@ -114,3 +114,17 @@ test("a long Library list on a phone scrolls inside the app, not the whole page"
   }));
   expect(document_.height).toBe(document_.viewport);
 });
+
+test("a Library of hundreds of files mounts only the rows near the screen", async ({ page, app }) => {
+  const count = 300;
+  for (let index = 1; index <= count; index++) app.addSubtitle(`Long list ${String(index).padStart(3, "0")}.srt`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${app.url}/?status=all&rows=files`);
+  await expect(page.getByRole("button", { name: /Long list 001\.srt/ })).toBeVisible();
+  expect(await page.getByRole("button", { name: /Long list \d+\.srt/ }).count()).toBeLessThan(80);
+
+  await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight));
+  await expect(page.getByRole("button", { name: /Long list 300\.srt/ })).toBeVisible();
+  // The search and status chips stay on screen at the bottom of the list.
+  await expect(page.getByRole("searchbox")).toBeInViewport();
+});

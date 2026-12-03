@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useIsMobile } from "../hooks";
 import { Icon, type IconName } from "./Icon";
 
@@ -17,6 +17,28 @@ interface PageHeaderProps {
   className?: string;
 }
 
+/** The live height of the page's sticky header, for what else sticks to the top of the page below it. */
+export const PAGE_HEADER_HEIGHT_VAR = "--page-header-h";
+
+/** Publishes the header's height on the page's scroller while the header is shown. */
+function usePublishedHeight() {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = ref.current;
+    const scroller = header?.closest("main");
+    if (!header || !scroller) return;
+    const observer = new ResizeObserver(() =>
+      scroller.style.setProperty(PAGE_HEADER_HEIGHT_VAR, `${header.offsetHeight}px`),
+    );
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      scroller.style.removeProperty(PAGE_HEADER_HEIGHT_VAR);
+    };
+  }, []);
+  return ref;
+}
+
 /**
  * The top of every page: one title size, one bar height, actions at the end,
  * an optional second row. Sticky so the actions stay reachable while the
@@ -31,8 +53,9 @@ export function PageHeader({
   titleHiddenBelowMd = false,
   className = "",
 }: PageHeaderProps) {
+  const ref = usePublishedHeight();
   return (
-    <header className={`sticky top-0 z-30 shrink-0 border-b border-border bg-surface px-4 py-2 ${className}`}>
+    <header ref={ref} className={`sticky top-0 z-30 shrink-0 border-b border-border bg-surface px-4 py-2 ${className}`}>
       {/* flex-auto, not flex-1: the title keeps its own width, so on a phone
           the actions wrap under it instead of squeezing it to a letter. */}
       <div className="flex min-h-touch flex-wrap items-center gap-x-4 gap-y-2">

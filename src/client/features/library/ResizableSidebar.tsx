@@ -69,8 +69,12 @@ export function ResizableSidebar({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="relative hidden shrink-0 md:block">
-      <aside className="@container h-full overflow-y-auto border-r border-border p-2" style={{ width: shown }}>
+    <div className="relative hidden shrink-0 border-r border-border md:block">
+      {/* Sticky: the folders stay in view while a long list scrolls the page beside them. */}
+      <aside
+        className="@container sticky top-[var(--page-header-h,0px)] max-h-[calc(100dvh-var(--page-header-h,0px))] overflow-y-auto p-2"
+        style={{ width: shown }}
+      >
         {children}
       </aside>
       <div
