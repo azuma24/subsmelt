@@ -37,7 +37,6 @@ import { FileList } from "./FileList";
 import { selectCls } from "../../ui/SortControls";
 import { inQueueOrder, queueOrder } from "../../../shared/queue-order";
 
-/** Apply only filters whose controls are available; keep selections for recovery. */
 // What needs someone comes first: the work under way, then failures, then files
 // nobody has started, then the finished lists people only look things up in.
 const SEGMENT_ORDER: readonly JobStatusFilter[] = [
@@ -51,6 +50,7 @@ const SEGMENT_ORDER: readonly JobStatusFilter[] = [
   "all",
 ];
 
+/** Apply only filters whose controls are available; keep selections for recovery. */
 export function visibleFileEntries(
   entries: FileEntry[],
   status: JobStatusFilter,

@@ -6,6 +6,18 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.14] — 2026-12-03
+
+### Library
+
+- The Library opens on the **Queue** while anything is translating or waiting, and on **All** when the queue is empty. A filter you pick, All included, stays in the link, so a refresh or bookmark keeps it.
+- The status chips run in the order of what needs you: Queue, Errors, Needs transcription, Not queued, Manual, Done, Skipped, All. The selected chip scrolls into view on phones, and Skipped stays while it is selected even with no skipped jobs.
+- The job table keeps its Actions column in view beside the folder sidebar. The file name takes the spare width, and Target, Progress and Time appear only when the table is wide enough. Before, at 1280px the Actions column was cut off and file names showed about 12 characters.
+- A status link no longer opens the Filters panel, and **Clear filters** clears only the language filter instead of also resetting the status chip.
+- Each status says what it holds when empty, such as "No failed translations.", instead of "No jobs matching filter". The phone hint about sticky actions that no longer exist is gone.
+- A waiting job's phone card has **Run next** (or **Move back**) instead of a second button that opened the same details. Card buttons, Clear selection, the All files breadcrumb and the Corrections Edit link are at least 44px tall.
+- On a 375px phone the queue band's job lines fit: the connection name moves into the file name's tooltip, and "Analysing context…" no longer runs off the screen.
+
 ## [0.9.13] — 2026-12-03
 
 ### Automation
