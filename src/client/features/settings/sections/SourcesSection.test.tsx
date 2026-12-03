@@ -65,7 +65,10 @@ const render = ({
   const seed: QuerySeed = [
     [["settings"], values],
     [["tasks"], []],
-    [["watcher-status"], { enabled: true, running: true, fileEvents: "off", pollIntervalMinutes: 30 }],
+    [
+      ["watcher-status"],
+      { enabled: true, running: true, fileEvents: "off", pollIntervalMinutes: 30, nextScanAt: null },
+    ],
     [["folder-settings"], { folders }],
     [["scan-hold"], { limit: 50, folders: [newFolder] }],
     ...(tree === null ? [] : [[TREE_KEY, tree] as const]),
@@ -91,7 +94,11 @@ test("a folder card shows what its own settings change, a Scanned switch and Fol
   assert.ok(page.headings.includes("Media folders"));
   assert.ok(page.text.includes("5 top-level folders under /media"), page.text);
   assert.ok(page.text.includes("Movies /media/Movies 2,265 videos · 2,265 subtitles"));
-  for (const tag of ["New files only", "Source: English, then any language", "No subtitle: Do nothing"]) {
+  for (const tag of [
+    "Automation: new files only, since [^<]+",
+    "Source: English, then any language",
+    "No subtitle: Do nothing",
+  ]) {
     assert.match(page.html, new RegExp(`<li[^>]*>${tag}</li>`));
   }
   assert.match(page.html, /<input type="checkbox" switch=""[^>]*checked=""[^>]*>Scanned<\/label>/);
@@ -113,14 +120,17 @@ test("folders that follow the global settings fold into one line with Show all",
   assert.ok(!page.headings.includes("japanese"));
 });
 
-test("with no folder of its own, a short list shows every card as following the global settings", () => {
+test("with no folder of its own, a short list shows every card doing what the defaults say", () => {
   const page = render({
     tree: { root: folder("", 0, [folder("Movies", 1)]) },
     folders: [],
   });
 
   assert.ok(page.text.includes("1 top-level folder under /media"));
-  assert.ok(page.text.includes("Movies /media/Movies 1 video · 1 subtitle Follows global settings"), page.text);
+  assert.ok(
+    page.text.includes("Movies /media/Movies 1 video · 1 subtitle Automation: auto-translates new subtitles"),
+    page.text,
+  );
   assert.ok(!page.buttons.some((label) => label.startsWith("Show all")));
 });
 
@@ -131,10 +141,25 @@ test("Root only mode turns Scanned off and says why", () => {
   assert.ok(page.text.includes("Root only mode scans only the files directly in the media folder."));
 });
 
+test("Automation comes first, with the scan schedule beside auto-translate", () => {
+  const page = render({ settings: { auto_scan_interval: "30" } });
+
+  assert.equal(page.headings[0], "Automation");
+  assert.ok(page.text.includes("Scan for new files"), page.text);
+  assert.match(page.html, /<option value="30" selected="">Every 30 minutes<\/option>/);
+  assert.ok(page.text.indexOf("Scan for new files") < page.text.indexOf("Auto-translate new subtitles"));
+});
+
+test("a schedule the menu does not list stays selected, and a paused one says it will not run", () => {
+  const page = render({ settings: { auto_scan_interval: "45", watcher_paused: "1" } });
+
+  assert.match(page.html, /<option value="45" selected="">Every 45 minutes<\/option>/);
+  assert.ok(page.text.includes("Monitoring is paused, so scheduled scans don't run."));
+});
+
 test("the defaults name the folders that override them", () => {
   const page = render();
 
-  assert.ok(page.headings.includes("Defaults for folders without their own settings"));
   assert.ok(page.text.includes("Auto-translate new subtitles Overridden in 1 folder (Movies)"), page.text);
   assert.ok(page.text.includes("When a video has no subtitle Overridden in 1 folder (Movies)"));
   assert.ok(page.text.includes("Hold a scan that would start more than"));

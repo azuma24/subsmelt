@@ -529,8 +529,6 @@
       "videoExtensionsHint": "Kommagetrennt. Dient zum Zuordnen von Untertiteln zu Videos.",
       "subtitleExtensions": "Untertitel-Dateiendungen",
       "subtitleExtensionsHint": "Dateitypen, die für die Übersetzung gescannt werden.",
-      "autoScanInterval": "Auto-Scan-Intervall (Minuten)",
-      "autoScanIntervalHint": "In diesem Intervall nach Änderungen suchen. 0 deaktiviert die geplante Prüfung.",
       "scanHoldBefore": "Einen Scan zurückhalten, der mehr als",
       "scanHoldAfter": "Elemente starten würde",
       "scanHoldInvalid": "Geben Sie eine ganze Zahl von 0 bis {{max}} ein.",
@@ -568,12 +566,13 @@
         "choose": "Festlegen…"
       },
       "defaults": {
-        "title": "Standards für Ordner ohne eigene Einstellungen",
+        "title": "Automatik",
         "autoTranslate": "Neue Untertitel automatisch übersetzen",
         "noSubtitle": "Wenn ein Video keine Untertitel hat",
         "overridden_one": "In {{count}} Ordner überschrieben ({{folders}})",
         "overridden_other": "In {{count}} Ordnern überschrieben ({{folders}})",
-        "holdHint": "Gilt für jeden Ordner der obersten Ebene, auch für die Schaltfläche „Scannen“. Die Mediathek fragt dann nach, bevor in diesem Ordner etwas startet. 0 schaltet das Zurückhalten aus."
+        "holdHint": "Gilt für jeden Ordner der obersten Ebene, auch für die Schaltfläche „Scannen“. Die Mediathek fragt dann nach, bevor in diesem Ordner etwas startet. 0 schaltet das Zurückhalten aus.",
+        "intro": "Was SubSmelt ohne Auftrag erledigt. Ordner mit eigenen Einstellungen überschreiben diese Werte."
       },
       "subfolders": {
         "title": "Unterordner mit eigenen Einstellungen",
@@ -582,6 +581,18 @@
         "none": "Noch hat kein Unterordner eigene Einstellungen.",
         "pick": "Beliebiger Ordner",
         "open": "Ordnereinstellungen öffnen"
+      },
+      "scanEvery": {
+        "label": "Nach neuen Dateien suchen",
+        "off": "Aus (nur über „Scannen“)",
+        "every15": "Alle 15 Minuten",
+        "every30": "Alle 30 Minuten",
+        "hourly": "Stündlich",
+        "every6h": "Alle 6 Stunden",
+        "daily": "Einmal täglich",
+        "custom": "Alle {{minutes}} Minuten",
+        "offNote": "Gescannt wird nur, wenn du „Scannen“ drückst oder die Dateiüberwachung eine neue Datei bemerkt.",
+        "pausedNote": "Die Überwachung ist pausiert, geplante Scans laufen nicht."
       }
     },
     "notifications": {
@@ -1909,6 +1920,14 @@
       "cancelFinished": "Fertige Übersetzungen bleiben.",
       "waitingTag": "Wartet · Stapel",
       "pausedTag": "Pausiert · Stapel"
+    },
+    "automation": {
+      "watching": "Überwacht neue Dateien",
+      "scanSoon": "Nächster Scan in weniger als einer Minute",
+      "nextScan": "Nächster Scan in {{time}}",
+      "translateOn": "automatisches Übersetzen an",
+      "translateOff": "automatisches Übersetzen aus",
+      "change": "Ändern unter Einstellungen → Quellen & Überwachung"
     }
   },
   "llmStatus": {
@@ -2173,9 +2192,10 @@
       "newOnlySaved_other": "Videos, die nach dem {{date}} hinzukommen, werden automatisch verarbeitet. Die {{n}} bereits vorhandenen bleiben manuell.",
       "manual": "Nur manuell",
       "manualDetail": "Hier läuft nichts, bis du es startest.",
-      "followShort": "folgt den globalen Einstellungen",
       "newOnlySince": "nur neue Dateien, seit dem {{date}}",
-      "manualShort": "nur manuell"
+      "manualShort": "nur manuell",
+      "followOn": "übersetzt neue Untertitel automatisch",
+      "followOff": "automatisches Übersetzen aus"
     },
     "source": {
       "legend": "Quelluntertitel",

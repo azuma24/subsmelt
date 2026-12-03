@@ -89,7 +89,10 @@ test("Sources shows a polling-only watcher as active and offers to pause it", ()
     <SettingsPage />,
     [
       ...freshInstall,
-      [["watcher-status"], { enabled: true, running: true, fileEvents: "off", pollIntervalMinutes: 30 }],
+      [
+        ["watcher-status"],
+        { enabled: true, running: true, fileEvents: "off", pollIntervalMinutes: 30, nextScanAt: null },
+      ],
     ],
     { path: "/settings?section=sources" },
   );

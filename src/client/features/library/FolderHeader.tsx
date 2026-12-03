@@ -31,7 +31,9 @@ export function FolderHeader({
 }) {
   const { t, i18n } = useTranslation();
   const folders = useFolderSettings();
-  const tags = folders.isLoading ? [] : folderTags(folders.resolve(folder), folders.tasks, t, i18n.language);
+  const tags = folders.isLoading
+    ? []
+    : folderTags(folders.resolve(folder), folders.defaults, folders.tasks, t, i18n.language);
   const settings = useSettingsQuery().data as Record<string, unknown> | undefined;
   const lists = useMemo(
     () =>
@@ -89,14 +91,21 @@ export function FolderHeader({
       </p>
       <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
         <ul aria-label={t("folderSettings.title")} className="flex min-w-0 flex-1 flex-wrap gap-2">
-          {tags.map((tag) => (
-            <li
-              key={tag.key}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${tag.emphasis ? "bg-accent-soft text-accent" : "bg-surface-raised text-muted"}`}
-            >
-              {tag.label}
-            </li>
-          ))}
+          {tags.map((tag) => {
+            const look = `rounded-full px-3 py-1 text-xs font-medium ${tag.emphasis ? "bg-accent-soft text-accent" : "bg-surface-raised text-muted"}`;
+            return (
+              <li key={tag.key} className="flex">
+                {tag.key === "automation" ? (
+                  // What runs on its own is the tag people act on, so it opens the settings that change it.
+                  <button type="button" onClick={onOpenSettings} className={`${look} hover:underline`}>
+                    {tag.label}
+                  </button>
+                ) : (
+                  <span className={look}>{tag.label}</span>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <TranslateFolderButton folder={folder} onOpenSettings={onOpenSettings} />

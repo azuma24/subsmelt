@@ -527,8 +527,6 @@
       "videoExtensionsHint": "쉼표로 구분합니다. 자막과 동영상을 연결하는 데 사용됩니다.",
       "subtitleExtensions": "자막 확장자",
       "subtitleExtensionsHint": "번역을 위해 스캔할 파일 형식입니다.",
-      "autoScanInterval": "자동 스캔 간격(분)",
-      "autoScanIntervalHint": "이 간격으로 변경 사항을 확인합니다. 0으로 설정하면 예약 검색을 끕니다.",
       "scanHoldBefore": "시작할 항목이",
       "scanHoldAfter": "개를 넘는 스캔 보류",
       "scanHoldInvalid": "0부터 {{max}}까지의 정수를 입력하세요.",
@@ -566,12 +564,13 @@
         "choose": "선택…"
       },
       "defaults": {
-        "title": "자체 설정이 없는 폴더의 기본값",
+        "title": "자동화",
         "autoTranslate": "새 자막 자동 번역",
         "noSubtitle": "동영상에 자막이 없을 때",
         "overridden_one": "폴더 {{count}}개에서 변경됨 ({{folders}})",
         "overridden_other": "폴더 {{count}}개에서 변경됨 ({{folders}})",
-        "holdHint": "스캔 버튼을 포함해 각 최상위 폴더에 적용됩니다. 그 폴더에서 무언가 시작되기 전에 라이브러리에서 먼저 묻습니다. 0이면 보류가 꺼집니다."
+        "holdHint": "스캔 버튼을 포함해 각 최상위 폴더에 적용됩니다. 그 폴더에서 무언가 시작되기 전에 라이브러리에서 먼저 묻습니다. 0이면 보류가 꺼집니다.",
+        "intro": "SubSmelt가 요청 없이 하는 작업입니다. 자체 설정이 있는 폴더는 그 설정을 따릅니다."
       },
       "subfolders": {
         "title": "자체 설정이 있는 하위 폴더",
@@ -580,6 +579,18 @@
         "none": "아직 자체 설정이 있는 하위 폴더가 없습니다.",
         "pick": "폴더 선택",
         "open": "폴더 설정 열기"
+      },
+      "scanEvery": {
+        "label": "새 파일 스캔",
+        "off": "끔(스캔을 누를 때만)",
+        "every15": "15분마다",
+        "every30": "30분마다",
+        "hourly": "1시간마다",
+        "every6h": "6시간마다",
+        "daily": "하루에 한 번",
+        "custom": "{{minutes}}분마다",
+        "offNote": "스캔 버튼을 누르거나 파일 감시가 새 파일을 발견할 때만 스캔합니다.",
+        "pausedNote": "모니터링이 일시 중지되어 예약된 스캔이 실행되지 않습니다."
       }
     },
     "notifications": {
@@ -1907,6 +1918,14 @@
       "cancelFinished": "완료된 번역은 남습니다.",
       "waitingTag": "대기 중 · 일괄",
       "pausedTag": "일시 중지 · 일괄"
+    },
+    "automation": {
+      "watching": "새 파일 감시 중",
+      "scanSoon": "1분 안에 다음 스캔",
+      "nextScan": "다음 스캔까지 {{time}}",
+      "translateOn": "자동 번역 켜짐",
+      "translateOff": "자동 번역 꺼짐",
+      "change": "설정 → 소스 및 모니터링에서 변경"
     }
   },
   "llmStatus": {
@@ -2171,9 +2190,10 @@
       "newOnlySaved_other": "{{date}} 이후에 들어온 동영상은 자동으로 처리됩니다. 이미 있던 {{n}}개는 수동으로 남습니다.",
       "manual": "수동만",
       "manualDetail": "직접 시작하지 않으면 여기서는 아무것도 실행되지 않습니다.",
-      "followShort": "전역 설정을 따름",
       "newOnlySince": "새 파일만, {{date}}부터",
-      "manualShort": "수동만"
+      "manualShort": "수동만",
+      "followOn": "새 자막 자동 번역",
+      "followOff": "자동 번역 꺼짐"
     },
     "source": {
       "legend": "원본 자막",

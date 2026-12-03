@@ -55,17 +55,17 @@ export function SourcesSection({
 
   return (
     <>
+      <FolderDefaults
+        settings={settings}
+        updateAndSave={updateAndSave}
+        updateAndSaveDebounced={updateAndSaveDebounced}
+      />
       <FolderCards
         mediaDir={mediaDir}
         tree={tree}
         scope={scope}
         onToggleScanned={(folder) => updateManyAndSave(toggleScanned(scope, folder))}
         onOpen={openFolder}
-      />
-      <FolderDefaults
-        settings={settings}
-        updateAndSave={updateAndSave}
-        updateAndSaveDebounced={updateAndSaveDebounced}
       />
       <div className="divide-y divide-border rounded-md border border-border">
         <MoreGroup title={t("settings.sources.scanMode")} value={t(`settings.sources.profileMode.${scope.mode}`)}>

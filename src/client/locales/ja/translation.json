@@ -527,8 +527,6 @@
       "videoExtensionsHint": "カンマ区切り。字幕と動画を対応付けるために使用。",
       "subtitleExtensions": "字幕拡張子",
       "subtitleExtensionsHint": "翻訳対象としてスキャンするファイルタイプ。",
-      "autoScanInterval": "自動スキャン間隔（分）",
-      "autoScanIntervalHint": "指定した間隔で変更を確認します。0 にすると定期スキャンが無効になります。",
       "scanHoldBefore": "開始する項目が",
       "scanHoldAfter": "件を超えるスキャンを保留する",
       "scanHoldInvalid": "0 から {{max}} までの整数を入力してください。",
@@ -566,12 +564,13 @@
         "choose": "選択…"
       },
       "defaults": {
-        "title": "独自の設定がないフォルダの既定値",
+        "title": "自動処理",
         "autoTranslate": "新しい字幕を自動翻訳",
         "noSubtitle": "動画に字幕がない場合",
         "overridden_one": "{{count}} 個のフォルダで変更済み（{{folders}}）",
         "overridden_other": "{{count}} 個のフォルダで変更済み（{{folders}}）",
-        "holdHint": "スキャンボタンを含め、最上位の各フォルダに適用されます。そのフォルダで何かが始まる前に、ライブラリで確認を求めます。0 で保留をオフにします。"
+        "holdHint": "スキャンボタンを含め、最上位の各フォルダに適用されます。そのフォルダで何かが始まる前に、ライブラリで確認を求めます。0 で保留をオフにします。",
+        "intro": "SubSmelt が指示なしで行う処理です。個別設定のあるフォルダーではそちらが優先されます。"
       },
       "subfolders": {
         "title": "独自の設定があるサブフォルダ",
@@ -580,6 +579,18 @@
         "none": "独自の設定があるサブフォルダはまだありません。",
         "pick": "任意のフォルダ",
         "open": "フォルダ設定を開く"
+      },
+      "scanEvery": {
+        "label": "新しいファイルをスキャン",
+        "off": "オフ(「スキャン」を押したときのみ)",
+        "every15": "15分ごと",
+        "every30": "30分ごと",
+        "hourly": "1時間ごと",
+        "every6h": "6時間ごと",
+        "daily": "1日1回",
+        "custom": "{{minutes}}分ごと",
+        "offNote": "スキャンは「スキャン」を押したときか、ファイル監視が新しいファイルを検出したときだけ実行されます。",
+        "pausedNote": "監視が一時停止中のため、定期スキャンは実行されません。"
       }
     },
     "notifications": {
@@ -1907,6 +1918,14 @@
       "cancelFinished": "完了した翻訳は残ります。",
       "waitingTag": "待機中 · 一括",
       "pausedTag": "一時停止 · 一括"
+    },
+    "automation": {
+      "watching": "新しいファイルを監視中",
+      "scanSoon": "まもなく次のスキャン",
+      "nextScan": "次のスキャンまで {{time}}",
+      "translateOn": "自動翻訳オン",
+      "translateOff": "自動翻訳オフ",
+      "change": "設定 → ソースと監視 で変更"
     }
   },
   "llmStatus": {
@@ -2171,9 +2190,10 @@
       "newOnlySaved_other": "{{date}} 以降に追加された動画は自動で処理されます。すでにあった {{n}} 本は手動のままです。",
       "manual": "手動のみ",
       "manualDetail": "自分で開始しない限り、ここでは何も実行されません。",
-      "followShort": "グローバル設定に従う",
       "newOnlySince": "新しいファイルのみ（{{date}} 以降）",
-      "manualShort": "手動のみ"
+      "manualShort": "手動のみ",
+      "followOn": "新しい字幕を自動翻訳",
+      "followOff": "自動翻訳オフ"
     },
     "source": {
       "legend": "翻訳元の字幕",

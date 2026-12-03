@@ -532,8 +532,6 @@
       "videoExtensionsHint": "Separadas por comas. Se usan para emparejar subtítulos con vídeos.",
       "subtitleExtensions": "Extensiones de subtítulos",
       "subtitleExtensionsHint": "Tipos de archivo que se escanean para traducir.",
-      "autoScanInterval": "Intervalo de escaneo automático (minutos)",
-      "autoScanIntervalHint": "Comprueba los cambios a este intervalo. Usa 0 para desactivar los escaneos programados.",
       "scanHoldBefore": "Retener un escaneo que iniciaría más de",
       "scanHoldAfter": "elementos",
       "scanHoldInvalid": "Escribe un número entero de 0 a {{max}}.",
@@ -574,13 +572,14 @@
         "choose": "Elegir…"
       },
       "defaults": {
-        "title": "Valores predeterminados para carpetas sin configuración propia",
+        "title": "Automatización",
         "autoTranslate": "Traducir automáticamente los subtítulos nuevos",
         "noSubtitle": "Cuando un vídeo no tiene subtítulos",
         "overridden_one": "Cambiado en {{count}} carpeta ({{folders}})",
         "overridden_many": "Cambiado en {{count}} carpetas ({{folders}})",
         "overridden_other": "Cambiado en {{count}} carpetas ({{folders}})",
-        "holdHint": "Se aplica a cada carpeta de nivel superior, incluido el botón Escanear. La Biblioteca pregunta antes de que empiece nada en esa carpeta. 0 desactiva la retención."
+        "holdHint": "Se aplica a cada carpeta de nivel superior, incluido el botón Escanear. La Biblioteca pregunta antes de que empiece nada en esa carpeta. 0 desactiva la retención.",
+        "intro": "Lo que SubSmelt hace sin que se lo pidas. Una carpeta con ajustes propios los sustituye."
       },
       "subfolders": {
         "title": "Subcarpetas con configuración propia",
@@ -589,6 +588,18 @@
         "none": "Ninguna subcarpeta tiene todavía configuración propia.",
         "pick": "Cualquier carpeta",
         "open": "Abrir la configuración de la carpeta"
+      },
+      "scanEvery": {
+        "label": "Buscar archivos nuevos",
+        "off": "Desactivado (solo al pulsar Escanear)",
+        "every15": "Cada 15 minutos",
+        "every30": "Cada 30 minutos",
+        "hourly": "Cada hora",
+        "every6h": "Cada 6 horas",
+        "daily": "Una vez al día",
+        "custom": "Cada {{minutes}} minutos",
+        "offNote": "Solo se escanea al pulsar Escanear o cuando la vigilancia de archivos detecta uno nuevo.",
+        "pausedNote": "La supervisión está en pausa, así que los escaneos programados no se ejecutan."
       }
     },
     "notifications": {
@@ -1944,6 +1955,14 @@
       "cancelFinished": "Las traducciones terminadas se conservan.",
       "waitingTag": "En espera · lote",
       "pausedTag": "En pausa · lote"
+    },
+    "automation": {
+      "watching": "Vigilando archivos nuevos",
+      "scanSoon": "Próximo escaneo en menos de un minuto",
+      "nextScan": "Próximo escaneo en {{time}}",
+      "translateOn": "traducción automática activada",
+      "translateOff": "traducción automática desactivada",
+      "change": "Cambiar en Ajustes → Fuentes y supervisión"
     }
   },
   "llmStatus": {
@@ -2219,9 +2238,10 @@
       "newOnlySaved_other": "Los vídeos que lleguen después del {{date}} se procesan automáticamente. Los {{n}} que ya estaban aquí siguen siendo manuales.",
       "manual": "Solo manual",
       "manualDetail": "Aquí no se ejecuta nada a menos que lo inicies tú.",
-      "followShort": "sigue la configuración global",
       "newOnlySince": "solo archivos nuevos, desde el {{date}}",
-      "manualShort": "solo manual"
+      "manualShort": "solo manual",
+      "followOn": "traduce subtítulos nuevos automáticamente",
+      "followOff": "traducción automática desactivada"
     },
     "source": {
       "legend": "Subtítulo de origen",

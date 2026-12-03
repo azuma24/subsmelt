@@ -77,6 +77,7 @@ test("starting without a media directory reports file events unavailable", () =>
       running: false,
       fileEvents: "unavailable",
       pollIntervalMinutes: 0,
+      nextScanAt: null,
     });
   } finally {
     setWatcherEnabled(false);

@@ -687,8 +687,6 @@
       "videoExtensionsHint": "Comma-separated. Used to match subtitles to videos.",
       "subtitleExtensions": "Subtitle Extensions",
       "subtitleExtensionsHint": "File types to scan for translation.",
-      "autoScanInterval": "Auto-Scan Interval (minutes)",
-      "autoScanIntervalHint": "Check for changes on this schedule. Set to 0 to turn off polling.",
       "scanHoldBefore": "Hold a scan that would start more than",
       "scanHoldAfter": "items",
       "scanHoldInvalid": "Enter a whole number from 0 to {{max}}.",
@@ -726,12 +724,13 @@
         "choose": "Choose…"
       },
       "defaults": {
-        "title": "Defaults for folders without their own settings",
+        "title": "Automation",
         "autoTranslate": "Auto-translate new subtitles",
         "noSubtitle": "When a video has no subtitle",
         "overridden_one": "Overridden in {{count}} folder ({{folders}})",
         "overridden_other": "Overridden in {{count}} folders ({{folders}})",
-        "holdHint": "Applies to each top-level folder, the Scan button included. The Library then asks before anything in that folder starts. 0 turns the hold off."
+        "holdHint": "Applies to each top-level folder, the Scan button included. The Library then asks before anything in that folder starts. 0 turns the hold off.",
+        "intro": "What SubSmelt does without being asked. A folder with its own settings overrides these."
       },
       "subfolders": {
         "title": "Subfolders with their own settings",
@@ -740,6 +739,18 @@
         "none": "No subfolder has settings of its own yet.",
         "pick": "Any folder",
         "open": "Open folder settings"
+      },
+      "scanEvery": {
+        "label": "Scan for new files",
+        "off": "Off (only when you press Scan)",
+        "every15": "Every 15 minutes",
+        "every30": "Every 30 minutes",
+        "hourly": "Every hour",
+        "every6h": "Every 6 hours",
+        "daily": "Once a day",
+        "custom": "Every {{minutes}} minutes",
+        "offNote": "Scans run only when you press Scan or file watching sees a new file.",
+        "pausedNote": "Monitoring is paused, so scheduled scans don't run."
       }
     },
     "notifications": {
@@ -1909,6 +1920,14 @@
       "cancelFinished": "Translations already finished stay.",
       "waitingTag": "Waiting · batch",
       "pausedTag": "Paused · batch"
+    },
+    "automation": {
+      "watching": "Watching for new files",
+      "scanSoon": "Next scan in under a minute",
+      "nextScan": "Next scan in {{time}}",
+      "translateOn": "auto-translate on",
+      "translateOff": "auto-translate off",
+      "change": "Change in Settings → Sources & Monitoring"
     }
   },
   "llmStatus": {
@@ -2173,9 +2192,10 @@
       "newOnlySaved_other": "Videos that arrive after {{date}} are handled automatically. The {{n}} already here stay manual.",
       "manual": "Manual only",
       "manualDetail": "Nothing here runs unless you start it.",
-      "followShort": "follows global settings",
       "newOnlySince": "new files only, since {{date}}",
-      "manualShort": "manual only"
+      "manualShort": "manual only",
+      "followOn": "auto-translates new subtitles",
+      "followOff": "auto-translate off"
     },
     "source": {
       "legend": "Source subtitle",

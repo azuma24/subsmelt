@@ -6,6 +6,15 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.13] — 2026-12-03
+
+### Automation
+
+- **Settings → Sources & Monitoring** opens with an **Automation** card that holds everything SubSmelt does on its own: **Scan for new files** (Off, every 15 or 30 minutes, every hour, every 6 hours, or once a day), **Auto-translate new subtitles**, **When a video has no subtitle**, and the scan hold. The scan schedule used to be a minutes field inside the collapsed **File watcher** group. A schedule set to another number of minutes stays selected. The row says when the next scan runs, or that monitoring is paused.
+- While SubSmelt scans on its own, the queue band at the top of the Library says so: "Watching for new files · Next scan in 12m · auto-translate on". It shows even when the queue is empty, and opens the Automation card.
+- A folder's automation tag says what happens there instead of where the rule comes from: "Automation: auto-translates new subtitles" or "auto-translate off" for a folder that follows the defaults. The tag stands out when the folder translates on its own. In the Library it opens **Folder settings**. Every folder card in Settings now shows it, including folders with no settings of their own.
+- API: `GET /api/watcher/status` and the `watcher:status` event include `nextScanAt`, the time of the next scheduled scan, or `null` when none is scheduled.
+
 ## [0.9.12] — 2026-12-03
 
 ### Library

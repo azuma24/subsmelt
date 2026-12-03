@@ -166,7 +166,7 @@ function FolderSettingsForm({
         inherited && inherited.automation.origin.from === "folder"
           ? inheritText(
               inherited.automation.value,
-              () => automationLabel(inherited, t, i18n.language),
+              () => automationLabel(inherited, view.defaults, t, i18n.language),
               inherited.automation.origin,
             )
           : t("folderSettings.automation.followDetail", {

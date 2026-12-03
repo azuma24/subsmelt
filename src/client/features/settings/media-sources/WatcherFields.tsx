@@ -101,15 +101,6 @@ export function WatcherFields({
       </div>
       <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"} md:max-w-md`}>
         <Field
-          label={t("settings.sources.autoScanInterval")}
-          value={str(settings.auto_scan_interval, "0")}
-          onChange={(v) => update("auto_scan_interval", v)}
-          help={t("settings.sources.autoScanIntervalHint")}
-          type="number"
-          min={0}
-          max={10080}
-        />
-        <Field
           label={t("settings.sources.monthlyTokenBudget")}
           value={str(settings.monthly_token_budget, "0")}
           onChange={(v) => update("monthly_token_budget", v)}

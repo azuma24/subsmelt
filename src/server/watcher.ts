@@ -17,12 +17,22 @@ let fileRetryTimer: ReturnType<typeof setTimeout> | null = null;
 const inaccessible = new Set<string>();
 let watcher: { source: FSWatcher; controller: AbortController } | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-let poll: { timer: ReturnType<typeof setInterval>; minutes: number; controller: AbortController } | null = null;
+let poll: {
+  timer: ReturnType<typeof setInterval>;
+  minutes: number;
+  controller: AbortController;
+  nextAt: number;
+} | null = null;
 let pollInProgress = false;
-let status: WatcherStatus = { enabled: false, running: false, fileEvents: "off", pollIntervalMinutes: 0 };
+let status: Omit<WatcherStatus, "nextScanAt"> = {
+  enabled: false,
+  running: false,
+  fileEvents: "off",
+  pollIntervalMinutes: 0,
+};
 
 export function getWatcherStatus(): WatcherStatus {
-  return status;
+  return { ...status, nextScanAt: poll ? new Date(poll.nextAt).toISOString() : null };
 }
 
 function publishStatus(enabled: boolean, fileEvents: WatcherStatus["fileEvents"]): void {
@@ -39,7 +49,7 @@ function publishStatus(enabled: boolean, fileEvents: WatcherStatus["fileEvents"]
     pollIntervalMinutes,
     running: fileEvents === "watching" || pollIntervalMinutes > 0,
   };
-  broadcast("watcher:status", status);
+  broadcast("watcher:status", getWatcherStatus());
 }
 
 async function scan(trigger: "watcher" | "poll", signal: AbortSignal): Promise<void> {
@@ -193,14 +203,16 @@ function syncPoll(minutes: number): void {
   if (minutes === 0) return;
 
   const controller = new AbortController();
+  const intervalMs = minutes * 60_000;
   const timer = setInterval(() => {
+    if (poll) poll.nextAt = Date.now() + intervalMs;
     if (pollInProgress) return;
     pollInProgress = true;
     void scan("poll", controller.signal).finally(() => {
       pollInProgress = false;
     });
-  }, minutes * 60_000);
-  poll = { timer, minutes, controller };
+  }, intervalMs);
+  poll = { timer, minutes, controller, nextAt: Date.now() + intervalMs };
   logger.info("system", `Watcher polling every ${minutes} minutes`);
 }
 

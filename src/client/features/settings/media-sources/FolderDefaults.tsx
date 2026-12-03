@@ -4,6 +4,7 @@ import { useTranslation } from "../../../i18n";
 import { str } from "../../../lib/settings-value";
 import { useSwitchPolyfill } from "../../../ui/use-switch-polyfill";
 import { useFolderSettings } from "../../folders/folder-model";
+import { ScanScheduleRow } from "./ScanScheduleRow";
 import { ScanHoldLimitField } from "../sections/ScanHoldLimitField";
 import { SELECT } from "./controls";
 import { folderList } from "./folder-summary";
@@ -28,10 +29,18 @@ export function FolderDefaults({
 
   return (
     <section aria-labelledby={headingId} className="space-y-3">
-      <h3 id={headingId} className="text-sm font-semibold text-text">
-        {t("settings.sources.defaults.title")}
-      </h3>
+      <div>
+        <h3 id={headingId} className="text-sm font-semibold text-text">
+          {t("settings.sources.defaults.title")}
+        </h3>
+        <p className="mt-1 text-xs text-muted">{t("settings.sources.defaults.intro")}</p>
+      </div>
       <div className="divide-y divide-border rounded-md border border-border bg-surface-raised">
+        <ScanScheduleRow
+          value={str(settings.auto_scan_interval, "0")}
+          paused={str(settings.watcher_paused, "0") === "1"}
+          onChange={(value) => updateAndSave("auto_scan_interval", value)}
+        />
         <div className="flex min-h-touch items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
             <label htmlFor={autoTranslateId} className={ROW_TITLE}>

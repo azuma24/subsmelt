@@ -532,8 +532,6 @@
       "videoExtensionsHint": "Séparées par des virgules. Servent à associer les sous-titres aux vidéos.",
       "subtitleExtensions": "Extensions de sous-titres",
       "subtitleExtensionsHint": "Types de fichiers à analyser pour la traduction.",
-      "autoScanInterval": "Intervalle d’analyse automatique (minutes)",
-      "autoScanIntervalHint": "Vérifie les modifications à cet intervalle. Utilisez 0 pour désactiver les analyses planifiées.",
       "scanHoldBefore": "Retenir une analyse qui démarrerait plus de",
       "scanHoldAfter": "éléments",
       "scanHoldInvalid": "Saisissez un nombre entier de 0 à {{max}}.",
@@ -574,13 +572,14 @@
         "choose": "Choisir…"
       },
       "defaults": {
-        "title": "Valeurs par défaut des dossiers sans paramètres propres",
+        "title": "Automatisation",
         "autoTranslate": "Traduire automatiquement les nouveaux sous-titres",
         "noSubtitle": "Quand une vidéo n’a pas de sous-titre",
         "overridden_one": "Modifié dans {{count}} dossier ({{folders}})",
         "overridden_many": "Modifié dans {{count}} dossiers ({{folders}})",
         "overridden_other": "Modifié dans {{count}} dossiers ({{folders}})",
-        "holdHint": "S’applique à chaque dossier de premier niveau, bouton Analyser compris. La Bibliothèque demande alors avant que quoi que ce soit ne démarre dans ce dossier. 0 désactive la retenue."
+        "holdHint": "S’applique à chaque dossier de premier niveau, bouton Analyser compris. La Bibliothèque demande alors avant que quoi que ce soit ne démarre dans ce dossier. 0 désactive la retenue.",
+        "intro": "Ce que SubSmelt fait sans qu'on le lui demande. Un dossier avec ses propres réglages les remplace."
       },
       "subfolders": {
         "title": "Sous-dossiers avec leurs propres paramètres",
@@ -589,6 +588,18 @@
         "none": "Aucun sous-dossier n’a encore ses propres paramètres.",
         "pick": "N’importe quel dossier",
         "open": "Ouvrir les paramètres du dossier"
+      },
+      "scanEvery": {
+        "label": "Rechercher de nouveaux fichiers",
+        "off": "Désactivé (uniquement via Analyser)",
+        "every15": "Toutes les 15 minutes",
+        "every30": "Toutes les 30 minutes",
+        "hourly": "Toutes les heures",
+        "every6h": "Toutes les 6 heures",
+        "daily": "Une fois par jour",
+        "custom": "Toutes les {{minutes}} minutes",
+        "offNote": "L'analyse ne se lance que si vous appuyez sur Analyser ou si la surveillance détecte un nouveau fichier.",
+        "pausedNote": "La surveillance est en pause : les analyses planifiées ne s'exécutent pas."
       }
     },
     "notifications": {
@@ -1944,6 +1955,14 @@
       "cancelFinished": "Les traductions terminées restent.",
       "waitingTag": "En attente · lot",
       "pausedTag": "En pause · lot"
+    },
+    "automation": {
+      "watching": "Surveille les nouveaux fichiers",
+      "scanSoon": "Prochaine analyse dans moins d'une minute",
+      "nextScan": "Prochaine analyse dans {{time}}",
+      "translateOn": "traduction automatique activée",
+      "translateOff": "traduction automatique désactivée",
+      "change": "Modifier dans Réglages → Sources et surveillance"
     }
   },
   "llmStatus": {
@@ -2219,9 +2238,10 @@
       "newOnlySaved_other": "Les vidéos arrivées après le {{date}} sont traitées automatiquement. Les {{n}} déjà présentes restent manuelles.",
       "manual": "Manuel uniquement",
       "manualDetail": "Rien ne s’exécute ici tant que vous ne le lancez pas.",
-      "followShort": "suit les paramètres globaux",
       "newOnlySince": "nouveaux fichiers seulement, depuis le {{date}}",
-      "manualShort": "manuel uniquement"
+      "manualShort": "manuel uniquement",
+      "followOn": "traduit automatiquement les nouveaux sous-titres",
+      "followOff": "traduction automatique désactivée"
     },
     "source": {
       "legend": "Sous-titre source",

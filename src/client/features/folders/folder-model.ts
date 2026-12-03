@@ -83,22 +83,49 @@ export function formatSince(since: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? since : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
 }
 
-export function automationLabel(resolved: ResolvedFolderSettings, t: TFunction, locale: string): string {
+/** What happens to new subtitles in a folder, said as what it does rather than where the rule comes from. */
+export function automationLabel(
+  resolved: ResolvedFolderSettings,
+  defaults: FolderDefaults,
+  t: TFunction,
+  locale: string,
+): string {
   const automation = resolved.automation.value;
   if (automation.mode === "manual") return t("folderSettings.automation.manualShort");
   if (automation.mode === "new_only")
     return t("folderSettings.automation.newOnlySince", { date: formatSince(automation.since, locale) });
-  return t("folderSettings.automation.followShort");
+  return t(defaults.autoTranslate ? "folderSettings.automation.followOn" : "folderSettings.automation.followOff");
 }
 
-export function folderTags(resolved: ResolvedFolderSettings, tasks: Task[], t: TFunction, locale: string): FolderTag[] {
+/** True when new subtitles in the folder are translated without anyone starting them. */
+export function translatesOnItsOwn(resolved: ResolvedFolderSettings, defaults: FolderDefaults): boolean {
+  const { mode } = resolved.automation.value;
+  return mode === "new_only" || (mode === "follow" && defaults.autoTranslate);
+}
+
+export function automationTag(
+  resolved: ResolvedFolderSettings,
+  defaults: FolderDefaults,
+  t: TFunction,
+  locale: string,
+): FolderTag {
+  return {
+    key: "automation",
+    label: t("folderSettings.tag.automation", { value: automationLabel(resolved, defaults, t, locale) }),
+    emphasis: translatesOnItsOwn(resolved, defaults),
+  };
+}
+
+export function folderTags(
+  resolved: ResolvedFolderSettings,
+  defaults: FolderDefaults,
+  tasks: Task[],
+  t: TFunction,
+  locale: string,
+): FolderTag[] {
   const into = targetLanguages(resolved, tasks);
   return [
-    {
-      key: "automation",
-      label: t("folderSettings.tag.automation", { value: automationLabel(resolved, t, locale) }),
-      emphasis: resolved.automation.value.mode !== "follow",
-    },
+    automationTag(resolved, defaults, t, locale),
     {
       key: "source",
       label: t("folderSettings.tag.source", { value: sourceLabel(resolved.source.value, t, locale) }),

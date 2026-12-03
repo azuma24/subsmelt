@@ -527,8 +527,6 @@
       "videoExtensionsHint": "以逗号分隔。用于将字幕与视频配对。",
       "subtitleExtensions": "字幕扩展名",
       "subtitleExtensionsHint": "要扫描翻译的文件类型。",
-      "autoScanInterval": "自动扫描间隔（分钟）",
-      "autoScanIntervalHint": "按此间隔检查变更。设为 0 可关闭轮询。",
       "scanHoldBefore": "当扫描将启动超过",
       "scanHoldAfter": "个项目时暂缓",
       "scanHoldInvalid": "请输入 0 到 {{max}} 之间的整数。",
@@ -566,12 +564,13 @@
         "choose": "选择…"
       },
       "defaults": {
-        "title": "没有单独设置的文件夹的默认值",
+        "title": "自动化",
         "autoTranslate": "自动翻译新字幕",
         "noSubtitle": "视频没有字幕时",
         "overridden_one": "已在 {{count}} 个文件夹中单独设置（{{folders}}）",
         "overridden_other": "已在 {{count}} 个文件夹中单独设置（{{folders}}）",
-        "holdHint": "适用于每个顶层文件夹，包括“扫描”按钮。之后该文件夹中有任务要开始时，媒体库会先询问。设为 0 则关闭暂缓。"
+        "holdHint": "适用于每个顶层文件夹，包括“扫描”按钮。之后该文件夹中有任务要开始时，媒体库会先询问。设为 0 则关闭暂缓。",
+        "intro": "SubSmelt 无需指令自动执行的操作。有单独设置的文件夹以其自身设置为准。"
       },
       "subfolders": {
         "title": "有单独设置的子文件夹",
@@ -580,6 +579,18 @@
         "none": "还没有子文件夹有自己的设置。",
         "pick": "任意文件夹",
         "open": "打开文件夹设置"
+      },
+      "scanEvery": {
+        "label": "扫描新文件",
+        "off": "关闭(仅在点击“扫描”时)",
+        "every15": "每 15 分钟",
+        "every30": "每 30 分钟",
+        "hourly": "每小时",
+        "every6h": "每 6 小时",
+        "daily": "每天一次",
+        "custom": "每 {{minutes}} 分钟",
+        "offNote": "仅在点击“扫描”或文件监控发现新文件时才扫描。",
+        "pausedNote": "监控已暂停,定时扫描不会运行。"
       }
     },
     "notifications": {
@@ -1907,6 +1918,14 @@
       "cancelFinished": "已完成的翻译会保留。",
       "waitingTag": "等待中 · 批量",
       "pausedTag": "已暂停 · 批量"
+    },
+    "automation": {
+      "watching": "正在监控新文件",
+      "scanSoon": "不到一分钟后扫描",
+      "nextScan": "{{time}} 后扫描",
+      "translateOn": "自动翻译已开启",
+      "translateOff": "自动翻译已关闭",
+      "change": "在 设置 → 来源与监控 中更改"
     }
   },
   "llmStatus": {
@@ -2171,9 +2190,10 @@
       "newOnlySaved_other": "{{date}} 之后加入的视频会自动处理。原有的 {{n}} 个仍需手动开始。",
       "manual": "仅手动",
       "manualDetail": "除非你手动开始，否则这里不会运行任何任务。",
-      "followShort": "遵循全局设置",
       "newOnlySince": "仅新文件，自 {{date}} 起",
-      "manualShort": "仅手动"
+      "manualShort": "仅手动",
+      "followOn": "自动翻译新字幕",
+      "followOff": "自动翻译已关闭"
     },
     "source": {
       "legend": "源字幕",

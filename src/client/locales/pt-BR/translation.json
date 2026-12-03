@@ -532,8 +532,6 @@
       "videoExtensionsHint": "Separadas por vírgula. Usadas para associar legendas a vídeos.",
       "subtitleExtensions": "Extensões de legenda",
       "subtitleExtensionsHint": "Tipos de arquivo a escanear para tradução.",
-      "autoScanInterval": "Intervalo de escaneamento automático (minutos)",
-      "autoScanIntervalHint": "Verifica alterações neste intervalo. Use 0 para desativar as verificações agendadas.",
       "scanHoldBefore": "Reter uma varredura que iniciaria mais de",
       "scanHoldAfter": "itens",
       "scanHoldInvalid": "Digite um número inteiro de 0 a {{max}}.",
@@ -574,13 +572,14 @@
         "choose": "Escolher…"
       },
       "defaults": {
-        "title": "Padrões para pastas sem configurações próprias",
+        "title": "Automação",
         "autoTranslate": "Traduzir legendas novas automaticamente",
         "noSubtitle": "Quando um vídeo não tem legenda",
         "overridden_one": "Alterado em {{count}} pasta ({{folders}})",
         "overridden_many": "Alterado em {{count}} pastas ({{folders}})",
         "overridden_other": "Alterado em {{count}} pastas ({{folders}})",
-        "holdHint": "Vale para cada pasta de nível superior, incluindo o botão Escanear. A Biblioteca então pergunta antes que qualquer coisa comece nessa pasta. 0 desativa a retenção."
+        "holdHint": "Vale para cada pasta de nível superior, incluindo o botão Escanear. A Biblioteca então pergunta antes que qualquer coisa comece nessa pasta. 0 desativa a retenção.",
+        "intro": "O que o SubSmelt faz sem você pedir. Uma pasta com configurações próprias substitui estas."
       },
       "subfolders": {
         "title": "Subpastas com configurações próprias",
@@ -589,6 +588,18 @@
         "none": "Nenhuma subpasta tem configurações próprias ainda.",
         "pick": "Qualquer pasta",
         "open": "Abrir configurações da pasta"
+      },
+      "scanEvery": {
+        "label": "Procurar arquivos novos",
+        "off": "Desligado (só ao tocar em Escanear)",
+        "every15": "A cada 15 minutos",
+        "every30": "A cada 30 minutos",
+        "hourly": "A cada hora",
+        "every6h": "A cada 6 horas",
+        "daily": "Uma vez por dia",
+        "custom": "A cada {{minutes}} minutos",
+        "offNote": "Só escaneia quando você toca em Escanear ou quando o monitoramento de arquivos vê um arquivo novo.",
+        "pausedNote": "O monitoramento está pausado, então as varreduras agendadas não rodam."
       }
     },
     "notifications": {
@@ -1944,6 +1955,14 @@
       "cancelFinished": "As traduções concluídas ficam.",
       "waitingTag": "Aguardando · lote",
       "pausedTag": "Pausado · lote"
+    },
+    "automation": {
+      "watching": "Monitorando arquivos novos",
+      "scanSoon": "Próxima varredura em menos de um minuto",
+      "nextScan": "Próxima varredura em {{time}}",
+      "translateOn": "tradução automática ligada",
+      "translateOff": "tradução automática desligada",
+      "change": "Alterar em Configurações → Fontes e monitoramento"
     }
   },
   "llmStatus": {
@@ -2219,9 +2238,10 @@
       "newOnlySaved_other": "Vídeos que chegarem depois de {{date}} são processados automaticamente. Os {{n}} que já estavam aqui continuam manuais.",
       "manual": "Somente manual",
       "manualDetail": "Nada roda aqui a menos que você inicie.",
-      "followShort": "segue as configurações globais",
       "newOnlySince": "somente arquivos novos, desde {{date}}",
-      "manualShort": "somente manual"
+      "manualShort": "somente manual",
+      "followOn": "traduz legendas novas automaticamente",
+      "followOff": "tradução automática desligada"
     },
     "source": {
       "legend": "Legenda de origem",

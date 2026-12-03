@@ -7,7 +7,7 @@ import { useTranslation } from "../../../i18n";
 import { getErrorMessage } from "../../../lib";
 import { Icon } from "../../../ui/Icon";
 import { useSwitchPolyfill } from "../../../ui/use-switch-polyfill";
-import { useFolderSettings } from "../../folders/folder-model";
+import { automationTag, useFolderSettings } from "../../folders/folder-model";
 import { SECONDARY_BUTTON } from "./controls";
 import { folderList, ownFolderTags } from "./folder-summary";
 import { hasDescendant, isScanned, type ScanScope } from "./model";
@@ -181,11 +181,15 @@ function FolderCard({
   onOpen: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const tasks = useFolderSettings().tasks;
+  const folders = useFolderSettings();
   const nameId = useId();
   const noteId = useId();
   const format = (n: number) => n.toLocaleString(i18n.language);
-  const tags = record ? ownFolderTags(record, tasks, t, i18n.language) : [];
+  // Every card says what runs on its own there, even when the folder only follows the defaults.
+  const tags = [
+    automationTag(folders.resolve(node.path), folders.defaults, t, i18n.language),
+    ...(record ? ownFolderTags(record, folders.tasks, t, i18n.language, { automation: false }) : []),
+  ];
   const scanned = isScanned(scope, node.path);
   const note = (() => {
     if (scope.mode === "root_only") return t("settings.sources.cards.rootOnly");
@@ -219,20 +223,14 @@ function FolderCard({
             </p>
           ) : (
             <ul aria-label={t("folderSettings.title")} className="flex flex-wrap gap-2 pt-1">
-              {tags.length === 0 ? (
-                <li className={`${TAG} border border-border bg-surface text-muted`}>
-                  {t("settings.sources.cards.followsGlobal")}
+              {tags.map((tag) => (
+                <li
+                  key={tag.label}
+                  className={`${TAG} ${tag.emphasis ? "bg-accent-soft text-accent" : "border border-border bg-surface text-text"}`}
+                >
+                  {tag.label}
                 </li>
-              ) : (
-                tags.map((tag) => (
-                  <li
-                    key={tag.label}
-                    className={`${TAG} ${tag.emphasis ? "bg-accent-soft text-accent" : "border border-border bg-surface text-text"}`}
-                  >
-                    {tag.label}
-                  </li>
-                ))
-              )}
+              ))}
             </ul>
           )}
         </div>

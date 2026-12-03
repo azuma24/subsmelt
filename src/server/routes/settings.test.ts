@@ -211,11 +211,20 @@ test("polling-only monitoring queues new media, pauses and keeps its cadence on 
     while (Date.now() < deadline && !hasJob(name)) await delay(15);
     assert.ok(hasJob(name));
   };
-  const status = async () => (await fetch(`${base}/api/watcher/status`)).json();
+  // A scheduled scan reports when it runs next; without one there is no next scan.
+  const scheduled = ({ nextScanAt, ...rest }: Record<string, unknown>) => {
+    if (rest.pollIntervalMinutes === 0) assert.equal(nextScanAt, null);
+    else {
+      const ahead = Date.parse(String(nextScanAt)) - Date.now();
+      assert.ok(ahead > 0 && ahead <= Number(rest.pollIntervalMinutes) * 60_000, `next scan ${String(nextScanAt)}`);
+    }
+    return rest;
+  };
+  const status = async () => scheduled(await (await fetch(`${base}/api/watcher/status`)).json());
   const control = async (action: "start" | "stop") => {
     const response = await fetch(`${base}/api/watcher/${action}`, { method: "POST" });
     assert.equal(response.status, 200);
-    return response.json();
+    return scheduled(await response.json());
   };
   const queueRunning = async () => (await (await fetch(`${base}/api/queue/status`)).json()).watcherRunning;
   const polling = { enabled: true, running: true, fileEvents: "off", pollIntervalMinutes: 1 };

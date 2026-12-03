@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderPage } from "../../test-render";
+import { renderPage, type QuerySeed } from "../../test-render";
 import { makeJob } from "../../test-fixtures";
 import type { Job } from "../../types";
 import { QueueBand } from "./QueueBand";
@@ -21,17 +21,18 @@ const translating = (count: number): Job[] =>
     }),
   );
 
-const renderBand = (jobs: Job[]) =>
+const renderBand = (jobs: Job[], seed: QuerySeed = [], queueRunning = true) =>
   renderPage(
     <QueueBand
       jobs={jobs}
       batches={[]}
-      queueRunning
+      queueRunning={queueRunning}
       waitingForGpu={false}
       onRunAll={() => {}}
       onStop={() => {}}
       busy={false}
     />,
+    seed,
   );
 
 test("the queue band gives each translating job its own line with its connection and progress", () => {
@@ -61,4 +62,32 @@ test("a job still analysing shows an indeterminate bar", () => {
   const band = renderBand([makeJob({ id: 1, status: "translating", srt_path: "/media/A.en.srt", lang_code: "ja" })]);
   assert.match(band.text, /A\.en\.srt → ja Analysing context…/);
   assert.doesNotMatch(band.html.match(/<progress\b[^>]*>/)?.[0] ?? "", /value=/);
+});
+
+const scheduled = (autoTranslate: "0" | "1"): QuerySeed => [
+  [
+    ["watcher-status"],
+    {
+      enabled: true,
+      running: true,
+      fileEvents: "watching",
+      pollIntervalMinutes: 30,
+      nextScanAt: new Date(Date.now() + 12 * 60_000 + 5_000).toISOString(),
+    },
+  ],
+  [["settings"], { auto_translate: autoTranslate }],
+];
+
+test("with nothing queued, the band still says what runs on its own and links to the settings that change it", () => {
+  const band = renderBand([], scheduled("1"), false);
+  assert.match(band.text, /^Queue idle Watching for new files · Next scan in 12m · auto-translate on/);
+  assert.match(band.html, /href="\/settings\?section=sources"/);
+});
+
+test("the band says when scans only queue work because auto-translate is off", () => {
+  assert.match(renderBand([], scheduled("0"), false).text, /auto-translate off/);
+});
+
+test("without monitoring or work the band stays hidden", () => {
+  assert.doesNotMatch(renderBand([], [], false).html, /<section/);
 });

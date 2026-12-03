@@ -527,8 +527,6 @@
       "videoExtensionsHint": "以逗號分隔。用於將字幕與影片配對。",
       "subtitleExtensions": "字幕副檔名",
       "subtitleExtensionsHint": "要掃描翻譯的檔案類型。",
-      "autoScanInterval": "自動掃描間隔（分鐘）",
-      "autoScanIntervalHint": "依此間隔檢查變更。設為 0 可關閉輪詢。",
       "scanHoldBefore": "當掃描將啟動超過",
       "scanHoldAfter": "個項目時暫緩",
       "scanHoldInvalid": "請輸入 0 到 {{max}} 之間的整數。",
@@ -566,12 +564,13 @@
         "choose": "選擇…"
       },
       "defaults": {
-        "title": "沒有個別設定的資料夾預設值",
+        "title": "自動化",
         "autoTranslate": "自動翻譯新字幕",
         "noSubtitle": "影片沒有字幕時",
         "overridden_one": "已在 {{count}} 個資料夾中個別設定（{{folders}}）",
         "overridden_other": "已在 {{count}} 個資料夾中個別設定（{{folders}}）",
-        "holdHint": "適用於每個頂層資料夾，包括「掃描」按鈕。之後該資料夾中有任務要開始時，媒體庫會先詢問。設為 0 即關閉暫緩。"
+        "holdHint": "適用於每個頂層資料夾，包括「掃描」按鈕。之後該資料夾中有任務要開始時，媒體庫會先詢問。設為 0 即關閉暫緩。",
+        "intro": "SubSmelt 不需指示就會自動執行的動作。有個別設定的資料夾以其自身設定為準。"
       },
       "subfolders": {
         "title": "有個別設定的子資料夾",
@@ -580,6 +579,18 @@
         "none": "目前還沒有子資料夾有自己的設定。",
         "pick": "任一資料夾",
         "open": "開啟資料夾設定"
+      },
+      "scanEvery": {
+        "label": "掃描新檔案",
+        "off": "關閉(僅在按下「掃描」時)",
+        "every15": "每 15 分鐘",
+        "every30": "每 30 分鐘",
+        "hourly": "每小時",
+        "every6h": "每 6 小時",
+        "daily": "每天一次",
+        "custom": "每 {{minutes}} 分鐘",
+        "offNote": "只有按下「掃描」或檔案監控偵測到新檔案時才會掃描。",
+        "pausedNote": "監控已暫停,排程掃描不會執行。"
       }
     },
     "notifications": {
@@ -1907,6 +1918,14 @@
       "cancelFinished": "已完成的翻譯會保留。",
       "waitingTag": "等待中 · 批次",
       "pausedTag": "已暫停 · 批次"
+    },
+    "automation": {
+      "watching": "正在監控新檔案",
+      "scanSoon": "不到一分鐘後掃描",
+      "nextScan": "{{time}} 後掃描",
+      "translateOn": "自動翻譯已開啟",
+      "translateOff": "自動翻譯已關閉",
+      "change": "在 設定 → 來源與監控 中變更"
     }
   },
   "llmStatus": {
@@ -2171,9 +2190,10 @@
       "newOnlySaved_other": "{{date}} 之後加入的影片會自動處理。原有的 {{n}} 部仍需手動開始。",
       "manual": "僅手動",
       "manualDetail": "除非你手動開始，否則這裡不會執行任何任務。",
-      "followShort": "依循全域設定",
       "newOnlySince": "僅新檔案，自 {{date}} 起",
-      "manualShort": "僅手動"
+      "manualShort": "僅手動",
+      "followOn": "自動翻譯新字幕",
+      "followOff": "自動翻譯已關閉"
     },
     "source": {
       "legend": "來源字幕",

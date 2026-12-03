@@ -10,10 +10,18 @@ export interface SummaryTag {
   emphasis: boolean;
 }
 
-export function ownFolderTags(record: FolderSettingsInput, tasks: Task[], t: TFunction, locale: string): SummaryTag[] {
+export function ownFolderTags(
+  record: FolderSettingsInput,
+  tasks: Task[],
+  t: TFunction,
+  locale: string,
+  { automation = true }: { automation?: boolean } = {},
+): SummaryTag[] {
   const tags: SummaryTag[] = [];
-  if (record.automation === "new_only") tags.push({ label: t("folderSettings.automation.newOnly"), emphasis: true });
-  if (record.automation === "manual") tags.push({ label: t("folderSettings.automation.manual"), emphasis: true });
+  if (automation && record.automation === "new_only")
+    tags.push({ label: t("folderSettings.automation.newOnly"), emphasis: true });
+  if (automation && record.automation === "manual")
+    tags.push({ label: t("folderSettings.automation.manual"), emphasis: true });
   if (record.source.kind !== "inherit") {
     const value = sourceLabel(record.source, t, locale);
     tags.push({ label: t("folderSettings.tag.source", { value }), emphasis: false });
