@@ -140,7 +140,10 @@ function AppInner() {
           <DesktopSidebar queueRunning={queueRunning} errorCount={errorCount} currentPath={location.pathname} />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className={`flex-1 overflow-auto ${isMobile ? "pb-[58px]" : ""}`}>
+          {/* relative: absolutely placed descendants (the sr-only labels in every row) must be
+              clipped by this scroller; otherwise they stretch the document and iOS lets the
+              whole page pan and bounce behind it. */}
+          <main className={`relative flex-1 overflow-auto ${isMobile ? "pb-[58px]" : ""}`}>
             <Suspense fallback={<div className="p-8 text-faint">{t("common.loading")}</div>}>
               <Routes>
                 <Route path="/" element={<LibraryPage />} />

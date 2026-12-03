@@ -6,6 +6,12 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [0.9.15] — 2026-12-03
+
+### Library
+
+- On a phone or tablet the Library no longer slides left and right or bounces while you scroll. The hidden screen-reader labels in each row stretched the page behind the list to about 164,000px, so iOS Safari scrolled the whole page as well as the list. Other pages were not affected because they have no such labels.
+
 ## [0.9.14] — 2026-12-03
 
 ### Library

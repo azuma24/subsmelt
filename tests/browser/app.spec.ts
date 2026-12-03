@@ -102,3 +102,15 @@ test("the open browser reconciles job state after the server reconnects", async 
   await expect(row.getByText("Done", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Run All/ })).toHaveCount(0);
 });
+
+test("a long Library list on a phone scrolls inside the app, not the whole page", async ({ page, app }) => {
+  for (let index = 1; index <= 30; index++) await app.enqueue(`Phone example ${index}.srt`);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto(`${app.url}/?status=all`);
+  await expect(page.getByText("Phone example 30.srt").first()).toBeVisible();
+  const document_ = await page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    viewport: document.documentElement.clientHeight,
+  }));
+  expect(document_.height).toBe(document_.viewport);
+});
