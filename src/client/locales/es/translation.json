@@ -228,7 +228,6 @@
       "dismiss": "Descartar"
     },
     "quickCounts": "Pendientes {{pending}} • Errores {{errors}} • Terminados {{done}}",
-    "emptyJobsHint": "Prueba a escanear las carpetas y luego usa las acciones fijas para ejecutar los trabajos pendientes.",
     "scanConfirm": {
       "title": "Confirmar escaneo y cola",
       "summary": "Se encontraron {{subtitles}} archivos de subtítulos. Se crearán {{jobs}} trabajos nuevos.",
@@ -300,10 +299,19 @@
       "next": "Siguiente",
       "position": "Puesto {{n}} en la cola"
     },
-    "queueEmpty": "Nada en espera ni traduciéndose",
     "queueEmptyHint": "Las traducciones en cola esperan aquí en el orden en que se ejecutarán.",
     "runNextSelected": "Ejecutar a continuación ({{count}})",
-    "moreTranslating": "+{{count}} más traduciéndose"
+    "moreTranslating": "+{{count}} más traduciéndose",
+    "empty": {
+      "error": "No hay traducciones fallidas",
+      "needsTranscription": "Todos los vídeos tienen subtítulos",
+      "notQueued": "Todos los subtítulos están en cola o traducidos",
+      "manual": "Ningún archivo espera a que lo inicies",
+      "done": "Aún no hay nada traducido",
+      "skipped": "No hay traducciones omitidas",
+      "all": "Aún no hay nada aquí",
+      "queue": "Nada en espera ni traduciéndose"
+    }
   },
   "translation_languages": {
     "title": "Idiomas",

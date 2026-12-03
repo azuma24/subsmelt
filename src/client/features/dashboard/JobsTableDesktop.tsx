@@ -38,7 +38,7 @@ interface JobsTableDesktopProps {
   hasLeadingRows?: boolean;
   /** Each queued job's place in line (queueOrder); other jobs have none. */
   queue?: ReadonlyMap<number, QueuePlace>;
-  /** What an empty table says instead of "No jobs matching filter". */
+  /** What an empty table says instead of "No jobs match these filters". */
   emptyText?: string;
 }
 

@@ -224,7 +224,6 @@
       "dismiss": "닫기"
     },
     "quickCounts": "대기 {{pending}} • 오류 {{errors}} • 완료 {{done}}",
-    "emptyJobsHint": "먼저 폴더를 스캔한 다음 고정된 작업 버튼으로 대기 중인 작업을 실행하세요.",
     "scanConfirm": {
       "title": "스캔 및 대기열 추가 확인",
       "summary": "자막 파일 {{subtitles}}개를 찾았습니다. 새 작업 {{jobs}}개가 생성됩니다.",
@@ -295,10 +294,19 @@
       "next": "다음",
       "position": "대기열 {{n}}번째"
     },
-    "queueEmpty": "대기 중이거나 번역 중인 항목이 없습니다",
     "queueEmptyHint": "대기열에 넣은 번역은 실행될 순서대로 여기서 기다립니다.",
     "runNextSelected": "다음에 실행 ({{count}})",
-    "moreTranslating": "{{count}}개 더 번역 중"
+    "moreTranslating": "{{count}}개 더 번역 중",
+    "empty": {
+      "error": "실패한 번역이 없습니다",
+      "needsTranscription": "모든 동영상에 자막이 있습니다",
+      "notQueued": "모든 자막이 대기열에 있거나 번역되었습니다",
+      "manual": "직접 시작하기를 기다리는 파일이 없습니다",
+      "done": "아직 번역된 항목이 없습니다",
+      "skipped": "건너뛴 번역이 없습니다",
+      "all": "아직 아무것도 없습니다",
+      "queue": "대기 중이거나 번역 중인 항목이 없습니다"
+    }
   },
   "translation_languages": {
     "title": "언어",

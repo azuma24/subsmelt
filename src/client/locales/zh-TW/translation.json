@@ -224,7 +224,6 @@
       "dismiss": "關閉"
     },
     "quickCounts": "等待中 {{pending}} • 錯誤 {{errors}} • 已完成 {{done}}",
-    "emptyJobsHint": "先掃描資料夾，再使用底部固定的操作列執行等待中的任務。",
     "scanConfirm": {
       "title": "確認掃描並加入佇列",
       "summary": "找到 {{subtitles}} 個字幕檔，將建立 {{jobs}} 個新任務。",
@@ -295,10 +294,19 @@
       "next": "下一個",
       "position": "佇列第 {{n}} 位"
     },
-    "queueEmpty": "沒有等待或正在翻譯的任務",
     "queueEmptyHint": "排入佇列的翻譯會依執行順序在這裡等待。",
     "runNextSelected": "接下來執行（{{count}}）",
-    "moreTranslating": "另有 {{count}} 個正在翻譯"
+    "moreTranslating": "另有 {{count}} 個正在翻譯",
+    "empty": {
+      "error": "沒有失敗的翻譯",
+      "needsTranscription": "每部影片都有字幕",
+      "notQueued": "每個字幕都已排入佇列或已翻譯",
+      "manual": "沒有等待你手動開始的檔案",
+      "done": "尚未翻譯任何內容",
+      "skipped": "沒有跳過的翻譯",
+      "all": "這裡還沒有內容",
+      "queue": "沒有等待或正在翻譯的任務"
+    }
   },
   "translation_languages": {
     "title": "語言",

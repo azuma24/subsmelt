@@ -224,7 +224,6 @@
       "dismiss": "关闭"
     },
     "quickCounts": "等待中 {{pending}} • 错误 {{errors}} • 已完成 {{done}}",
-    "emptyJobsHint": "先扫描文件夹，再使用底部固定操作栏运行等待中的任务。",
     "scanConfirm": {
       "title": "确认扫描并加入队列",
       "summary": "找到 {{subtitles}} 个字幕文件，将创建 {{jobs}} 个新任务。",
@@ -295,10 +294,19 @@
       "next": "下一个",
       "position": "队列第 {{n}} 位"
     },
-    "queueEmpty": "没有等待或正在翻译的任务",
     "queueEmptyHint": "排队的翻译会按运行顺序在这里等待。",
     "runNextSelected": "接下来运行（{{count}}）",
-    "moreTranslating": "另有 {{count}} 个正在翻译"
+    "moreTranslating": "另有 {{count}} 个正在翻译",
+    "empty": {
+      "error": "没有失败的翻译",
+      "needsTranscription": "每个视频都有字幕",
+      "notQueued": "每个字幕都已排队或已翻译",
+      "manual": "没有等待你手动开始的文件",
+      "done": "尚未翻译任何内容",
+      "skipped": "没有跳过的翻译",
+      "all": "这里还没有内容",
+      "queue": "没有等待或正在翻译的任务"
+    }
   },
   "translation_languages": {
     "title": "语言",

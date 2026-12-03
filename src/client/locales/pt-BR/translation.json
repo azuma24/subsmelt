@@ -228,7 +228,6 @@
       "dismiss": "Dispensar"
     },
     "quickCounts": "Pendentes {{pending}} • Erros {{errors}} • Concluídos {{done}}",
-    "emptyJobsHint": "Tente escanear as pastas e depois use as ações fixas para executar os trabalhos pendentes.",
     "scanConfirm": {
       "title": "Confirmar escaneamento e fila",
       "summary": "{{subtitles}} arquivos de legenda encontrados. {{jobs}} novos trabalhos serão criados.",
@@ -300,10 +299,19 @@
       "next": "Próximo",
       "position": "Posição {{n}} na fila"
     },
-    "queueEmpty": "Nada aguardando ou sendo traduzido",
     "queueEmptyHint": "As traduções na fila aguardam aqui na ordem em que serão executadas.",
     "runNextSelected": "Executar em seguida ({{count}})",
-    "moreTranslating": "+{{count}} traduzindo"
+    "moreTranslating": "+{{count}} traduzindo",
+    "empty": {
+      "error": "Nenhuma tradução com falha",
+      "needsTranscription": "Todos os vídeos têm legenda",
+      "notQueued": "Todas as legendas estão na fila ou traduzidas",
+      "manual": "Nenhum arquivo aguarda você iniciá-lo",
+      "done": "Nada traduzido ainda",
+      "skipped": "Nenhuma tradução ignorada",
+      "all": "Nada aqui ainda",
+      "queue": "Nada aguardando ou sendo traduzido"
+    }
   },
   "translation_languages": {
     "title": "Idiomas",

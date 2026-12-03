@@ -228,7 +228,6 @@
       "dismiss": "Masquer"
     },
     "quickCounts": "En attente {{pending}} • Erreurs {{errors}} • Terminées {{done}}",
-    "emptyJobsHint": "Analysez les dossiers, puis utilisez les actions fixes pour lancer les tâches en attente.",
     "scanConfirm": {
       "title": "Confirmer l’analyse et la mise en file",
       "summary": "{{subtitles}} fichiers de sous-titres trouvés. {{jobs}} nouvelles tâches seront créées.",
@@ -300,10 +299,19 @@
       "next": "Ensuite",
       "position": "Position {{n}} dans la file"
     },
-    "queueEmpty": "Rien en attente ni en cours de traduction",
     "queueEmptyHint": "Les traductions en file attendent ici dans l'ordre où elles seront lancées.",
     "runNextSelected": "Lancer ensuite ({{count}})",
-    "moreTranslating": "+{{count}} autres en traduction"
+    "moreTranslating": "+{{count}} autres en traduction",
+    "empty": {
+      "error": "Aucune traduction en échec",
+      "needsTranscription": "Chaque vidéo a un sous-titre",
+      "notQueued": "Chaque sous-titre est en file d'attente ou traduit",
+      "manual": "Aucun fichier n'attend que vous le lanciez",
+      "done": "Rien n'a encore été traduit",
+      "skipped": "Aucune traduction ignorée",
+      "all": "Rien ici pour l'instant",
+      "queue": "Rien en attente ni en cours de traduction"
+    }
   },
   "translation_languages": {
     "title": "Langues",

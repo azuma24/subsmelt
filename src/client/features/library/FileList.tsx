@@ -6,6 +6,8 @@ import { LanguageChip } from "./LanguageChip";
 
 interface FileListProps {
   entries: FileEntry[];
+  /** What an empty list says instead of "No jobs match these filters". */
+  emptyText?: string;
   rootLabel: string;
   onOpen: (key: string) => void;
   disabled?: boolean;
@@ -13,12 +15,12 @@ interface FileListProps {
 }
 
 /** One row per Library file: its name, folder and a chip per target language. */
-export function FileList({ entries, rootLabel, onOpen, disabled, pendingReviewsByPath }: FileListProps) {
+export function FileList({ entries, emptyText, rootLabel, onOpen, disabled, pendingReviewsByPath }: FileListProps) {
   const { t } = useTranslation();
   if (entries.length === 0) {
     return (
       <div className="p-4">
-        <EmptyHint text={t("dashboard.noJobsMatchFilter")} />
+        <EmptyHint text={emptyText ?? t("dashboard.noJobsMatchFilter")} />
       </div>
     );
   }

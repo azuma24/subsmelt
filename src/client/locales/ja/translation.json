@@ -224,7 +224,6 @@
       "dismiss": "閉じる"
     },
     "quickCounts": "待機中 {{pending}} • エラー {{errors}} • 完了 {{done}}",
-    "emptyJobsHint": "フォルダをスキャンしてから、固定表示の操作ボタンで待機中のジョブを実行してください。",
     "scanConfirm": {
       "title": "スキャンとキュー追加の確認",
       "summary": "字幕ファイルが {{subtitles}} 件見つかりました。新規ジョブが {{jobs}} 件作成されます。",
@@ -295,10 +294,19 @@
       "next": "次",
       "position": "キューの {{n}} 番目"
     },
-    "queueEmpty": "待機中・翻訳中のものはありません",
     "queueEmptyHint": "キューに入れた翻訳は、実行される順にここで待機します。",
     "runNextSelected": "次に実行（{{count}}）",
-    "moreTranslating": "ほか {{count}} 件を翻訳中"
+    "moreTranslating": "ほか {{count}} 件を翻訳中",
+    "empty": {
+      "error": "失敗した翻訳はありません",
+      "needsTranscription": "すべての動画に字幕があります",
+      "notQueued": "すべての字幕がキュー登録済みか翻訳済みです",
+      "manual": "手動での開始を待つファイルはありません",
+      "done": "まだ翻訳されたものはありません",
+      "skipped": "スキップされた翻訳はありません",
+      "all": "まだ何もありません",
+      "queue": "待機中・翻訳中のものはありません"
+    }
   },
   "translation_languages": {
     "title": "言語",

@@ -390,9 +390,9 @@ export function JobsView({
     });
   }, []);
 
-  // An empty Queue with no other filter says what the queue is for, not that a filter matched nothing.
-  const queueEmpty = status === "queue" && folderFilter === "" && targetFilter === "all" && query.trim() === "";
-  const emptyText = queueEmpty ? t("dashboard.queueEmpty") : undefined;
+  // An empty list says what its status holds, unless a search or a language filter narrowed it.
+  const narrowed = targetFilter !== "all" || query.trim() !== "";
+  const emptyText = narrowed ? t("dashboard.noJobsMatchFilter") : t(`dashboard.empty.${status}`);
 
   const list = (() => {
     // Until the first /api/jobs response the list is unknown, not empty:
@@ -437,6 +437,7 @@ export function JobsView({
       return (
         <FileList
           entries={visibleEntries}
+          emptyText={emptyText}
           rootLabel={rootLabel}
           onOpen={files.openFileKey}
           pendingReviewsByPath={transcription.pendingReviewsByPath}
@@ -466,8 +467,8 @@ export function JobsView({
       <div className="space-y-2 p-4">
         {filteredJobs.length === 0 && files.visible.length === 0 && (
           <EmptyHint
-            text={emptyText ?? t("dashboard.noJobsMatchFilter")}
-            subtext={queueEmpty ? t("dashboard.queueEmptyHint") : t("dashboard.emptyJobsHint")}
+            text={emptyText}
+            subtext={status === "queue" && !narrowed ? t("dashboard.queueEmptyHint") : undefined}
           />
         )}
         {files.visible.map((row) => (

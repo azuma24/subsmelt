@@ -226,7 +226,6 @@
       "dismiss": "Ausblenden"
     },
     "quickCounts": "Ausstehend {{pending}} • Fehler {{errors}} • Fertig {{done}}",
-    "emptyJobsHint": "Scanne zuerst die Ordner und starte dann ausstehende Aufträge über die fixierten Aktionen.",
     "scanConfirm": {
       "title": "Scan und Einreihen bestätigen",
       "summary": "{{subtitles}} Untertiteldateien gefunden. {{jobs}} neue Aufträge werden erstellt.",
@@ -297,10 +296,19 @@
       "next": "Als Nächstes",
       "position": "Platz {{n}} in der Warteschlange"
     },
-    "queueEmpty": "Nichts wartet oder wird übersetzt",
     "queueEmptyHint": "Eingereihte Übersetzungen warten hier in der Reihenfolge, in der sie laufen.",
     "runNextSelected": "Als Nächstes ({{count}})",
-    "moreTranslating": "+{{count}} weitere in Übersetzung"
+    "moreTranslating": "+{{count}} weitere in Übersetzung",
+    "empty": {
+      "error": "Keine fehlgeschlagenen Übersetzungen",
+      "needsTranscription": "Jedes Video hat einen Untertitel",
+      "notQueued": "Jeder Untertitel ist eingereiht oder übersetzt",
+      "manual": "Keine Dateien warten darauf, dass du sie startest",
+      "done": "Noch nichts übersetzt",
+      "skipped": "Keine übersprungenen Übersetzungen",
+      "all": "Hier ist noch nichts",
+      "queue": "Nichts wartet oder wird übersetzt"
+    }
   },
   "translation_languages": {
     "title": "Sprachen",

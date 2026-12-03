@@ -187,7 +187,7 @@ test("a fresh install shows the setup checklist, and its Jobs view says the queu
   assert.ok(files.text.includes("Media discovered Run scan to discover subtitle files. Scan now"));
 
   const jobs = renderPage(<LibraryPage />, fresh, { path: "/?view=jobs" });
-  assert.ok(jobs.text.includes("No jobs matching filter"));
+  assert.ok(jobs.text.includes("Nothing here yet"));
   assert.ok(jobs.buttons.includes("All 0"));
 });
 
@@ -197,7 +197,7 @@ test("?status=all lists every seeded job with its status filters and bulk action
   assert.ok(page.text.includes("Episode 01.en.srt Traditional Chinese · zh-TW Done 100/100 cues"));
   assert.ok(page.text.includes("Episode 02.en.srt Traditional Chinese · zh-TW Error"));
   assert.ok(page.text.includes("Episode 03.en.srt Traditional Chinese · zh-TW #1 Place 1 in the queue Pending"));
-  assert.ok(!page.text.includes("No jobs matching filter"));
+  assert.ok(!page.text.includes("Nothing here yet"));
   for (const label of [
     "All 4",
     "Not queued 1",
@@ -272,6 +272,25 @@ test("an empty Queue says what it is for", () => {
   );
   assert.ok(page.text.includes("Nothing is waiting or translating"));
   assert.ok(page.buttons.includes("Queue 0"));
+});
+
+test("an empty status says what that status holds, on desktop and on phones", () => {
+  const unqueued: QuerySeed = [noJobs, [["tasks"], [zhTask]], settings, library([episode])];
+  const expected: Record<string, string> = {
+    error: "No failed translations",
+    done: "Nothing translated yet",
+    queue: "Nothing is waiting or translating",
+    needsTranscription: "Every video has a subtitle",
+    skipped: "No skipped translations",
+  };
+  for (const isMobile of [false, true]) {
+    for (const [status, text] of Object.entries(expected)) {
+      const page = renderPage(<LibraryPage />, unqueued, { path: `/?status=${status}`, isMobile });
+      assert.ok(page.text.includes(text), `${status}: ${text}`);
+      assert.ok(!page.text.includes("No jobs match"), `${status} has no filter to blame`);
+      assert.ok(!page.text.includes("sticky actions"), "no hint about actions that no longer exist");
+    }
+  }
 });
 
 test("?view=jobs&status=error shows only the failed job", () => {
@@ -355,7 +374,7 @@ test("the Jobs view shows a loading skeleton, not the empty hint, before the fir
   for (const isMobile of [false, true]) {
     const page = renderPage(<LibraryPage />, seed, { isMobile, path: "/?view=jobs" });
     assert.ok(page.text.includes("Loading…"));
-    assert.ok(!page.text.includes("No jobs matching filter"));
+    assert.ok(!page.text.includes("Nothing here yet"));
     assert.match(page.html, /aria-busy="true"/);
   }
 });
@@ -372,7 +391,7 @@ test("a failed jobs request in the Jobs view says what failed with a retry, not 
   );
   assert.ok(page.text.includes("Could not load the job queue: database is locked"));
   assert.ok(page.buttons.includes("Retry"));
-  assert.ok(!page.text.includes("No jobs matching filter"));
+  assert.ok(!page.text.includes("Nothing here yet"));
   assert.ok(!page.text.includes("Loading…"));
 });
 
