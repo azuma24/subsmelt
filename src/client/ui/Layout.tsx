@@ -120,7 +120,7 @@ export function SelectionBar({ count, children, onClear, clearLabel, summaryLabe
         <button
           type="button"
           onClick={onClear}
-          className="rounded-sm border border-border bg-surface-raised px-3 py-2 text-xs font-medium text-muted"
+          className="min-h-touch rounded-sm border border-border bg-surface-raised px-3 py-2 text-xs font-medium text-muted"
         >
           {clearLabel}
         </button>

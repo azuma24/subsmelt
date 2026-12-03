@@ -58,7 +58,11 @@ export function FolderHeader({
           </button>
         )}
         <nav aria-label={t("library.folders.breadcrumb")} className="flex min-w-0 flex-wrap items-center gap-1">
-          <button type="button" onClick={() => onSelect("")} className="text-muted hover:text-text hover:underline">
+          <button
+            type="button"
+            onClick={() => onSelect("")}
+            className="inline-flex min-h-touch items-center text-muted hover:text-text hover:underline"
+          >
             {t("library.folders.all")}
           </button>
           {trail.map((path, i) => (
@@ -72,9 +76,9 @@ export function FolderHeader({
                 <button
                   type="button"
                   onClick={() => onSelect(path)}
-                  className="truncate text-muted hover:text-text hover:underline"
+                  className="inline-flex min-h-touch min-w-0 items-center text-muted hover:text-text hover:underline"
                 >
-                  {path.split("/").pop()}
+                  <span className="truncate">{path.split("/").pop()}</span>
                 </button>
               )}
             </span>
@@ -134,7 +138,10 @@ export function FolderHeader({
             </span>
           ))
         )}
-        <Link to="/settings?section=corrections" className="text-accent hover:underline">
+        <Link
+          to="/settings?section=corrections"
+          className="inline-flex min-h-touch items-center px-2 text-accent hover:underline"
+        >
           {t("library.corrections.edit")}
         </Link>
       </p>

@@ -108,25 +108,10 @@ export const JobCardMobile = memo(function JobCardMobile({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <JobStatusBadge job={job} place={place} />
-          {/* Secondary actions (run next, logs, delete) collapse into one menu — the
+          {/* Secondary actions (logs, details, delete) collapse into one menu — the
               old stacked full-width buttons made every card ~3 rows taller. */}
           <RowActionsMenu
             items={[
-              ...(isPending
-                ? [
-                    job.priority > 0
-                      ? {
-                          label: t("dashboard.action.moveBack"),
-                          onClick: () => jobActions.moveBack(job.id),
-                          disabled: jobActions.isMovingBack,
-                        }
-                      : {
-                          label: t("dashboard.action.runNext"),
-                          onClick: () => jobActions.runNext(job.id),
-                          disabled: jobActions.isMovingNext,
-                        },
-                  ]
-                : []),
               ...(job.status === "error"
                 ? [{ label: t("dashboard.action.logs"), onClick: () => onOpenLogs(job.id) }]
                 : []),
@@ -166,13 +151,9 @@ export const JobCardMobile = memo(function JobCardMobile({
             {t("dashboard.action.preview")}
           </ActionButton>
         ) : (
-          <button
-            type="button"
-            onClick={() => onOpenDetails(job)}
-            className="rounded-sm border border-border bg-surface-raised px-3 py-2 text-center text-xs font-medium text-text"
-          >
+          <ActionButton size="sm" variant="ghost" onClick={() => onOpenDetails(job)}>
             {t("dashboard.action.details")}
-          </button>
+          </ActionButton>
         )}
         {job.status === "error" ? (
           <ActionButton
@@ -214,14 +195,24 @@ export const JobCardMobile = memo(function JobCardMobile({
           >
             {t("dashboard.action.retranslate")}
           </ActionButton>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onOpenDetails(job)}
-            className="rounded-sm border border-border bg-surface-raised px-3 py-2 text-center text-xs font-medium text-text"
+        ) : job.priority > 0 ? (
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            busy={jobActions.isMovingBack}
+            onClick={() => jobActions.moveBack(job.id)}
           >
-            {t("dashboard.action.open")}
-          </button>
+            {t("dashboard.action.moveBack")}
+          </ActionButton>
+        ) : (
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            busy={jobActions.isMovingNext}
+            onClick={() => jobActions.runNext(job.id)}
+          >
+            {t("dashboard.action.runNext")}
+          </ActionButton>
         )}
       </div>
     </div>
