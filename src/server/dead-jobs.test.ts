@@ -69,9 +69,7 @@ test("Translate on the new transcript works right after Refresh, before any scan
   assert.equal(answer.kind, "queued");
   assert.ok(answer.kind === "queued");
   assert.equal(db.getJob(answer.jobId)?.output_path, path.join(dir, "Talk.chi.srt"));
-  // The dead job loses only its claim: the next scan removes the row.
-  assert.equal(db.getJob(dead)?.status, "done");
-  assert.equal(db.getJobOutputOwner(path.join(dir, "Talk.chi.srt")), undefined);
+  assert.equal(db.getJob(dead), undefined);
 });
 
 test("a failed job whose subtitle was deleted gives up its output too", async () => {

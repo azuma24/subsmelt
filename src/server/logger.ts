@@ -125,7 +125,7 @@ function writeToDB(entry: DbEntry) {
 }
 
 type LogLevel = "info" | "warn" | "error";
-type LogCategory = "scan" | "translate" | "queue" | "system" | "youtube";
+export type LogCategory = "scan" | "translate" | "queue" | "system" | "youtube";
 
 function log(level: LogLevel, category: LogCategory, message: string, jobId?: number | null, meta?: LogMeta) {
   const isoTimestamp = nowISO();

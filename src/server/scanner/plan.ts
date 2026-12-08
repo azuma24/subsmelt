@@ -4,10 +4,11 @@ import { logger } from "../logger.js";
 import { stripLangSuffix } from "../output-names.js";
 import type { ScannedFile, ScanResult } from "../../shared/scan.js";
 import type { SubtitleIntakeDecision } from "../../shared/subtitle-intake.js";
+import { removeDeadJobs } from "../dead-jobs.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
 import type { SourcePlan } from "./source-plans.js";
-import { removeGoneJobs, ScanJobs, startJob } from "./task-state.js";
+import { ScanJobs, startJob } from "./task-state.js";
 import { ScanTitles } from "./title-sidecars.js";
 import { topFolderOf, type WalkedFiles } from "./walk.js";
 
@@ -36,6 +37,7 @@ class ScanPlan {
   private readonly jobs: ScanJobs;
   private readonly titles: ScanTitles;
   private newJobs = 0;
+  private readonly removedJobs: number;
 
   constructor(
     private readonly library: WalkedLibrary,
@@ -49,7 +51,7 @@ class ScanPlan {
     }
     for (const video of index.videoFiles) this.grouped.set(video, this.videoEntry(video));
     this.jobs = new ScanJobs(scope.tasksById, library.sources, library);
-    if (createJobs) removeGoneJobs(this.jobs.gone);
+    this.removedJobs = createJobs ? removeDeadJobs(this.jobs.gone, "scan") : this.jobs.gone.length;
     this.titles = new ScanTitles(scope.mediaRoot, library.walked, [...index.videoFiles, ...index.srtFiles]);
   }
 
@@ -73,6 +75,7 @@ class ScanPlan {
     return {
       files,
       newJobs: this.newJobs,
+      removedJobs: this.removedJobs,
       totalSubtitles: index.srtFiles.length,
       complete: errors.length === 0,
       errors,

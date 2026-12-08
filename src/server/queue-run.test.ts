@@ -190,23 +190,32 @@ test("a transcript made again under another language takes the output of the del
         video_path: null,
       }).lastInsertRowid,
     );
+  fs.writeFileSync(path.join(dir, "Kept.jpn.srt"), cue);
+  fs.writeFileSync(path.join(dir, "Kept.chi.srt"), cue);
+  const translated = downloadedJob(dir, "Kept.eng.srt", "Kept.chi.srt");
   const again = queued("Talk.jpn.srt", "Talk.chi.srt");
   const rival = queued("Other.jpn.srt", "Other.chi.srt");
+  const late = queued("Kept.jpn.srt", "Kept.chi.srt");
 
-  const run = queue.processQueue([rival, again]);
+  // A job whose transcript is still there is not displaced, nor one whose translation is.
+  await queue.processQueue([rival, late]);
+  for (const id of [rival, late]) {
+    assert.match(db.getJob(id)?.error ?? "", /Output already belongs to another job/);
+  }
+  assert.equal(db.getJobOutputOwner(path.join(dir, "Other.chi.srt"))?.id, live);
+  assert.equal(db.getJobOutputOwner(path.join(dir, "Kept.chi.srt"))?.id, translated);
+
+  const run = queue.processQueue([again]);
   try {
     await waitFor(() => release.length > 0, "the new transcript's job to call the LLM");
     assert.equal(db.getJob(again)?.status, "translating");
     assert.equal(db.getJobOutputOwner(path.join(dir, "Talk.chi.srt"))?.id, again);
-    assert.equal(db.getJob(dead)?.status, "done");
-    // A job whose transcript is still there is not displaced.
-    assert.match(db.getJob(rival)?.error ?? "", /Output already belongs to another job/);
-    assert.equal(db.getJobOutputOwner(path.join(dir, "Other.chi.srt"))?.id, live);
+    assert.equal(db.getJob(dead), undefined);
   } finally {
     queue.requestStop();
     await run;
     release.length = 0;
-    for (const id of [dead, live, again, rival]) db.deleteJob(id);
+    for (const id of [live, translated, again, rival, late]) db.deleteJob(id);
     config.setSetting("youtube_download_dir", "");
   }
 });

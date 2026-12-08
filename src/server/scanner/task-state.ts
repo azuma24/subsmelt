@@ -1,9 +1,10 @@
 import path from "node:path";
 import type { TranslationTask } from "../config.js";
-import { clearFinishedJobs, createJob, type JobTaskStatus, listJobTaskStatuses, resetJob } from "../db.js";
+import { createJob, type JobTaskStatus, listJobTaskStatuses, resetJob } from "../db.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
+import { jobIsOver } from "../dead-jobs.js";
 import { findAnyCase, taskOutputName } from "../output-names.js";
 import type { ScanTaskState } from "../../shared/scan.js";
 import type { LibraryIndex } from "./library-index.js";
@@ -130,21 +131,7 @@ export interface GoneSources {
  * retried. A job changed since the walk read the disk is not judged by it.
  */
 function sourceDeleted(job: JobRow, { goneSources, scannedAt }: GoneSources): boolean {
-  const over =
-    job.status === "done" || job.status === "skipped" || (job.status === "error" && job.source_track === null);
-  return over && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt;
-}
-
-/** Removes the jobs of deleted subtitles. Their translations, where still on disk, stay as files. */
-export function removeGoneJobs(jobs: readonly JobRow[]): void {
-  if (jobs.length === 0) return;
-  const removed = clearFinishedJobs(jobs.map((job) => job.id));
-  for (const job of jobs) removeJobPartialOutput(job.output_path);
-  const names = jobs.slice(0, 5).map((job) => path.basename(job.srt_path));
-  logger.info(
-    "scan",
-    `Removed ${removed} ${removed === 1 ? "job" : "jobs"} whose subtitle was deleted: ${names.join(", ")}${jobs.length > names.length ? ", …" : ""}`,
-  );
+  return jobIsOver(job) && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt;
 }
 
 /**

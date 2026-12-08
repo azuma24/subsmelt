@@ -41,13 +41,15 @@ export interface ScannedFile {
 export interface ScanResult {
   files: ScannedFile[];
   newJobs: number;
+  /** The jobs of deleted subtitles this scan removed; in a preview, the ones a scan would remove. */
+  removedJobs: number;
   totalSubtitles: number;
   /** False when one or more directories could not be read. */
   complete: boolean;
   errors: { path: string; message: string }[];
   /** Dates of the rows the client adds for jobs whose subtitle the scan did not list, keyed by subtitle: the video's mtime, else the subtitle's. */
   jobRowMtimes: Record<string, number | null>;
-  /** The subtitles and outputs, of jobs whose subtitle the scan did not list, that are not on disk. An emptied folder, which an unmounted share looks like, names none. */
+  /** The subtitles and outputs, of jobs whose subtitle the scan did not list, that are certainly not on disk. An emptied folder, which an unmounted share looks like, names none. */
   missingJobPaths: string[];
   /** When the scan read the jobs, on the clock of their `updated_at`: a job changed since is not judged by `missingJobPaths`. */
   scannedAt: string;
