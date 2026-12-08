@@ -17,8 +17,6 @@ const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs 
 const SKELETON = "bg-surface-highlight motion-safe:animate-pulse";
 // Fixing these moves cue end times, and the bilingual download needs the source's cue times.
 const TIMING_KINDS: ReadonlySet<QualityKind> = new Set(["cps", "overlap", "short"]);
-// The server's 409 when another job owns the output or this one is translating it; it carries no code.
-const OUTPUT_OWNER_CONFLICT = "This output belongs to another job or is being translated";
 
 interface KindCount {
   kind: QualityKind;
@@ -148,7 +146,5 @@ function fixedMessage(t: TFunction, { fixed, remaining }: QualityFixResult): str
 
 function fixError(t: TFunction, error: Error): string {
   if (!(error instanceof ApiError)) return t("qualityChecks.fixFailed");
-  return error.status === 409 && error.message === OUTPUT_OWNER_CONFLICT
-    ? t("qualityChecks.ownerConflict")
-    : error.message;
+  return error.code === "output_in_use" ? t("qualityChecks.ownerConflict") : error.message;
 }

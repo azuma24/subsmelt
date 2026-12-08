@@ -186,8 +186,9 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
   const expectRefusal = async (id: number | string, body: unknown, status: number, error?: RegExp) => {
     const response = await fix(id, body);
     assert.equal(response.status, status, JSON.stringify(body));
-    const json = (await response.json()) as { error: string };
+    const json = (await response.json()) as { error: string; code?: string };
     if (error) assert.match(json.error, error);
+    return json;
   };
 
   await expectRefusal(999_999, { kinds: ["short"] }, 404, /Job not found/);
@@ -214,7 +215,13 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
     status: "translating",
   });
   assert.ok(claimJobOutput(Number(rival.lastInsertRowid), owned.outputPath));
-  await expectRefusal(owned.id, { kinds: ["short"] }, 409, /belongs to another job or is being translated/);
+  const refused = await expectRefusal(
+    owned.id,
+    { kinds: ["short"] },
+    409,
+    /belongs to another job or is being translated/,
+  );
+  assert.equal(refused.code, "output_in_use");
   assert.equal(fs.readFileSync(owned.outputPath, "utf8"), TRANSLATED);
 
   const missing = fixture("gone");

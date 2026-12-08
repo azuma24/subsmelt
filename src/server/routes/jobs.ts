@@ -118,7 +118,7 @@ function rejectUnchanged(res: Response, id: number) {
 export function refuseOutputInUse(res: Response, job: JobRow): boolean {
   const owner = getJobOutputOwner(job.output_path);
   if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
-  res.status(409).json({ error: "This output belongs to another job or is being translated" });
+  res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });
   return true;
 }
 
