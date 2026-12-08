@@ -26,7 +26,7 @@ const { caseKey } = await import("../../media-paths.js");
 const { createJob, getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
 const { findPlaylist } = await import("../playlists.js");
 const { inFlightTranscriptions } = await import("../../transcription/in-flight.js");
-const { moveFolder, planFolderMove } = await import("./index.js");
+const { moveFolder, planFolderMove, refusalAnswer } = await import("./index.js");
 
 test("renaming the folder moves media, transcripts, translations and notes, and every stored path follows", () => {
   const [video] = follow(SERENITY, "Latest", ["serenity001"]);
@@ -118,9 +118,10 @@ test("renaming back to the old name works, and so does a change of case only", (
 test("a folder two follows share is split: only this follow's files, rows and notes move", () => {
   const [mine] = follow(SERENITY, "Latest", ["serenity001"]);
   const [theirs] = follow(ANCHOR, "Latest", ["anchor00001"]);
+  db.prepare("UPDATE youtube_videos SET channel = 'Anchor' WHERE playlist_id = ?").run(ANCHOR);
   const plan = planFolderMove(deps, SERENITY, "Serenity - Latest");
   assert.equal(plan.mode, "split");
-  assert.deepEqual(plan.sharedWith, [{ id: ANCHOR, title: "Latest" }]);
+  assert.deepEqual(plan.sharedWith, [{ id: ANCHOR, title: "Latest", channel: "Anchor", folder: "Latest" }]);
   assert.equal(moveFolder(deps, SERENITY, "Serenity - Latest").kind, "moved");
 
   assert.deepEqual(listing(path.join(MEDIA, "YouTube", "Latest")), [
@@ -210,6 +211,61 @@ test("the move is refused while a download, subtitles, a transcription or a tran
   assert.ok(fs.existsSync(video.media));
   db.prepare("UPDATE jobs SET status = 'done' WHERE id = ?").run(video.jobId);
   assert.equal(busy(), null);
+});
+
+test("a busy refusal counts every title it does not name", () => {
+  const ids = ["serenity001", "serenity002", "serenity003", "serenity004", "serenity005"];
+  follow(SERENITY, "Latest", ids);
+  db.prepare("UPDATE youtube_videos SET status = 'downloading'").run();
+  const refusal = planFolderMove(deps, SERENITY, "Serenity").refusal;
+  assert.equal(refusal?.code, "busy");
+  assert.equal(refusal?.code === "busy" && refusal.work[0]?.count, 5);
+  assert.match(
+    refusalAnswer(refusal!).error,
+    /downloading Talk serenity001, Talk serenity002, Talk serenity003 and 2 more\./,
+  );
+});
+
+test("a refusal names a follow that shares the title by its channel", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  follow(ANCHOR, "Anchor", ["anchor00001"]);
+  db.prepare("UPDATE youtube_videos SET channel = 'Anchor' WHERE playlist_id = ?").run(ANCHOR);
+  const refusal = planFolderMove(deps, SERENITY, "anchor").refusal;
+  assert.deepEqual(refusal, {
+    code: "folder_in_use",
+    by: { id: ANCHOR, title: "Latest", channel: "Anchor", folder: "Anchor" },
+  });
+  assert.equal(refusalAnswer(refusal!).error, "Latest (Anchor) already saves into that folder");
+});
+
+test("correction backups already where the new folder's go are kept, and this folder's join them", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  const backups = (folder: string) => path.join(ORIGINALS, "YouTube", folder);
+  fs.mkdirSync(backups("Latest"), { recursive: true });
+  fs.writeFileSync(path.join(backups("Latest"), "Talk serenity001 [serenity001].en.srt"), "original");
+  fs.mkdirSync(backups("Serenity"), { recursive: true });
+  fs.writeFileSync(path.join(backups("Serenity"), "Gone talk [gone0000001].en.srt"), "older");
+
+  assert.equal(moveFolder(deps, SERENITY, "Serenity").kind, "moved");
+  assert.deepEqual(listing(backups("Serenity")), [
+    "Gone talk [gone0000001].en.srt",
+    "Talk serenity001 [serenity001].en.srt",
+  ]);
+  assert.deepEqual(listing(backups("Latest")) ?? [], []);
+});
+
+test("a correction backup that would replace one of the same name keeps the move from starting", () => {
+  const [video] = follow(SERENITY, "Latest", ["serenity001"]);
+  const name = path.basename(video.transcript);
+  for (const folder of ["Latest", "Serenity"]) {
+    fs.mkdirSync(path.join(ORIGINALS, "YouTube", folder), { recursive: true });
+    fs.writeFileSync(path.join(ORIGINALS, "YouTube", folder, name), folder);
+  }
+  assert.deepEqual(planFolderMove(deps, SERENITY, "Serenity").refusal, {
+    code: "backup_in_the_way",
+    path: `YouTube/Serenity/${name}`,
+  });
+  assert.equal(fs.readFileSync(path.join(ORIGINALS, "YouTube", "Serenity", name), "utf8"), "Serenity");
 });
 
 test("rows that point into a folder missing from disk are not moved", () => {
