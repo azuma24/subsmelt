@@ -385,7 +385,15 @@
       "keptSource_one": "{{count}} line kept its source text",
       "keptSource_other": "{{count}} lines kept their source text",
       "untranslated_one": "{{count}} line stayed untranslated",
-      "untranslated_other": "{{count}} lines stayed untranslated"
+      "untranslated_other": "{{count}} lines stayed untranslated",
+      "cleanupFixed_one": "Transcript cleanup fixed {{count}} line",
+      "cleanupFixed_other": "Transcript cleanup fixed {{count}} lines",
+      "cleanupSkipped": {
+        "not_transcript": "Transcript cleanup skipped: not a transcript SubSmelt wrote, or edited since",
+        "already_cleaned": "Transcript cleanup skipped: already cleaned",
+        "not_saved": "Transcript cleanup not saved; the log says why",
+        "no_answer": "Transcript cleanup skipped: the LLM gave no usable answer, so the transcript stays as transcribed and the next run tries again"
+      }
     },
     "analysing": "Analysing context…",
     "etaLeft": "~{{time}} left",
@@ -545,6 +553,8 @@
       "refinePassHint": "Runs a second LLM editing pass to make translations read more naturally — better quality, but ~2× the token cost and slower. Falls back to the first-pass translation if the edit fails. Default off.",
       "titleSidecar": "Translated Title Sidecar",
       "titleSidecarHint": "After each translation, stores the media title translated into the target language in a .subsmelt_titles.json file next to the output. Titles already recorded are skipped. Filenames on disk are never changed. Default off.",
+      "transcriptCleanup": "Transcript Cleanup",
+      "transcriptCleanupHint": "Before a transcript SubSmelt made with Whisper is translated, the LLM fixes its speech-recognition errors in the file: misheard words, names, homophones and punctuation. The number of cues and their timings never change, and an edit that changes too much of a line is refused. The first original is kept in the data folder. Subtitles SubSmelt did not transcribe are never changed. Adds one LLM request per 50 lines. Default off.",
       "resetPromptTitle": "Reset the system prompt?",
       "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept."
     },
@@ -1980,7 +1990,8 @@
       "refine": "Refine",
       "title": "Title",
       "convert": "Convert",
-      "check": "Correction check"
+      "check": "Correction check",
+      "cleanup": "Transcript cleanup"
     },
     "topFiles": {
       "title": "Top files"

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Job, ScannedFile } from "../../types";
 import { queueOrder } from "../../../shared/queue-order";
 import type { TranslationBatch } from "../../../shared/translation-batches";
-import { openingStatus, type DashboardParams } from "./dashboard-params";
+import { openingStatus, type DashboardParams, type FileSort } from "./dashboard-params";
 import {
   fileRows,
   rowLanguages,
@@ -28,6 +28,8 @@ interface FileRowsInput {
   batches: TranslationBatch[];
   mediaDir: string;
   params: DashboardParams;
+  /** The order shown: the link's sort, else the one last picked in the folder. */
+  sort: FileSort;
   query: string;
   /** Job statuses failed to load: no file has a known state. */
   statusesUnavailable: boolean;
@@ -48,6 +50,7 @@ export function useFileRows({
   batches,
   mediaDir,
   params,
+  sort,
   query,
   statusesUnavailable,
 }: FileRowsInput) {
@@ -73,8 +76,8 @@ export function useFileRows({
   const status = openingStatus(params.status, stateCounts(inFolder).queue);
   // Without job statuses a file's state is unknown: list every file in view.
   const shown = useMemo(
-    () => sortRows(statusesUnavailable ? inView : rowsWithState(inView, status), params.sort),
-    [inView, status, params.sort, statusesUnavailable],
+    () => sortRows(statusesUnavailable ? inView : rowsWithState(inView, status), sort),
+    [inView, status, sort, statusesUnavailable],
   );
   return { jobsById, queue, rows, stats, inFolder, languages, counts, status, shown };
 }

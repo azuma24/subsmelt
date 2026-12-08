@@ -232,7 +232,15 @@
       "keptSource_one": "{{count}} Zeile behielt ihren Ausgangstext",
       "keptSource_other": "{{count}} Zeilen behielten ihren Ausgangstext",
       "untranslated_one": "{{count}} Zeile blieb unübersetzt",
-      "untranslated_other": "{{count}} Zeilen blieben unübersetzt"
+      "untranslated_other": "{{count}} Zeilen blieben unübersetzt",
+      "cleanupFixed_one": "Transkript-Bereinigung korrigierte {{count}} Zeile",
+      "cleanupFixed_other": "Transkript-Bereinigung korrigierte {{count}} Zeilen",
+      "cleanupSkipped": {
+        "not_transcript": "Transkript-Bereinigung übersprungen: kein Transkript von SubSmelt, oder seitdem bearbeitet",
+        "already_cleaned": "Transkript-Bereinigung übersprungen: bereits bereinigt",
+        "not_saved": "Transkript-Bereinigung nicht gespeichert; das Protokoll nennt den Grund",
+        "no_answer": "Transkript-Bereinigung übersprungen: Das LLM gab keine brauchbare Antwort, das Transkript bleibt wie transkribiert und der nächste Lauf versucht es erneut"
+      }
     },
     "analysing": "Kontext wird analysiert…",
     "etaLeft": "noch ~{{time}}",
@@ -392,6 +400,8 @@
       "refinePassHint": "Führt einen zweiten LLM-Bearbeitungsdurchlauf aus, damit sich Übersetzungen natürlicher lesen — bessere Qualität, aber etwa doppelte Token-Kosten und langsamer. Schlägt die Bearbeitung fehl, wird die Übersetzung des ersten Durchlaufs verwendet. Standardmäßig aus.",
       "titleSidecar": "Übersetzter Titel (Sidecar-Datei)",
       "titleSidecarHint": "Speichert nach jeder Übersetzung den in die Zielsprache übersetzten Medientitel in einer .subsmelt_titles.json-Datei neben der Ausgabe. Bereits erfasste Titel werden übersprungen. Dateinamen auf der Festplatte werden nie geändert. Standardmäßig aus.",
+      "transcriptCleanup": "Transkript-Bereinigung",
+      "transcriptCleanupHint": "Bevor ein Transkript, das SubSmelt mit Whisper erstellt hat, übersetzt wird, korrigiert das LLM in der Datei seine Spracherkennungsfehler: falsch verstandene Wörter, Namen, gleich klingende Wörter und Satzzeichen. Anzahl und Zeiten der Untertitel ändern sich nie, und eine Änderung, die zu viel an einer Zeile ändert, wird abgelehnt. Das erste Original bleibt im Datenordner erhalten. Untertitel, die SubSmelt nicht transkribiert hat, werden nie geändert. Kostet eine LLM-Anfrage je 50 Zeilen. Standardmäßig aus.",
       "resetPromptTitle": "System-Prompt zurücksetzen?",
       "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt."
     },
@@ -1980,7 +1990,8 @@
       "refine": "Verfeinerung",
       "title": "Titel",
       "convert": "Konvertierung",
-      "check": "Korrekturprüfung"
+      "check": "Korrekturprüfung",
+      "cleanup": "Transkript-Bereinigung"
     },
     "topFiles": {
       "title": "Meistgenutzte Dateien"

@@ -96,7 +96,7 @@ function connectionUseReporter(
 
 // Busy connections stay in the order as a last resort: with no idle
 // fallback, a slow answer still beats no answer.
-function idleFirst(
+export function idleFirst(
   order: ResolvedConnection[],
   isBusy: TranslateFileOptions["isConnectionBusy"],
 ): ResolvedConnection[] {
@@ -112,7 +112,10 @@ function idleFirst(
  * as a successful translation. When none of them answered at all, the job is
  * not at fault, so it waits for a connection instead of failing.
  */
-export function throwWhenEveryConnectionIsDown(job: TranslationJob, failure: unknown): void {
+export function throwWhenEveryConnectionIsDown(
+  job: Pick<TranslationJob, "connections" | "health">,
+  failure: unknown,
+): void {
   const { connections, health } = job;
   if (!connections.every((c) => health.isUnavailable(c.id) || health.isDisabled(c.id))) return;
   if (connections.every((c) => health.isUnreachable(c.id))) {

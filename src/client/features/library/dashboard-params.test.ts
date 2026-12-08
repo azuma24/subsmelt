@@ -5,7 +5,7 @@ import { dashboardHref, openingStatus, parseDashboardParams } from "./dashboard-
 const parse = (query: string) => parseDashboardParams(new URLSearchParams(query));
 
 test("an empty query is the whole library with no filter chosen", () => {
-  assert.deepEqual(parse(""), { view: "files", status: null, sort: "name-asc", folder: "", language: "" });
+  assert.deepEqual(parse(""), { view: "files", status: null, sort: null, folder: "", language: "" });
 });
 
 test("known values are read from the query", () => {
@@ -35,7 +35,7 @@ test("unknown values fall back to the defaults", () => {
   assert.deepEqual(parse("filter=bogus&status=ERROR&sort=size&view=queue"), {
     view: "files",
     status: null,
-    sort: "name-asc",
+    sort: null,
     folder: "",
     language: "",
   });
@@ -43,7 +43,7 @@ test("unknown values fall back to the defaults", () => {
 
 test("hrefs omit defaults and parse back to the state they were built from", () => {
   assert.equal(dashboardHref({}), "/");
-  assert.equal(dashboardHref({ status: null, sort: "name-asc", folder: "", language: "" }), "/");
+  assert.equal(dashboardHref({ status: null, sort: null, folder: "", language: "" }), "/");
   assert.equal(dashboardHref({ status: "error" }), "/?status=error");
   assert.equal(dashboardHref({ status: "error", language: "jpn" }), "/?status=error&lang=jpn");
   assert.equal(dashboardHref({ view: "files" }), "/");

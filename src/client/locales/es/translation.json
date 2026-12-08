@@ -237,7 +237,16 @@
       "keptSource_other": "{{count}} líneas conservaron el texto original",
       "untranslated_one": "{{count}} línea quedó sin traducir",
       "untranslated_many": "{{count}} líneas quedaron sin traducir",
-      "untranslated_other": "{{count}} líneas quedaron sin traducir"
+      "untranslated_other": "{{count}} líneas quedaron sin traducir",
+      "cleanupFixed_one": "La limpieza de la transcripción corrigió {{count}} línea",
+      "cleanupFixed_many": "La limpieza de la transcripción corrigió {{count}} líneas",
+      "cleanupFixed_other": "La limpieza de la transcripción corrigió {{count}} líneas",
+      "cleanupSkipped": {
+        "not_transcript": "Limpieza omitida: no es una transcripción de SubSmelt, o se editó después",
+        "already_cleaned": "Limpieza omitida: ya se limpió",
+        "not_saved": "La limpieza no se guardó; el registro indica por qué",
+        "no_answer": "Limpieza omitida: el LLM no dio una respuesta útil, así que la transcripción queda como se transcribió y la próxima ejecución lo vuelve a intentar"
+      }
     },
     "analysing": "Analizando el contexto…",
     "etaLeft": "~{{time}} restante",
@@ -398,6 +407,8 @@
       "refinePassHint": "Ejecuta un segundo pase de edición con el LLM para que las traducciones suenen más naturales: mejor calidad, pero unas 2 veces el coste en tokens y más lento. Si la edición falla, se usa la traducción del primer pase. Desactivado por defecto.",
       "titleSidecar": "Título traducido (archivo auxiliar)",
       "titleSidecarHint": "Después de cada traducción, guarda el título del medio traducido al idioma de destino en un archivo .subsmelt_titles.json junto a la salida. Los títulos ya registrados se omiten. Los nombres de archivo en disco nunca se modifican. Desactivado por defecto.",
+      "transcriptCleanup": "Limpieza de transcripciones",
+      "transcriptCleanupHint": "Antes de traducir una transcripción que SubSmelt hizo con Whisper, el LLM corrige en el archivo sus errores de reconocimiento de voz: palabras mal oídas, nombres, homófonos y puntuación. El número de subtítulos y sus tiempos nunca cambian, y se rechaza una edición que cambia demasiado una línea. El primer original se guarda en la carpeta de datos. Los subtítulos que SubSmelt no transcribió nunca se modifican. Cuesta una solicitud al LLM por cada 50 líneas. Desactivado por defecto.",
       "resetPromptTitle": "¿Restablecer el prompt del sistema?",
       "resetPromptMessage": "Tu prompt personalizado se sustituirá por el predeterminado. El prompt actual no se conservará."
     },
@@ -2037,7 +2048,8 @@
       "refine": "Refinado",
       "title": "Título",
       "convert": "Conversión",
-      "check": "Comprobación de correcciones"
+      "check": "Comprobación de correcciones",
+      "cleanup": "Limpieza de transcripción"
     },
     "topFiles": {
       "title": "Archivos principales"
