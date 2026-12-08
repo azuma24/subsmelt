@@ -49,7 +49,8 @@ const ISSUE_GUIDE: Record<ReviewIssue, string> = {
     "the translation says something the source does not, including a wrong speaker, gender or tense where the source makes it clear",
   omission: "the translation leaves out meaning the source has",
   addition: "the translation adds meaning the source does not have",
-  name_or_number: "a name, number, date or unit differs from the source",
+  name_or_number:
+    "a name, number, date or unit means a different person, place, thing or amount than the source's. The same name written in another script or in its usual form, such as katakana for kanji or a standard Chinese rendering, is not an error",
   untranslated: "the line is left in the wrong language",
   other: "any other error that changes what the line means",
 };
@@ -264,6 +265,8 @@ export function buildReviewPrompt(
 
 /** A glossary entry of the analysis or the series glossary, and the headings over them. */
 const GLOSSARY_LINE = /^\s*-.*\bterm\s*:|^\s*(\[Series Glossary\]|#+.*Glossary)\s*$/i;
+/** An analysis entry for a person, whose description says who they are, so the review can check 他 and 她. */
+const CHARACTER_LINE = /\bcategory\s*:\s*person\b/i;
 
 /**
  * The notes cut to `maxTokens`: glossary entries go first, since each request
@@ -276,7 +279,7 @@ function cutNotes(notes: string, maxTokens: number): string {
   const kept: string[] = [];
   let used = 0;
   for (const line of text.split("\n")) {
-    if (GLOSSARY_LINE.test(line)) continue;
+    if (GLOSSARY_LINE.test(line) && !CHARACTER_LINE.test(line)) continue;
     used += estimateTokens(line) + 1;
     if (used > maxTokens) break;
     kept.push(line);
