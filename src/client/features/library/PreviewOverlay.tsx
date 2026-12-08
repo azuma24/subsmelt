@@ -238,7 +238,12 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       setEdits(new Map());
       await previewQuery.refetch();
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : t("dashboard.preview.saveFailed");
+      const message =
+        error instanceof ApiError
+          ? error.code === "edit_breaks_cue"
+            ? t("dashboard.preview.editBreaksCue")
+            : error.message
+          : t("dashboard.preview.saveFailed");
       addToast(message, "error");
     } finally {
       setIsSaving(false);
@@ -553,6 +558,7 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
         <ReviewFlagNote
           descriptionId={reviewId}
           flag={reviewFlag}
+          current={value}
           state={editCtx.applyState(line.index)}
           onApply={editCtx.applySuggestion}
         />

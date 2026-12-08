@@ -305,7 +305,8 @@
       "discardTitle": "Discard your edits?",
       "discardMessage": "Your edits to this subtitle are not saved yet. Closing the preview loses them.",
       "discardConfirm": "Discard edits",
-      "keepEditing": "Keep editing"
+      "keepEditing": "Keep editing",
+      "editBreaksCue": "A line would hold a blank line or a timing (-->), which splits its cue. Remove it and save again."
     },
     "noJobsEmpty": "No jobs yet.",
     "noJobsHint": "Click <strong>Scan Folders</strong> to discover subtitle files.",
@@ -2264,6 +2265,7 @@
     "correctedLabel": "Corrected",
     "before": "Before:",
     "applyFailed": "Could not apply the suggestion. Check the connection to SubSmelt and try again.",
-    "ownerConflict": "Another job writes this file, or it is being translated. Edit this line from that job once it finishes."
+    "ownerConflict": "Another job writes this file, or it is being translated. Edit this line from that job once it finishes.",
+    "lineChanged": "This line changed since the review."
   }
 }

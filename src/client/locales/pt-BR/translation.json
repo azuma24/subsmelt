@@ -154,7 +154,8 @@
       "discardTitle": "Descartar suas edições?",
       "discardMessage": "Suas edições nesta legenda ainda não foram salvas. Fechar a prévia as descarta.",
       "discardConfirm": "Descartar edições",
-      "keepEditing": "Continuar editando"
+      "keepEditing": "Continuar editando",
+      "editBreaksCue": "Uma linha teria uma linha em branco ou uma marcação de tempo (-->), que divide a legenda. Remova e salve de novo."
     },
     "noJobsEmpty": "Nenhum trabalho ainda.",
     "noJobsHint": "Clique em <strong>Escanear pastas</strong> para encontrar arquivos de legenda.",
@@ -2358,6 +2359,7 @@
     "correctedLabel": "Corrigida",
     "before": "Antes:",
     "applyFailed": "Não foi possível aplicar a sugestão. Verifique a conexão com o SubSmelt e tente novamente.",
-    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Edite esta linha a partir desse trabalho quando ele terminar."
+    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Edite esta linha a partir desse trabalho quando ele terminar.",
+    "lineChanged": "Esta linha mudou desde a revisão."
   }
 }

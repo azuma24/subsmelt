@@ -290,6 +290,8 @@ export const saveJobCues = (id: number, edits: CueEditInput[], opts?: FetchOpts)
     method: "PUT",
     body: JSON.stringify({ edits }),
   });
+export const applyReviewFlag = (id: number, index: number, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean; updated: number }>(`/jobs/${id}/review-flags/${index}/apply`, { ...opts, method: "POST" });
 export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts) =>
   fetchJSON<QualityFixResult>(`/jobs/${id}/quality-fix`, {
     ...opts,

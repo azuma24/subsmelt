@@ -37,16 +37,24 @@ export function saveJobReview(jobId: number, review: JobReview): void {
   })();
 }
 
+const FLAG_COLUMNS = "cue_index, issue, note, suggestion, translation, applied";
+
 export function jobReview(job: Pick<JobRow, "id" | "review_pass">): JobReview | undefined {
   const outcome: ReviewOutcome | null = parseReviewOutcome(job.review_pass);
   if (!outcome) return undefined;
   if (outcome.status !== "reviewed") return { outcome, flags: [] };
   const rows = db
-    .prepare(
-      "SELECT cue_index, issue, note, suggestion, translation, applied FROM job_review_flags WHERE job_id = ? ORDER BY cue_index",
-    )
+    .prepare(`SELECT ${FLAG_COLUMNS} FROM job_review_flags WHERE job_id = ? ORDER BY cue_index`)
     .all(job.id) as FlagRow[];
   return { outcome, flags: rows.flatMap(toFlag) };
+}
+
+/** The flag the job's last review left on one line, if any. */
+export function jobReviewFlag(jobId: number, index: number): ReviewFlag | undefined {
+  const row = db
+    .prepare(`SELECT ${FLAG_COLUMNS} FROM job_review_flags WHERE job_id = ? AND cue_index = ?`)
+    .get(jobId, index) as FlagRow | undefined;
+  return row && toFlag(row)[0];
 }
 
 function toFlag(row: FlagRow): ReviewFlag[] {

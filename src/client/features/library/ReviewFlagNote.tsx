@@ -12,17 +12,22 @@ const CHIP = "mr-2 inline-flex min-h-5 items-center rounded-full border px-2";
 export function ReviewFlagNote({
   descriptionId,
   flag,
+  current,
   state,
   onApply,
 }: {
   descriptionId: string;
   flag: ReviewFlag;
+  /** The line's text now, unsaved edits included. */
+  current: string;
   state?: ApplyState;
   onApply: (flag: ReviewFlag) => void;
 }) {
   const { t } = useTranslation();
   const box = useKeptFocus(flag.applied);
-  const offer = !flag.applied && flag.suggestion !== undefined;
+  const suggested = !flag.applied && flag.suggestion !== undefined;
+  const changed = current.trim() !== flag.translation.trim();
+  const offer = suggested && !changed;
   const applying = state?.status === "applying";
   return (
     <div
@@ -45,12 +50,13 @@ export function ReviewFlagNote({
               <del className="whitespace-pre-line">{flag.translation}</del>
             </p>
           )}
-          {offer && (
+          {suggested && (
             <p className="whitespace-pre-line text-text">
               <span className="text-faint">{t("review.suggestion")}</span> {flag.suggestion}
             </p>
           )}
         </div>
+        {suggested && changed && <p className="text-faint">{t("review.lineChanged")}</p>}
         {offer && (
           <ActionButton variant="ghost" size="sm" busy={applying} onClick={() => onApply(flag)}>
             {t(applying ? "review.applying" : "review.apply")}

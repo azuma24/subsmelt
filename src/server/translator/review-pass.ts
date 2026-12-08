@@ -193,6 +193,11 @@ export interface SuggestionGuard {
   isUntranslated(source: string, text: string): boolean;
 }
 
+/**
+ * Each flag's suggestion after the output rules, kept only when it may replace
+ * its line: fix mode then writes it, and flag mode offers it to Apply. Any other
+ * suggestion is dropped and its flag keeps the note alone.
+ */
 export function settleSuggestions(
   flags: readonly ReviewFlag[],
   lines: readonly ReviewLine[],
@@ -201,24 +206,31 @@ export function settleSuggestions(
 ): ReviewFlag[] {
   return flags.map((flag) => {
     if (flag.suggestion === undefined) return flag;
+    const { suggestion: _, ...note } = flag;
+    const line = lines[flag.index - 1];
     const suggestion = correctCueText(flag.suggestion, guard.outputRules).text;
-    const applied = mode === "fix" && mayReplace(lines[flag.index - 1], suggestion, guard);
-    return { ...flag, suggestion, applied };
+    const usable =
+      suggestion.trim() !== line.translation.trim() &&
+      isSafeReplacement(line.translation, suggestion) &&
+      !guard.isUntranslated(line.source, suggestion);
+    return usable ? { ...note, suggestion, applied: mode === "fix" } : note;
   });
 }
 
-function mayReplace(line: ReviewLine, suggestion: string, guard: SuggestionGuard): boolean {
-  return (
-    suggestion.trim() !== line.translation.trim() &&
-    keepsLineStructure(line.translation, suggestion) &&
-    markup(suggestion) === markup(line.translation) &&
-    !guard.isUntranslated(line.source, suggestion)
-  );
+/**
+ * Whether `text` may stand in for the cue text `original` in the file: the same
+ * line breaks (ASS `\N` included), no blank or timing line, the same tags in the
+ * same order, and no control character.
+ */
+export function isSafeReplacement(original: string, text: string): boolean {
+  return keepsLineStructure(original, text) && markup(text) === markup(original) && !CONTROL_CHARACTER.test(text);
 }
 
 /** SRT and HTML tags and ASS override blocks, in order. */
 const MARKUP = /<[^>]*>|\{[^}]*\}/g;
 const markup = (text: string) => JSON.stringify(text.match(MARKUP) ?? []);
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what a suggestion must not hold
+const CONTROL_CHARACTER = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\ufeff\u2028\u2029]/;
 
 export function reviewKey(mode: ActiveReviewMode, lines: readonly ReviewLine[]): string {
   const hash = createHash("sha256").update(`${mode}\u0000${REVIEW_BATCH_CUES}`);

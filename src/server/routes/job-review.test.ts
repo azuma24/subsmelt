@@ -164,7 +164,7 @@ test("a manual edit that would add a blank line or a timing line to a cue is ref
   for (const text of [
     "I can't\n\ncome.",
     "I can't come.\n00:00:09,000 --> 00:00:10,000\ninjected",
-    "\nI can't come.",
+    "I can't\n \ncome.",
     "I can't come.\r\rnow",
   ]) {
     const { id, outputPath } = reviewedJob(`manual-${text.length}`);
@@ -175,6 +175,14 @@ test("a manual edit that would add a blank line or a timing line to a cue is ref
     assert.equal(await codeOf(refused), "edit_breaks_cue");
     assert.equal(fs.readFileSync(outputPath, "utf8"), TRANSLATED);
   }
+});
+
+test("a manual edit loses the blank lines at its ends and its Windows line ends", async () => {
+  const { id, outputPath } = reviewedJob("trimmed");
+
+  assert.equal((await edit(id, "\r\nI can't\r\ncome.\n \n")).status, 200);
+
+  assert.equal(fs.readFileSync(outputPath, "utf8"), srt("Hello there", "I can't\ncome."));
 });
 
 test("every manual edit the route accepts keeps the file's cue count and timings", async () => {

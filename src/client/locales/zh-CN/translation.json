@@ -150,7 +150,8 @@
       "discardTitle": "放弃你的修改？",
       "discardMessage": "你对此字幕的修改尚未保存。关闭预览会丢失这些修改。",
       "discardConfirm": "放弃修改",
-      "keepEditing": "继续编辑"
+      "keepEditing": "继续编辑",
+      "editBreaksCue": "有一行会包含空行或时间轴（-->），会把字幕拆开。请删除后重新保存。"
     },
     "noJobsEmpty": "暂无任务。",
     "noJobsHint": "点击「扫描文件夹」以搜索字幕文件。",
@@ -2213,6 +2214,7 @@
     "correctedLabel": "已修正",
     "before": "修改前：",
     "applyFailed": "无法应用建议。请检查与 SubSmelt 的连接后重试。",
-    "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中编辑这一行。"
+    "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中编辑这一行。",
+    "lineChanged": "此行在审校后已被更改。"
   }
 }

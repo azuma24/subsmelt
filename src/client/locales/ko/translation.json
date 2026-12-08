@@ -150,7 +150,8 @@
       "discardTitle": "편집 내용을 버릴까요?",
       "discardMessage": "이 자막의 편집 내용이 아직 저장되지 않았습니다. 미리보기를 닫으면 사라집니다.",
       "discardConfirm": "편집 버리기",
-      "keepEditing": "계속 편집"
+      "keepEditing": "계속 편집",
+      "editBreaksCue": "빈 줄이나 타이밍(-->)이 들어간 줄이 있어 자막이 나뉩니다. 지운 뒤 다시 저장하세요."
     },
     "noJobsEmpty": "아직 작업이 없습니다.",
     "noJobsHint": "<strong>폴더 스캔</strong>을 클릭해 자막 파일을 찾으세요.",
@@ -2213,6 +2214,7 @@
     "correctedLabel": "수정됨",
     "before": "이전:",
     "applyFailed": "제안을 적용할 수 없습니다. SubSmelt 연결을 확인하고 다시 시도하세요.",
-    "ownerConflict": "다른 작업이 이 파일을 쓰고 있거나 번역 중입니다. 해당 작업이 끝나면 그 작업에서 이 줄을 편집하세요."
+    "ownerConflict": "다른 작업이 이 파일을 쓰고 있거나 번역 중입니다. 해당 작업이 끝나면 그 작업에서 이 줄을 편집하세요.",
+    "lineChanged": "이 줄은 검토 이후에 바뀌었습니다."
   }
 }

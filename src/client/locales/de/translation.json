@@ -152,7 +152,8 @@
       "discardTitle": "Änderungen verwerfen?",
       "discardMessage": "Ihre Änderungen an diesem Untertitel sind noch nicht gespeichert. Beim Schließen der Vorschau gehen sie verloren.",
       "discardConfirm": "Änderungen verwerfen",
-      "keepEditing": "Weiter bearbeiten"
+      "keepEditing": "Weiter bearbeiten",
+      "editBreaksCue": "Eine Zeile enthielte eine Leerzeile oder eine Zeitangabe (-->), die ihren Untertitel teilt. Entferne sie und speichere erneut."
     },
     "noJobsEmpty": "Noch keine Aufträge.",
     "noJobsHint": "Klicke auf <strong>Ordner scannen</strong>, um Untertiteldateien zu finden.",
@@ -2264,6 +2265,7 @@
     "correctedLabel": "Korrigiert",
     "before": "Vorher:",
     "applyFailed": "Der Vorschlag konnte nicht übernommen werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
-    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Bearbeite diese Zeile in jenem Auftrag, sobald er fertig ist."
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Bearbeite diese Zeile in jenem Auftrag, sobald er fertig ist.",
+    "lineChanged": "Diese Zeile wurde seit der Prüfung geändert."
   }
 }

@@ -21,6 +21,19 @@ export interface CueEdit {
 }
 
 /**
+ * A cue's new text as an edit may write it, or null when it would split the cue:
+ * a blank line or a timing line (-->) inside it ends the cue for a player.
+ * Windows and old Mac line ends become plain ones, and blank lines at either end
+ * are dropped.
+ */
+export function cueTextForEdit(text: string): string | null {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length > 0 && !lines[0].trim()) lines.shift();
+  while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+  return lines.some((line) => !line.trim() || line.includes("-->")) ? null : lines.join("\n");
+}
+
+/**
  * Apply manual translated-text edits to an ALREADY-TRANSLATED subtitle document
  * and re-stringify it in the same format. Unlike saveTranslated (which reads
  * `translatedText`), the output file's cue `text` already IS the translated

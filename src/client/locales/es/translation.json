@@ -154,7 +154,8 @@
       "discardTitle": "¿Descartar tus cambios?",
       "discardMessage": "Tus cambios en este subtítulo aún no se han guardado. Si cierras la vista previa, se perderán.",
       "discardConfirm": "Descartar cambios",
-      "keepEditing": "Seguir editando"
+      "keepEditing": "Seguir editando",
+      "editBreaksCue": "Una línea tendría una línea en blanco o una marca de tiempo (-->), que divide su subtítulo. Quítala y vuelve a guardar."
     },
     "noJobsEmpty": "Aún no hay trabajos.",
     "noJobsHint": "Haz clic en <strong>Escanear carpetas</strong> para encontrar archivos de subtítulos.",
@@ -2358,6 +2359,7 @@
     "correctedLabel": "Corregida",
     "before": "Antes:",
     "applyFailed": "No se pudo aplicar la sugerencia. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
-    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Edita esta línea desde ese trabajo cuando termine."
+    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Edita esta línea desde ese trabajo cuando termine.",
+    "lineChanged": "Esta línea cambió desde la revisión."
   }
 }
