@@ -175,12 +175,8 @@ Not scheduled for a release yet.
       queue to tell a review in progress from a finished output: today it
       skips a pending job whose output exists, so a stop or restart during
       such a review would end the job skipped and drop its review. The
-      review's time limit (2 s a line, 2 to 20 minutes) bounds the wait.
-- [ ] **The cue editor keeps a blank line inside an SRT or VTT cue, and
-      `-->` inside a VTT cue.** SubSmelt reads them back as the same cue, as
-      1.0.1 did, but some players end an SRT cue at a blank line, and the
-      WebVTT spec forbids `-->` in cue text. Refusing them is a choice for the
-      owner.
+      review's time limit (2 s a line, from one request timeout plus a minute
+      to 20 minutes) bounds the wait.
 
 ### Storage
 

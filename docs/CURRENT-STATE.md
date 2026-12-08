@@ -365,9 +365,11 @@ must also show as written: no control character (C0 and C1 other than the
 newline, the BOM, U+2028 and U+2029), no bidi embedding or override
 (U+202A to U+202E), no isolate (U+2066 to U+2069) left open or closed without
 an opener, no interlinear annotation mark (U+FFF9 to U+FFFB), no tag character
-(U+E0000 to U+E007F), no lone surrogate, and in ASS no `{` or `}` outside an
-override block. Marks and joiners that right-to-left text uses (LRM, RLM, ALM,
-ZWJ, ZWNJ) and isolates that close are allowed. Any other suggestion is dropped, and its flag keeps the note
+(U+E0000 to U+E007F) outside an emoji tag sequence, no lone surrogate, and in
+ASS no `{` or `}` outside an override block. Marks and joiners that
+right-to-left text uses (LRM, RLM, ALM, ZWJ, ZWNJ), isolates that close, and
+emoji tag sequences (U+1F3F4, tag characters U+E0020 to U+E007E, then U+E007F,
+as in the flags of England, Scotland and Wales) are allowed. Any other suggestion is dropped, and its flag keeps the note
 alone. `flag` records the flags, offers each kept suggestion to Apply, and
 publishes the translation byte for byte as it would be without the review.
 `fix` writes every kept suggestion into its line. A corrected line no longer
@@ -400,8 +402,11 @@ reason `no_answer`, and the review goes on. Three batches left out in a row
 reached, the review stops at once and the rest is left out with reason
 `unreachable`; it never throws the outage, so the job neither waits nor counts
 a connection loss. The review also has a time limit, `reviewTimeLimitMs`:
-`REVIEW_TIME_PER_LINE_MS` (2 s) a line, at least `REVIEW_TIME_MIN_MS` (2 min)
-and at most `REVIEW_TIME_MAX_MS` (20 min). When it runs out, the request in
+`REVIEW_TIME_PER_LINE_MS` (2 s) a line, at least one request timeout
+(`request_timeout_s`, 300 s by default) plus `REVIEW_TIME_MARGIN_MS` (1 min),
+since a single request may take the whole timeout, and at most
+`REVIEW_TIME_MAX_MS` (20 min), or that floor when it is longer. With the
+default timeout that is 6 to 20 minutes. When it runs out, the request in
 flight is stopped, the flags so far are kept, and the rest is left out with
 reason `out_of_time`, so a server that answers `/models` but hangs holds the
 file for the limit at most. The file is published after the review in both
@@ -436,15 +441,25 @@ still holds the text the review read (409 `review_line_changed`); the preview
 hides Apply on a line that changed and says so once. Apply and every manual
 edit, `PUT /api/jobs/:id/cues`, share the owner check (409 `output_in_use`) and
 the write. A manual edit makes CR line ends plain and drops blank lines at
-either end of the text (`cueTextForEdit` in `translator/cue-edits.ts`). It is
-refused (400 `edit_breaks_cue`, with the `line` it names) when the file would
-not read back as the same cues: the text is written into the middle cue of a
-small file of the output's format and parsed again, and the cue count, every
-timing and the other cues must stay as they were and the cue must read as the
-text written (ASS keeps no spaces at a line's ends). Where a cue ends depends
-only on its own text, so the small file answers for any file. A timing line
-inside the text is refused; `A --> B`, and a blank line inside an SRT, VTT or
-ASS cue, read back unchanged and are saved, as 1.0.1 saved them. Either marks a
+either end of the text, so a text cleared to nothing saves an empty cue
+(`cueTextForEdit` in `translator/cue-edits.ts`). The same rule decides for the
+review's suggestions, through `isSafeReplacement`. It follows what standard
+players read, ffmpeg and browsers among them, and refuses an SRT or VTT edit
+with a blank or whitespace-only line inside the text (`edit_blank_line`: most
+players end the cue there), or with a line a lenient player reads as a timing
+line (`edit_timing_line`: two clocks around `-->`, with or without spaces,
+`,` or `.` before the milliseconds, hours optional; the pattern is
+`LENIENT_TIMING_LINE`, apart from the parser's stricter `TIMING_RE`). A VTT
+edit is also refused when its text holds `-->` anywhere (`edit_vtt_arrow`: the
+WebVTT spec forbids it); in SRT, `A --> B` as ordinary text is saved. Neither
+rule applies to ASS, where a cue is one `Dialogue:` line. Every edit must then
+read back as the same cues (`edit_breaks_cue`): the text is written into the
+middle cue of a small file of the output's format and parsed again, and the cue
+count, every timing and the other cues must stay as they were and the cue must
+read as the text written (ASS keeps no spaces at a line's ends). Where a cue
+ends depends only on its own text, so the small file answers for any file. A
+refused edit is a 400 with the `line` it names, a code per reason, and a
+message that says the reason. Either marks a
 flag applied exactly when its line then holds the suggestion. Turning the
 setting on does not run finished jobs again; Re-translate reviews them. Convert
 has no job row and is never reviewed.
