@@ -3,7 +3,7 @@
  * from Netflix's Timed Text Style Guides at partnerhelp.netflixstudios.com
  * (the article ids below), checked 2026-12-08.
  */
-import { visibleCueText } from "./cues.js";
+import { decodeNumericReferences, visibleCueText } from "./cues.js";
 
 export const SRT_OR_VTT = "srt";
 
@@ -81,8 +81,23 @@ export function limitsFor(language: string): ScriptLimits {
 const OVERRIDE_TAG = /\{\\[^}]*\}/g;
 const PRINTABLE_ASCII = /^[\x20-\x7e]$/;
 
+// The WebVTT named references; a player shows each as one character.
+const NAMED_REFERENCES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  lrm: "",
+  rlm: "",
+};
+const NAMED_REFERENCE = /&(amp|lt|gt|quot|apos|nbsp|lrm|rlm);/g;
+
+/** The text a reader sees, which is what the limits measure. */
 export function visibleText(text: string): string {
-  return visibleCueText(text, SRT_OR_VTT).replace(OVERRIDE_TAG, "");
+  const unmarked = visibleCueText(text, SRT_OR_VTT).replace(OVERRIDE_TAG, "");
+  return decodeNumericReferences(unmarked).replace(NAMED_REFERENCE, (_, name: string) => NAMED_REFERENCES[name]);
 }
 
 function textWidth(text: string, limits: ScriptLimits): number {

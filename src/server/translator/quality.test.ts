@@ -21,6 +21,14 @@ test("cps counts the text a reader sees, not markup or line breaks", () => {
   assert.deepEqual(checkCues([cue(0, 1000, styled)], "en"), []);
 });
 
+test("a character reference counts as the one character a player shows", () => {
+  const line = `${chars(38)} &amp; &#233;`;
+  assert.deepEqual(checkCues([cue(0, 6000, line)], "en"), []);
+  assert.deepEqual(checkCues([cue(0, 6000, `${line}a`)], "en"), [
+    { index: 1, kind: "long_line", value: 43, limit: 42 },
+  ]);
+});
+
 test("an overlap is flagged when a cue ends after the next one starts", () => {
   assert.deepEqual(checkCues([cue(0, 2000, "One"), cue(2000, 4000, "Two")], "en"), []);
   assert.deepEqual(checkCues([cue(0, 2500, "One"), cue(2000, 4000, "Two")], "en"), [
