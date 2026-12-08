@@ -103,6 +103,7 @@ async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: Abor
   }
   broadcast("scan:complete", {
     newJobs: result.newJobs,
+    removedJobs: result.removedJobs,
     total: result.totalSubtitles,
     complete: result.complete,
     errors: result.errors,

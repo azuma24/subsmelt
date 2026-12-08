@@ -73,6 +73,7 @@
     "scanPartialSummary": "Résultats partiels : {{subtitles}} fichiers de sous-titres applicables trouvés ; {{jobs}} nouvelles tâches seraient créées.",
     "toast": {
       "scanComplete": "Analyse terminée : {{total}} sous-titres, {{newJobs}} nouvelles tâches",
+      "scanCompleteRemoved": "Analyse terminée : {{total}} sous-titres, {{newJobs}} nouvelles tâches, {{removed}} tâches de sous-titres supprimés retirées",
       "scanFailed": "Échec de l’analyse : {{message}}",
       "queueStarted": "File démarrée",
       "queueJoined": "Le reste de la file passe après les traductions choisies",

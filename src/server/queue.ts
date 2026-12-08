@@ -16,6 +16,7 @@ import { resolveConnectionPool, type ResolvedConnection, type LlmMode } from "./
 import { logger } from "./logger.js";
 import { broadcast } from "./sse.js";
 import { acquireConnectionLock, resetConnectionLocks } from "./connection-lock.js";
+import { removeDeadJobsFor } from "./dead-jobs.js";
 import { existingTaskOutput, standardOutputFor } from "./output-names.js";
 import { caseKey } from "./media-paths.js";
 import {
@@ -407,6 +408,7 @@ function claimNextJob(filter: Set<number> | null): JobRow | null {
       updateJob(job.id, { status: "error", error });
       continue;
     }
+    removeDeadJobsFor(outputPath);
     const owner = getJobOutputOwner(outputPath);
     const exists = fs.existsSync(outputPath) && !job.force;
     const outputChanged = outputPath !== claimed.output_path;

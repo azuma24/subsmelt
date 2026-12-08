@@ -71,6 +71,7 @@
     "scanPartialSummary": "Teilergebnisse: {{subtitles}} passende Untertiteldateien gefunden; {{jobs}} neue Aufträge würden erstellt.",
     "toast": {
       "scanComplete": "Scan abgeschlossen: {{total}} Untertitel, {{newJobs}} neue Aufträge",
+      "scanCompleteRemoved": "Scan abgeschlossen: {{total}} Untertitel, {{newJobs}} neue Aufträge, {{removed}} Aufträge gelöschter Untertitel entfernt",
       "scanFailed": "Scan fehlgeschlagen: {{message}}",
       "queueStarted": "Warteschlange gestartet",
       "queueJoined": "Der Rest der Warteschlange läuft nach den ausgewählten Übersetzungen",

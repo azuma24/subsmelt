@@ -9,6 +9,10 @@ import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
 export const CLEANUP_BATCH_CUES = 50;
 export const CLEANUP_CONTEXT_CUES = 3;
+export const CLEANUP_RETRIES = 2;
+// Each retry asks at a higher temperature, so a server that answers the same
+// request the same way does not repeat a reply that was not an edit list.
+const CLEANUP_RETRY_TEMPERATURE_STEP = 0.2;
 // An edit may change this share of a cue's characters, rounded down, so the model
 // cannot rewrite or translate a line, and at least MIN_EDIT_ALLOWANCE, so "teh" can
 // become "the". A Chinese, Japanese or Korean character is a word or a syllable, so
@@ -35,13 +39,8 @@ export interface CleanupProposal {
 }
 
 /** Sends one prompt; resolves null when no connection could answer it, and throws to end the pass. */
-export type CleanupAsk = (prompt: string) => Promise<string | null>;
+export type CleanupAsk = (prompt: string, temperature: number) => Promise<string | null>;
 
-/**
- * The edits for the whole transcript, or null once a batch gets no usable answer:
- * a transcript is cleaned whole or not at all, so it is never marked cleaned
- * with lines nobody read.
- */
 export async function proposeCleanup(
   texts: readonly string[],
   options: CleanupOptions,
@@ -51,8 +50,13 @@ export async function proposeCleanup(
   for (let start = 0; start < texts.length; start += CLEANUP_BATCH_CUES) {
     const end = Math.min(start + CLEANUP_BATCH_CUES, texts.length);
     if (!texts.slice(start, end).some((text) => text.trim())) continue;
-    const reply = await ask(buildCleanupPrompt(texts, start, end, options));
-    const accepted = reply === null ? null : acceptEdits(reply, texts, start, end);
+    const prompt = buildCleanupPrompt(texts, start, end, options);
+    let accepted: CleanupProposal | null = null;
+    for (let attempt = 0; !accepted && attempt <= CLEANUP_RETRIES; attempt++) {
+      const reply = await ask(prompt, attempt * CLEANUP_RETRY_TEMPERATURE_STEP);
+      if (reply === null) return null;
+      accepted = acceptEdits(reply, texts, start, end);
+    }
     if (!accepted) return null;
     proposal.edits.push(...accepted.edits);
     proposal.rejected += accepted.rejected;
@@ -124,7 +128,7 @@ function readEdit(entry: unknown): CueEdit | null {
 
 export function isAllowedFix(original: string, edited: string): boolean {
   if (!original.trim() || lineBreaks(edited) !== lineBreaks(original)) return false;
-  if (edited.split("\n").some((line) => !line.trim() || line.includes("-->"))) return false;
+  if (edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))) return false;
   const allowance = editAllowance(original);
   return (
     Math.abs(edited.length - original.length) <= allowance &&
@@ -166,7 +170,7 @@ export interface CleanupLlm {
 
 export function createCleanupAsk(llm: CleanupLlm): CleanupAsk {
   let failure: unknown;
-  return async (prompt) => {
+  return async (prompt, temperature) => {
     for (const conn of llm.idleFirst(llm.health.live(llm.connections))) {
       if (llm.health.isUnavailable(conn.id)) continue;
       try {
@@ -175,6 +179,7 @@ export function createCleanupAsk(llm: CleanupLlm): CleanupAsk {
           requestTimeoutMs: llm.requestTimeoutMs,
           onUsage: (usage) => llm.onUsage(conn, usage),
           system: CLEANUP_SYSTEM_PROMPT,
+          temperature,
           maxOutputTokens: CLEANUP_MAX_OUTPUT_TOKENS,
         });
         const reply = await llm.health.withConnection(conn, () => ask(prompt), llm.signal);

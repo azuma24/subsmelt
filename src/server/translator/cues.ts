@@ -47,7 +47,11 @@ function matchingEnd(source: SubtitleCue | undefined, target: SubtitleCue, preci
   return sameClock(source?.data?.end, target.data?.end, precision);
 }
 
-function sameClock(source: number | string | undefined, target: number | string | undefined, precision: number): boolean {
+function sameClock(
+  source: number | string | undefined,
+  target: number | string | undefined,
+  precision: number,
+): boolean {
   const from = strictCueTime(source);
   const to = strictCueTime(target);
   return from !== null && to !== null && (from === to || Math.floor(from / precision) * precision === to);

@@ -1,15 +1,16 @@
 import path from "node:path";
 import type { TranslationTask } from "../config.js";
-import { createJob, listJobTaskStatuses, resetJob } from "../db.js";
+import { createJob, type JobTaskStatus, listJobTaskStatuses, resetJob } from "../db.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
+import { jobIsOver } from "../dead-jobs.js";
 import { findAnyCase, taskOutputName } from "../output-names.js";
 import type { ScanTaskState } from "../../shared/scan.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { SourcePlan } from "./source-plans.js";
 
-type JobRow = ReturnType<typeof listJobTaskStatuses>[number];
+type JobRow = JobTaskStatus;
 export type OutputOwner = { srtPath: string; taskId: number };
 
 /** Where one task's output for one subtitle is, and what the scan shows for it. */
@@ -32,6 +33,10 @@ interface TaskOutput {
   owned: boolean;
 }
 
+// A job's `updated_at` is stored in whole seconds ("YYYY-MM-DD HH:MM:SS"), while the walk's clock
+// has milliseconds. Comparing at the second keeps a job that changed in the walk's own second.
+const WHOLE_SECONDS = "YYYY-MM-DD HH:MM:SS".length;
+
 const jobKey = (srtPath: string, taskId: number) => `${srtPath}\u0000${taskId}`;
 
 /** The job rows one plan reads: each subtitle's jobs, and which subtitle and task own each output. */
@@ -39,11 +44,21 @@ export class ScanJobs {
   private readonly byTask: Map<string, JobRow>;
   private readonly tasksBySource = new Map<string, TranslationTask[]>();
   private readonly outputOwners = new Map<string, OutputOwner>();
+  /** The jobs whose subtitle was deleted. They own nothing in this plan, and a commit removes them. */
+  readonly gone: JobRow[] = [];
 
-  constructor(tasksById: ReadonlyMap<number, TranslationTask>, sources: ReadonlyMap<string, SourcePlan>) {
+  constructor(
+    tasksById: ReadonlyMap<number, TranslationTask>,
+    sources: ReadonlyMap<string, SourcePlan>,
+    disk: GoneSources,
+  ) {
     // Read jobs after the filesystem awaits. A concurrent scan or one-off
     // translation may have queued a job since the walk began.
-    const rows = listJobTaskStatuses();
+    const rows = listJobTaskStatuses().filter((job) => {
+      if (!sourceDeleted(job, disk)) return true;
+      this.gone.push(job);
+      return false;
+    });
     this.byTask = new Map(rows.map((job) => [jobKey(job.srt_path, job.task_id), job]));
     for (const job of rows) {
       const task = tasksById.get(job.task_id);
@@ -104,6 +119,23 @@ export class ScanJobs {
     const exists = existingPath !== null && (!existingOwner || existingOwner.taskId === task.id);
     return { path: exists ? existingPath : writtenPath, exists, owner, owned };
   }
+}
+
+/** What the walk found about deleted subtitles, and when it read the jobs. */
+export interface GoneSources {
+  goneSources: ReadonlySet<string>;
+  scannedAt: string;
+}
+
+/**
+ * A job that will not run again whose subtitle was deleted stands for nothing:
+ * it must not show as a translation or keep its output from a new subtitle of
+ * the same video. A waiting or running job stays for the queue to answer, and
+ * so does a failed folder translation, which extracts its subtitle again when
+ * retried. A job changed since the walk read the disk is not judged by it.
+ */
+function sourceDeleted(job: JobRow, { goneSources, scannedAt }: GoneSources): boolean {
+  return jobIsOver(job) && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt.slice(0, WHOLE_SECONDS);
 }
 
 /**

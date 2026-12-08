@@ -73,6 +73,7 @@
     "scanPartialSummary": "Resultados parciais: {{subtitles}} arquivos de legenda aplicáveis encontrados; {{jobs}} novos trabalhos seriam criados.",
     "toast": {
       "scanComplete": "Escaneamento concluído: {{total}} legendas, {{newJobs}} novos trabalhos",
+      "scanCompleteRemoved": "Escaneamento concluído: {{total}} legendas, {{newJobs}} novos trabalhos, {{removed}} trabalhos de legendas excluídas removidos",
       "scanFailed": "Falha no escaneamento: {{message}}",
       "queueStarted": "Fila iniciada",
       "queueJoined": "O restante da fila roda depois das traduções escolhidas",

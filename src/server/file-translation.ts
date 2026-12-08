@@ -14,6 +14,7 @@ import {
   type TranslationTask,
 } from "./config.js";
 import { getJob, createJob, findJobForTask, findUnfinishedJobForOutput, getJobOutputOwner, resetJob } from "./db.js";
+import { removeDeadJobsFor } from "./dead-jobs.js";
 import { logger } from "./logger.js";
 import { MEDIA_DIR } from "./scanner.js";
 import { existingTaskOutput, findAnyCase, stripLangSuffix, taskOutputName } from "./output-names.js";
@@ -140,6 +141,7 @@ export function queueFileTranslation(srtPathInput: string, target: FileTranslati
     return reject(409, `Translating to ${shape.lang_code} would overwrite the source subtitle`);
   const already = existingTaskOutput(srtPath, shape);
   if (already) return reject(409, `${path.basename(already)} already exists`);
+  removeDeadJobsFor(outputPath);
   if (findUnfinishedJobForOutput(outputPath, existing?.id ?? null))
     return reject(409, `Another job is already writing ${path.basename(outputPath)}`);
   const owner = getJobOutputOwner(outputPath);

@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { alignShorterTranslation } from "./cues.js";
 
 const cue = (start: number, end: number) => ({ type: "cue", data: { start, end, text: "" } });
-const track = (...cues: Array<[number, number]>) => ({ ext: ".srt", cues: cues.map(([start, end]) => cue(start, end)) });
+const track = (...cues: Array<[number, number]>) => ({
+  ext: ".srt",
+  cues: cues.map(([start, end]) => cue(start, end)),
+});
 
 test("of two source cues that start together, a translation takes the row whose end it also keeps", () => {
   const source = track([0, 1000], [2000, 4000], [2000, 3000], [5000, 6000]);

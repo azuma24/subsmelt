@@ -235,23 +235,32 @@ side as context to read only, and the source rules' replacements and the
 series glossary as spellings to keep. The reply is a sparse list of
 `{ index, text }` edits. An edit counts only for a non-empty cue of the batch,
 with the same line breaks in the same order (a newline, or ASS `\N` and `\n`),
-no timing line, and an edit distance, ignoring case, of at most
-`MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The floor is
-`MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese, Japanese
-and Korean text, and the distance is always less than the cue's length, so a
-short line is never replaced whole. The guard limits how much of a line may
-change, not what the change means: "I can" may still become "I can't". The
-plain source rules then run on each edit again, so the cleaned file needs no
-correction on the next run.
+no empty line between them, no timing line, and an edit distance, ignoring
+case, of at most `MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The
+floor is `MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese,
+Japanese and Korean text, and the distance is always less than the cue's
+length, so a short line is never replaced whole. The guard limits how much of
+a line may change, not what the change means: "I can" may still become "I
+can't". The plain source rules then run on each edit again, so the cleaned
+file needs no correction on the next run.
 
-A transcript is cleaned whole or not at all. When a batch gets no usable
-answer (no connection answers it, or the reply is not an edit list), the
-cleanup stops there, writes and marks nothing, and the job translates the
-transcript as it is; the outcome is `no_answer`, and the next job on the
-transcript tries again. Applying the batches that did answer would mean either
-marking the transcript cleaned with lines nobody read, or cleaning those lines
-again on every later run. When every connection is down, the job waits like a
-translation does (`throwWhenEveryConnectionIsDown`).
+A transcript is cleaned whole or not at all. When a reply to a batch is not an
+edit list, the batch is asked again up to `CLEANUP_RETRIES` (2) times, each
+time at a temperature `CLEANUP_RETRY_TEMPERATURE_STEP` (0.2) higher than the
+last, so a server that answers the same request the same way gives a new reply.
+When no connection answers, the batch is not asked again. Every usable
+connection was tried once, and the SDK already retried a server or network
+error once (`maxRetries: 1`). Asking again would make a stalled connection cost
+three request timeouts instead of one, and three timeouts in a row
+(`CONNECTION_TIMEOUT_LIMIT`) would log the connection as dropped for the rest
+of the job while the translation goes on using it. Either way, a batch left
+without a usable answer stops the cleanup there. It writes and marks nothing,
+and the job translates the transcript as it is; the outcome is `no_answer`, and
+the next job on the transcript tries again. Applying the batches that did
+answer would mean either marking the transcript cleaned with lines nobody read,
+or cleaning those lines again on every later run. When every connection is
+down, the job waits like a translation does (`throwWhenEveryConnectionIsDown`),
+during a retry as well, so an outage never uses up the retries.
 
 The work key hashes the source bytes, not the setting. Turning
 `transcript_cleanup` on for a job stopped before its transcript was cleaned
@@ -373,6 +382,41 @@ at once. One scan does this:
 4. The scan hold (`scan-hold.ts`) holds a top-level folder whose new work would
    pass `scan_hold_limit`. The Library lists held folders with **Start**.
 5. `walk.commit` writes the new jobs and starts the queue.
+
+A job stands for its source subtitle. `scanner/job-rows.ts` checks the disk for
+every job whose subtitle the walk did not list. A subtitle counts as deleted
+when all of this holds:
+
+- The scan read every folder.
+- The walk read the subtitle's own folder, and that folder holds something. An
+  empty folder is what an unmounted share looks like. A folder that is absent
+  beside its neighbours is what a wrong or half-attached disk looks like.
+- The stat of the subtitle answers "no such file". Any other error says nothing.
+
+At the commit, a deleted subtitle takes its job with it when the job is over:
+done, skipped, or failed (`jobIsOver` in `dead-jobs.ts`, `sourceDeleted` in
+`scanner/task-state.ts`). A waiting or running job stays, and so does a failed
+folder translation, which extracts its subtitle from the video on retry. A job
+changed after the scan read the jobs is not judged. A removed job owns no
+output in the plan, so a new subtitle of the same video gets the job. A
+translation still on disk stays as a file. The scan result and the
+`scan:complete` event carry the count in `removedJobs`. A preview removes
+nothing but plans the same way and counts what a scan would remove.
+
+`missingJobPaths` hides Library rows and removes nothing. It names the absent
+subtitles and outputs of those jobs. For a file in a folder that no longer
+exists, the nearest folder above it that the walk read must hold something.
+
+The walk never reads the folders it skips (the YouTube folder and excluded
+folders), so the scan removes no job there.
+
+A job that is over, whose subtitle is deleted and whose output is not on disk,
+still holds its output name. `removeDeadJobsFor` in `dead-jobs.ts` removes it
+when another job is about to take that name: at Translate
+(`file-translation.ts`) and when the queue claims a job (`claimNextJob` in
+`queue.ts`). It lists the folder and removes the job only when the listing
+succeeds and names neither file. This works before the next scan and in the
+folders the scan skips.
 
 The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
 scan every `auto_scan_interval` minutes unless `watcher_paused` is on.

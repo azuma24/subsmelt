@@ -69,6 +69,7 @@
     "scanPartialSummary": "部分结果：找到 {{subtitles}} 个适用字幕文件；将创建 {{jobs}} 个新任务。",
     "toast": {
       "scanComplete": "扫描完成：{{total}} 个字幕，{{newJobs}} 个新任务",
+      "scanCompleteRemoved": "扫描完成：{{total}} 个字幕，{{newJobs}} 个新任务，已移除 {{removed}} 个已删除字幕的任务",
       "scanFailed": "扫描失败：{{message}}",
       "queueStarted": "队列已启动",
       "queueJoined": "选定的翻译完成后，将运行队列中的其余任务",
