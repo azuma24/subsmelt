@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { compileCorrectionsFor, type CorrectionRule, type CorrectionRuleSet } from "../shared/corrections.js";
-import { correctSubtitleContent, correctSubtitleFile, mediaRelativePath } from "./corrections.js";
+import { correctSubtitleContent, correctSubtitleFile, editCueTexts, mediaRelativePath } from "./corrections.js";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-corrections-data-"));
 
@@ -121,6 +121,22 @@ test("rules that do not settle fail validation instead of producing a result", (
     () => correctSubtitleContent("1\n00:00:01,000 --> 00:00:02,000\na\n", "srt", unstable),
     /not stable|different/,
   );
+});
+
+test("cue edits change only the edited lines; numbers, timings, CRLF, the BOM and spacing stay", () => {
+  const edited = editCueTexts(`﻿${SRT}`, "srt", [
+    { index: 2, text: "<i>Serenity</i> makes it,\nand Anchor ties it together." },
+    { index: 4, text: "Unify" },
+  ]);
+  assert.equal(
+    edited,
+    `﻿${SRT}`.replace("and anchor ties", "and Anchor ties").replace("\r\nUni\r\n\r\n5", "\r\nUnify\r\n\r\n5"),
+  );
+});
+
+test("a cue edit that changes the cue's line count is refused", () => {
+  assert.throws(() => editCueTexts(SRT, "srt", [{ index: 1, text: "Welcome to\nAnchor Network." }]), /different/);
+  assert.throws(() => editCueTexts(SRT, "srt", [{ index: 2, text: "one line now" }]), /different/);
 });
 
 function tmpDir(): string {
