@@ -15,12 +15,14 @@ process.env.CONFIG_DIR = path.join(root, "config");
 process.env.MEDIA_DIR = media;
 fs.mkdirSync(media);
 
-const { createJob } = await import("../db.js");
+const { claimJobOutput, createJob, getJob } = await import("../db.js");
 const { createTask, setSetting } = await import("../config.js");
 const { registerJobsRoutes } = await import("./jobs.js");
+const { registerJobQualityRoutes } = await import("./job-quality.js");
 const app = express();
 app.use(express.json());
 registerJobsRoutes(app);
+registerJobQualityRoutes(app);
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/jobs`;
@@ -74,6 +76,13 @@ function useQualityChecks(t: TestContext) {
 }
 
 const preview = async (id: number) => (await (await fetch(`${base}/${id}/preview`)).json()) as JobPreview;
+const fix = (id: number | string, body: unknown) =>
+  fetch(`${base}/${id}/quality-fix`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+const ALL_KINDS = ["cps", "overlap", "long_line", "short"];
 
 test("the preview carries each line's quality flags only while quality checks are on", async (t) => {
   const { id } = fixture("flags");
@@ -125,4 +134,95 @@ test("a preview has no flags for an unfinished job or an ASS output", async (t) 
       false,
     );
   }
+});
+
+test("a quality fix rewrites the output by the rules, whatever the setting, and a second run changes nothing", async (t) => {
+  const { id, outputPath } = fixture("fix");
+  const response = await fix(id, { kinds: ALL_KINDS });
+  assert.equal(response.status, 200);
+  // Ending cue 1 at cue 2 leaves 58 characters in 2.5 s, which no free time can slow down.
+  assert.deepEqual(await response.json(), { ok: true, fixed: 2, remaining: 1 });
+  assert.equal(
+    fs.readFileSync(outputPath, "utf8"),
+    srt(
+      ["00:00:01,000", "00:00:03,500", "This translated line is far\ntoo long to fit on a single row"],
+      ["00:00:03,500", "00:00:05,000", "How are you?"],
+      ["00:00:05,000", "00:00:05,833", "Goodbye"],
+    ),
+  );
+  assert.equal(getJob(id)?.quality_flags, 1);
+
+  const bytes = fs.readFileSync(outputPath);
+  const again = await fix(id, { kinds: ALL_KINDS });
+  assert.deepEqual(await again.json(), { ok: true, fixed: 0, remaining: 1 });
+  assert.ok(fs.readFileSync(outputPath).equals(bytes), "a fix with nothing to do leaves the file as it was");
+
+  useQualityChecks(t);
+  assert.deepEqual(
+    (await preview(id)).lines.map((line) => line.flags?.map((flag) => flag.kind)),
+    [["cps"], [], []],
+  );
+});
+
+test("a quality fix touches only the kinds it is asked for", async () => {
+  const { id, outputPath } = fixture("only-short");
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 2 });
+  assert.equal(fs.readFileSync(outputPath, "utf8"), TRANSLATED.replace("00:00:05,400", "00:00:05,833"));
+});
+
+test("a quality fix of a WebVTT output keeps its header and cue settings", async () => {
+  const output =
+    "WEBVTT - Serenity\n\n00:00:01.000 --> 00:00:01.400 align:start position:10%\nHi\n\n00:00:05.000 --> 00:00:07.000 line:0\nThere\n";
+  const { id, outputPath } = fixture("captions", { ext: "vtt", output });
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 0 });
+  assert.equal(
+    fs.readFileSync(outputPath, "utf8"),
+    "WEBVTT - Serenity\n\n1\n00:00:01.000 --> 00:00:01.833 align:start position:10%\nHi\n\n2\n00:00:05.000 --> 00:00:07.000 line:0\nThere\n",
+  );
+});
+
+test("a quality fix refuses a request it cannot carry out and leaves the file alone", async () => {
+  const done = fixture("refused");
+  const expectRefusal = async (id: number | string, body: unknown, status: number, error?: RegExp) => {
+    const response = await fix(id, body);
+    assert.equal(response.status, status, JSON.stringify(body));
+    const json = (await response.json()) as { error: string };
+    if (error) assert.match(json.error, error);
+  };
+
+  await expectRefusal(999_999, { kinds: ["short"] }, 404, /Job not found/);
+  for (const body of [{}, { kinds: [] }, { kinds: "short" }, { kinds: ["short", "typo"] }]) {
+    await expectRefusal(done.id, body, 400);
+  }
+  await expectRefusal(fixture("pending", { status: "pending" }).id, { kinds: ["short"] }, 409);
+
+  const outside = createJob({
+    task_id: english,
+    srt_path: path.join(media, "outside.srt"),
+    output_path: path.join(root, "outside.eng.srt"),
+    video_path: null,
+    status: "done",
+  });
+  await expectRefusal(Number(outside.lastInsertRowid), { kinds: ["short"] }, 400);
+
+  const owned = fixture("owned");
+  const rival = createJob({
+    task_id: english,
+    srt_path: path.join(media, "rival.srt"),
+    output_path: owned.outputPath,
+    video_path: null,
+    status: "translating",
+  });
+  assert.ok(claimJobOutput(Number(rival.lastInsertRowid), owned.outputPath));
+  await expectRefusal(owned.id, { kinds: ["short"] }, 409, /belongs to another job or is being translated/);
+  assert.equal(fs.readFileSync(owned.outputPath, "utf8"), TRANSLATED);
+
+  const missing = fixture("gone");
+  fs.rmSync(missing.outputPath);
+  await expectRefusal(missing.id, { kinds: ["short"] }, 404, /Output file not found/);
+
+  const ass = fixture("styled-fix", { ext: "ass", output: "[Events]\n" });
+  await expectRefusal(ass.id, { kinds: ["short"] }, 409, /SRT and VTT/);
+  assert.equal(fs.readFileSync(ass.outputPath, "utf8"), "[Events]\n");
+  assert.equal(fs.readFileSync(done.outputPath, "utf8"), TRANSLATED);
 });

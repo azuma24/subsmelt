@@ -114,6 +114,14 @@ function rejectUnchanged(res: Response, id: number) {
   return res.status(404).json({ error: "Job not found" });
 }
 
+/** Answers 409 when another job claims the output or a worker is translating it; true when it did. */
+export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+  const owner = getJobOutputOwner(job.output_path);
+  if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
+  res.status(409).json({ error: "This output belongs to another job or is being translated" });
+  return true;
+}
+
 /** Each preview row's quality flags; a translation missing cues puts each on its source row. */
 function previewFlags(
   content: string,
@@ -380,10 +388,7 @@ export function registerJobsRoutes(app: Express): void {
       return res.status(400).json({ error: errorMessage(error) || "Invalid media path" });
     }
 
-    const outputOwner = getJobOutputOwner(job.output_path);
-    if (outputOwner && (outputOwner.id !== id || outputOwner.status === "translating")) {
-      return res.status(409).json({ error: "This output belongs to another job or is being translated" });
-    }
+    if (refuseOutputInUse(res, job)) return;
 
     const rawEdits = (req.body as { edits?: unknown })?.edits;
     if (!Array.isArray(rawEdits)) {
