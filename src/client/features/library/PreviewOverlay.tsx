@@ -241,7 +241,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       const message =
         error instanceof ApiError
           ? error.code === "edit_breaks_cue"
-            ? t("dashboard.preview.editBreaksCue")
+            ? t("dashboard.preview.editBreaksCue", { line: error.line })
             : error.message
           : t("dashboard.preview.saveFailed");
       addToast(message, "error");

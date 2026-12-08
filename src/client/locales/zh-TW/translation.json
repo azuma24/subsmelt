@@ -151,7 +151,7 @@
       "discardMessage": "你對此字幕的修改尚未儲存。關閉預覽會遺失這些修改。",
       "discardConfirm": "放棄修改",
       "keepEditing": "繼續編輯",
-      "editBreaksCue": "有一行會包含空白行或時間碼（-->），會把字幕拆開。請刪除後再儲存一次。"
+      "editBreaksCue": "第 {{line}} 行會拆開它的字幕或多出一條字幕（例如行內的時間碼）。請修改後再儲存一次。"
     },
     "noJobsEmpty": "尚無任務。",
     "noJobsHint": "點擊「掃描資料夾」以搜尋字幕檔案。",

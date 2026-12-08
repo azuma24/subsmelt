@@ -56,7 +56,7 @@ export function ReviewFlagNote({
             </p>
           )}
         </div>
-        {suggested && changed && <p className="text-muted">{t("review.lineChanged")}</p>}
+        {suggested && changed && state?.status !== "failed" && <p className="text-muted">{t("review.lineChanged")}</p>}
         {offer && (
           <ActionButton variant="ghost" size="sm" busy={applying} onClick={() => onApply(flag)}>
             {t(applying ? "review.applying" : "review.apply")}

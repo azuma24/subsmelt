@@ -155,7 +155,7 @@
       "discardMessage": "Tus cambios en este subtítulo aún no se han guardado. Si cierras la vista previa, se perderán.",
       "discardConfirm": "Descartar cambios",
       "keepEditing": "Seguir editando",
-      "editBreaksCue": "Una línea tendría una línea en blanco o una marca de tiempo (-->), que divide su subtítulo. Quítala y vuelve a guardar."
+      "editBreaksCue": "La línea {{line}} dividiría su subtítulo o añadiría uno, por ejemplo con una marca de tiempo. Cámbiala y vuelve a guardar."
     },
     "noJobsEmpty": "Aún no hay trabajos.",
     "noJobsHint": "Haz clic en <strong>Escanear carpetas</strong> para encontrar archivos de subtítulos.",

@@ -153,7 +153,7 @@
       "discardMessage": "Ihre Änderungen an diesem Untertitel sind noch nicht gespeichert. Beim Schließen der Vorschau gehen sie verloren.",
       "discardConfirm": "Änderungen verwerfen",
       "keepEditing": "Weiter bearbeiten",
-      "editBreaksCue": "Eine Zeile enthielte eine Leerzeile oder eine Zeitangabe (-->), die ihren Untertitel teilt. Entferne sie und speichere erneut."
+      "editBreaksCue": "Zeile {{line}} würde ihren Untertitel teilen oder einen hinzufügen, etwa durch eine Zeitangabe darin. Ändere sie und speichere erneut."
     },
     "noJobsEmpty": "Noch keine Aufträge.",
     "noJobsHint": "Klicke auf <strong>Ordner scannen</strong>, um Untertiteldateien zu finden.",

@@ -155,7 +155,7 @@
       "discardMessage": "Vos modifications de ce sous-titre ne sont pas encore enregistrées. Fermer l'aperçu les fait perdre.",
       "discardConfirm": "Abandonner",
       "keepEditing": "Continuer",
-      "editBreaksCue": "Une ligne contiendrait une ligne vide ou un minutage (-->), qui coupe son sous-titre. Retirez-le et enregistrez de nouveau."
+      "editBreaksCue": "La ligne {{line}} couperait son sous-titre ou en ajouterait un, par exemple avec un minutage. Modifiez-la et enregistrez de nouveau."
     },
     "noJobsEmpty": "Aucune tâche pour l’instant.",
     "noJobsHint": "Cliquez sur <strong>Analyser les dossiers</strong> pour découvrir les fichiers de sous-titres.",

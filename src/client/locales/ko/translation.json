@@ -151,7 +151,7 @@
       "discardMessage": "이 자막의 편집 내용이 아직 저장되지 않았습니다. 미리보기를 닫으면 사라집니다.",
       "discardConfirm": "편집 버리기",
       "keepEditing": "계속 편집",
-      "editBreaksCue": "빈 줄이나 타이밍(-->)이 들어간 줄이 있어 자막이 나뉩니다. 지운 뒤 다시 저장하세요."
+      "editBreaksCue": "{{line}}번째 줄이 자막을 나누거나 새 자막을 추가합니다(줄 안의 타이밍 줄 등). 고친 뒤 다시 저장하세요."
     },
     "noJobsEmpty": "아직 작업이 없습니다.",
     "noJobsHint": "<strong>폴더 스캔</strong>을 클릭해 자막 파일을 찾으세요.",

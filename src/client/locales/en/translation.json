@@ -306,7 +306,7 @@
       "discardMessage": "Your edits to this subtitle are not saved yet. Closing the preview loses them.",
       "discardConfirm": "Discard edits",
       "keepEditing": "Keep editing",
-      "editBreaksCue": "A line would hold a blank line or a timing (-->), which splits its cue. Remove it and save again."
+      "editBreaksCue": "Line {{line}} would split its cue or add one, for example with a timing line in it. Change it and save again."
     },
     "noJobsEmpty": "No jobs yet.",
     "noJobsHint": "Click <strong>Scan Folders</strong> to discover subtitle files.",

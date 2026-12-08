@@ -41,7 +41,14 @@ import { rebaseList } from "./lib/list-merge";
 
 const BASE = "/api";
 
-type JsonErrorBody = { error?: unknown; message?: unknown; code?: unknown; invalid?: unknown; current?: unknown };
+type JsonErrorBody = {
+  error?: unknown;
+  message?: unknown;
+  code?: unknown;
+  invalid?: unknown;
+  current?: unknown;
+  line?: unknown;
+};
 
 /** The fields a request was refused over, each with its reason. */
 export type InvalidFields = Record<string, string>;
@@ -76,6 +83,8 @@ export class ApiError extends Error {
     public readonly invalid?: InvalidFields,
     /** For a list save refused as stale: each such list as the server holds it now. */
     public readonly current?: Record<string, ListSnapshot>,
+    /** For a cue edit refused: the line it was refused over. */
+    public readonly line?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -107,6 +116,7 @@ export async function fetchJSON<T = unknown>(url: string, opts: RequestInit = {}
       typeof body.code === "string" ? body.code : undefined,
       invalidFieldsOf(body.invalid),
       listSnapshotsOf(body.current),
+      typeof body.line === "number" ? body.line : undefined,
     );
   }
   return res.json() as Promise<T>;

@@ -155,7 +155,7 @@
       "discardMessage": "Suas edições nesta legenda ainda não foram salvas. Fechar a prévia as descarta.",
       "discardConfirm": "Descartar edições",
       "keepEditing": "Continuar editando",
-      "editBreaksCue": "Uma linha teria uma linha em branco ou uma marcação de tempo (-->), que divide a legenda. Remova e salve de novo."
+      "editBreaksCue": "A linha {{line}} dividiria a legenda ou acrescentaria outra, por exemplo com uma marcação de tempo. Altere e salve de novo."
     },
     "noJobsEmpty": "Nenhum trabalho ainda.",
     "noJobsHint": "Clique em <strong>Escanear pastas</strong> para encontrar arquivos de legenda.",

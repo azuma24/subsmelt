@@ -223,7 +223,7 @@ test("a line changed since the review keeps its suggestion without Apply and say
   await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n00:00:09,000 --> 00:00:10,000");
   await page.getByRole("button", { name: "Save changes (1)" }).click();
   await expect(
-    page.getByText("Line 3 would split its cue or add one, as a timing line in it does. Change it and save again."),
+    page.getByText("Line 3 would split its cue or add one, for example with a timing line in it. Change it and save again."),
   ).toBeVisible();
   expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
 
