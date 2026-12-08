@@ -244,16 +244,23 @@ a line may change, not what the change means: "I can" may still become "I
 can't". The plain source rules then run on each edit again, so the cleaned
 file needs no correction on the next run.
 
-A transcript is cleaned whole or not at all. When a batch gets no usable
-answer (no connection answers it, or the reply is not an edit list), it is
-asked again up to `CLEANUP_RETRIES` (2) times. When it still has none, the
-cleanup stops there, writes and marks nothing, and the job translates the
-transcript as it is; the outcome is `no_answer`, and the next job on the
-transcript tries again. Applying the batches that did answer would mean either
-marking the transcript cleaned with lines nobody read, or cleaning those lines
-again on every later run. When every connection is down, the job waits like a
-translation does (`throwWhenEveryConnectionIsDown`), during a retry as well, so
-an outage never uses up the retries.
+A transcript is cleaned whole or not at all. When a reply to a batch is not an
+edit list, the batch is asked again up to `CLEANUP_RETRIES` (2) times, each
+time at a temperature `CLEANUP_RETRY_TEMPERATURE_STEP` (0.2) higher than the
+last, so a server that answers the same request the same way gives a new reply.
+When no connection answers, the batch is not asked again. Every usable
+connection was tried once, and the SDK already retried a server or network
+error once (`maxRetries: 1`). Asking again would make a stalled connection cost
+three request timeouts instead of one, and three timeouts in a row
+(`CONNECTION_TIMEOUT_LIMIT`) would log the connection as dropped for the rest
+of the job while the translation goes on using it. Either way, a batch left
+without a usable answer stops the cleanup there. It writes and marks nothing,
+and the job translates the transcript as it is; the outcome is `no_answer`, and
+the next job on the transcript tries again. Applying the batches that did
+answer would mean either marking the transcript cleaned with lines nobody read,
+or cleaning those lines again on every later run. When every connection is
+down, the job waits like a translation does (`throwWhenEveryConnectionIsDown`),
+during a retry as well, so an outage never uses up the retries.
 
 The work key hashes the source bytes, not the setting. Turning
 `transcript_cleanup` on for a job stopped before its transcript was cleaned
