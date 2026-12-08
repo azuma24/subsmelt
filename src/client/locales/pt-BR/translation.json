@@ -2171,9 +2171,6 @@
   "qualityChecks": {
     "title": "Qualidade das legendas",
     "checking": "Verificando a qualidade das legendas…",
-    "total_one": "{{count}} problema de qualidade",
-    "total_many": "{{count}} problemas de qualidade",
-    "total_other": "{{count}} problemas de qualidade",
     "loadFailed": "Não foi possível ler a verificação de qualidade deste arquivo.",
     "notApplicable": "As verificações de qualidade valem para arquivos SRT e VTT.",
     "none": "Nenhum problema de qualidade",

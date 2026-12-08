@@ -60,7 +60,7 @@ test("with quality checks on, a finished job counts its flagged lines by kind an
     line(5, [flag(5, "short")]),
     line(6, [flag(6, "short")]),
   ];
-  const drawer = renderDrawer(finished({ quality_flags: 7 }), [checksOn, [["job-preview", 7], preview(lines)]]);
+  const drawer = renderDrawer(finished({}), [checksOn, [["job-preview", 7], preview(lines)]]);
   assert.match(
     drawer.text,
     /Subtitle quality 2 too fast to read 1 overlaps the next line 1 line too long 3 too short Fix/,
@@ -73,7 +73,7 @@ test("with quality checks on, a finished job counts its flagged lines by kind an
 });
 
 test("a checked output without flags says it has no quality issues and offers no Fix", () => {
-  const drawer = renderDrawer(finished({ quality_flags: 0 }), [checksOn, [["job-preview", 7], preview([line(1, [])])]]);
+  const drawer = renderDrawer(finished({}), [checksOn, [["job-preview", 7], preview([line(1, [])])]]);
   assert.match(drawer.text, /Subtitle quality No quality issues/);
   assert.ok(!drawer.buttons.includes("Fix"));
 });
@@ -83,14 +83,11 @@ test("an output whose lines carry no flags says the checks cover SRT and VTT fil
   assert.match(drawer.text, /Subtitle quality Quality checks cover SRT and VTT files\./);
 });
 
-test("while the check loads, the section is busy and shows the count stored on the job", () => {
-  const stored = renderDrawer(finished({ quality_flags: 4 }), [checksOn]);
-  assert.match(stored.html, /aria-busy="true"/);
-  assert.match(stored.text, /Subtitle quality Checking subtitle quality… 4 quality issues/);
-
-  const unknown = renderDrawer(finished({ quality_flags: null }), [checksOn]);
-  assert.match(unknown.text, /Subtitle quality Checking subtitle quality…/);
-  assert.doesNotMatch(unknown.text, /quality issues/);
+test("while the check loads, the section is busy and shows no count yet", () => {
+  const loading = renderDrawer(finished({}), [checksOn]);
+  assert.match(loading.html, /aria-busy="true"/);
+  assert.match(loading.text, /Subtitle quality Checking subtitle quality…/);
+  assert.doesNotMatch(loading.text, /quality issue|too fast|too short|too long/);
 });
 
 test("a check that could not be read says so and offers Retry", () => {

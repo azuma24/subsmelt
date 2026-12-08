@@ -2,7 +2,7 @@ import fs from "node:fs";
 import type { Express } from "express";
 import { QUALITY_KINDS, type QualityFixResult, type QualityKind } from "../../shared/quality.js";
 import { getTask } from "../config.js";
-import { getJob, updateJob } from "../db.js";
+import { getJob } from "../db.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -42,7 +42,6 @@ export function registerJobQualityRoutes(app: Express): void {
       const { output, fixed } = fixDocument(content, format, kinds, language);
       if (fixed > 0) writeSubtitleFile(job.output_path, output, MEDIA_DIR);
       const remaining = checkDocument(fixed > 0 ? output : content, format, language).length;
-      updateJob(id, { quality_flags: remaining });
       logger.info(
         "translate",
         `Quality fix (${kinds.join(", ")}): ${fixed} cue(s) fixed, ${remaining} flag(s) left`,

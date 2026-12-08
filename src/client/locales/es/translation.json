@@ -2171,9 +2171,6 @@
   "qualityChecks": {
     "title": "Calidad de los subtítulos",
     "checking": "Comprobando la calidad de los subtítulos…",
-    "total_one": "{{count}} problema de calidad",
-    "total_many": "{{count}} problemas de calidad",
-    "total_other": "{{count}} problemas de calidad",
     "loadFailed": "No se pudo leer la comprobación de calidad de este archivo.",
     "notApplicable": "Las comprobaciones de calidad se aplican a archivos SRT y VTT.",
     "none": "Sin problemas de calidad",

@@ -234,9 +234,9 @@ the Netflix timed-text style guides: Latin script 42 characters per line and 20
 per second, Chinese 16 and 9, Japanese 13 and 4, Korean 16 and 12. The minimum
 duration is 833 ms (500 ms for Japanese).
 
-`settleJob` stores the number of flags in `jobs.quality_flags`. The flags
-themselves are not stored. The preview computes them from the output file each
-time and gives each line its flags. `POST /api/jobs/:id/quality-fix` fixes the
+Nothing about the flags is stored. The preview computes them from the output
+file each time, so a manual edit or a Fix shows at once, and gives each line
+its flags. `POST /api/jobs/:id/quality-fix` fixes the
 kinds in its body and writes the output with the same owner check as a manual
 edit, so it refuses (409) a file that another job writes. The fixes change only
 end times and line breaks. An overlap ends at the next cue's start. A cue that

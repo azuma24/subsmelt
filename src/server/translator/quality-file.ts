@@ -1,7 +1,6 @@
 import path from "node:path";
 import type { QualityFlag, QualityKind } from "../../shared/quality.js";
 import { taskTargetLanguage } from "../language-codes.js";
-import { readSubtitleFileText } from "./encoding.js";
 import { checkCues, fixCues, type TimedCue } from "./quality.js";
 import { parseSrtVtt, stringifySubtitle, type SubtitleFormat, type SubtitleNode } from "./srt-vtt.js";
 
@@ -50,7 +49,3 @@ export function fixDocument(
   return { output: stringifySubtitle(rebuilt, format), fixed };
 }
 
-export function countFileFlags(filePath: string, language: string): number | null {
-  const format = qualityFormat(filePath);
-  return format ? checkDocument(readSubtitleFileText(filePath), format, language).length : null;
-}

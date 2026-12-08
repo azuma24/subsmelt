@@ -15,7 +15,7 @@ process.env.CONFIG_DIR = path.join(root, "config");
 process.env.MEDIA_DIR = media;
 fs.mkdirSync(media);
 
-const { claimJobOutput, createJob, getJob } = await import("../db.js");
+const { claimJobOutput, createJob } = await import("../db.js");
 const { createTask, setSetting } = await import("../config.js");
 const { registerJobsRoutes } = await import("./jobs.js");
 const { registerJobQualityRoutes } = await import("./job-quality.js");
@@ -148,7 +148,6 @@ test("a quality fix rewrites the output by the rules, whatever the setting, and 
       ["00:00:05,000", "00:00:05,833", "Goodbye"],
     ),
   );
-  assert.equal(getJob(id)?.quality_flags, 1);
 
   const bytes = fs.readFileSync(outputPath);
   const again = await fix(id, { kinds: ALL_KINDS });

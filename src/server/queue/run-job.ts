@@ -37,8 +37,7 @@ import { extractJobSource } from "./batch-source.js";
 import { workKey } from "../translator/work-key.js";
 import { loadCueProgress } from "../translator/cue-progress.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
-import { fileLangCodes, taskTargetLanguage } from "../language-codes.js";
-import { countFileFlags } from "../translator/quality-file.js";
+import { fileLangCodes } from "../language-codes.js";
 import {
   correctionGlossaryTerms,
   correctionsFingerprint,
@@ -504,7 +503,6 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
     used_connections: ctx.usedConnLabels.join(", ") || null,
     kept_source_lines: report.keptSource,
     untranslated_lines: report.untranslated,
-    quality_flags: countOutputQualityFlags(ctx),
   });
   logReport(ctx, report);
   logger.info(
@@ -513,19 +511,6 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
     job.id,
   );
   broadcast("job:done", { jobId: job.id, durationSeconds, srtName, langCode });
-}
-
-function countOutputQualityFlags(ctx: JobContext): number | null {
-  if (!ctx.typed.quality_checks) return null;
-  try {
-    return countFileFlags(
-      ctx.job.output_path,
-      taskTargetLanguage({ target_lang: ctx.targetLang, lang_code: ctx.langCode }),
-    );
-  } catch (error) {
-    logger.warn("translate", `${ctx.srtName}: quality checks failed: ${errorMessage(error)}`, ctx.job.id);
-    return null;
-  }
 }
 
 function logReport(ctx: JobContext, { keptSource, untranslated }: TranslationReport): void {

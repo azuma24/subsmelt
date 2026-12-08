@@ -2103,8 +2103,6 @@
   "qualityChecks": {
     "title": "Untertitelqualität",
     "checking": "Untertitelqualität wird geprüft…",
-    "total_one": "{{count}} Qualitätsproblem",
-    "total_other": "{{count}} Qualitätsprobleme",
     "loadFailed": "Die Qualitätsprüfung für diese Datei konnte nicht gelesen werden.",
     "notApplicable": "Die Qualitätsprüfung gilt für SRT- und VTT-Dateien.",
     "none": "Keine Qualitätsprobleme",

@@ -2078,7 +2078,6 @@
   "qualityChecks": {
     "title": "字幕质量",
     "checking": "正在检查字幕质量…",
-    "total_other": "{{count}} 个质量问题",
     "loadFailed": "无法读取此文件的质量检查结果。",
     "notApplicable": "质量检查适用于 SRT 和 VTT 文件。",
     "none": "没有质量问题",

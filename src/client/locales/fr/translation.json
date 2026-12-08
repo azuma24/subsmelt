@@ -2171,9 +2171,6 @@
   "qualityChecks": {
     "title": "Qualité des sous-titres",
     "checking": "Vérification de la qualité des sous-titres…",
-    "total_one": "{{count}} problème de qualité",
-    "total_many": "{{count}} problèmes de qualité",
-    "total_other": "{{count}} problèmes de qualité",
     "loadFailed": "Impossible de lire le contrôle de qualité de ce fichier.",
     "notApplicable": "Les contrôles de qualité concernent les fichiers SRT et VTT.",
     "none": "Aucun problème de qualité",

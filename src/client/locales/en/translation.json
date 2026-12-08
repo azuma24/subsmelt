@@ -2103,8 +2103,6 @@
   "qualityChecks": {
     "title": "Subtitle quality",
     "checking": "Checking subtitle quality…",
-    "total_one": "{{count}} quality issue",
-    "total_other": "{{count}} quality issues",
     "loadFailed": "Could not read the quality check for this file.",
     "notApplicable": "Quality checks cover SRT and VTT files.",
     "none": "No quality issues",

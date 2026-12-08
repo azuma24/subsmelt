@@ -19,7 +19,6 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     used_connections: null,
     kept_source_lines: null,
     untranslated_lines: null,
-    quality_flags: null,
     duration_seconds: null,
     input_tokens: 0,
     output_tokens: 0,

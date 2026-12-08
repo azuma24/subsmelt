@@ -2078,7 +2078,6 @@
   "qualityChecks": {
     "title": "字幕の品質",
     "checking": "字幕の品質を確認しています…",
-    "total_other": "品質の問題 {{count}} 件",
     "loadFailed": "このファイルの品質チェックを読み込めませんでした。",
     "notApplicable": "品質チェックの対象は SRT と VTT ファイルです。",
     "none": "品質の問題はありません",

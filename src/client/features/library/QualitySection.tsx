@@ -51,7 +51,7 @@ function QualityCheck({ job }: { job: Job }) {
     <section ref={region} tabIndex={-1} aria-busy={preview.isPending} className="outline-none">
       <div className={HEADING}>{t("qualityChecks.title")}</div>
       {preview.isPending ? (
-        <QualitySkeleton total={job.quality_flags} />
+        <QualitySkeleton />
       ) : !preview.data ? (
         <InlineError
           message={t("qualityChecks.loadFailed")}
@@ -69,14 +69,11 @@ function QualityCheck({ job }: { job: Job }) {
   );
 }
 
-function QualitySkeleton({ total }: { total: number | null }) {
+function QualitySkeleton() {
   const { t } = useTranslation();
   return (
     <div className="flex min-h-touch flex-wrap items-center gap-2">
       <span className="sr-only">{t("qualityChecks.checking")}</span>
-      {typeof total === "number" && (
-        <span className="text-sm text-text">{t("qualityChecks.total", { count: total })}</span>
-      )}
       <span aria-hidden="true" className="flex flex-1 gap-1">
         <span className={`h-5 w-24 rounded-full ${SKELETON}`} />
         <span className={`h-5 w-20 rounded-full ${SKELETON}`} />

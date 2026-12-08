@@ -2078,7 +2078,6 @@
   "qualityChecks": {
     "title": "자막 품질",
     "checking": "자막 품질을 확인하는 중…",
-    "total_other": "품질 문제 {{count}}개",
     "loadFailed": "이 파일의 품질 검사 결과를 읽을 수 없습니다.",
     "notApplicable": "품질 검사는 SRT 및 VTT 파일에 적용됩니다.",
     "none": "품질 문제 없음",

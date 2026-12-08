@@ -25,7 +25,6 @@ export interface JobRow {
   kept_source_lines: number | null;
   /** Lines the model sent back untranslated, retried or not, which kept its answer; null until the job is done. */
   untranslated_lines: number | null;
-  quality_flags: number | null;
   duration_seconds: number | null;
   input_tokens: number | null;
   output_tokens: number | null;
