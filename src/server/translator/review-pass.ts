@@ -406,15 +406,19 @@ const markup = (text: string) => JSON.stringify(text.match(MARKUP) ?? []);
 /**
  * Characters that change how a line shows and do not show themselves: controls,
  * bidi embeddings and overrides, annotation marks, tag characters and a lone
- * surrogate. Marks and joiners that right-to-left text needs are not among them.
+ * surrogate. Marks and joiners that right-to-left text needs are not among them,
+ * nor the tag characters of an emoji tag sequence (see EMOJI_TAG_SEQUENCE).
  */
 const GARBLING =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what a suggestion must not hold
   /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2028\u2029\ufeff\ufff9-\ufffb\ud800-\udfff\u{e0000}-\u{e007f}]/u;
 
+/** A black flag, tag characters and a cancel tag: the flags of England, Scotland and Wales. */
+const EMOJI_TAG_SEQUENCE = /\u{1f3f4}[\u{e0020}-\u{e007e}]+\u{e007f}/gu;
+
 /** No garbling character, every bidi isolate closed in order, and in ASS no brace outside an override block. */
 function showsAsWritten(text: string, ext: string): boolean {
-  if (GARBLING.test(text)) return false;
+  if (GARBLING.test(text.replace(EMOJI_TAG_SEQUENCE, "\u{1f3f4}"))) return false;
   let isolates = 0;
   for (const char of text) {
     if (char >= "\u2066" && char <= "\u2068") isolates++;
