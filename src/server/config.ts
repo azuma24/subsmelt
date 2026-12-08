@@ -81,6 +81,9 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   title_sidecar: "0",
   transcript_cleanup: "0",
   quality_checks: "0",
+  // Review pass: "flag" has the LLM flag meaning errors in a finished translation,
+  // "fix" also writes its corrections. Default off.
+  review_pass: "off",
   // Subtitle corrections: JSON array of CorrectionRuleSet (src/shared/corrections.ts).
   // Each set fixes recurring terms ("Serenity" → "Sereniti") in the folders it names,
   // in the source subtitle before translation and/or in the translated output.

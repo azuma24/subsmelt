@@ -2002,7 +2002,8 @@
       "title": "Título",
       "convert": "Conversão",
       "check": "Verificação de correções",
-      "cleanup": "Limpeza de transcrição"
+      "cleanup": "Limpeza de transcrição",
+      "review": "Revisão da tradução"
     },
     "topFiles": {
       "title": "Principais arquivos"

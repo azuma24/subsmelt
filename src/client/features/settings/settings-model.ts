@@ -12,6 +12,8 @@
  *   - `getBool`: a safe accessor for string-boolean and real boolean keys.
  */
 
+import type { ReviewMode } from "../../../shared/review";
+
 /**
  * String-boolean: the server stores certain toggles as the literal strings
  * "0" (off) and "1" (on). Kept as strings so the wire format is preserved.
@@ -51,6 +53,7 @@ export interface ClientSettings {
   title_sidecar?: StringBool;
   transcript_cleanup?: StringBool;
   quality_checks?: StringBool;
+  review_pass?: ReviewMode;
   prompt?: string;
 
   // ── Speech-to-text ──

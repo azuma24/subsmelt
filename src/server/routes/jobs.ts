@@ -61,6 +61,7 @@ import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
+import { jobReview, markReviewEdits } from "../review-flags.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -342,6 +343,7 @@ export function registerJobsRoutes(app: Express): void {
       }));
 
       const outputOwner = complete ? getJobOutputOwner(job.output_path) : undefined;
+      const review = complete ? jobReview(job) : undefined;
       res.json({
         srtPath: job.srt_path,
         outputPath: job.output_path,
@@ -351,6 +353,7 @@ export function registerJobsRoutes(app: Express): void {
         lines,
         canDownloadBilingual: hasBilingualClocks && (!outputOwner || outputOwner.id === id),
         ...(quality && { quality }),
+        ...(review && { review }),
       });
     } catch (error) {
       res.status(500).json({ error: errorMessage(error) });
@@ -395,6 +398,8 @@ export function registerJobsRoutes(app: Express): void {
       return res.status(404).json({ error: "Output file not found" });
     }
 
+    // The review flags count cues as the preview rows do, before the rows are matched to output cues.
+    const rowEdits = edits;
     try {
       const ext = path.extname(job.output_path).slice(1).toLowerCase();
       const content = readSubtitleFileText(job.output_path);
@@ -411,6 +416,10 @@ export function registerJobsRoutes(app: Express): void {
       }
       const { output, updated } = applyCueEdits(content, ext, edits);
       writeSubtitleFile(job.output_path, output, MEDIA_DIR);
+      markReviewEdits(
+        id,
+        rowEdits.filter((_, position) => edits[position].index > 0),
+      );
       res.json({ ok: true, updated });
     } catch (error) {
       res.status(500).json({

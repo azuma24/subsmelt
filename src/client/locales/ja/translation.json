@@ -1925,7 +1925,8 @@
       "title": "タイトル",
       "convert": "変換",
       "check": "修正の確認",
-      "cleanup": "文字起こしの補正"
+      "cleanup": "文字起こしの補正",
+      "review": "翻訳レビュー"
     },
     "topFiles": {
       "title": "上位ファイル"

@@ -2002,7 +2002,8 @@
       "title": "Titre",
       "convert": "Conversion",
       "check": "Vérification des corrections",
-      "cleanup": "Nettoyage de transcription"
+      "cleanup": "Nettoyage de transcription",
+      "review": "Relecture de la traduction"
     },
     "topFiles": {
       "title": "Fichiers les plus utilisés"

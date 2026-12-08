@@ -1947,7 +1947,8 @@
       "title": "Titel",
       "convert": "Konvertierung",
       "check": "Korrekturprüfung",
-      "cleanup": "Transkript-Bereinigung"
+      "cleanup": "Transkript-Bereinigung",
+      "review": "Übersetzungsprüfung"
     },
     "topFiles": {
       "title": "Meistgenutzte Dateien"
