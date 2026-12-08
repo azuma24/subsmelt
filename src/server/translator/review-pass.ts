@@ -13,7 +13,7 @@ import { extractJsonFromText } from "./text-coercion.js";
 import { keepsLineStructure } from "./transcript-cleanup.js";
 
 export const REVIEW_BATCH_CUES = 40;
-export const REVIEW_CONTEXT_CUES = 2;
+const REVIEW_CONTEXT_CUES = 2;
 export const REVIEW_RETRIES = 2;
 // As in the transcript cleanup: a server that answers the same request the same
 // way gets a different request, and so may give a usable reply.
@@ -66,7 +66,7 @@ export interface ReviewProposal {
   rejected: number;
 }
 
-export const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() && line.translation.trim());
+const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() && line.translation.trim());
 
 /**
  * Asks about each batch of lines from where `progress` stopped and reports each

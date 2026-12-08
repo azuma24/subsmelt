@@ -76,21 +76,23 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
 function readReview(raw: unknown): { review?: SavedReview } {
   if (!raw || typeof raw !== "object") return {};
   const { key, done, flags } = raw as Record<string, unknown>;
-  if (typeof key !== "string" || !Number.isSafeInteger(done) || (done as number) < 0 || !Array.isArray(flags))
-    return {};
+  if (typeof key !== "string" || !isCount(done) || !Array.isArray(flags)) return {};
   const read = flags.map(readFlag);
   if (!read.every((flag) => flag !== null)) return {};
-  return { review: { key, done: done as number, flags: read } };
+  return { review: { key, done, flags: read } };
 }
 
 function readFlag(raw: unknown): ReviewFlag | null {
   if (!raw || typeof raw !== "object") return null;
   const { index, issue, note, suggestion, translation, applied } = raw as Record<string, unknown>;
-  if (!Number.isSafeInteger(index) || (index as number) < 1 || !isReviewIssue(issue)) return null;
+  if (!isCount(index) || index < 1 || !isReviewIssue(issue)) return null;
   if (typeof note !== "string" || typeof translation !== "string" || typeof applied !== "boolean") return null;
   if (suggestion !== undefined && typeof suggestion !== "string") return null;
-  return { index: index as number, issue, note, ...(suggestion !== undefined && { suggestion }), translation, applied };
+  return { index, issue, note, ...(suggestion !== undefined && { suggestion }), translation, applied };
 }
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 /** Best-effort, like the `.part` save: a failure only means less to resume. Written whole, then renamed. */
 export function saveCueProgress(
