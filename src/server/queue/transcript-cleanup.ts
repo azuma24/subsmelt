@@ -5,7 +5,7 @@ import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import { editCueTexts, rewriteSubtitleFile } from "../corrections.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
-import { contentSha, markCleaned, transcriptMark } from "../transcript-marks.js";
+import { contentSha, markTranscript, transcriptMark } from "../transcript-marks.js";
 import { isAbort } from "../translator/chunk-translator.js";
 import { cuesOf, parseSubtitle } from "../translator/convert.js";
 import type { CueEdit } from "../translator/cue-edits.js";
@@ -54,7 +54,8 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
       if (saved.error) throw new Error(saved.error);
       cleanedSha = saved.after ?? sha;
     }
-    markCleaned([sha, cleanedSha]);
+    markTranscript(sha, "cleaned");
+    markTranscript(cleanedSha, "cleaned");
     return { status: "cleaned", lines: edits.length };
   } catch (error) {
     if (isAbort(error) || error instanceof DependencyUnavailableError) throw error;

@@ -19,10 +19,18 @@ export function contentSha(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** Records the file's current bytes as a transcript Whisper wrote. Bytes already cleaned stay cleaned. */
+/**
+ * Records the file's current bytes as a transcript Whisper wrote. Bytes cleaned
+ * before become a transcript to clean again: the file holds raw Whisper output now.
+ */
 export function markTranscribed(filePath: string): void {
-  const sha = contentSha(fs.readFileSync(filePath));
-  db.prepare("INSERT OR IGNORE INTO transcript_marks (sha256, state) VALUES (?, 'transcribed')").run(sha);
+  markTranscript(contentSha(fs.readFileSync(filePath)), "transcribed");
+}
+
+export function markTranscript(sha: string, state: TranscriptMark): void {
+  db.prepare(
+    "INSERT INTO transcript_marks (sha256, state) VALUES (?, ?) ON CONFLICT (sha256) DO UPDATE SET state = excluded.state, marked_at = datetime('now')",
+  ).run(sha, state);
 }
 
 export function transcriptMark(sha: string): TranscriptMark | null {
@@ -30,15 +38,6 @@ export function transcriptMark(sha: string): TranscriptMark | null {
     | { state: TranscriptMark }
     | undefined;
   return row?.state ?? null;
-}
-
-export function markCleaned(shas: readonly string[]): void {
-  const mark = db.prepare(
-    "INSERT INTO transcript_marks (sha256, state) VALUES (?, 'cleaned') ON CONFLICT (sha256) DO UPDATE SET state = 'cleaned'",
-  );
-  db.transaction(() => {
-    for (const sha of shas) mark.run(sha);
-  })();
 }
 
 export function carryTranscriptMark(fromSha: string, toSha: string): void {

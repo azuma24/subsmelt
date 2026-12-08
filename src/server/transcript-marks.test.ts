@@ -9,7 +9,7 @@ process.env.DATA_DIR = path.join(root, "data");
 process.env.CONFIG_DIR = path.join(root, "config");
 process.env.MEDIA_DIR = path.join(root, "media");
 fs.mkdirSync(process.env.MEDIA_DIR, { recursive: true });
-const { contentSha, markCleaned, markTranscribed, transcriptMark } = await import("./transcript-marks.js");
+const { contentSha, markTranscribed, markTranscript, transcriptMark } = await import("./transcript-marks.js");
 const { correctSubtitleFile } = await import("./corrections.js");
 const { compileCorrectionsFor } = await import("../shared/corrections.js");
 
@@ -59,7 +59,7 @@ test("a correction rewrite keeps the mark on the new bytes, cleaned or not", () 
   const transcript = media("Anchor.eng.srt");
   fs.writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:02,000\nSerenity and Anchor\n");
   markTranscribed(transcript);
-  markCleaned([contentSha(fs.readFileSync(transcript))]);
+  markTranscript(contentSha(fs.readFileSync(transcript)), "cleaned");
 
   assert.equal(correctSubtitleFile(transcript, rules).total, 1);
   assert.equal(markOf(transcript), "cleaned");
@@ -68,7 +68,7 @@ test("a correction rewrite keeps the mark on the new bytes, cleaned or not", () 
 test("bytes Whisper writes again are a transcript to clean, even if the same bytes were cleaned before", () => {
   const transcript = media("Again.eng.srt");
   fs.writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:02,000\nagain\n");
-  markCleaned([contentSha(fs.readFileSync(transcript))]);
+  markTranscript(contentSha(fs.readFileSync(transcript)), "cleaned");
   markTranscribed(transcript);
   assert.equal(markOf(transcript), "transcribed");
 });
