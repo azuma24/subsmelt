@@ -2099,5 +2099,35 @@
       "hint": "Saves right away. A skipped folder skips everything inside it.",
       "skippedBy": "Not scanned because {{folder}} is skipped. Turn scanning back on there."
     }
+  },
+  "qualityChecks": {
+    "title": "Subtitle quality",
+    "checking": "Checking subtitle quality…",
+    "total_one": "{{count}} quality issue",
+    "total_other": "{{count}} quality issues",
+    "loadFailed": "Could not read the quality check for this file.",
+    "notApplicable": "Quality checks cover SRT and VTT files.",
+    "none": "No quality issues",
+    "count": {
+      "cps_one": "{{count}} too fast to read",
+      "cps_other": "{{count}} too fast to read",
+      "overlap_one": "{{count}} overlaps the next line",
+      "overlap_other": "{{count}} overlap the next line",
+      "long_line_one": "{{count}} line too long",
+      "long_line_other": "{{count}} lines too long",
+      "short_one": "{{count}} too short",
+      "short_other": "{{count}} too short"
+    },
+    "fix": "Fix",
+    "fixing": "Fixing…",
+    "confirmTitle": "Fix subtitle quality?",
+    "confirmMessage": "Only cue end times and line breaks in {{file}} change. The words and the original subtitle stay as they are.",
+    "confirmBilingual": "Afterwards the bilingual download is no longer offered for this file.",
+    "fixed_one": "Fixed {{count}} line.",
+    "fixed_other": "Fixed {{count}} lines.",
+    "remaining_one": "{{count}} still needs a manual edit in the preview.",
+    "remaining_other": "{{count}} still need a manual edit in the preview.",
+    "fixFailed": "Could not fix this file. Check the connection to SubSmelt and try again.",
+    "ownerConflict": "Another job writes this file, or it is being translated. Fix it from that job once it finishes."
   }
 }

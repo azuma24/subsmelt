@@ -2167,5 +2167,42 @@
       "hint": "Enregistré immédiatement. Un dossier ignoré ignore tout son contenu.",
       "skippedBy": "Non analysé, car {{folder}} est ignoré. Réactivez l’analyse sur ce dossier."
     }
+  },
+  "qualityChecks": {
+    "title": "Qualité des sous-titres",
+    "checking": "Vérification de la qualité des sous-titres…",
+    "total_one": "{{count}} problème de qualité",
+    "total_many": "{{count}} problèmes de qualité",
+    "total_other": "{{count}} problèmes de qualité",
+    "loadFailed": "Impossible de lire le contrôle de qualité de ce fichier.",
+    "notApplicable": "Les contrôles de qualité concernent les fichiers SRT et VTT.",
+    "none": "Aucun problème de qualité",
+    "count": {
+      "cps_one": "{{count}} trop rapide à lire",
+      "cps_many": "{{count}} trop rapides à lire",
+      "cps_other": "{{count}} trop rapides à lire",
+      "overlap_one": "{{count}} chevauche la ligne suivante",
+      "overlap_many": "{{count}} chevauchent la ligne suivante",
+      "overlap_other": "{{count}} chevauchent la ligne suivante",
+      "long_line_one": "{{count}} ligne trop longue",
+      "long_line_many": "{{count}} lignes trop longues",
+      "long_line_other": "{{count}} lignes trop longues",
+      "short_one": "{{count}} trop courte",
+      "short_many": "{{count}} trop courtes",
+      "short_other": "{{count}} trop courtes"
+    },
+    "fix": "Corriger",
+    "fixing": "Correction…",
+    "confirmTitle": "Corriger la qualité des sous-titres ?",
+    "confirmMessage": "Seuls les temps de fin et les retours à la ligne de {{file}} changent. Les mots et le sous-titre d'origine restent tels quels.",
+    "confirmBilingual": "Ensuite, le téléchargement bilingue n'est plus proposé pour ce fichier.",
+    "fixed_one": "{{count}} ligne corrigée.",
+    "fixed_many": "{{count}} lignes corrigées.",
+    "fixed_other": "{{count}} lignes corrigées.",
+    "remaining_one": "{{count}} nécessite encore une modification manuelle dans l'aperçu.",
+    "remaining_many": "{{count}} nécessitent encore une modification manuelle dans l'aperçu.",
+    "remaining_other": "{{count}} nécessitent encore une modification manuelle dans l'aperçu.",
+    "fixFailed": "Impossible de corriger ce fichier. Vérifiez la connexion à SubSmelt et réessayez.",
+    "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Corrigez-le depuis cette tâche une fois qu'elle est terminée."
   }
 }

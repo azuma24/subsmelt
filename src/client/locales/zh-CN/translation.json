@@ -2074,5 +2074,28 @@
       "hint": "立即保存。跳过某个文件夹会跳过其中的所有内容。",
       "skippedBy": "由于跳过了 {{folder}}，此文件夹不会被扫描。请在那里重新开启扫描。"
     }
+  },
+  "qualityChecks": {
+    "title": "字幕质量",
+    "checking": "正在检查字幕质量…",
+    "total_other": "{{count}} 个质量问题",
+    "loadFailed": "无法读取此文件的质量检查结果。",
+    "notApplicable": "质量检查适用于 SRT 和 VTT 文件。",
+    "none": "没有质量问题",
+    "count": {
+      "cps_other": "{{count}} 行过快来不及阅读",
+      "overlap_other": "{{count}} 行与下一行重叠",
+      "long_line_other": "{{count}} 行过长",
+      "short_other": "{{count}} 行显示过短"
+    },
+    "fix": "修复",
+    "fixing": "正在修复…",
+    "confirmTitle": "修复字幕质量？",
+    "confirmMessage": "{{file}} 中只会更改字幕的结束时间和换行。文字和原始字幕保持不变。",
+    "confirmBilingual": "修复后，此文件将不再提供双语下载。",
+    "fixed_other": "已修复 {{count}} 行。",
+    "remaining_other": "还有 {{count}} 行需要在预览中手动编辑。",
+    "fixFailed": "无法修复此文件。请检查与 SubSmelt 的连接后重试。",
+    "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中修复。"
   }
 }

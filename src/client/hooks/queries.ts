@@ -223,6 +223,14 @@ export function useJobPreview(jobId: number | null) {
   });
 }
 
+/** A finished job's preview under the same key, read without polling: its output changes only when someone edits or fixes it. */
+export function useFinishedJobPreview(jobId: number) {
+  return useQuery<JobPreview>({
+    queryKey: ["job-preview", jobId],
+    queryFn: ({ signal }) => api.getJobPreview(jobId, { signal }),
+  });
+}
+
 export function useYoutubePlaylistsQuery() {
   return useQuery({
     queryKey: ["youtube", "playlists"],

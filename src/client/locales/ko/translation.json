@@ -2074,5 +2074,28 @@
       "hint": "바로 저장됩니다. 건너뛴 폴더는 그 안의 모든 항목도 건너뜁니다.",
       "skippedBy": "{{folder}}을(를) 건너뛰므로 스캔하지 않습니다. 그 폴더에서 스캔을 다시 켜세요."
     }
+  },
+  "qualityChecks": {
+    "title": "자막 품질",
+    "checking": "자막 품질을 확인하는 중…",
+    "total_other": "품질 문제 {{count}}개",
+    "loadFailed": "이 파일의 품질 검사 결과를 읽을 수 없습니다.",
+    "notApplicable": "품질 검사는 SRT 및 VTT 파일에 적용됩니다.",
+    "none": "품질 문제 없음",
+    "count": {
+      "cps_other": "읽기에 너무 빠름 {{count}}개",
+      "overlap_other": "다음 줄과 겹침 {{count}}개",
+      "long_line_other": "너무 긴 줄 {{count}}개",
+      "short_other": "너무 짧음 {{count}}개"
+    },
+    "fix": "수정",
+    "fixing": "수정 중…",
+    "confirmTitle": "자막 품질을 수정할까요?",
+    "confirmMessage": "{{file}}에서는 자막 종료 시간과 줄바꿈만 바뀝니다. 단어와 원본 자막은 그대로 유지됩니다.",
+    "confirmBilingual": "수정 후에는 이 파일의 이중 언어 다운로드가 더 이상 제공되지 않습니다.",
+    "fixed_other": "{{count}}줄을 수정했습니다.",
+    "remaining_other": "{{count}}줄은 아직 미리보기에서 직접 편집해야 합니다.",
+    "fixFailed": "이 파일을 수정할 수 없습니다. SubSmelt 연결을 확인하고 다시 시도하세요.",
+    "ownerConflict": "다른 작업이 이 파일을 쓰고 있거나 번역 중입니다. 해당 작업이 끝나면 그 작업에서 수정하세요."
   }
 }

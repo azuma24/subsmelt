@@ -2167,5 +2167,42 @@
       "hint": "Se guarda al instante. Una carpeta omitida omite todo lo que contiene.",
       "skippedBy": "No se escanea porque se omite {{folder}}. Vuelve a activar el escaneo allí."
     }
+  },
+  "qualityChecks": {
+    "title": "Calidad de los subtítulos",
+    "checking": "Comprobando la calidad de los subtítulos…",
+    "total_one": "{{count}} problema de calidad",
+    "total_many": "{{count}} problemas de calidad",
+    "total_other": "{{count}} problemas de calidad",
+    "loadFailed": "No se pudo leer la comprobación de calidad de este archivo.",
+    "notApplicable": "Las comprobaciones de calidad se aplican a archivos SRT y VTT.",
+    "none": "Sin problemas de calidad",
+    "count": {
+      "cps_one": "{{count}} demasiado rápida para leer",
+      "cps_many": "{{count}} demasiado rápidas para leer",
+      "cps_other": "{{count}} demasiado rápidas para leer",
+      "overlap_one": "{{count}} se solapa con la línea siguiente",
+      "overlap_many": "{{count}} se solapan con la línea siguiente",
+      "overlap_other": "{{count}} se solapan con la línea siguiente",
+      "long_line_one": "{{count}} línea demasiado larga",
+      "long_line_many": "{{count}} líneas demasiado largas",
+      "long_line_other": "{{count}} líneas demasiado largas",
+      "short_one": "{{count}} demasiado corta",
+      "short_many": "{{count}} demasiado cortas",
+      "short_other": "{{count}} demasiado cortas"
+    },
+    "fix": "Corregir",
+    "fixing": "Corrigiendo…",
+    "confirmTitle": "¿Corregir la calidad de los subtítulos?",
+    "confirmMessage": "En {{file}} solo cambian los tiempos de fin y los saltos de línea. Las palabras y el subtítulo original quedan como están.",
+    "confirmBilingual": "Después, la descarga bilingüe ya no se ofrece para este archivo.",
+    "fixed_one": "{{count}} línea corregida.",
+    "fixed_many": "{{count}} líneas corregidas.",
+    "fixed_other": "{{count}} líneas corregidas.",
+    "remaining_one": "{{count}} aún necesita una edición manual en la vista previa.",
+    "remaining_many": "{{count}} aún necesitan una edición manual en la vista previa.",
+    "remaining_other": "{{count}} aún necesitan una edición manual en la vista previa.",
+    "fixFailed": "No se pudo corregir este archivo. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
+    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Corrígelo desde ese trabajo cuando termine."
   }
 }

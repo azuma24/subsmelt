@@ -2074,5 +2074,28 @@
       "hint": "すぐに保存されます。スキップしたフォルダは中のすべてもスキップします。",
       "skippedBy": "{{folder}} をスキップしているため、スキャンされません。スキャンはそちらで再びオンにしてください。"
     }
+  },
+  "qualityChecks": {
+    "title": "字幕の品質",
+    "checking": "字幕の品質を確認しています…",
+    "total_other": "品質の問題 {{count}} 件",
+    "loadFailed": "このファイルの品質チェックを読み込めませんでした。",
+    "notApplicable": "品質チェックの対象は SRT と VTT ファイルです。",
+    "none": "品質の問題はありません",
+    "count": {
+      "cps_other": "読むには速すぎる {{count}} 件",
+      "overlap_other": "次の行と重なる {{count}} 件",
+      "long_line_other": "長すぎる行 {{count}} 件",
+      "short_other": "短すぎる {{count}} 件"
+    },
+    "fix": "修正",
+    "fixing": "修正中…",
+    "confirmTitle": "字幕の品質を修正しますか？",
+    "confirmMessage": "{{file}} で変わるのは字幕の終了時刻と改行だけです。言葉と元の字幕はそのまま残ります。",
+    "confirmBilingual": "修正後、このファイルでは二言語ダウンロードを利用できなくなります。",
+    "fixed_other": "{{count}} 行を修正しました。",
+    "remaining_other": "{{count}} 行はプレビューで手動の編集が必要です。",
+    "fixFailed": "このファイルを修正できませんでした。SubSmelt への接続を確認して、もう一度お試しください。",
+    "ownerConflict": "別のジョブがこのファイルに書き込んでいるか、翻訳中です。そのジョブが終わってから、そちらで修正してください。"
   }
 }

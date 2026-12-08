@@ -2167,5 +2167,42 @@
       "hint": "Salva na hora. Uma pasta ignorada ignora tudo o que há dentro dela.",
       "skippedBy": "Não é escaneada porque {{folder}} é ignorada. Reative a varredura nela."
     }
+  },
+  "qualityChecks": {
+    "title": "Qualidade das legendas",
+    "checking": "Verificando a qualidade das legendas…",
+    "total_one": "{{count}} problema de qualidade",
+    "total_many": "{{count}} problemas de qualidade",
+    "total_other": "{{count}} problemas de qualidade",
+    "loadFailed": "Não foi possível ler a verificação de qualidade deste arquivo.",
+    "notApplicable": "As verificações de qualidade valem para arquivos SRT e VTT.",
+    "none": "Nenhum problema de qualidade",
+    "count": {
+      "cps_one": "{{count}} rápida demais para ler",
+      "cps_many": "{{count}} rápidas demais para ler",
+      "cps_other": "{{count}} rápidas demais para ler",
+      "overlap_one": "{{count}} sobrepõe a linha seguinte",
+      "overlap_many": "{{count}} sobrepõem a linha seguinte",
+      "overlap_other": "{{count}} sobrepõem a linha seguinte",
+      "long_line_one": "{{count}} linha longa demais",
+      "long_line_many": "{{count}} linhas longas demais",
+      "long_line_other": "{{count}} linhas longas demais",
+      "short_one": "{{count}} curta demais",
+      "short_many": "{{count}} curtas demais",
+      "short_other": "{{count}} curtas demais"
+    },
+    "fix": "Corrigir",
+    "fixing": "Corrigindo…",
+    "confirmTitle": "Corrigir a qualidade das legendas?",
+    "confirmMessage": "Em {{file}} mudam apenas os tempos finais e as quebras de linha. As palavras e a legenda original ficam como estão.",
+    "confirmBilingual": "Depois disso, o download bilíngue não é mais oferecido para este arquivo.",
+    "fixed_one": "{{count}} linha corrigida.",
+    "fixed_many": "{{count}} linhas corrigidas.",
+    "fixed_other": "{{count}} linhas corrigidas.",
+    "remaining_one": "{{count}} ainda precisa de edição manual na visualização.",
+    "remaining_many": "{{count}} ainda precisam de edição manual na visualização.",
+    "remaining_other": "{{count}} ainda precisam de edição manual na visualização.",
+    "fixFailed": "Não foi possível corrigir este arquivo. Verifique a conexão com o SubSmelt e tente novamente.",
+    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Corrija-o a partir desse trabalho quando ele terminar."
   }
 }

@@ -2099,5 +2099,35 @@
       "hint": "Wird sofort gespeichert. Ein übersprungener Ordner überspringt alles darin.",
       "skippedBy": "Nicht gescannt, weil {{folder}} übersprungen wird. Schalte das Scannen dort wieder ein."
     }
+  },
+  "qualityChecks": {
+    "title": "Untertitelqualität",
+    "checking": "Untertitelqualität wird geprüft…",
+    "total_one": "{{count}} Qualitätsproblem",
+    "total_other": "{{count}} Qualitätsprobleme",
+    "loadFailed": "Die Qualitätsprüfung für diese Datei konnte nicht gelesen werden.",
+    "notApplicable": "Die Qualitätsprüfung gilt für SRT- und VTT-Dateien.",
+    "none": "Keine Qualitätsprobleme",
+    "count": {
+      "cps_one": "{{count}} zu schnell zum Lesen",
+      "cps_other": "{{count}} zu schnell zum Lesen",
+      "overlap_one": "{{count}} überlappt die nächste Zeile",
+      "overlap_other": "{{count}} überlappen die nächste Zeile",
+      "long_line_one": "{{count}} Zeile zu lang",
+      "long_line_other": "{{count}} Zeilen zu lang",
+      "short_one": "{{count}} zu kurz",
+      "short_other": "{{count}} zu kurz"
+    },
+    "fix": "Korrigieren",
+    "fixing": "Wird korrigiert…",
+    "confirmTitle": "Untertitelqualität korrigieren?",
+    "confirmMessage": "In {{file}} ändern sich nur Endzeiten und Zeilenumbrüche. Der Text und der Originaluntertitel bleiben, wie sie sind.",
+    "confirmBilingual": "Danach wird für diese Datei kein zweisprachiger Download mehr angeboten.",
+    "fixed_one": "{{count}} Zeile korrigiert.",
+    "fixed_other": "{{count}} Zeilen korrigiert.",
+    "remaining_one": "{{count}} muss noch in der Vorschau von Hand bearbeitet werden.",
+    "remaining_other": "{{count}} müssen noch in der Vorschau von Hand bearbeitet werden.",
+    "fixFailed": "Diese Datei konnte nicht korrigiert werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Korrigiere sie in jenem Auftrag, sobald er fertig ist."
   }
 }

@@ -2074,5 +2074,28 @@
       "hint": "立即儲存。略過某個資料夾會略過其中的所有內容。",
       "skippedBy": "由於略過了 {{folder}}，此資料夾不會被掃描。請在那裡重新開啟掃描。"
     }
+  },
+  "qualityChecks": {
+    "title": "字幕品質",
+    "checking": "正在檢查字幕品質…",
+    "total_other": "{{count}} 個品質問題",
+    "loadFailed": "無法讀取此檔案的品質檢查結果。",
+    "notApplicable": "品質檢查適用於 SRT 和 VTT 檔案。",
+    "none": "沒有品質問題",
+    "count": {
+      "cps_other": "{{count}} 行過快來不及閱讀",
+      "overlap_other": "{{count}} 行與下一行重疊",
+      "long_line_other": "{{count}} 行過長",
+      "short_other": "{{count}} 行顯示過短"
+    },
+    "fix": "修正",
+    "fixing": "正在修正…",
+    "confirmTitle": "修正字幕品質？",
+    "confirmMessage": "{{file}} 中只會變更字幕的結束時間和換行。文字和原始字幕保持不變。",
+    "confirmBilingual": "修正後，此檔案將不再提供雙語下載。",
+    "fixed_other": "已修正 {{count}} 行。",
+    "remaining_other": "還有 {{count}} 行需要在預覽中手動編輯。",
+    "fixFailed": "無法修正此檔案。請檢查與 SubSmelt 的連線後再試一次。",
+    "ownerConflict": "另一個工作正在寫入此檔案，或它正在翻譯中。請等該工作完成後，在那個工作中修正。"
   }
 }
