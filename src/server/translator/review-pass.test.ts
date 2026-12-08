@@ -15,10 +15,14 @@ import {
   REVIEW_REQUEST,
   REVIEW_RETRIES,
   REVIEW_SUGGESTION_MAX_CHARS,
+  REVIEW_TIME_MAX_MS,
+  REVIEW_TIME_MIN_MS,
+  REVIEW_TIME_PER_LINE_MS,
   type ReviewContext,
   type ReviewLine,
   type ReviewProgress,
   reviewKey,
+  reviewTimeLimitMs,
   settleSuggestions,
   type SuggestionGuard,
 } from "./review-pass.js";
@@ -369,6 +373,59 @@ test("a part no connection answered is not asked again, and the review goes on",
   );
   assert.deepEqual(asked, [1, REVIEW_BATCH_CUES + 1, 2 * REVIEW_BATCH_CUES + 1]);
   assert.deepEqual(result.gap, { lines: REVIEW_BATCH_CUES, of: BATCHES.length, reason: "no_answer" });
+});
+
+test("a review out of time stops its request at once, keeps what it found, and counts the lines it did not reach as out of time", async () => {
+  const deadline = new AbortController();
+  const asked: number[] = [];
+  const result = await proposeReview(
+    BATCHES,
+    CONTEXT,
+    async (prompt) => {
+      const first = payloadOf(prompt).lines[0].index;
+      asked.push(first);
+      if (first === 1) return flagOn(first);
+      deadline.abort();
+      throw new Error("STOP_REQUESTED");
+    },
+    START,
+    noSave,
+    deadline.signal,
+  );
+  assert.deepEqual(asked, [1, REVIEW_BATCH_CUES + 1]);
+  assert.deepEqual(
+    result.flags.map((flag) => flag.index),
+    [1],
+  );
+  assert.deepEqual(result.gap, {
+    lines: BATCHES.length - REVIEW_BATCH_CUES,
+    of: BATCHES.length,
+    reason: "out_of_time",
+  });
+});
+
+test("a review whose time ran out between batches asks nothing more", async () => {
+  let asked = 0;
+  const result = await proposeReview(
+    BATCHES,
+    CONTEXT,
+    async () => {
+      asked++;
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+    AbortSignal.abort(),
+  );
+  assert.equal(asked, 0);
+  assert.deepEqual(result.gap, { lines: BATCHES.length, of: BATCHES.length, reason: "out_of_time" });
+});
+
+test("a review may take time in proportion to its lines, never less than the floor nor more than the ceiling", () => {
+  assert.equal(reviewTimeLimitMs(10), REVIEW_TIME_MIN_MS);
+  assert.equal(reviewTimeLimitMs(300), 300 * REVIEW_TIME_PER_LINE_MS);
+  assert.equal(reviewTimeLimitMs(100_000), REVIEW_TIME_MAX_MS);
+  assert.ok(reviewTimeLimitMs(300) < 30 * 60_000, "well under the half hour a hung server held a file");
 });
 
 test("when no connection can be reached the review stops at once, keeps what it found, and the rest counts as unreachable", async () => {
