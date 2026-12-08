@@ -6,6 +6,7 @@ import { editCueTexts, rewriteSubtitleFile } from "../corrections.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
 import { contentSha, markTranscript, transcriptMark } from "../transcript-marks.js";
+import { controlledAbortError } from "../translator/ai-client.js";
 import { isAbort } from "../translator/chunk-translator.js";
 import { cuesOf, parseSubtitle } from "../translator/convert.js";
 import type { CueEdit } from "../translator/cue-edits.js";
@@ -111,7 +112,8 @@ const SKIP_REASONS = {
 
 const lockTails = new Map<string, Promise<void>>();
 
-export async function withSourceLock<T>(srtPath: string, fn: () => Promise<T>): Promise<T> {
+/** Runs `fn` once no other job prepares the same file. A cancel or a stop through `signal` ends the wait. */
+export async function withSourceLock<T>(srtPath: string, fn: () => Promise<T>, signal: AbortSignal): Promise<T> {
   const key = realKey(srtPath);
   const previous = lockTails.get(key) ?? Promise.resolve();
   let release = () => {};
@@ -120,13 +122,28 @@ export async function withSourceLock<T>(srtPath: string, fn: () => Promise<T>): 
   });
   const tail = previous.then(() => held);
   lockTails.set(key, tail);
-  await previous;
+  // When every holder up to this one is done, so a cancelled wait does not let the next job in early.
+  void tail.then(() => {
+    if (lockTails.get(key) === tail) lockTails.delete(key);
+  });
   try {
+    await untilDoneOrAborted(previous, signal);
     return await fn();
   } finally {
     release();
-    if (lockTails.get(key) === tail) lockTails.delete(key);
   }
+}
+
+function untilDoneOrAborted(previous: Promise<void>, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(controlledAbortError(signal));
+    if (signal.aborted) return onAbort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    void previous.then(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    });
+  });
 }
 
 function realKey(filePath: string): string {

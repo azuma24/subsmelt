@@ -426,11 +426,15 @@ function connectionHealthEvents(ctx: JobContext) {
 // Before the work key hashes the source, so a resumed job's key names the cleaned
 // bytes; one job per file at a time, so a second task finds the transcript cleaned.
 function prepareSource(ctx: JobContext, plan: JobPlan): Promise<JobCorrections> {
-  return withSourceLock(ctx.job.srt_path, async () => {
-    const corrections = prepareCorrections(ctx);
-    if (ctx.typed.transcript_cleanup) await cleanJobTranscript(cleanupStep(ctx, plan, corrections.source));
-    return corrections;
-  });
+  return withSourceLock(
+    ctx.job.srt_path,
+    async () => {
+      const corrections = prepareCorrections(ctx);
+      if (ctx.typed.transcript_cleanup) await cleanJobTranscript(cleanupStep(ctx, plan, corrections.source));
+      return corrections;
+    },
+    ctx.abort.signal,
+  );
 }
 
 function cleanupStep(ctx: JobContext, plan: JobPlan, sourceRules: CompiledCorrection[]): CleanupStep {
