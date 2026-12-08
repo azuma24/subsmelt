@@ -231,10 +231,13 @@ kinds of cue:
 - `short`: on screen for less than the minimum duration.
 - `long_line`: a line wider than the line limit.
 
-The limits depend on the script of the task's target language and come from
-the Netflix timed-text style guides: Latin script 42 characters per line and 20
-per second, Chinese 16 and 9, Japanese 13 and 4, Korean 16 and 12. The minimum
-duration is 833 ms (500 ms for Japanese).
+The limits depend on the task's target language and come from the Netflix
+timed-text style guides (`translator/quality-profile.ts`): 42 characters per
+line and 20 per second for languages without a profile of their own, 17 per
+second for Russian, Hebrew and Vietnamese, 22 for Hindi, Thai 35 and 17 (tone
+marks and upper and lower vowels not counted), Chinese and Cantonese 16 and 9,
+Japanese 13 and 4, Korean 16 and 12. The minimum duration is 833 ms (500 ms for
+Japanese).
 
 Nothing about the flags is stored. The preview computes them from the output
 file each time, so a manual edit or a Fix shows at once, and gives each line

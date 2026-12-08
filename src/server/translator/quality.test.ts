@@ -100,6 +100,30 @@ test("a language outside the CJK profiles uses the Latin limits", () => {
   assert.deepEqual(checkCues([cue(0, 7000, chars(17, "中"))], "zh")[0]?.limit, 16);
 });
 
+test("Russian, Hebrew, Vietnamese and Thai read at 17 characters per second, and Hindi at 22", () => {
+  for (const language of ["ru", "he", "heb", "vi", "th"]) {
+    assert.deepEqual(checkCues([cue(0, 1000, chars(17))], language), [], language);
+    assert.deepEqual(checkCues([cue(0, 1000, chars(18))], language), [{ index: 1, kind: "cps", value: 18, limit: 17 }]);
+  }
+  assert.deepEqual(checkCues([cue(0, 1000, chars(22))], "hi"), []);
+  assert.deepEqual(checkCues([cue(0, 1000, chars(23))], "hi"), [{ index: 1, kind: "cps", value: 23, limit: 22 }]);
+  assert.deepEqual(checkCues([cue(0, 7000, chars(43))], "ru")[0], { index: 1, kind: "long_line", value: 43, limit: 42 });
+});
+
+test("a Thai line holds 35 characters, its tone marks and upper and lower vowels not counted", () => {
+  const syllable = "กี่"; // a consonant with an upper vowel and a tone mark: one counted character
+  assert.deepEqual(checkCues([cue(0, 7000, syllable.repeat(35))], "th"), []);
+  assert.deepEqual(checkCues([cue(0, 7000, syllable.repeat(36))], "th"), [
+    { index: 1, kind: "long_line", value: 36, limit: 35 },
+  ]);
+});
+
+test("Cantonese takes the Chinese limits", () => {
+  assert.deepEqual(checkCues([cue(0, 7000, chars(17, "粵"))], "yue"), [
+    { index: 1, kind: "long_line", value: 17, limit: 16 },
+  ]);
+});
+
 test("a blank cue gets no text flags but still bounds the cue before it", () => {
   const cues = [cue(0, 1500, "Hello"), cue(1000, 1100, "<i></i>"), cue(1100, 1150, "&nbsp;")];
   assert.deepEqual(

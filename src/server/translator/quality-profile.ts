@@ -1,5 +1,5 @@
 /**
- * How wide and how fast subtitle text may be, per script. The numbers come
+ * How wide and how fast subtitle text may be, per language. The numbers come
  * from Netflix's Timed Text Style Guides at partnerhelp.netflixstudios.com
  * (the article ids below), checked 2026-12-08.
  */
@@ -16,6 +16,8 @@ export interface ScriptLimits {
   cjk: boolean;
   /** Where a CJK line may break between two characters: only where a word ends. Null where the runtime has no segmenter for the language. */
   words: Intl.Segmenter | null;
+  /** Characters a line's length leaves out. */
+  uncounted: RegExp | null;
 }
 
 // General Requirements (215758617): at least 5/6 of a second and at most 7 seconds on screen.
@@ -38,24 +40,41 @@ const LATIN: ScriptLimits = {
   halfWidth: FULL,
   cjk: false,
   words: null,
+  uncounted: null,
 };
 const CJK = { ...LATIN, halfWidth: HALF, cjk: true };
 
-const LIMITS = {
-  latin: LATIN,
-  // Simplified Chinese (215986007) and Traditional Chinese (215994807) guides, which agree.
-  // They do not say how half-width characters count; this counts them as half, as the Japanese and Korean guides do.
-  chinese: { ...CJK, lineWidth: 16, cps: 9, words: wordSegmenter("zh") },
-  // Japanese guide (215767517): 13 full-width characters on a horizontal line.
-  japanese: { ...CJK, lineWidth: 13, cps: 4, minDurationMs: 500, words: wordSegmenter("ja") },
-  // Korean guide (216001127): Latin characters, spaces and punctuation count as half.
-  korean: { ...CJK, lineWidth: 16, cps: 12, words: wordSegmenter("ko") },
-} satisfies Record<string, ScriptLimits>;
+// Simplified Chinese (215986007) and Traditional Chinese (215994807) guides, which agree.
+// They do not say how half-width characters count; this counts them as half, as the Japanese and Korean guides do.
+const CHINESE: ScriptLimits = { ...CJK, lineWidth: 16, cps: 9, words: wordSegmenter("zh") };
+// Japanese guide (215767517): 13 full-width characters on a horizontal line.
+const JAPANESE: ScriptLimits = { ...CJK, lineWidth: 13, cps: 4, minDurationMs: 500, words: wordSegmenter("ja") };
+// Korean guide (216001127): Latin characters, spaces and punctuation count as half.
+const KOREAN: ScriptLimits = { ...CJK, lineWidth: 16, cps: 12, words: wordSegmenter("ko") };
+// Russian (215346638), Hebrew (220636427) and Vietnamese (220447048) guides: 42 characters, 17 per second.
+const SEVENTEEN_CPS: ScriptLimits = { ...LATIN, cps: 17 };
+// Hindi guide (115003196707): 42 characters, 22 per second.
+const HINDI: ScriptLimits = { ...LATIN, cps: 22 };
+// Thai guide (220448308): 35 characters, "excluding all composite characters, i.e. tone marks, top and
+// bottom vowels", and 17 per second. Reading speed here leaves the same marks out.
+const THAI: ScriptLimits = { ...LATIN, lineWidth: 35, cps: 17, uncounted: /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/u };
 
-const SCRIPT_BY_LANGUAGE: Record<string, keyof typeof LIMITS> = { ja: "japanese", ko: "korean", zh: "chinese" };
+// Cantonese is written in Chinese characters, and Netflix has no guide of its own for it.
+const LIMITS_BY_LANGUAGE: Record<string, ScriptLimits> = {
+  zh: CHINESE,
+  yue: CHINESE,
+  ja: JAPANESE,
+  ko: KOREAN,
+  ru: SEVENTEEN_CPS,
+  he: SEVENTEEN_CPS,
+  heb: SEVENTEEN_CPS,
+  vi: SEVENTEEN_CPS,
+  hi: HINDI,
+  th: THAI,
+};
 
 export function limitsFor(language: string): ScriptLimits {
-  return LIMITS[SCRIPT_BY_LANGUAGE[language.split("-")[0]] ?? "latin"];
+  return LIMITS_BY_LANGUAGE[language.split("-")[0]] ?? LATIN;
 }
 
 // SRT files carry ASS override tags ({\an8}) that players read and never show.
@@ -68,7 +87,10 @@ export function visibleText(text: string): string {
 
 function textWidth(text: string, limits: ScriptLimits): number {
   let width = 0;
-  for (const char of text) width += PRINTABLE_ASCII.test(char) ? limits.halfWidth : FULL;
+  for (const char of text) {
+    if (limits.uncounted?.test(char)) continue;
+    width += PRINTABLE_ASCII.test(char) ? limits.halfWidth : FULL;
+  }
   return width;
 }
 
