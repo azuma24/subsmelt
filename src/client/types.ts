@@ -62,6 +62,12 @@ export type {
   YoutubeVideo,
 } from "../shared/youtube";
 export type {
+  BusyWork as YoutubeBusyWork,
+  FolderMoveFailure as YoutubeFolderMoveFailure,
+  FolderMovePlan as YoutubeFolderMovePlan,
+  FolderMoveRefusal as YoutubeFolderMoveRefusal,
+} from "../shared/youtube-folders";
+export type {
   UsageByKind,
   UsageByModel,
   UsageCall,

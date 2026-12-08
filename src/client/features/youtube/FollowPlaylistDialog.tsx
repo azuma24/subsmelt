@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
-import { useYoutubeVideosQuery } from "../../hooks";
+import { useYoutubePlaylistsQuery, useYoutubeVideosQuery } from "../../hooks";
 import { ModalShell } from "../../ui/ModalShell";
 import { getErrorMessage } from "../../lib";
 import type {
@@ -28,6 +28,9 @@ import {
 } from "./estimate";
 import { MonthPicker, monthKey, type YearMonth } from "./MonthPicker";
 import { Icon } from "../../ui/Icon";
+import { folderTakenBy } from "../../../shared/youtube-folders";
+import { FolderMoveStep, useFolderMove } from "./FolderMoveStep";
+import { PlaylistNameFields } from "./PlaylistNameFields";
 
 type BackfillKind = YoutubeBackfill["kind"];
 type VideoMedia = Extract<YoutubeMedia, { type: "video" }>;
@@ -91,6 +94,9 @@ function Field({
 
 const hintCls = "text-xs leading-5 text-faint";
 
+const lastSegment = (folder: string) => folder.split("/").at(-1) ?? folder;
+const parentOf = (folder: string) => folder.split("/").slice(0, -1).join("/");
+
 export function FollowPlaylistDialog({
   playlist,
   kind: newKind = "playlist",
@@ -119,7 +125,6 @@ export function FollowPlaylistDialog({
     mode: useId(),
     subs: useId(),
     every: useId(),
-    folder: useId(),
     secondBrain: useId(),
   };
   const editing = Boolean(playlist);
@@ -143,9 +148,13 @@ export function FollowPlaylistDialog({
   const [mode, setMode] = useState(playlist?.mode ?? "auto");
   const [captions, setCaptions] = useState(playlist?.captions ?? "prefer_youtube");
   const [every, setEvery] = useState(playlist?.checkEveryMinutes ?? 60);
-  const [folder, setFolder] = useState(playlist?.folder ?? "");
+  const [folder, setFolder] = useState(playlist ? lastSegment(playlist.folder) : "");
   // The folder a lookup filled in, so a new lookup can replace it without overwriting one the user typed.
   const autoFolderRef = useRef<string | null>(null);
+  const [name, setName] = useState(playlist?.name ?? "");
+  const autoNameRef = useRef<string | null>(null);
+  const follows = useYoutubePlaylistsQuery().data?.playlists ?? [];
+  const move = useFolderMove(playlist?.id ?? null);
   const urlRef = useRef(url);
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -181,6 +190,11 @@ export function FollowPlaylistDialog({
       const result = await api.previewYoutubePlaylist(requested, kind);
       if (urlRef.current !== requested) return;
       setPreview(result);
+      const suggested = result.name === result.title ? "" : result.name;
+      if (!name || name === autoNameRef.current) {
+        setName(suggested);
+        autoNameRef.current = suggested;
+      }
       if (!folder || folder === autoFolderRef.current) {
         setFolder(result.folder);
         autoFolderRef.current = result.folder;
@@ -204,7 +218,8 @@ export function FollowPlaylistDialog({
     setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const fields: YoutubePlaylistFields = {
-    folder: folder.trim() || preview?.folder || playlist?.folder || "",
+    name: name.trim() || null,
+    folder: playlist ? playlist.folder : folder.trim() || preview?.folder || "",
     enabled: playlist?.enabled ?? true,
     mode,
     backfill,
@@ -233,29 +248,55 @@ export function FollowPlaylistDialog({
     : (estimate?.videos ?? 0);
   const needsConfirm = atStake > LARGE_DOWNLOAD;
   const stake = JSON.stringify([preview?.id ?? null, backfill, include]);
-  const canSubmit = (editing || (preview !== null && !preview.followed)) && (!needsConfirm || confirmedFor === stake);
+  const folderTaken = playlist ? undefined : folderTakenBy(fields.folder, follows);
+  const folderError = folderTaken ? t("youtube.dialog.folderInUse", { title: folderTaken.title }) : move.refusal;
+  const canSubmit =
+    (editing || (preview !== null && !preview.followed)) && (!needsConfirm || confirmedFor === stake) && !folderTaken;
+  const [movedTo, setMovedTo] = useState<string | null>(null);
+  const folderChanged = playlist !== undefined && folder.trim() !== lastSegment(movedTo ?? playlist.folder);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit || saving) return;
     setSaving(true);
     setSaveError(null);
+    if (folderChanged) {
+      await move.review(folder.trim());
+      setSaving(false);
+      return;
+    }
+    await save();
+  };
+
+  const save = async (afterMove = false) => {
     try {
       if (playlist) {
-        const { backfill: nextBackfill, ...rest } = fields;
+        const { backfill: nextBackfill, folder: _folder, ...rest } = fields;
         await api.updateYoutubePlaylist(playlist.id, rest);
         if (JSON.stringify(nextBackfill) !== JSON.stringify(playlist.backfill))
           await api.changeYoutubeBackfill(playlist.id, nextBackfill);
-        onSaved(playlist.id, playlist.title, false);
+        onSaved(playlist.id, name.trim() || playlist.youtubeTitle, false);
       } else if (preview) {
         await api.followYoutubePlaylist({ url: preview.id, title: preview.title, ...fields });
-        onSaved(preview.id, preview.title, true);
+        onSaved(preview.id, name.trim() || preview.title, true);
       }
     } catch (error) {
-      setSaveError(getErrorMessage(error));
+      const message = getErrorMessage(error);
+      setSaveError(afterMove ? t("youtube.folderMove.savedAfterMove", { error: message }) : message);
       setSaving(false);
       void queryClient.invalidateQueries({ queryKey: ["youtube"] });
     }
+  };
+
+  const confirmMove = async () => {
+    const target = move.plan?.folder.to ?? null;
+    const moved = await move.run();
+    void queryClient.invalidateQueries({ queryKey: ["youtube"] });
+    if (!moved) return;
+    setMovedTo(target);
+    move.back();
+    setSaving(true);
+    await save(true);
   };
 
   const estimateText = !estimate
@@ -270,7 +311,7 @@ export function FollowPlaylistDialog({
 
   return (
     <ModalShell
-      onClose={onClose}
+      onClose={move.moving ? () => undefined : onClose}
       labelledBy={ids.title}
       overlayClassName="fixed inset-0 z-50 flex items-stretch justify-center bg-scrim md:items-center md:p-6"
       panelClassName="flex w-full flex-col overflow-hidden bg-surface outline-hidden md:max-h-[90dvh] md:max-w-[640px] md:rounded-md md:border md:border-border"
@@ -279,10 +320,20 @@ export function FollowPlaylistDialog({
         <h3 id={ids.title} className="text-base font-semibold text-text">
           {playlist ? t("youtube.dialog.editTitle", { title: playlist.title }) : say("title")}
         </h3>
-        <IconButton icon="close" label={t("common.close")} onClick={onClose} />
+        <IconButton icon="close" label={t("common.close")} onClick={onClose} disabled={move.moving} />
       </div>
 
-      <form id={`${ids.title}-form`} onSubmit={submit} className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
+      {move.plan && (
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          <FolderMoveStep plan={move.plan} folderRoot={folderRoot} error={move.error} />
+        </div>
+      )}
+      <form
+        id={`${ids.title}-form`}
+        onSubmit={submit}
+        hidden={move.plan !== null}
+        className="flex-1 space-y-6 overflow-y-auto px-4 py-4"
+      >
         <div>
           <label htmlFor={ids.url} className={FORM_LABEL_CLS}>
             {say("link")}
@@ -347,6 +398,22 @@ export function FollowPlaylistDialog({
               </p>
             </div>
           </div>
+        )}
+
+        {(editing || preview) && (
+          <PlaylistNameFields
+            name={name}
+            onName={setName}
+            youtubeTitle={playlist?.youtubeTitle ?? preview?.title ?? ""}
+            folderPrefix={[folderRoot, parentOf(playlist?.folder ?? "")].filter(Boolean).join("/")}
+            folder={folder}
+            onFolder={(next) => {
+              setFolder(next);
+              move.clearRefusal();
+            }}
+            folderHint={t(editing ? "youtube.dialog.folderMoveHint" : "youtube.dialog.folderHint")}
+            folderError={folderError}
+          />
         )}
 
         <div className="space-y-3">
@@ -583,24 +650,6 @@ export function FollowPlaylistDialog({
                 ))}
               </Select>
             </Field>
-            <Field label={t("youtube.dialog.folder")} htmlFor={ids.folder}>
-              <div className="flex items-center gap-2">
-                <span
-                  className="min-w-0 max-w-[45%] shrink truncate font-mono text-xs text-faint"
-                  dir="rtl"
-                  title={folderRoot}
-                >
-                  <bdi>{folderRoot}</bdi>
-                </span>
-                <span className="-ml-1 font-mono text-xs text-faint">/</span>
-                <input
-                  id={ids.folder}
-                  className={`${FORM_CONTROL_CLS} min-h-touch min-w-0`}
-                  value={folder}
-                  onChange={(e) => setFolder(e.target.value)}
-                />
-              </div>
-            </Field>
           </div>
         </details>
         {saveError && (
@@ -611,7 +660,25 @@ export function FollowPlaylistDialog({
         )}
       </form>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
+      {move.plan && (
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
+          <button
+            type="button"
+            onClick={move.back}
+            disabled={move.moving}
+            className="min-h-touch rounded-sm px-4 text-sm font-medium text-muted hover:bg-surface-raised hover:text-text disabled:opacity-45"
+          >
+            {t("youtube.folderMove.back")}
+          </button>
+          <ActionButton onClick={() => void confirmMove()} busy={move.moving}>
+            {move.moving ? t("youtube.folderMove.moving") : t("youtube.folderMove.confirm")}
+          </ActionButton>
+        </div>
+      )}
+      <div
+        hidden={move.plan !== null}
+        className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3"
+      >
         <button
           type="button"
           onClick={onClose}

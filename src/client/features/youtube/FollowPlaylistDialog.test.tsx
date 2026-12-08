@@ -9,6 +9,8 @@ import type { usePlaylistActions } from "./usePlaylistActions";
 const playlist = (secondBrainExport: boolean): YoutubePlaylist => ({
   id: "PL-Smx9IA029hG4XKsjwo6psQhtDfsosa8",
   title: "AI",
+  youtubeTitle: "AI",
+  name: null,
   folder: "AI",
   enabled: true,
   mode: "auto",

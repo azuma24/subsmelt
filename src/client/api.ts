@@ -33,6 +33,8 @@ import type {
   YoutubeBackfill,
   YoutubeVideo,
   YoutubeVideoAction,
+  YoutubeFolderMoveFailure,
+  YoutubeFolderMovePlan,
 } from "./types";
 import { rebaseList } from "./lib/list-merge";
 
@@ -564,6 +566,24 @@ export const previewYoutubePlaylist = (url: string, kind: "playlist" | "channel"
   fetchJSON<YoutubePreview>("/youtube/playlists/preview", { method: "POST", body: JSON.stringify({ url, kind }) });
 export const followYoutubePlaylist = (payload: YoutubePlaylistFields & { url: string; title: string }) =>
   fetchJSON<YoutubePlaylist>("/youtube/playlists", { method: "POST", body: JSON.stringify(payload) });
+export const previewYoutubeFolderMove = (playlistId: string, folder: string) =>
+  fetchJSON<YoutubeFolderMovePlan>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/preview`, {
+    method: "POST",
+    body: JSON.stringify({ folder }),
+  });
+export type YoutubeFolderMoveResult =
+  | { ok: true; playlist: YoutubePlaylist; plan: YoutubeFolderMovePlan }
+  | { ok: false; error: string; plan?: YoutubeFolderMovePlan; failure?: YoutubeFolderMoveFailure };
+
+export async function moveYoutubeFolder(playlistId: string, folder: string): Promise<YoutubeFolderMoveResult> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder }),
+  });
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
+}
 export const updateYoutubePlaylist = (playlistId: string, payload: Partial<YoutubePlaylistFields>) =>
   fetchJSON<YoutubePlaylist>(`/youtube/playlists/${encodeURIComponent(playlistId)}`, {
     method: "PUT",

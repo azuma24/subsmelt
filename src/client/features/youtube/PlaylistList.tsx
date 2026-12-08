@@ -26,7 +26,7 @@ export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOp
   const visible = playlists.filter(
     (p) =>
       (!selectedOnly || p.secondBrainExport) &&
-      `${p.title} ${p.folder}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+      `${p.title} ${p.youtubeTitle} ${p.folder}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
   );
   return (
     <div className="space-y-3">
@@ -110,6 +110,11 @@ function PlaylistRow({
           <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
           {playlist.secondBrainExport && <Tag>{t("youtube.notes.selectedOnly")}</Tag>}
         </div>
+        {playlist.title !== playlist.youtubeTitle && (
+          <p className="break-words text-xs leading-5 text-muted">
+            {t("youtube.onYoutube", { title: playlist.youtubeTitle })}
+          </p>
+        )}
         <p className="break-words text-xs leading-5 text-faint">{meta.join(" · ")}</p>
         {playlist.sync.lastError && (
           <p className="break-words text-xs leading-5 text-danger">

@@ -1385,7 +1385,7 @@
       "languagesHint": "Languages come from your Translations list. The transcript in the spoken language is always kept for your notes.",
       "secondBrain": "Enable for knowledge base",
       "secondBrainHint": "Notes are saved for every playlist. This selects the playlist for a future knowledge-base sync; nothing is copied or indexed yet. Turning it off deletes nothing.",
-      "more": "More options: download timing, subtitles, folder",
+      "more": "More options: download timing and subtitles",
       "modeLabel": "Download new videos",
       "modeAuto": "Automatically",
       "modeManual": "When I click Download",
@@ -1420,7 +1420,13 @@
         "shorts": "Shorts",
         "live": "Live streams",
         "includeHint": "Off by default. What you leave out is listed under Skipped."
-      }
+      },
+      "name": "Name",
+      "nameHint": "Leave it empty to show the title YouTube gives it.",
+      "nameHintRenamed": "On YouTube: {{title}}. Clear the name to show that title again.",
+      "folderHint": "Downloads and notes are saved in this folder.",
+      "folderMoveHint": "Renaming the folder moves this playlist's downloads and notes into the new one. Apps that mirror your notes see them as moved.",
+      "folderInUse": "{{title}} already saves into this folder. Choose another name so their files and notes stay apart."
     },
     "removedCount": "removed from the playlist",
     "actions": {
@@ -1504,6 +1510,52 @@
     "missing": {
       "mediaNote": "The downloaded file is no longer in the folder. Run again downloads it again.",
       "translationNote": "A translation was never written. Run again translates it."
+    },
+    "onYoutube": "On YouTube: {{title}}",
+    "folderMove": {
+      "title": "Move the folder?",
+      "summary": "{{files}} and {{notes}} move to the new folder. Downloads, subtitles and translations continue there.",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "notes_one": "{{count}} note",
+      "notes_other": "{{count}} notes",
+      "downloads": "Downloads",
+      "notesFolder": "Notes, in the notes folder",
+      "from": "From",
+      "to": "To",
+      "split": "{{folder}} stays for the other follows that use it ({{titles}}). Only this playlist's files and notes leave it.",
+      "mirror": "Apps that mirror your notes see each note as moved, not as deleted and new.",
+      "confirm": "Move folder and save",
+      "moving": "Moving files…",
+      "back": "Back",
+      "failedUnchanged": "Moving stopped at {{path}}: {{cause}}. Every file is back where it was; nothing changed.",
+      "failedPending": "Moving stopped at {{path}}: {{cause}}. Some files are already in the new folder. SubSmelt finishes the move when it starts again.",
+      "savedAfterMove": "The folder moved, but the other changes were not saved: {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "Type a folder name.",
+          "reserved_character": "A folder name cannot contain / \\ : * ? \" < > | or control characters.",
+          "dot_edge": "A folder name cannot start or end with a dot.",
+          "device_name": "Windows keeps that name for a device. Choose another.",
+          "too_long": "A folder name can be at most 80 characters.",
+          "no_note_name": "The name needs a letter or digit that the notes folder can use."
+        },
+        "same_folder": "This is the folder the playlist already uses.",
+        "download_root": "The YouTube download folder in Settings is outside the media folder.",
+        "folder_in_use": "{{title}} already saves into that folder. Choose another name.",
+        "target_exists": "{{path}} already exists and holds files. Choose another name.",
+        "target_has_records": "SubSmelt still has records of files in {{path}}. Choose another name.",
+        "source_missing": "{{path}} is not on disk. Check that its volume is mounted.",
+        "move_pending": "Moving {{from}} to {{to}} did not finish. Restart SubSmelt to finish it.",
+        "busy": "The folder can't move while SubSmelt is busy with it: {{work}}. Try again when that finishes."
+      },
+      "busy": {
+        "download": "downloading {{titles}}",
+        "subtitles": "making subtitles for {{titles}}",
+        "transcription": "transcribing {{titles}}",
+        "translation": "translating {{titles}}",
+        "transcribe_queue": "{{titles}} waits on the Transcribe page"
+      }
     }
   },
   "stt": {

@@ -159,6 +159,9 @@ export function PlaylistDetail({
             <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
             {playlist.secondBrainExport && <Tag>{t("youtube.notes.selectedOnly")}</Tag>}
           </h2>
+          {playlist.title !== playlist.youtubeTitle && (
+            <p className="text-xs leading-5 text-muted">{t("youtube.onYoutube", { title: playlist.youtubeTitle })}</p>
+          )}
           <p className="text-xs leading-5 text-faint">
             {t("youtube.summary.inPlaylist", { count: listed })} · {keepLabel(playlist.backfill, t, i18n.language)}
           </p>
