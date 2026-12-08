@@ -57,7 +57,9 @@ from `dist/client`, mounts every `/api` route, and at boot starts the workers in
 this order:
 
 1. Reset jobs left `translating` to `pending`, and mark interrupted
-   transcription attempts as failed.
+   transcription attempts as failed. Then finish a YouTube folder move a
+   stopped process left (`youtube/folder-move/`), before the server listens
+   and before anything reads a stored path.
 2. Date downloaded YouTube files, for up to 30 seconds
    (`youtube/media-dates.ts`), newest downloads first. If time runs out, work
    starts once the file being dated is done, or after 5 more seconds
@@ -83,6 +85,7 @@ state.
 | The last 10 earlier versions of `config.json` | `CONFIG_DIR/config-backups/` (`src/server/config.ts`) |
 | Translation tasks, jobs, logs, folder settings, translation batches | `DATA_DIR/subsmelt.db` (`src/server/db.ts`) |
 | Followed playlists | `DATA_DIR/subsmelt.db` (`youtube/playlists.ts`) |
+| A YouTube folder move in progress (`youtube_folder_moves`) | `DATA_DIR/subsmelt.db` (`youtube/folder-move/intent.ts`) |
 | LLM usage ledger (`llm_usage`) | `DATA_DIR/subsmelt.db` (`src/server/usage.ts`) |
 | YouTube videos, sync state, note changes | `DATA_DIR/subsmelt.db` (`youtube/store.ts`, `youtube/note-journal.ts`) |
 | Log file | `DATA_DIR/app.log` (`src/server/logger.ts`) |
@@ -429,6 +432,57 @@ check, a filter change and the Shorts and live switch each ask for at most 20
 dates, and only for dates whose wait is over. A video a change cannot decide
 waits under Skipped for the checks, even one that was queued. Unfollowing
 forgets the waits of the playlist's videos.
+
+#### Names and folders
+
+A follow stores YouTube's title in `youtube_playlists.title`, and every check
+refreshes it (`setYoutubeTitle`). The name the user gives is `name` in the
+follow's JSON. `readPlaylist` derives `title`, the name every screen, log line
+and note shows: the user's name, or YouTube's title while there is none. A
+check never writes `name`.
+
+A preview suggests the name a follow starts with (`suggestedFollowName`). A
+title that names no channel ("Latest", and yt-dlp's "Videos", "Popular videos",
+"Short videos", "Live streams", "Members-only videos") becomes the channel's
+name, or the channel's name and the title when another follow already uses
+that folder. A follow into a folder another follow uses is refused with 409
+`folder_in_use`, compared without regard to case.
+
+`PUT /api/youtube/playlists/:id` refuses a changed `folder`: only a folder move
+changes it (`youtube/folder-move/`, `PUT /api/youtube/playlists/:id/folder`,
+with `POST …/folder/preview` for the confirm step). A move keeps the folder's
+parent and renames its last part. It runs in one synchronous section, so no
+download, claim or row write can start between its busy check and its commit:
+
+1. `buildMove` plans it. A follow that has the folder to itself moves whole:
+   one rename each for the download folder, the notes folder and the
+   originals under `DATA_DIR/corrections-originals/`. When another follow
+   uses the folder (or one inside it), the move is a split: only this
+   playlist's files, those whose names carry `[<videoId>].` (`(<videoId>).md`
+   for notes), move into the new folder. One predicate, `movedPath`, decides
+   what moves for the disk, the records and the busy check.
+2. It refuses an invalid name, a folder another follow uses, a target that
+   holds files or records, a source missing from disk with records pointing
+   into it, and any work holding one of the files: a download of the
+   playlist, the worker's subtitle step or note export, a Whisper run, a
+   translating job, or an item on the Transcribe page.
+3. The intent is written to `youtube_folder_moves` (one row) before the first
+   rename.
+4. The renames run, each judged by the exact names in its parent folder, so a
+   second run skips what is done and a case-only rename works on a
+   case-insensitive disk.
+5. One transaction rewrites `youtube_videos` media, subtitle and note paths
+   (notes through `setNotePath`, which journals an `upsert` with
+   `previousNotePath`), `jobs` paths with `output_claim`, `llm_usage.src`,
+   Library folder settings and folder translations (whole moves only), the
+   follow's folder, and marks the intent committed.
+6. The correction scopes in `config.json` follow, and the intent is deleted.
+
+A rename or commit that fails puts the files back and deletes the intent. At
+start, `resumeFolderMove` finishes a committed intent, and replays an
+uncommitted one forward; if that fails it puts the files back. Only when the
+files can neither move on nor go back does the intent stay, with its error;
+its playlist's downloads then wait, and the next start tries again.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
 [second-brain.md](second-brain.md) describes the mirror endpoint
