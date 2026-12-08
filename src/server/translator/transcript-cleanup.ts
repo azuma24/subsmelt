@@ -51,7 +51,8 @@ export async function proposeCleanup(
     let accepted: CleanupProposal | null = null;
     for (let attempt = 0; !accepted && attempt <= CLEANUP_RETRIES; attempt++) {
       const reply = await ask(prompt);
-      accepted = reply === null ? null : acceptEdits(reply, texts, start, end);
+      if (reply === null) return null;
+      accepted = acceptEdits(reply, texts, start, end);
     }
     if (!accepted) return null;
     proposal.edits.push(...accepted.edits);
