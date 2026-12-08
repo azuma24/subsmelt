@@ -83,7 +83,8 @@ test("a move stopped after its records were rewritten keeps its record until its
 
   const away = resumeFolderMove(deps);
   assert.equal(away?.kind === "failed" && away.failure.state, "pending");
-  assert.equal(intent.readIntent()?.phase, "committed");
+  const kept = intent.readIntent();
+  assert.equal(kept?.kind === "readable" && kept.phase, "committed");
 
   fs.renameSync(path.join(tmp, "notes-away"), path.join(NOTES, "Serenity"));
   assert.equal(resumeFolderMove(deps)?.kind, "moved");
@@ -146,7 +147,8 @@ test("a stopped move whose folders are away at the next start waits for them ins
   fs.renameSync(path.join(MEDIA, "YouTube"), path.join(tmp, "unmounted"));
   const away = resumeFolderMove(deps);
   assert.equal(away?.kind === "failed" && away.failure.state, "pending");
-  assert.equal(intent.readIntent()?.move.folder.to, "Serenity");
+  const kept = intent.readIntent();
+  assert.equal(kept?.kind === "readable" && kept.move.folder.to, "Serenity");
 
   fs.renameSync(path.join(tmp, "unmounted"), path.join(MEDIA, "YouTube"));
   assert.equal(resumeFolderMove(deps)?.kind, "moved");

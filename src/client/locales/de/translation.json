@@ -1546,7 +1546,7 @@
         "target_exists": "{{path}} existiert bereits und enthält Dateien. Wähle einen anderen Namen.",
         "target_has_records": "SubSmelt hat noch Einträge zu Dateien in {{path}}. Wähle einen anderen Namen.",
         "source_missing": "{{path}} ist nicht auf dem Datenträger. Prüfe, ob das zugehörige Volume eingebunden ist.",
-        "move_pending": "Das Verschieben von {{from}} nach {{to}} wurde nicht abgeschlossen. Starte SubSmelt neu, um es abzuschließen.",
+        "move_pending": "Ein Ordnerumzug von {{title}} wurde nicht abgeschlossen. Öffne diese Playlist und wähle zuerst „Umzug abschließen“.",
         "busy": "Der Ordner kann nicht verschoben werden, solange SubSmelt damit beschäftigt ist: {{work}}. Versuche es erneut, wenn das erledigt ist."
       },
       "busy": {

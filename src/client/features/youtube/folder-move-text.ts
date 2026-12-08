@@ -13,7 +13,7 @@ export function refusalText(t: TFunction, refusal: YoutubeFolderMoveRefusal): st
     case "source_missing":
       return t(key, { path: refusal.path });
     case "move_pending":
-      return t(key, { from: refusal.from, to: refusal.to });
+      return t(key, { title: refusal.playlist.title });
     case "busy":
       return t(key, {
         work: refusal.work

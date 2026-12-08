@@ -15,10 +15,11 @@ import { applySteps, stepAwayFrom, undoSteps, type StepFailure } from "./steps.j
 
 export type { FolderMoveDeps } from "./plan.js";
 
-export type FolderMoveOutcome =
+type Finished =
   | { kind: "moved"; plan: FolderMovePlan }
-  | { kind: "refused"; plan: FolderMovePlan }
   | { kind: "failed"; plan: FolderMovePlan; failure: FolderMoveFailure };
+export type FolderMoveOutcome = Finished | { kind: "refused"; plan: FolderMovePlan };
+export type ResumeOutcome = Finished | { kind: "unreadable"; playlistId: string; cause: string };
 
 export function planFolderMove(deps: FolderMoveDeps, playlistId: string, folder: unknown): FolderMovePlan {
   const playlist = findPlaylist(playlistId);
@@ -49,7 +50,7 @@ function finish(move: StoredMove): void {
 }
 
 // The record goes only once the disk shows every file back where the records say; else the move stays stopped.
-function giveUp(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan, failure: StepFailure): FolderMoveOutcome {
+function giveUp(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan, failure: StepFailure): Finished {
   const roots = rootsOf(deps.store);
   undoSteps(move.steps, roots);
   const undone = stepAwayFrom(move.steps, roots, "from") === null;
@@ -58,7 +59,7 @@ function giveUp(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan, fa
   return { kind: "failed", plan, failure: { state: undone ? "unchanged" : "pending", ...failure } };
 }
 
-function carryOut(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): FolderMoveOutcome {
+function carryOut(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): Finished {
   const roots = rootsOf(deps.store);
   const failed = applySteps(move.steps, roots);
   if (failed) return giveUp(deps, move, plan, failed);
@@ -73,7 +74,7 @@ function carryOut(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan):
 
 // The records already name the new folder, so the move can only go forward: each rename still to do is done,
 // and the record stays while any file is not where the records say.
-function finishCommitted(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): FolderMoveOutcome {
+function finishCommitted(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): Finished {
   const failed = applySteps(move.steps, rootsOf(deps.store));
   if (!failed) {
     finish(move);
@@ -96,9 +97,15 @@ export function moveFolder(deps: FolderMoveDeps, playlistId: string, folder: unk
   return outcome;
 }
 
-export function resumeFolderMove(deps: FolderMoveDeps): FolderMoveOutcome | null {
+export function resumeFolderMove(deps: FolderMoveDeps): ResumeOutcome | null {
   const intent = readIntent();
   if (!intent) return null;
+  if (intent.kind === "unreadable") {
+    markStopped(intent.error);
+    const title = findPlaylist(intent.playlistId)?.title ?? intent.playlistId;
+    logger.error("youtube", `A folder move of ${title} cannot finish. ${intent.error}. Its downloads stay on hold.`);
+    return { kind: "unreadable", playlistId: intent.playlistId, cause: intent.error };
+  }
   const { move } = intent;
   const plan = planOf(move);
   const outcome = intent.phase === "committed" ? finishCommitted(deps, move, plan) : carryOut(deps, move, plan);
@@ -108,15 +115,15 @@ export function resumeFolderMove(deps: FolderMoveDeps): FolderMoveOutcome | null
     logger.error(
       "youtube",
       `Moving the folder ${from} to ${to} stopped at ${outcome.failure.path}: ${outcome.failure.cause}. ` +
-        (outcome.failure.state === "unchanged"
-          ? "Its files are back in place."
-          : "SubSmelt tries again at its next start."),
+        (outcome.failure.state === "unchanged" ? "Its files are back in place." : HELD),
     );
   return outcome;
 }
 
+const HELD = "Its downloads wait until Finish move on the playlist, or the next start, completes it.";
+
 export function playlistWithPendingMove(): string | null {
-  return readIntent()?.move.playlistId ?? null;
+  return readIntent()?.playlistId ?? null;
 }
 
 const BUSY_WORDS: Record<BusyWork["kind"], string> = {
@@ -146,7 +153,7 @@ export function refusalAnswer(refusal: FolderMoveRefusal): { status: number; err
     case "move_pending":
       return {
         status: 409,
-        error: `Moving ${refusal.from} to ${refusal.to} is not finished; restart SubSmelt to finish it`,
+        error: `A folder move of ${refusal.playlist.title} did not finish; choose Finish move on that playlist first`,
       };
     case "busy": {
       const running = refusal.work.map((work) => `${BUSY_WORDS[work.kind]} ${work.titles.join(", ")}`).join("; ");

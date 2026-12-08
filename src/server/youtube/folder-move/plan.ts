@@ -122,7 +122,10 @@ function namingRefusal(
   insideRoot: boolean,
 ): FolderMoveRefusal | null {
   const pending = readIntent();
-  if (pending) return { code: "move_pending", from: pending.move.folder.from, to: pending.move.folder.to };
+  if (pending) {
+    const title = readPlaylists().find((other) => other.id === pending.playlistId)?.title ?? pending.playlistId;
+    return { code: "move_pending", playlist: { id: pending.playlistId, title } };
+  }
   if (!insideRoot) return { code: "download_root" };
   if (move.folder.to === move.folder.from) return { code: "same_folder" };
   if (move.split.media && folderKey(move.folder.to) === folderKey(move.folder.from)) return { code: "same_folder" };

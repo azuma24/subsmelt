@@ -1546,7 +1546,7 @@
         "target_exists": "{{path}} already exists and holds files. Choose another name.",
         "target_has_records": "SubSmelt still has records of files in {{path}}. Choose another name.",
         "source_missing": "{{path}} is not on disk. Check that its volume is mounted.",
-        "move_pending": "Moving {{from}} to {{to}} did not finish. Restart SubSmelt to finish it.",
+        "move_pending": "A folder move of {{title}} did not finish. Open that playlist and choose Finish move first.",
         "busy": "The folder can't move while SubSmelt is busy with it: {{work}}. Try again when that finishes."
       },
       "busy": {

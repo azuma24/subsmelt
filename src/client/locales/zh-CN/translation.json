@@ -1532,7 +1532,7 @@
         "target_exists": "{{path}} 已存在且其中有文件。请换个名称。",
         "target_has_records": "SubSmelt 仍有 {{path}} 中文件的记录。请换个名称。",
         "source_missing": "磁盘上找不到 {{path}}。请确认其所在的卷已挂载。",
-        "move_pending": "从 {{from}} 移到 {{to}} 尚未完成。请重启 SubSmelt 以完成移动。",
+        "move_pending": "{{title}} 的文件夹移动尚未完成。请先打开该播放列表并选择“完成移动”。",
         "busy": "SubSmelt 正在处理这个文件夹，因此无法移动：{{work}}。完成后再试一次。"
       },
       "busy": {

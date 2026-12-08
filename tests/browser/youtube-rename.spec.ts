@@ -114,8 +114,10 @@ test("a folder move cut short by a stop is finished when SubSmelt starts again",
   const database = new Database(path.join(app.directories.data, "subsmelt.db"));
   try {
     database
-      .prepare("INSERT INTO youtube_folder_moves (id, move, phase, started_at) VALUES (1, ?, 'moving', ?)")
-      .run(JSON.stringify(move), new Date().toISOString());
+      .prepare(
+        "INSERT INTO youtube_folder_moves (id, playlist_id, move, phase, started_at) VALUES (1, ?, ?, 'moving', ?)",
+      )
+      .run(SERENITY, JSON.stringify(move), new Date().toISOString());
   } finally {
     database.close();
   }

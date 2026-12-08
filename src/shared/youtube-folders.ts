@@ -22,7 +22,7 @@ export type FolderMoveRefusal =
   | { code: "target_exists"; path: string }
   | { code: "target_has_records"; path: string }
   | { code: "source_missing"; path: string }
-  | { code: "move_pending"; from: string; to: string }
+  | { code: "move_pending"; playlist: { id: string; title: string } }
   | { code: "busy"; work: BusyWork[] };
 
 export interface BusyWork {

@@ -1571,7 +1571,7 @@
         "target_exists": "{{path}} já existe e contém arquivos. Escolha outro nome.",
         "target_has_records": "O SubSmelt ainda tem registros de arquivos em {{path}}. Escolha outro nome.",
         "source_missing": "{{path}} não está no disco. Verifique se o volume correspondente está montado.",
-        "move_pending": "A movimentação de {{from}} para {{to}} não terminou. Reinicie o SubSmelt para concluí-la.",
+        "move_pending": "Uma movimentação de pasta de {{title}} não terminou. Abra essa playlist e escolha Concluir movimentação primeiro.",
         "busy": "A pasta não pode ser movida enquanto o SubSmelt estiver trabalhando nela: {{work}}. Tente de novo quando terminar."
       },
       "busy": {

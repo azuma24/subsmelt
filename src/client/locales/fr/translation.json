@@ -1571,7 +1571,7 @@
         "target_exists": "{{path}} existe déjà et contient des fichiers. Choisissez un autre nom.",
         "target_has_records": "SubSmelt a encore des fichiers référencés dans {{path}}. Choisissez un autre nom.",
         "source_missing": "{{path}} est introuvable sur le disque. Vérifiez que son volume est monté.",
-        "move_pending": "Le déplacement de {{from}} vers {{to}} n’est pas terminé. Redémarrez SubSmelt pour le terminer.",
+        "move_pending": "Un déplacement de dossier de {{title}} n’est pas terminé. Ouvrez cette playlist et choisissez d’abord Terminer le déplacement.",
         "busy": "Le dossier ne peut pas être déplacé tant que SubSmelt l’utilise : {{work}}. Réessayez une fois cette tâche terminée."
       },
       "busy": {
