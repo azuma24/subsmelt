@@ -129,3 +129,60 @@ test("a folder move cut short by a stop is finished when SubSmelt starts again",
   await expect(page.getByText(/YouTube\/Serenity/).first()).toBeVisible();
   expect(fs.existsSync(path.join(youtube, "Serenity", "Tide talk [serenity001].m4a"))).toBe(true);
 });
+
+test("the folder move works from the keyboard: focus follows each step and never leaves the dialog", async ({
+  page,
+  app,
+}) => {
+  app.youtubeListing(listing(SERENITY, "Serenity"));
+  await post(`${app.url}/api/youtube/playlists`, { url: SERENITY, title: "Latest", folder: "Latest", mode: "manual" });
+  const youtube = path.join(app.directories.media, "YouTube");
+  fs.mkdirSync(path.join(youtube, "Latest"), { recursive: true });
+  fs.writeFileSync(path.join(youtube, "Latest", "Tide talk [serenity001].m4a"), "media");
+  fs.mkdirSync(path.join(youtube, "Taken"));
+  fs.writeFileSync(path.join(youtube, "Taken", "kept.txt"), "kept");
+
+  await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Edit Latest" });
+  const folder = dialog.getByLabel("Folder");
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  const tabTo = async (target: typeof folder) => {
+    const focused = () => target.evaluate((node) => node === document.activeElement);
+    for (let presses = 0; presses < 40 && !(await focused()); presses++) await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+  };
+  await tabTo(folder);
+
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Taken");
+  await tabTo(save);
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("YouTube/Taken already exists and holds files");
+  await expect(folder).toBeFocused();
+
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Serenity");
+  await page.keyboard.press("Enter");
+  const moveButton = dialog.getByRole("button", { name: "Move folder and save" });
+  await expect(moveButton).toBeFocused();
+  const focusInDialog = () => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    expect(await focusInDialog(), `focus after ${key}`).toBe(true);
+  }
+  await expect(moveButton).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Back" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(folder).toBeFocused();
+  await expect(folder).toHaveValue("Serenity");
+
+  await page.keyboard.press("Enter");
+  await expect(moveButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(fs.existsSync(path.join(youtube, "Latest", "Tide talk [serenity001].m4a"))).toBe(true);
+});
