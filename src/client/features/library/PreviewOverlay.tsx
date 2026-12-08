@@ -558,7 +558,7 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
         <ReviewFlagNote
           descriptionId={reviewId}
           flag={reviewFlag}
-          current={value}
+          current={line.translated}
           state={editCtx.applyState(line.index)}
           onApply={editCtx.applySuggestion}
         />

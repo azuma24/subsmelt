@@ -18,7 +18,7 @@ export function ReviewFlagNote({
 }: {
   descriptionId: string;
   flag: ReviewFlag;
-  /** The line's text now, unsaved edits included. */
+  /** The line's text in the file now; Apply replaces an unsaved edit, as the server checks only the file. */
   current: string;
   state?: ApplyState;
   onApply: (flag: ReviewFlag) => void;

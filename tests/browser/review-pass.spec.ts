@@ -186,6 +186,41 @@ test("a fixing review says what it corrected, and Apply on a file another job ow
   expect(fs.readFileSync(output, "utf8")).toBe(before);
 });
 
+test("a line changed since the review keeps its suggestion without Apply, and an edit that would split a cue is refused", async ({
+  page,
+  app,
+}) => {
+  const changed = [OUTPUT_TEXT[0], ["Nous atterrissons au lever du jour."], ...OUTPUT_TEXT.slice(2)];
+  const { output } = await reviewedJob(app, "Serenity changed.srt", {
+    outcome: { status: "reviewed", mode: "flag", gap: { lines: 1, of: 4, reason: "no_answer" } },
+    flags: FLAGS,
+    output: changed,
+  });
+  const before = fs.readFileSync(output, "utf8");
+
+  await openFile(page, app, /Serenity changed\.srt/);
+  const details = await openDetails(page);
+  await expect(
+    details.getByText(
+      "Lines not reviewed: 1 of 4. The LLM gave no usable answer for that part of the file, so those lines stay as translated.",
+    ),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 2)).toContainText("Suggestion: Nous atterrissons à l'aube.");
+  await expect(line(page, 2)).toContainText("This line changed since the review.");
+  await expect(line(page, 2).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 1).getByRole("button", { name: "Apply to line 1" })).toBeVisible();
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous devrons partir.");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(
+    page.getByText("A line would hold a blank line or a timing (-->), which splits its cue. Remove it and save again."),
+  ).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+});
+
 test("Translation review starts off, and choosing Flag saves at once and stays chosen after a reload", async ({
   page,
   app,
