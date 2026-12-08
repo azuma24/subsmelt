@@ -1534,7 +1534,7 @@
       "switch": "Compartilhar com a base de conhecimento",
       "switchHint": "As notas são gravadas para todas as playlists de qualquer forma. Ativado, a playlist aparece como compartilhada, e as ferramentas externas que perguntam ao SubSmelt quais notas ler a incluem. Desativado, essas ferramentas param de lê-la. Nada é apagado em nenhum dos lados, e o próprio SubSmelt nunca copia nem indexa notas.",
       "shared": "Compartilhada com a base de conhecimento",
-      "guideOpen": "Como outras ferramentas leem estas notas",
+      "guideOpen": "Como ler as notas de fora",
       "noteCount_one": "{{count}} nota",
       "noteCount_many": "{{count}} notas",
       "noteCount_other": "{{count}} notas",

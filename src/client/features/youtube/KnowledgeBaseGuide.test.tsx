@@ -172,7 +172,7 @@ test("the Notes header says where notes live, how many playlists are shared, and
   const shared = notesPage([SERENITY, ANCHOR, COOKING]);
   assert.match(
     shared.text,
-    /Notes Each finished video gets a Markdown note in \/notes\. Outside tools can read the notes of the 2 shared playlists\./,
+    /Each finished video gets a Markdown note in \/notes\. Outside tools can read the notes of the 2 shared playlists\./,
   );
   assert.ok(shared.buttons.includes("How other tools read these notes"));
   assert.match(notesPage([SERENITY]).text, /the 1 shared playlist\./);

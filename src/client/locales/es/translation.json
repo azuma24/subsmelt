@@ -1534,7 +1534,7 @@
       "switch": "Compartir con la base de conocimientos",
       "switchHint": "Las notas se escriben para todas las listas de todos modos. Si está activado, la lista figura como compartida, así que las herramientas externas que preguntan a SubSmelt qué notas leer la incluyen. Si está desactivado, esas herramientas dejan de leerla. No se borra nada en ningún lado, y SubSmelt nunca copia ni indexa notas por sí mismo.",
       "shared": "Compartida con la base de conocimientos",
-      "guideOpen": "Cómo leen estas notas otras herramientas",
+      "guideOpen": "Cómo leer las notas desde fuera",
       "noteCount_one": "{{count}} nota",
       "noteCount_many": "{{count}} notas",
       "noteCount_other": "{{count}} notas",

@@ -25,6 +25,17 @@ export function NotesHealth({ health }: { health: YoutubeNotesResponse["health"]
   );
 }
 
+/** A folder path on one line: what does not fit is cut from its middle, so the folder's own name stays in view. */
+function FolderPath({ path }: { path: string }) {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"), 0);
+  return (
+    <code className="flex min-w-0 flex-1 font-mono text-text" title={path}>
+      <span className="truncate">{path.slice(0, cut)}</span>
+      <span className="max-w-[70%] shrink-0 truncate">{path.slice(cut)}</span>
+    </code>
+  );
+}
+
 export function NotesPage({
   playlists,
   initialPlaylistId,
@@ -53,6 +64,9 @@ export function NotesPage({
   const notesPath = useYoutubeStatusQuery().data?.notes.path ?? "…";
   const shared = playlists.filter((p) => p.secondBrainExport).length;
   const filterHintId = useId();
+  // A phone shows what Not saved means only when it applies, so the first notes stay on screen.
+  const explainUnsaved =
+    state === "blocked" || Object.values(list.data?.countsByPlaylist ?? {}).some((count) => count.blocked > 0);
   const detail = useYoutubeNoteQuery(selectedId);
   const notes = list.data?.notes ?? [];
   const selected = notes.find((n) => n.videoId === selectedId);
@@ -74,16 +88,20 @@ export function NotesPage({
   };
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-[280px]">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1 className="text-xl font-semibold text-text">{t("youtube.notes.title")}</h1>
-          <p className="text-sm leading-6 text-muted">
-            {shared === 0
-              ? t("youtube.notes.summaryNone", { path: notesPath })
-              : t("youtube.notes.summary", { path: notesPath, count: shared })}
-          </p>
+          <KnowledgeBaseGuideButton variant="button" />
         </div>
-        <KnowledgeBaseGuideButton variant="button" />
+        <p className="hidden text-sm leading-6 text-muted md:block">
+          {shared === 0
+            ? t("youtube.notes.summaryNone", { path: notesPath })
+            : t("youtube.notes.summary", { path: notesPath, count: shared })}
+        </p>
+        <p className="flex min-w-0 gap-2 text-sm leading-6 text-muted md:hidden">
+          <span className="shrink-0">{t("settings.youtube.notesFolder")}</span>
+          <FolderPath path={notesPath} />
+        </p>
       </div>
       <NotesHealth health={list.data?.health} />
       <div className="flex flex-wrap gap-2">
@@ -93,13 +111,13 @@ export function NotesPage({
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("youtube.notes.search")}
           aria-label={t("youtube.notes.search")}
-          className={`${FORM_CONTROL_CLS} min-h-touch min-w-[180px] flex-1`}
+          className={`${FORM_CONTROL_CLS} min-h-touch min-w-0 flex-[1_1_9rem]`}
         />
         <select
           value={playlistId}
           onChange={(e) => changePlaylist(e.target.value)}
           aria-label={t("youtube.notes.playlist")}
-          className={`${FORM_CONTROL_CLS} min-h-touch max-w-full md:max-w-[220px]`}
+          className={`${FORM_CONTROL_CLS} min-h-touch min-w-0 flex-[1_1_9rem] md:max-w-[220px]`}
         >
           <option value="">{t("youtube.notes.allPlaylists")}</option>
           {playlists.map((p) => (
@@ -128,7 +146,7 @@ export function NotesPage({
           ))}
         </div>
       </div>
-      <p id={filterHintId} className="text-xs leading-5 text-muted">
+      <p id={filterHintId} className={`${explainUnsaved ? "" : "hidden md:block"} text-xs leading-5 text-muted`}>
         {t("youtube.notes.filterHint")}{" "}
         <Link to="/settings?section=youtube" className="font-medium text-accent underline underline-offset-4">
           {t("youtube.notes.blockedFix")}

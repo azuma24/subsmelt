@@ -15,7 +15,7 @@ under `whisper-v<version>` with the same version number.
 ### Changed
 
 - **YouTube: the knowledge-base switch says what it does.** "Enable for knowledge base" is now **Share with knowledge base**, and its tag and filter read **Shared with knowledge base**. The hint no longer says that sharing is for a future sync. It says that notes are written for every playlist either way, that a shared playlist is listed for outside tools that ask which notes to read, that turning it off makes those tools stop, and that nothing is deleted on either side.
-- **YouTube: the Notes page says where notes live.** Under its title it names the notes folder and how many playlists are shared. "Export blocked" is now **Not saved**. A line under the filters says what each one means, which unsaved notes SubSmelt keeps retrying, when **Run again** is needed, and links to the notes folder setting.
+- **YouTube: the Notes page says where notes live.** Under its title it names the notes folder and how many playlists are shared. On a phone it shows the folder on one line, cut in the middle when it is long, and the guide shows the whole path. "Export blocked" is now **Not saved**. A line under the filters says what each one means, which unsaved notes SubSmelt keeps retrying, when **Run again** is needed, and links to the notes folder setting. On a phone that line shows once a note is not saved or the **Not saved** filter is on, so the first notes stay on screen.
 
 ### Fixed
 

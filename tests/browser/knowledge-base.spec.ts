@@ -63,6 +63,22 @@ test("on a page without the clipboard API, as over plain HTTP, Copy still puts t
   );
 });
 
+test("on a phone the Notes page says what Not saved means only once that filter is on; a wide screen always says it", async ({
+  page,
+  app,
+}) => {
+  const meaning = page.getByText(/^Saved notes are in the notes folder\./);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${app.url}/youtube?tab=notes`);
+  await expect(meaning).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByText("Notes folder", { exact: true })).toBeVisible();
+  await expect(meaning).toBeHidden();
+  await page.getByRole("button", { name: "Not saved", exact: true }).click();
+  await expect(meaning).toBeVisible();
+});
+
 test("from the Edit dialog the guide opens on top, and Escape or Close shuts only the guide", async ({ page, app }) => {
   app.youtubeListing({ id: PL, title: "Anchor workshops", availability: "unlisted", playlist_count: 0, entries: [] });
   await followShared(app.url, "Anchor workshops");
