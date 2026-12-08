@@ -283,6 +283,7 @@
       "copyTSV": "Copy All (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lines",
       "showOnlyChanged": "Show only changed",
+      "showOnlyReviewFlags": "Show only review flags",
       "copyContext": "Copy context",
       "copyPlot": "Copy plot summary",
       "copyGlossary": "Copy glossary",
@@ -2200,6 +2201,22 @@
     "correctedCount_one": "{{count}} was corrected.",
     "correctedCount_other": "{{count}} were corrected.",
     "needsLook_one": "{{count}} still needs a look in the preview.",
-    "needsLook_other": "{{count}} still need a look in the preview."
+    "needsLook_other": "{{count}} still need a look in the preview.",
+    "issue": {
+      "meaning": "Meaning error",
+      "omission": "Meaning left out",
+      "addition": "Meaning added",
+      "name_or_number": "Wrong name or number",
+      "untranslated": "Wrong language",
+      "other": "Other issue"
+    },
+    "suggestion": "Suggestion:",
+    "apply": "Apply",
+    "applying": "Applying…",
+    "applyLine": "to line {{index}}",
+    "correctedLabel": "Corrected",
+    "before": "Before:",
+    "applyFailed": "Could not apply the suggestion. Check the connection to SubSmelt and try again.",
+    "ownerConflict": "Another job writes this file, or it is being translated. Edit this line from that job once it finishes."
   }
 }

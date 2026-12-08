@@ -128,6 +128,7 @@
       "copyTSV": "すべてコピー（TSV）",
       "lines": "{{name}} → {{lang}} • {{count}} 行",
       "showOnlyChanged": "変更箇所のみ表示",
+      "showOnlyReviewFlags": "レビューの指摘のみ表示",
       "copyContext": "コンテキストをコピー",
       "copyPlot": "あらすじをコピー",
       "copyGlossary": "用語集をコピー",
@@ -2152,6 +2153,22 @@
     "offerApply_other": "プレビューで各行の理由を確認でき、提案があれば「適用」で反映できます。",
     "holdsSuggestion_other": "{{count}} 行は提案どおりになっています。",
     "correctedCount_other": "{{count}} 行を修正しました。",
-    "needsLook_other": "{{count}} 行はプレビューでの確認が必要です。"
+    "needsLook_other": "{{count}} 行はプレビューでの確認が必要です。",
+    "issue": {
+      "meaning": "意味の誤り",
+      "omission": "意味の抜け",
+      "addition": "意味の付け足し",
+      "name_or_number": "名前・数字の誤り",
+      "untranslated": "誤った言語",
+      "other": "その他の問題"
+    },
+    "suggestion": "提案:",
+    "apply": "適用",
+    "applying": "適用中…",
+    "applyLine": "（{{index}} 行目）",
+    "correctedLabel": "修正済み",
+    "before": "修正前:",
+    "applyFailed": "提案を適用できませんでした。SubSmelt への接続を確認して、もう一度お試しください。",
+    "ownerConflict": "別のジョブがこのファイルに書き込んでいるか、翻訳中です。そのジョブが終わってから、そちらでこの行を編集してください。"
   }
 }

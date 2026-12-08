@@ -130,6 +130,7 @@
       "copyTSV": "Alles kopieren (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} Zeilen",
       "showOnlyChanged": "Nur Geänderte anzeigen",
+      "showOnlyReviewFlags": "Nur Prüfungsmarkierungen anzeigen",
       "copyContext": "Kontext kopieren",
       "copyPlot": "Handlungszusammenfassung kopieren",
       "copyGlossary": "Glossar kopieren",
@@ -2200,6 +2201,22 @@
     "correctedCount_one": "{{count}} wurde korrigiert.",
     "correctedCount_other": "{{count}} wurden korrigiert.",
     "needsLook_one": "{{count}} sollte noch in der Vorschau angesehen werden.",
-    "needsLook_other": "{{count}} sollten noch in der Vorschau angesehen werden."
+    "needsLook_other": "{{count}} sollten noch in der Vorschau angesehen werden.",
+    "issue": {
+      "meaning": "Sinnfehler",
+      "omission": "Bedeutung ausgelassen",
+      "addition": "Bedeutung hinzugefügt",
+      "name_or_number": "Falscher Name oder falsche Zahl",
+      "untranslated": "Falsche Sprache",
+      "other": "Anderes Problem"
+    },
+    "suggestion": "Vorschlag:",
+    "apply": "Übernehmen",
+    "applying": "Wird übernommen…",
+    "applyLine": "für Zeile {{index}}",
+    "correctedLabel": "Korrigiert",
+    "before": "Vorher:",
+    "applyFailed": "Der Vorschlag konnte nicht übernommen werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Bearbeite diese Zeile in jenem Auftrag, sobald er fertig ist."
   }
 }

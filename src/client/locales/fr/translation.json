@@ -132,6 +132,7 @@
       "copyTSV": "Tout copier (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lignes",
       "showOnlyChanged": "Afficher uniquement les modifications",
+      "showOnlyReviewFlags": "Afficher uniquement les signalements",
       "copyContext": "Copier le contexte",
       "copyPlot": "Copier le résumé de l’intrigue",
       "copyGlossary": "Copier le glossaire",
@@ -2291,6 +2292,22 @@
     "correctedCount_other": "{{count}} ont été corrigées.",
     "needsLook_one": "{{count}} reste à vérifier dans l'aperçu.",
     "needsLook_many": "{{count}} restent à vérifier dans l'aperçu.",
-    "needsLook_other": "{{count}} restent à vérifier dans l'aperçu."
+    "needsLook_other": "{{count}} restent à vérifier dans l'aperçu.",
+    "issue": {
+      "meaning": "Erreur de sens",
+      "omission": "Sens omis",
+      "addition": "Sens ajouté",
+      "name_or_number": "Nom ou nombre erroné",
+      "untranslated": "Mauvaise langue",
+      "other": "Autre problème"
+    },
+    "suggestion": "Suggestion :",
+    "apply": "Appliquer",
+    "applying": "Application…",
+    "applyLine": "à la ligne {{index}}",
+    "correctedLabel": "Corrigée",
+    "before": "Avant :",
+    "applyFailed": "Impossible d'appliquer la suggestion. Vérifiez la connexion à SubSmelt et réessayez.",
+    "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Modifiez cette ligne depuis cette tâche une fois qu'elle est terminée."
   }
 }

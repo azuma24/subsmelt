@@ -128,6 +128,7 @@
       "copyTSV": "모두 복사 (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}}줄",
       "showOnlyChanged": "변경된 항목만 표시",
+      "showOnlyReviewFlags": "검토 표시만 보기",
       "copyContext": "컨텍스트 복사",
       "copyPlot": "줄거리 요약 복사",
       "copyGlossary": "용어집 복사",
@@ -2152,6 +2153,22 @@
     "offerApply_other": "미리보기에서 표시된 이유를 볼 수 있고, 제안이 있으면 ‘적용’으로 반영할 수 있습니다.",
     "holdsSuggestion_other": "{{count}}줄은 이제 제안대로입니다.",
     "correctedCount_other": "{{count}}줄을 수정했습니다.",
-    "needsLook_other": "{{count}}줄은 아직 미리보기에서 확인이 필요합니다."
+    "needsLook_other": "{{count}}줄은 아직 미리보기에서 확인이 필요합니다.",
+    "issue": {
+      "meaning": "의미 오류",
+      "omission": "의미 누락",
+      "addition": "의미 추가",
+      "name_or_number": "이름·숫자 오류",
+      "untranslated": "잘못된 언어",
+      "other": "기타 문제"
+    },
+    "suggestion": "제안:",
+    "apply": "적용",
+    "applying": "적용 중…",
+    "applyLine": "({{index}}번째 줄)",
+    "correctedLabel": "수정됨",
+    "before": "이전:",
+    "applyFailed": "제안을 적용할 수 없습니다. SubSmelt 연결을 확인하고 다시 시도하세요.",
+    "ownerConflict": "다른 작업이 이 파일을 쓰고 있거나 번역 중입니다. 해당 작업이 끝나면 그 작업에서 이 줄을 편집하세요."
   }
 }
