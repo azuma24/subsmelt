@@ -7,6 +7,7 @@ import { copyText } from "../../lib/clipboard";
 import { ModalShell } from "../../ui/ModalShell";
 import { PageError, PageLoading } from "../../ui/QueryState";
 import { useToast } from "../../ui/Toast";
+import { useConfirm } from "../../ui/ConfirmModal";
 import { ApiError, getBilingualJobDownload, jobDownloadUrl, saveJobCues } from "../../api";
 import type { PreviewLine } from "../../types";
 import { IconButton } from "../../ui/primitives";
@@ -60,6 +61,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const { t } = useTranslation();
   const titleId = useId();
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const previewQuery = useJobPreview(jobId);
   const previewData = previewQuery.data;
   const [showOnlyChanged, setShowOnlyChanged] = useState(false);
@@ -231,12 +233,26 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     }
   };
 
+  const close = async () => {
+    if (dirtyCount > 0) {
+      const discard = await confirm({
+        title: t("dashboard.preview.discardTitle"),
+        message: t("dashboard.preview.discardMessage"),
+        confirmLabel: t("dashboard.preview.discardConfirm"),
+        cancelLabel: t("dashboard.preview.keepEditing"),
+        danger: true,
+      });
+      if (!discard) return;
+    }
+    onClose();
+  };
+
   const title = previewData?.srtPath?.split("/").pop() || t("dashboard.action.preview");
 
   return (
     <ModalShell
       labelledBy={titleId}
-      onClose={onClose}
+      onClose={() => void close()}
       overlayClassName="fixed inset-0 z-50 bg-scrim p-0 md:p-4"
       panelClassName={`mx-auto flex h-full w-full flex-col overflow-hidden border border-border bg-surface ${isMobile ? "rounded-none" : "max-w-6xl rounded-md md:max-h-[90vh]"}`}
     >
@@ -260,7 +276,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
             aria-label={t("dashboard.preview.search")}
             className="w-40 rounded-md border border-border bg-surface-raised px-3 py-2 text-xs text-text focus:border-accent md:w-56"
           />
-          <IconButton icon="close" label={t("common.close")} onClick={onClose} />
+          <IconButton icon="close" label={t("common.close")} onClick={() => void close()} />
         </div>
         <div className="border-b border-border px-4 py-2">
           <div className="flex flex-wrap gap-2 text-xs">

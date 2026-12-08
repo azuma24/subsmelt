@@ -18,6 +18,12 @@ import { libraryItems } from "./library-model";
 interface FileRowsInput {
   /** The scan's files; undefined until it answers. */
   files: ScannedFile[] | undefined;
+  /** The scan's dates for the rows of jobs in folders it skips. */
+  jobRowMtimes: Readonly<Record<string, number | null>> | undefined;
+  /** The scan's subtitles and outputs of those jobs that are gone from disk. */
+  missingJobPaths: readonly string[] | undefined;
+  /** When the scan read the jobs: `missingJobPaths` judges only jobs unchanged since. */
+  scannedAt: string | undefined;
   jobs: Job[];
   batches: TranslationBatch[];
   mediaDir: string;
@@ -33,7 +39,18 @@ interface FileRowsInput {
  * header, the folder sidebar, the status chips and the list all read from
  * here. Folder totals count every file; the chips count what the filters show.
  */
-export function useFileRows({ files, jobs, batches, mediaDir, params, query, statusesUnavailable }: FileRowsInput) {
+export function useFileRows({
+  files,
+  jobRowMtimes,
+  missingJobPaths,
+  scannedAt,
+  jobs,
+  batches,
+  mediaDir,
+  params,
+  query,
+  statusesUnavailable,
+}: FileRowsInput) {
   const jobsById = useMemo(() => new Map(jobs.map((job) => [job.id, job])), [jobs]);
   // Places count the whole queue, not only the folder shown: #1 is the job that runs next anywhere.
   const queue = useMemo(() => {
@@ -41,8 +58,8 @@ export function useFileRows({ files, jobs, batches, mediaDir, params, query, sta
     return queueOrder(jobs, new Set(paused.map((batch) => batch.id)));
   }, [jobs, batches]);
   const rows = useMemo(
-    () => fileRows(libraryItems(files ?? [], jobs, mediaDir), jobsById),
-    [files, jobs, jobsById, mediaDir],
+    () => fileRows(libraryItems(files ?? [], jobs, mediaDir, jobRowMtimes, missingJobPaths, scannedAt), jobsById),
+    [files, jobs, jobsById, mediaDir, jobRowMtimes, missingJobPaths, scannedAt],
   );
   // Until the scan answers, rows hold only jobs: no total is shown rather than a partial one.
   const stats = useMemo(() => (files === undefined ? undefined : folderStats(rows)), [rows, files]);

@@ -4,6 +4,39 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [1.0.1] — 2026-12-08
+
+App only: keep using the Whisper backend **whisper-v1.0.0**.
+
+### Changed
+
+- **SubSmelt runs on Node.js 26.** The Docker image is built on `node:26-slim`, Node 26 being the current LTS line, supported until April 2029; Node 22 support ends in April 2027. Running from source now needs Node 26: `package.json` allows `>=26 <27`, and `npm ci` refuses Node 22 and 24.
+
+### Fixed
+
+- **Library: files in the YouTube download folder sort by date.** "Date modified: newest first" and "oldest first" listed them in the same A to Z order, because the scan skips that folder and their rows had no date. These files now sort by their YouTube upload date, the date SubSmelt gives each download, and fall back to the subtitle's date when the download is gone, the same way a file with a video sorts by the video's date in every other folder.
+- **A language change no longer lets a re-translate replace a file it was not asked to replace.** A re-translate still waiting, or failed and retried, when its language's target changed was still forced, so it wrote over the file of the new language, even when that file was hand-made or was the subtitle it translated from. Such a job now skips a file already there. A job whose output would be its own source subtitle never runs: it stops with an error that says so, forced or not.
+- **Editing or deleting a language that is gone answers 404.** A page left open after the language was deleted elsewhere reported its edit as saved.
+- **YouTube: a video is Done only when its files are on disk.** A done video whose downloaded file is gone shows "Files missing", and one whose planned translation was never written, because its waiting job was deleted, shows "Not translated" instead of "translated". Both sit under Needs attention, the playlist page counts each kind, and Run again downloads or translates what is missing.
+- **YouTube: a download folder that is not mounted is reported.** When the download folder lies inside the container's own filesystem rather than on a mounted folder, its files are lost when the container is recreated. The YouTube page now says so and names the folder, a playlist whose folder it is says "not mounted" beside its folder, and the log records one error for the folder at its first download. A folder counts as mounted when a volume is mounted at it or at any folder above it. Downloads still go ahead.
+- **YouTube: errors name the file in full.** A path in an error was cut at its first space, as in `stat '[path] Playlist Downloads[path] Demo：…'`. A file in the media folder is now shown by its path in that folder, as in `YouTube Playlist Downloads/AI/Demo….m4a`, and any other path is hidden whole.
+- **YouTube: a video with no speech is skipped, not failed.** It shows under Skipped with the reason "No speech found". Videos an earlier version failed for that reason move there too.
+- **Library: files in the YouTube download folder show what is on disk.** Rows there come from jobs, because the scan skips that folder, so a translated download stayed Done after its files were deleted. A file whose subtitle is gone no longer has a row, and a language whose translation was deleted now reads as not translated, the same as in every other folder. Translate on such a language queues it again, where it used to answer that the file was already translated.
+- **Downloaded subtitles keep their names.** Download and Download bilingual SRT in the preview replaced every letter outside A to Z with an underscore, so `015 宁静工程….fra.srt` saved as `015______….fra.srt`. The download now carries the full name. A name with `'`, `(`, `)` or `*` lost those letters in Chrome and Edge, and now keeps them too.
+- **An unknown API address answers 404.** A request to an `/api/` path no route serves returned the app's web page with status 200, so a script or a stale client read HTML as success. It now gets a 404 with a JSON `error`, like the API's other errors.
+- **Library: a folder that is not scanned says so.** With a folder's Scanned switch off, its header still said "Automation: auto-translates new subtitles", offered Translate folder, and the empty list said only "Nothing here yet". The header now says "Not scanned" with a link to turn scanning on in Sources & Monitoring, offers neither, and the empty list explains why it is empty.
+- **A restored language with no language set is no longer offered to translate into.** Translate folder, Translate on a file, and a folder's extra languages listed "Restored task 4" beside your other languages. Picking it queued translations that failed with a Retry that could not succeed. These places now leave it out, name it, and link to Languages, where an edit gives it a language.
+- **Languages page: a language deleted in another tab leaves the list.** Deleting it again now counts as done instead of showing the server's untranslated "Translation task not found". Switching it on or off or saving it says it was deleted elsewhere and reloads the list, where before the switch did nothing and the card stayed.
+- **Languages page: cards read in your language and show the switch state.** The input language read "Automatic" in English in every locale, and the switch said "Enabled" while it was off. It now says "On" or "Off".
+- **Languages page: Translate to lists a language once.** A language saved with a code the catalog does not use (such as `de` for German) was listed twice. That entry now shows its code, as in "German · de".
+- **The subtitle preview asks before it drops your edits.** Escape, the close button or a click outside closed it and lost every unsaved edit. With edits pending it now asks whether to discard them.
+- **The file panel names the real reason a subtitle has no languages.** A subtitle without a video, in a folder that skips such subtitles, said to add a language under Settings > Languages even when the folder had some. It now says the folder skips subtitles without a video and opens that folder's settings.
+- **On a phone the Library's language filter is no longer cut off on load.** The status chips scrolled to show the selected chip, which pushed "All languages" partly off screen. The first chip now keeps the row at its start.
+- **The scan dialog counts folders by their path.** "Show A/Season 1" and "Show B/Season 1" were counted as one "Season 1", and files at the top of the media folder were listed under the folder's own name. They are now counted apart, and the top is called "Media folder".
+- **The pin button no longer covers a folder's count.** On hover the count moves aside for it.
+- **Settings pages no longer request a missing stylesheet.** The switch polyfill asked for `/assets/input-switch-polyfill.css`, which the build did not include. The build now ships it there.
+- **Labels say what they do.** "Do nothing" for a folder with no usable subtitle now reads "Ask me", as on the Transcribe and Sources settings. The Library's "Upload file" button, which opens Translate a file, is now "Translate a file…". The sidebar's theme button shows "Theme: System" instead of only "System".
+
 ## [1.0.0] — 2026-12-08
 
 SubSmelt 1.0 focuses the app on what it is used for. Failures now wait or show themselves instead of going quiet, and a translation never saves source text because a server failed.

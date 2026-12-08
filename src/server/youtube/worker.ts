@@ -17,9 +17,11 @@ import {
 } from "./download.js";
 import { findPlaylist, nextCheckAt, readPlaylists, savePlaylist, type YoutubePlaylist } from "./playlists.js";
 import type { Cooldown, CooldownCause, SubtitlePlan, VideoRow, YoutubeStore } from "./store.js";
+import type { MissingOutputs } from "../../shared/youtube.js";
 import { CooldownError, type Lane, onMetadataLane, onVideoLane } from "./lanes.js";
 import {
   fetchCaptionWithYtdlp,
+  missingTranslations,
   produceSubtitles,
   translationFailures,
   type TranscribeRequest,
@@ -47,6 +49,7 @@ import {
   transcriptionReady,
 } from "./whisper.js";
 import { classifyYtdlpError, youtubeTmpRoot, type YtdlpErrorClass } from "./ytdlp.js";
+import { inContainerFilesystem } from "./mounts.js";
 import { BACKEND_LOSS_LIMIT, whisperWait } from "../transcription/backend-wait.js";
 import type { Waiter } from "../dependency-wait.js";
 import { outageMessage } from "../dependency-unavailable.js";
@@ -102,7 +105,26 @@ function failedTranslations(video: VideoRow): { reason: string; subtitlePlan: Su
   };
 }
 
+/** What a done video lacks on disk now, or null when nothing is missing. */
+export function missingOutputs(video: VideoRow): MissingOutputs | null {
+  const media = video.media_path === null || !fs.existsSync(path.join(MEDIA_DIR, video.media_path));
+  const plan = video.subtitle_plan ? (JSON.parse(video.subtitle_plan) as SubtitlePlan) : null;
+  const translations =
+    video.media_path && video.subtitle_path && plan
+      ? missingTranslations(
+          path.join(MEDIA_DIR, video.media_path),
+          path.join(MEDIA_DIR, video.subtitle_path),
+          plan.routes,
+        )
+      : [];
+  return media || translations.length > 0 ? { media, translations } : null;
+}
+
 const isCooldownCause = (cls: YtdlpErrorClass): cls is CooldownCause => cls === "rate_limited" || cls === "bot_check";
+
+/** The line logged before a download into a folder that a recreated container would lose. */
+export const unmountedFolderMessage = (rel: string) =>
+  `Download folder ${rel} is not on a mounted volume: files written there stay inside the container and are lost when it is recreated`;
 
 export interface PlaylistFolder {
   /** Where the files go. */
@@ -163,6 +185,8 @@ export class YoutubeWorker {
    * it replaces, would leave the videos and the saved filter disagreeing.
    */
   private readonly changingFilter = new Set<string>();
+  /** Download folders already logged as not on a mounted volume: one error per folder, not one per download. */
+  private readonly reportedUnmounted = new Set<string>();
   private readonly progress = new Map<string, number>();
   /** Videos whose onSubtitlesComplete is still running. */
   private readonly completing = new Set<string>();
@@ -602,13 +626,20 @@ export class YoutubeWorker {
         this.notYet(video, errorMessage(error), askedYoutube);
       } else {
         const reason = message(error);
-        logger.warn("youtube", `Subtitles of ${video.video_id} failed: ${reason}`);
-        if (isNoSpeechError(error) || error instanceof BackendLostTooOftenError)
+        if (!isNoSpeechError(error)) logger.warn("youtube", `Subtitles of ${video.video_id} failed: ${reason}`);
+        if (isNoSpeechError(error)) this.skipSilent(video, reason);
+        else if (error instanceof BackendLostTooOftenError)
           this.move(video, "failed", { now: this.now().toISOString(), reason, attempts: video.attempts + 1 });
         else this.retryOrFail(video, "transcribing", reason);
       }
       return true;
     }
+  }
+
+  /** Whisper heard no speech: nothing failed, and there is nothing to transcribe or translate. */
+  private skipSilent(video: VideoRow, reason: string): void {
+    this.move(video, "skipped", { now: this.now().toISOString(), skipKind: "no_speech", reason });
+    logger.info("youtube", `Skipped ${video.video_id}: ${reason}`);
   }
 
   /**
@@ -749,6 +780,10 @@ export class YoutubeWorker {
     }
     if (this.adoptExisting(video, folder)) return true;
 
+    if (!this.reportedUnmounted.has(folder.rel) && inContainerFilesystem(folder.abs)) {
+      this.reportedUnmounted.add(folder.rel);
+      logger.error("youtube", unmountedFolderMessage(folder.rel));
+    }
     this.move(video, "downloading", { now: nowIso, retryAfter: null });
     const cooldownBefore = this.store.getCooldown();
     const result = await downloadVideo({

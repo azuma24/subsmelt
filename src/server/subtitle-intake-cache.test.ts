@@ -53,7 +53,7 @@ test("an intake walk larger than the probe cache reuses unchanged probes", async
 
   probe.mock.resetCalls();
   const second = await scanFolder(false, options);
-  assert.deepEqual(second, first);
+  assert.deepEqual({ ...second, scannedAt: first.scannedAt }, first);
   assert.equal(probe.mock.callCount(), 1);
 
   changedVideo = path.join(media, `${count - 1}.mkv`);

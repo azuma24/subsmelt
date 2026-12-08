@@ -299,7 +299,11 @@
       "edited": "edited",
       "analysisTitle": "Context / Plot Summary / Glossary",
       "showAnalysis": "Show",
-      "hideAnalysis": "Hide"
+      "hideAnalysis": "Hide",
+      "discardTitle": "Discard your edits?",
+      "discardMessage": "Your edits to this subtitle are not saved yet. Closing the preview loses them.",
+      "discardConfirm": "Discard edits",
+      "keepEditing": "Keep editing"
     },
     "noJobsEmpty": "No jobs yet.",
     "noJobsHint": "Click <strong>Scan Folders</strong> to discover subtitle files.",
@@ -424,7 +428,6 @@
     "removePromptOverride": "Remove",
     "customPrompt": "custom prompt",
     "restored": "Restored without its language: edit it to set one. It translates nothing until then.",
-    "enabled": "Enabled",
     "enabledFor": "Enabled for {{lang}}",
     "presets": "Quick add:",
     "previewSource": "Detected input:",
@@ -444,7 +447,8 @@
       "bulkUpdated": "Updated {{count}} translations",
       "bulkFormatUpdated": "Updated {{count}} translations to .{{format}}",
       "bulkUpdateFailed": "Bulk update failed",
-      "saveFailed": "Could not save: {{message}}"
+      "saveFailed": "Could not save: {{message}}",
+      "gone": "This translation was deleted elsewhere."
     },
     "confirm": {
       "deleteTitle": "Delete translation",
@@ -471,7 +475,13 @@
     "resetRecommended": "Reset to recommended pattern",
     "sourceAutoBadge": "Automatic detection",
     "sourceAutoHelp": "SubSmelt asks the model to detect the subtitle language automatically, so you only choose the output language.",
-    "quickAdd": "Quick add"
+    "quickAdd": "Quick add",
+    "restoredNotOffered_one": "{{tasks}} has no language yet, so it is not offered here.",
+    "restoredNotOffered_other": "{{tasks}} have no language yet, so they are not offered here.",
+    "editRestored": "Edit under Languages",
+    "sourceAuto": "Automatic",
+    "on": "On",
+    "off": "Off"
   },
   "settings": {
     "title": "Settings",
@@ -1232,7 +1242,9 @@
       "gpuBody": "Whisper and the translation model share one GPU, so SubSmelt translates in batches.",
       "noBackendTitle": "Downloads continue. Transcription waits for a backend.",
       "noBackendBody": "Turn on speech-to-text and set the backend URL in Settings.",
-      "unreachableBody": "The transcription backend can't be reached. Videos wait and try again every 2 minutes."
+      "unreachableBody": "The transcription backend can't be reached. Videos wait and try again every 2 minutes.",
+      "unmountedTitle": "Downloads are not saved to a mounted folder.",
+      "unmountedBody": "{{folders}} lies inside the container, so its files are lost when the container is recreated. Mount a host folder there or at the media folder."
     },
     "availability": {
       "public": "Public",
@@ -1257,7 +1269,12 @@
       "datesUnconfirmed_one": "{{count}} upload date not confirmed yet",
       "datesUnconfirmed_other": "{{count}} upload dates not confirmed yet",
       "kept": "Kept",
-      "nextCheck": "Next check"
+      "nextCheck": "Next check",
+      "filesMissing_one": "{{count}} video is missing files",
+      "filesMissing_other": "{{count}} videos are missing files",
+      "notTranslated_one": "{{count}} video not translated",
+      "notTranslated_other": "{{count}} videos not translated",
+      "unmounted": "not mounted"
     },
     "tabs": {
       "all": "All",
@@ -1286,14 +1303,17 @@
       "failed": "Failed",
       "subtitlesNext": "Waiting for subtitles",
       "gpuWait": "Waiting for the GPU",
-      "translationHeld": "Translation waits for batch"
+      "translationHeld": "Translation waits for batch",
+      "filesMissing": "Files missing",
+      "notTranslated": "Not translated"
     },
     "skipKind": {
       "user": "You skipped this",
       "before_start": "Left out by the filter",
       "date_unknown": "Upload date not confirmed",
       "members_only": "Members only",
-      "content": "Not followed"
+      "content": "Not followed",
+      "no_speech": "No speech found"
     },
     "privateOrDeleted": "Private or deleted on YouTube",
     "removedTag": "Removed from playlist",
@@ -1469,6 +1489,10 @@
       "done_other": "Undone. {{count}} videos are skipped again.",
       "failed": "Could not undo: {{error}}",
       "dismissFailed": "Could not dismiss: {{error}}"
+    },
+    "missing": {
+      "mediaNote": "The downloaded file is no longer in the folder. Run again downloads it again.",
+      "translationNote": "A translation was never written. Run again translates it."
     }
   },
   "stt": {
@@ -1547,7 +1571,7 @@
       "title_other": "Held back: {{total}} new items in {{count}} folders, each over your limit of {{limit}}",
       "startAll": "Start all {{n}}"
     },
-    "upload": "Upload file",
+    "upload": "Translate a file…",
     "keyboardHint": "J and K or the arrow keys move, Enter opens, Esc closes.",
     "filter": {
       "label": "Filter by status"
@@ -1608,7 +1632,9 @@
       "openLanguageSettings": "Open language settings",
       "alreadyTranslated": "Already translated",
       "openJob": "Show job details",
-      "removeFromQueue": "Remove from queue"
+      "removeFromQueue": "Remove from queue",
+      "skippedWithoutVideo": "Subtitles without a video are skipped in this folder.",
+      "openFolderSettings": "Open folder settings"
     },
     "bulk": {
       "summary_one": "{{count}} file selected",
@@ -1650,7 +1676,10 @@
       "tagNew": "New",
       "tagNewOnly": "New only",
       "videos_one": "{{count}} video",
-      "videos_other": "{{count}} videos"
+      "videos_other": "{{count}} videos",
+      "notScanned": "Not scanned",
+      "turnOnScanning": "Turn on scanning in Sources & Monitoring",
+      "notScannedEmpty": "This folder is not scanned, so its files are not listed. Turn on scanning for it in Settings, Sources & Monitoring."
     },
     "newFolder": {
       "title": "New folder found:",
@@ -2035,7 +2064,7 @@
     },
     "noSubtitle": {
       "label": "If there's no usable subtitle at all",
-      "ask": "Do nothing",
+      "ask": "Ask me",
       "transcribe": "Transcribe",
       "transcribe_and_translate": "Transcribe and translate"
     },

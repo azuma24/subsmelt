@@ -16,6 +16,8 @@ const ALLOWED = new Set([
   "transcribing>translating",
   "transcribing>transcribing",
   "transcribing>failed",
+  // Whisper heard no speech.
+  "transcribing>skipped",
   "translating>done",
   "translating>failed",
   "done>queued",

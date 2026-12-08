@@ -764,3 +764,30 @@ test("a history whose refresh fails keeps its list and says the refresh failed, 
   assert.ok(page.text.includes("Perfect.Days.mkv"), "the list stays");
   assert.ok(!page.text.includes("Could not load recent transcriptions"));
 });
+
+test("a folder the scan skips says so and how to scan it, instead of offering automation or Translate folder", () => {
+  const seed = (excluded: string[]): QuerySeed => [
+    noJobs,
+    [["settings"], { _media_dir: "/media", scan_exclude_folders: JSON.stringify(excluded) }],
+    [["folder-settings"], { folders: [] }],
+    library([bare]),
+    folderTree,
+  ];
+  const skipped = render(seed(["TV"]), "/?folder=TV&status=all");
+  assert.ok(skipped.text.includes("Not scanned"), "the header says the folder is not scanned");
+  assert.match(skipped.html, /href="\/settings\?section=sources"/);
+  assert.ok(!skipped.buttons.some((label) => label.includes("Translate folder")));
+  assert.ok(!skipped.text.includes("Automation:"));
+  assert.ok(!skipped.text.includes("Nothing here yet"), "the empty list says why it is empty");
+
+  const scanned = render(seed([]), "/?folder=TV&status=all");
+  assert.ok(!scanned.text.includes("Not scanned"));
+  assert.ok(scanned.buttons.some((label) => label.includes("Translate folder")));
+  assert.ok(scanned.text.includes("Automation:"));
+});
+
+test("the Library header's link to Convert says it translates a file", () => {
+  const page = render([noJobs, settings, library([episode])]);
+  assert.ok(page.links.includes("Translate a file…"), page.links.join(" | "));
+  assert.ok(!page.links.includes("Upload file"));
+});

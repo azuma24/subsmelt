@@ -76,6 +76,9 @@ function library(): ScanResult {
   return {
     complete: true,
     errors: [],
+    jobRowMtimes: {},
+    missingJobPaths: [],
+    scannedAt: "2026-12-08 10:00:00.000",
     files: [
       { videoPath: null, videoName: null, videoMtime: null, subtitles: [scanned(talk, talkChi, true, job.id)] },
       {

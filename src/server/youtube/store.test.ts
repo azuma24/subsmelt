@@ -316,3 +316,24 @@ test("a playlist takes over every video whose owner is no longer followed, with 
   assert.deepEqual(owner(store, "aaaaaaaaaa3"), [PL, "downloading", null]);
   assert.equal(store.nextQueued([PL], T1)?.video_id, "aaaaaaaaaa2");
 });
+
+test("a video an earlier version failed for having no speech is skipped for that reason when the store opens", () => {
+  const db = new Database(":memory:");
+  const store = new YoutubeStore(db);
+  store.applyListing(PL, [listed("uXspbC2srEQ", 1), listed("BHPDsGVciDk", 2)], { complete: true, now: T0 });
+  for (const videoId of ["uXspbC2srEQ", "BHPDsGVciDk"]) {
+    store.setStatus(videoId, "downloading", { now: T0 });
+    store.setStatus(videoId, "transcribing", { now: T0, mediaPath: `YouTube/AI/${videoId}.m4a` });
+  }
+  store.setStatus("uXspbC2srEQ", "failed", { now: T0, reason: "No speech found", attempts: 1 });
+  store.setStatus("BHPDsGVciDk", "failed", { now: T0, reason: "Backend crashed", attempts: 4 });
+
+  const reopened = new YoutubeStore(db);
+
+  const row = (videoId: string) => {
+    const video = reopened.getVideo(videoId)!;
+    return [video.status, video.skip_kind, video.reason];
+  };
+  assert.deepEqual(row("uXspbC2srEQ"), ["skipped", "no_speech", "No speech found"]);
+  assert.deepEqual(row("BHPDsGVciDk"), ["failed", null, "Backend crashed"]);
+});

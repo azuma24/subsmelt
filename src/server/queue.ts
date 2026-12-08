@@ -401,6 +401,12 @@ function claimNextJob(filter: Set<number> | null): JobRow | null {
     claimedJobs.add(claimed.id);
     const outputPath = resolvedOutputPath(claimed);
     const job = { ...claimed, output_path: outputPath };
+    if (caseKey(outputPath) === caseKey(job.srt_path)) {
+      const error = `Refused to write over the source subtitle: ${path.basename(outputPath)} is the file this job translates`;
+      logger.warn("queue", error, job.id);
+      updateJob(job.id, { status: "error", error });
+      continue;
+    }
     const owner = getJobOutputOwner(outputPath);
     const exists = fs.existsSync(outputPath) && !job.force;
     const outputChanged = outputPath !== claimed.output_path;

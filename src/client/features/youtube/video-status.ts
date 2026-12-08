@@ -40,14 +40,22 @@ const STATUS_VIEW: Record<YoutubeVideoStatus, StatusView> = {
   skipped: { glyph: "–", tone: "neutral", filter: "off", actions: ["download"], pipe: NOT_STARTED },
 };
 
+type Missing = Partial<Pick<YoutubeVideo, "missing">>;
+
+/** A done video whose media or a planned translation is no longer on disk: Run again makes it again. */
+const outputsMissing = (video: Pick<YoutubeVideo, "status"> & Missing) =>
+  video.status === "done" && video.missing !== undefined;
+
 export function noteExportBlocked(
   video: Pick<YoutubeVideo, "status"> & Partial<Pick<YoutubeVideo, "reason">>,
 ): boolean {
   return video.status === "translating" && /notes folder|note export/i.test(video.reason ?? "");
 }
 
-export function videoFilterOf(status: YoutubeVideoStatus, reason?: string | null): VideoFilter {
-  return noteExportBlocked({ status, reason }) ? "bad" : STATUS_VIEW[status].filter;
+export function videoFilterOf(
+  video: Pick<YoutubeVideo, "status"> & Partial<Pick<YoutubeVideo, "reason">> & Missing,
+): VideoFilter {
+  return noteExportBlocked(video) || outputsMissing(video) ? "bad" : STATUS_VIEW[video.status].filter;
 }
 
 /** A transcribing video with no live progress is waiting for its subtitle step, not running it. */
@@ -70,11 +78,15 @@ export function gpuHold(pipeline: YoutubePipeline | undefined): GpuHold {
 }
 
 export function videoStatusDescriptor(
-  video: Pick<YoutubeVideo, "status" | "pct"> & Partial<Pick<YoutubeVideo, "reason">>,
+  video: Pick<YoutubeVideo, "status" | "pct"> & Partial<Pick<YoutubeVideo, "reason">> & Missing,
   t: TFunction,
   hold: GpuHold = NO_HOLD,
 ): StatusDescriptor {
   if (noteExportBlocked(video)) return { glyph: "✕", tone: "bad", label: t("youtube.notes.blocked") };
+  if (outputsMissing(video))
+    return video.missing?.media
+      ? { glyph: "!", tone: "bad", label: t("youtube.status.filesMissing") }
+      : { glyph: "!", tone: "warn", label: t("youtube.status.notTranslated") };
   if (awaitingSubtitles(video))
     return {
       glyph: "··",
@@ -103,10 +115,12 @@ export function videoActionLabelKey(status: YoutubeVideoStatus, action: YoutubeV
 }
 
 export function videoPipeline(
-  video: Pick<YoutubeVideo, "status" | "pct" | "media_path"> & Partial<Pick<YoutubeVideo, "reason">>,
+  video: Pick<YoutubeVideo, "status" | "pct" | "media_path"> & Partial<Pick<YoutubeVideo, "reason">> & Missing,
   hold: GpuHold = NO_HOLD,
 ): readonly PipeStep[] {
   if (noteExportBlocked(video)) return ["done", "done", "done", "fail"];
+  if (outputsMissing(video))
+    return video.missing?.media ? ["fail", "done", "done", "done"] : ["done", "done", "fail", "done"];
   if (video.status === "failed" && video.media_path) return ["done", "fail", "", ""];
   if (awaitingSubtitles(video)) return ["done", "wait", "", ""];
   if (video.status === "translating" && hold.translation) return ["done", "done", "wait", ""];
@@ -124,7 +138,9 @@ export function statusCounts(
 
 /** Reclassify a persisted translating row only for display; do not change worker state. */
 export function displayStatusCounts(videos: readonly YoutubeVideo[]): Partial<Record<YoutubeVideoStatus, number>> {
-  return statusCounts(videos.map((video) => (noteExportBlocked(video) ? { status: "failed" as const } : video)));
+  return statusCounts(
+    videos.map((video) => (noteExportBlocked(video) || outputsMissing(video) ? { status: "failed" as const } : video)),
+  );
 }
 
 /** Video counts per filter tab. "all" leaves skipped videos out, as its list does. */
@@ -150,12 +166,12 @@ export const ALL_GROUPS: readonly VideoFilter[] = ["run", "bad", "wait", "done"]
 export function filterVideos(videos: YoutubeVideo[], filter: VideoFilter | "all", query: string): YoutubeVideo[] {
   const needle = query.trim().toLowerCase();
   const matching = videos.filter((video) => {
-    const group = videoFilterOf(video.status, video.reason);
+    const group = videoFilterOf(video);
     if (filter === "all" ? group === "off" : group !== filter) return false;
     return !needle || `${video.title} ${video.channel ?? ""}`.toLowerCase().includes(needle);
   });
   if (filter !== "all") return matching;
-  const rank = (video: YoutubeVideo) => ALL_GROUPS.indexOf(videoFilterOf(video.status, video.reason));
+  const rank = (video: YoutubeVideo) => ALL_GROUPS.indexOf(videoFilterOf(video));
   return matching.sort((a, b) => rank(a) - rank(b));
 }
 
@@ -171,7 +187,8 @@ export function subtitleSummary(
     subtitles: plan,
     transcript_source: source,
     status,
-  }: { subtitles: YoutubeSubtitlePlan; transcript_source: string | null; status: YoutubeVideoStatus },
+    missing,
+  }: { subtitles: YoutubeSubtitlePlan; transcript_source: string | null; status: YoutubeVideoStatus } & Missing,
   langCodes: ReadonlyMap<number, string>,
   hold: GpuHold,
   t: TFunction,
@@ -189,8 +206,11 @@ export function subtitleSummary(
         : "youtube.subs.translating";
   const routes = plan.routes.map((route) => {
     const lang = (langCodes.get(route.taskId) ?? `#${route.taskId}`).toUpperCase();
-    if (route.kind === "translate")
-      return t(status === "failed" && route.failed ? "youtube.subs.notTranslated" : translation, { lang });
+    if (route.kind === "translate") {
+      const notTranslated =
+        (status === "failed" && route.failed) || (status === "done" && missing?.translations.includes(route.taskId));
+      return t(notTranslated ? "youtube.subs.notTranslated" : translation, { lang });
+    }
     return t(route.kind === "same" ? "youtube.subs.transcript" : "youtube.subs.creator", { lang });
   });
   return [transcript, ...routes].join(" · ");

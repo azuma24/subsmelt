@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['22.14.0', '24.0.0', '24']
+        node: ['26.0.0', '26']
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.3
@@ -55,7 +55,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
 
       - name: Install dependencies
@@ -153,8 +153,8 @@ jobs:
           docker run --rm "$IMAGE" ffprobe -hide_banner -version
           docker run --rm "$IMAGE" yt-dlp --version
           # Node's own entrypoint dispatch: options and script paths go to node.
-          docker run --rm "$IMAGE" --version | grep -E '^v22\.'
-          docker run --rm -e PUID=1234 "$IMAGE" --version | grep -E '^v22\.'
+          docker run --rm "$IMAGE" --version | grep -E '^v26\.'
+          docker run --rm -e PUID=1234 "$IMAGE" --version | grep -E '^v26\.'
           docker run --rm "$IMAGE" node -e "const D = require('better-sqlite3'); console.log('better-sqlite3', new D(':memory:').prepare('select sqlite_version() v').get().v)"
 
       # Starts the server as the image ships (root), then with PUID/PGID and a

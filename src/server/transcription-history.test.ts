@@ -14,6 +14,38 @@ test("summarizeTranscriptionError redacts filesystem paths", () => {
   assert.match(summary, /\[path\]/);
 });
 
+test("a quoted path inside the media folder is shown whole, relative to the media folder", () => {
+  const summary = summarizeTranscriptionError(
+    "ENOENT: no such file or directory, stat '/media/YouTube Playlist Downloads/AI/Demo： Running Kimi K3.1 at 2,000 Tokens⧸Sec [c4rM9_MieE8].m4a'",
+    "/media",
+  );
+  assert.equal(
+    summary,
+    "ENOENT: no such file or directory, stat 'YouTube Playlist Downloads/AI/Demo： Running Kimi K3.1 at 2,000 Tokens⧸Sec [c4rM9_MieE8].m4a'",
+  );
+});
+
+test("an apostrophe in a quoted file name does not end the path", () => {
+  assert.equal(
+    summarizeTranscriptionError(
+      "ENOENT: no such file or directory, open '/media/YouTube/AI/Blackstone's Jon Gray [4rhShOPHl50].m4a'",
+      "/media",
+    ),
+    "ENOENT: no such file or directory, open 'YouTube/AI/Blackstone's Jon Gray [4rhShOPHl50].m4a'",
+  );
+});
+
+test("a quoted path outside the media folder is redacted whole", () => {
+  assert.equal(
+    summarizeTranscriptionError("EACCES: permission denied, open '/app/data/tmp/My Talk [x].wav'", "/media"),
+    "EACCES: permission denied, open '[path]'",
+  );
+  assert.equal(
+    summarizeTranscriptionError('Cannot read "/mediaother/Some Show/ep 1.mkv"', "/media"),
+    'Cannot read "[path]"',
+  );
+});
+
 test("summarizeTranscriptionError keeps model ids intact", () => {
   assert.equal(
     summarizeTranscriptionError("Model 'nemotron-3.5-asr' is not downloaded"),

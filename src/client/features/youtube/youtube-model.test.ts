@@ -141,7 +141,7 @@ test("a note export failure is blocked throughout the row, pipeline, counts and 
     label: "t:youtube.notes.blocked",
   });
   assert.deepEqual(videoPipeline(blocked), ["done", "done", "done", "fail"]);
-  assert.equal(videoFilterOf(blocked.status, blocked.reason), "bad");
+  assert.equal(videoFilterOf(blocked), "bad");
   assert.deepEqual(
     filterVideos([blocked, running], "bad", "").map((v) => v.video_id),
     [blocked.video_id],
@@ -444,4 +444,68 @@ test("a channel's Shorts and live streams count only when they are included", ()
   assert.equal(includedEntries(entries, { shorts: false, live: false }).length, 2);
   assert.equal(includedEntries(entries, { shorts: true, live: false }).length, 3);
   assert.equal(includedEntries(entries, { shorts: true, live: true }).length, 4);
+});
+
+test("a done video missing its media needs attention, says files missing, and offers Run again", () => {
+  const gone = { ...video("4rhShOPHl50", "done", "Gone"), missing: { media: true, translations: [] } };
+  const whole = video("HiT2MyR-ZYk", "done", "Whole");
+  assert.deepEqual(videoStatusDescriptor(gone, t), { glyph: "!", tone: "bad", label: "t:youtube.status.filesMissing" });
+  assert.deepEqual(videoPipeline(gone), ["fail", "done", "done", "done"]);
+  assert.equal(videoFilterOf(gone), "bad");
+  assert.equal(videoFilterOf(whole), "done");
+  assert.deepEqual(videoActions(gone.status), ["rerun"]);
+  assert.deepEqual(
+    filterVideos([gone, whole], "bad", "").map((v) => v.video_id),
+    [gone.video_id],
+  );
+  assert.deepEqual(countByFilter(displayStatusCounts([gone, whole])), {
+    all: 2,
+    run: 0,
+    wait: 0,
+    done: 1,
+    bad: 1,
+    off: 0,
+  });
+});
+
+test("a done video with a planned translation that was never written needs attention as not translated", async () => {
+  const { subtitleSummary, NO_HOLD } = await import("./video-status");
+  const untranslated = {
+    ...video("qDpU-JsDfz4", "done", "DeepMind"),
+    subtitles: {
+      spoken: "en",
+      routes: [
+        { taskId: 2, kind: "same" as const },
+        { taskId: 5, kind: "translate" as const },
+      ],
+    },
+    missing: { media: false, translations: [5] },
+  };
+  assert.deepEqual(videoStatusDescriptor(untranslated, t), {
+    glyph: "!",
+    tone: "warn",
+    label: "t:youtube.status.notTranslated",
+  });
+  assert.deepEqual(videoPipeline(untranslated), ["done", "done", "fail", "done"]);
+  assert.equal(videoFilterOf(untranslated), "bad");
+  const tv = ((key: string, opts?: { lang?: string }) =>
+    `${key.replace("youtube.subs.", "")}(${opts?.lang ?? ""})`) as unknown as TFunction;
+  const codes = new Map([
+    [2, "eng"],
+    [5, "chi"],
+  ]);
+  assert.equal(
+    subtitleSummary(untranslated, codes, NO_HOLD, tv),
+    "transcript(EN) · transcript(ENG) · notTranslated(CHI)",
+  );
+});
+
+test("a video skipped for having no speech says so", () => {
+  const silent = { ...video("c4rM9_MieE8", "skipped", "Short clip"), skip_kind: "no_speech" as const };
+  assert.equal(videoFilterOf(silent), "off");
+  assert.deepEqual(videoStatusDescriptor(silent, t), {
+    glyph: "–",
+    tone: "neutral",
+    label: "t:youtube.status.skipped",
+  });
 });

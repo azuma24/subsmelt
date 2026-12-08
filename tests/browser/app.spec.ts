@@ -416,6 +416,49 @@ test("a Library of hundreds of files mounts only the rows near the screen", asyn
   await expect(page.getByRole("searchbox")).toBeInViewport();
 });
 
+test("files in the YouTube folder sort by their dates, newest or oldest first", async ({ page, app }) => {
+  const dates = { Alpha: "2026-03-01", Beta: "2026-06-01", Gamma: "2026-01-01" };
+  for (const [name, date] of Object.entries(dates)) {
+    app.addSubtitle(`YouTube/AI/${name}.en.srt`);
+    await app.enqueue(`YouTube/AI/${name}.en.srt`);
+    const file = `${app.directories.media}/YouTube/AI/${name}.en.srt`;
+    fs.utimesSync(file, new Date(date), new Date(date));
+  }
+  const order = async (sort: string) => {
+    await page.goto(`${app.url}/?status=all&folder=YouTube/AI&sort=${sort}`);
+    const rows = page.getByRole("button", { name: /(Alpha|Beta|Gamma)\.en\.srt/ });
+    await expect(rows).toHaveCount(3);
+    return (await rows.allTextContents()).map((text) => text.match(/Alpha|Beta|Gamma/)?.[0]);
+  };
+  expect(await order("date-desc")).toEqual(["Beta", "Alpha", "Gamma"]);
+  expect(await order("date-asc")).toEqual(["Gamma", "Alpha", "Beta"]);
+});
+
+test("finished files in the YouTube folder show what is still on disk", async ({ page, app }) => {
+  const names = ["Kept", "Untranslated", "Deleted"];
+  const ids: number[] = [];
+  for (const name of names) {
+    app.addSubtitle(`YouTube/AI/${name}.en.srt`);
+    ids.push(await app.enqueue(`YouTube/AI/${name}.en.srt`));
+  }
+  const { jobs } = (await (await fetch(`${app.url}/api/jobs`)).json()) as {
+    jobs: { id: number; srt_path: string; output_path: string }[];
+  };
+  const job = (index: number) => jobs.find((candidate) => candidate.id === ids[index])!;
+  await app.stop();
+  for (const id of ids) app.completeWhileStopped(id);
+  fs.writeFileSync(job(0).output_path, "1\n00:00:00,000 --> 00:00:02,000\nUne salutation.\n");
+  fs.rmSync(job(2).srt_path);
+  await app.start();
+
+  await page.goto(`${app.url}/?status=all&folder=YouTube/AI`);
+  const row = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\.en\\.srt`) });
+  await expect(row("Kept").getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(row("Untranslated").getByRole("img", { name: "New", exact: true })).toBeVisible();
+  await expect(row("Untranslated").getByRole("img", { name: "Done", exact: true })).toHaveCount(0);
+  await expect(row("Deleted")).toHaveCount(0);
+});
+
 test("an idle Library or Whisper page leaves transcription work to live updates", async ({ page, app }) => {
   const workPath = "/api/transcribe/work";
   let polls = 0;
@@ -794,4 +837,49 @@ test("Clear finished names the folder it clears in its dialog", async ({ page, a
     await expect(page.getByRole("dialog")).toContainText(scope);
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   }
+});
+
+test("an unknown API path answers a JSON 404, while an unknown page still opens the app", async ({ app }) => {
+  for (const method of ["GET", "POST"]) {
+    const res = await fetch(`${app.url}/api/no-such-route`, { method });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toMatch(/^application\/json/);
+    expect(typeof (await res.json()).error).toBe("string");
+  }
+  const page = await fetch(`${app.url}/no-such-page`);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("content-type")).toMatch(/^text\/html/);
+});
+
+test("Translate on a finished translation deleted from the YouTube folder queues it again, and it runs", async ({
+  page,
+  app,
+}) => {
+  const saved = await fetch(`${app.url}/api/settings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ youtube_download_dir: "YouTube" }),
+  });
+  expect(saved.ok).toBe(true);
+  app.addSubtitle("YouTube/AI/Deleted translation.srt");
+  const id = await app.enqueue("YouTube/AI/Deleted translation.srt");
+  expect((await fetch(`${app.url}/api/queue/stop`, { method: "POST" })).ok).toBe(true);
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === id)?.status).toBe("pending");
+  await app.stop();
+  app.completeWhileStopped(id);
+  await app.start();
+  const callsBefore = app.heldCalls();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=all`);
+  await page
+    .getByRole("button", { name: /Deleted translation\.srt/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Translate", exact: true }).click();
+
+  await expect(page.getByText("Queued translation to French")).toBeVisible();
+  expect((await app.jobs()).find((job) => job.id === id)?.status).toMatch(/^(pending|translating)$/);
+  expect((await fetch(`${app.url}/api/queue/start`, { method: "POST" })).ok).toBe(true);
+  await expect.poll(app.heldCalls).toBeGreaterThan(callsBefore);
 });

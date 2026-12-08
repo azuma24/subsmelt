@@ -447,9 +447,15 @@ export function registerJobsRoutes(app: Express): void {
         return res.status(409).json({ error: "Source and translated cues do not have matching times" });
       }
       res.setHeader("Content-Type", contentType);
-      // Allow-list filename chars (CRLF/";" etc. could inject response headers).
-      const safeName = basename.replace(/[^A-Za-z0-9._-]/g, "_") || "subtitle.srt";
-      res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
+      // RFC 6266: the real name as RFC 5987 UTF-8, after a plain ASCII fallback (only
+      // printable ASCII, so a name cannot break out of the header). encodeURIComponent
+      // leaves '()* as they are, which RFC 5987 forbids, and Chromium then drops the name.
+      const asciiName = basename.replace(/[^\x20-\x7e]|["\\%]/g, "_");
+      const utf8Name = encodeURIComponent(basename).replace(
+        /['()*]/g,
+        (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+      );
+      res.setHeader("Content-Disposition", `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`);
       res.send(content);
     } catch (error) {
       res.status(500).json({

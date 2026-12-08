@@ -36,8 +36,8 @@ stays on the backend downloads. [RELEASING.md](RELEASING.md) has the steps.
 ## The stack
 
 - The server is Node.js with Express 5, written in TypeScript and run with `tsx`
-  in development. The Docker image uses `node:22-slim`. `package.json` allows
-  Node `>=22.14.0 <23 || >=24 <25`.
+  in development. The Docker image uses `node:26-slim`. `package.json` allows
+  Node `>=26 <27`.
 - SQLite holds the database, through `better-sqlite3` in WAL mode.
 - The client is a React 19 single-page app built with Vite and Tailwind CSS 4.
   It uses `@tanstack/react-query` for server data and `react-router-dom` for
@@ -751,7 +751,7 @@ answers only to Host headers in `SUBSMELT_ALLOWED_HOSTS`. Unset, it answers only
 to IP addresses and `localhost`, which blocks DNS rebinding. The variable takes
 a comma-separated list of exact `host:port` names and replaces the default, and
 a malformed list stops startup. `crossSiteGuard` refuses cross-site browser
-writes. The README's "Security and ingress" section is the operator guide.
+writes. `docs/security.md` is the operator guide.
 
 The Whisper backend binds `0.0.0.0:8001` by default. Set
 `SUBSMELT_WHISPER_TOKEN` on the backend and the same value in **Backend token**
@@ -825,8 +825,8 @@ python -m pytest tests -q
 ruff check . && ruff format --check .
 ```
 
-`.github/workflows/ci.yml` runs the app on Node 22.14.0, 24.0.0, and the
-latest Node 24, the browser tests, the backend's Ruff and pytest, and an image
+`.github/workflows/ci.yml` runs the app on Node 26.0.0 and the latest Node
+26, the browser tests, the backend's Ruff and pytest, and an image
 build for amd64 and arm64. [RELEASING.md](RELEASING.md) covers tags,
 workflows, and app-only releases. [backup-restore.md](backup-restore.md) covers
 `npm run backup` and `npm run restore`.

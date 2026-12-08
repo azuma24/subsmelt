@@ -9,7 +9,8 @@ const TRANSITIONS: Record<VideoStatus, readonly VideoStatus[]> = {
   queued: ["downloading", "skipped"],
   // skipped: a members-only video is only recognised once the download is refused.
   downloading: ["transcribing", "queued", "waiting", "unavailable", "failed", "skipped"],
-  transcribing: ["translating", "transcribing", "failed"],
+  // skipped: Whisper heard no speech in the media.
+  transcribing: ["translating", "transcribing", "failed", "skipped"],
   // failed: the transcript beside the media is gone, so the note can never be written.
   translating: ["done", "failed"],
   done: ["queued"],

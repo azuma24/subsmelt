@@ -38,8 +38,8 @@ const files: ScannedFile[] = [
 ];
 
 test("folder counts follow subtitles a target applies to, not videos or untargeted subtitles, and add up to the summary count", () => {
-  assert.deepEqual(summarizeScanFolders(files), [
-    { name: "Season1", count: 2 },
+  assert.deepEqual(summarizeScanFolders(files, "/media"), [
+    { name: "Show/Season1", count: 2 },
     { name: "Docs", count: 1 },
   ]);
   assert.equal(countScanSubtitles(files), 3);
@@ -51,7 +51,7 @@ function Modal({ plan }: { plan: ScanPlan }) {
   return <ScanConfirmModal scanPlan={plan} onClose={() => {}} onConfirm={() => {}} t={t} />;
 }
 
-const topFolders = summarizeScanFolders(files);
+const topFolders = summarizeScanFolders(files, "/media");
 
 test("partial preview warns with escaped errors and does not claim the scan found everything", () => {
   const page = renderPage(
@@ -103,7 +103,7 @@ test("subtitles with no applicable translation target are counted and point to T
     { videoPath: null, videoName: null, videoMtime: null, subtitles: [subtitle("/media/Docs/Lecture.en.srt", [])] },
   ];
   const page = renderPage(
-    <Modal plan={{ files: untargeted, newJobs: 0, topFolders: summarizeScanFolders(untargeted) }} />,
+    <Modal plan={{ files: untargeted, newJobs: 0, topFolders: summarizeScanFolders(untargeted, "/media") }} />,
   );
 
   assert.ok(
@@ -160,4 +160,22 @@ test("a fallback source says which subtitle stands in for the missing language",
 
   assert.ok(page.text.includes("Using Movie.ja.srt — no English subtitle (fallback)"), page.text);
   assert.ok(page.text.includes("Import embedded track 1 (unlabelled) — no English subtitle (fallback)"), page.text);
+});
+
+test("folders of the same name in different shows count apart, and the media root is named as such", () => {
+  const shows: ScannedFile[] = [
+    "/media/Show A/Season 1/A one.srt",
+    "/media/Show A/Season 1/A two.srt",
+    "/media/Show B/Season 1/B one.srt",
+    "/media/Root talk.srt",
+  ].map((srtPath) => ({ videoPath: null, videoName: null, videoMtime: null, subtitles: [subtitle(srtPath)] }));
+  const plan = { files: shows, newJobs: 4, topFolders: summarizeScanFolders(shows, "/media/") };
+  assert.deepEqual(plan.topFolders, [
+    { name: "Show A/Season 1", count: 2 },
+    { name: "Show B/Season 1", count: 1 },
+    { name: "", count: 1 },
+  ]);
+  const page = renderPage(<Modal plan={plan} />);
+  assert.ok(page.text.includes("Media folder (1 subtitle)"), page.text);
+  assert.ok(!page.text.includes("media (1 subtitle)"));
 });

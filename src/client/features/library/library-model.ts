@@ -60,18 +60,21 @@ export function toLibraryItems(files: ScannedFile[], mediaDir: string): LibraryI
 
 const baseName = (path: string) => normalize(path).split("/").pop() ?? path;
 
-/** A job's language as the scan would list it. */
-function jobTask(job: Job): TaskStatus {
+const finished = (job: Job) => job.status === "done" || job.status === "skipped";
+
+/** A job's language as the scan would list it: a finished job whose output is gone reads new, without its job. */
+function jobTask(job: Job, gone: (job: Job, path: string) => boolean): TaskStatus {
+  const outputGone = gone(job, job.output_path);
   return {
     taskId: job.task_id,
     targetLang: job.target_lang,
     langCode: job.lang_code,
     outputPath: job.output_path,
     outputName: baseName(job.output_path),
-    status: job.status as TaskStatus["status"],
-    jobId: job.id,
+    status: outputGone ? "new" : (job.status as TaskStatus["status"]),
+    jobId: outputGone ? null : job.id,
     translatedTitle: null,
-    outputExists: job.status === "done",
+    outputExists: job.status === "done" && !outputGone,
   };
 }
 
@@ -79,13 +82,27 @@ function jobTask(job: Job): TaskStatus {
  * The scan's files with every job on them, as the Library lists them. A job
  * the scan has not seen (queued since, a batch reading a video's own track, a
  * Convert upload) joins its subtitle, else its video, else stands as a
- * subtitle file of its own, so no job is left without a row.
+ * subtitle file of its own, so no job is left without a row. In a folder the
+ * scan skips, rows are dated by `jobRowMtimes`, and `missingJobPaths` keeps
+ * them true to the disk: a finished job whose subtitle is gone has no row.
+ * That evidence is as old as `scannedAt`, so it judges only a job unchanged
+ * since: one re-translated after the scan has written its file again.
  */
-export function libraryItems(files: ScannedFile[], jobs: readonly Job[], mediaDir: string): LibraryItem[] {
+export function libraryItems(
+  files: ScannedFile[],
+  jobs: readonly Job[],
+  mediaDir: string,
+  jobRowMtimes: Readonly<Record<string, number | null>> = {},
+  missingJobPaths: readonly string[] = [],
+  scannedAt = "",
+): LibraryItem[] {
+  const missing = new Set(missingJobPaths);
+  const gone = (job: Job, path: string) => finished(job) && (job.updated_at ?? "") < scannedAt && missing.has(path);
   const seen = new Set(files.flatMap((file) => file.subtitles.flatMap((sub) => sub.tasks.map((task) => task.jobId))));
   const unseen = new Map<string, Job[]>();
   for (const job of jobs) {
-    if (!seen.has(job.id)) unseen.set(job.srt_path, [...(unseen.get(job.srt_path) ?? []), job]);
+    if (seen.has(job.id) || gone(job, job.srt_path)) continue;
+    unseen.set(job.srt_path, [...(unseen.get(job.srt_path) ?? []), job]);
   }
   if (unseen.size === 0) return toLibraryItems(files, mediaDir);
 
@@ -95,7 +112,10 @@ export function libraryItems(files: ScannedFile[], jobs: readonly Job[], mediaDi
     tasks.some((task) => task.taskId === job.task_id && task.status === "new" && task.jobId === null);
   const withTasks = (tasks: TaskStatus[], jobs: Job[]) => {
     const added = jobs.filter((job) => !outputGone(job, tasks));
-    return [...tasks.filter((task) => !added.some((job) => job.task_id === task.taskId)), ...added.map(jobTask)];
+    return [
+      ...tasks.filter((task) => !added.some((job) => job.task_id === task.taskId)),
+      ...added.map((job) => jobTask(job, gone)),
+    ];
   };
   const joined = files.map((file) => {
     if (!file.subtitles.some((sub) => unseen.has(sub.srtPath))) return file;
@@ -111,9 +131,16 @@ export function libraryItems(files: ScannedFile[], jobs: readonly Job[], mediaDi
   });
   const byVideo = new Map(joined.flatMap((file, i) => (file.videoPath ? [[file.videoPath, i] as const] : [])));
   for (const [srtPath, added] of unseen) {
-    const subtitle = { srtPath, srtName: baseName(srtPath), tasks: added.map(jobTask) };
+    const subtitle = { srtPath, srtName: baseName(srtPath), tasks: added.map((job) => jobTask(job, gone)) };
     const video = byVideo.get(added[0].video_path ?? "");
-    if (video === undefined) joined.push({ videoPath: null, videoName: null, videoMtime: null, subtitles: [subtitle] });
+    if (video === undefined)
+      joined.push({
+        videoPath: null,
+        videoName: null,
+        videoMtime: null,
+        subtitleMtime: jobRowMtimes[srtPath] ?? null,
+        subtitles: [subtitle],
+      });
     else joined[video] = { ...joined[video], subtitles: [...joined[video].subtitles, subtitle] };
   }
   return toLibraryItems(joined, mediaDir);

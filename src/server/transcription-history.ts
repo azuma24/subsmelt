@@ -65,18 +65,32 @@ function safeJsonParse(raw: string): TranscriptionHistoryEntry[] {
   }
 }
 
-export function summarizeTranscriptionError(error: unknown): string {
+/**
+ * The error in one short line without host paths. A path inside `mediaDir`
+ * is shown relative to it, as the user knows the file; any other path is
+ * redacted. A quoted path is taken whole, spaces and apostrophes in its
+ * name included: it ends at the quote that ends a word.
+ */
+export function summarizeTranscriptionError(error: unknown, mediaDir?: string): string {
   const raw =
     typeof error === "string"
       ? error
       : error instanceof Error
         ? errorMessage(error)
         : String(error ?? "Transcription failed");
+  const shown = (file: string) => {
+    const rel = mediaDir && file.startsWith("/") ? path.posix.relative(mediaDir, file) : "";
+    return rel && !rel.startsWith("../") && rel !== ".." ? rel : "[path]";
+  };
 
   return (
     raw
-      .replace(/[A-Za-z]:\\[^\s"'()]+/g, "[path]")
-      .replace(/(?:\/[^/\s"'()]+)+/g, "[path]")
+      // One pass, so a path already shown relative is not read again.
+      .replace(
+        /(['"])(\/.*?|[A-Za-z]:\\.*?)\1(?=$|[\s,;:)])|[A-Za-z]:\\[^\s"'()]+|(?:\/[^/\s"'()]+)+/g,
+        (match, quote: string | undefined, quoted: string | undefined) =>
+          quote ? `${quote}${shown(quoted!)}${quote}` : shown(match),
+      )
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 240) || "Transcription failed"

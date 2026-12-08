@@ -45,6 +45,12 @@ export interface ScanResult {
   /** False when one or more directories could not be read. */
   complete: boolean;
   errors: { path: string; message: string }[];
+  /** Dates of the rows the client adds for jobs in folders the scan skips, keyed by subtitle: the video's mtime, else the subtitle's. */
+  jobRowMtimes: Record<string, number | null>;
+  /** The subtitles and outputs of jobs in folders the scan skips that are not on disk. */
+  missingJobPaths: string[];
+  /** When the scan read the jobs, on the clock of their `updated_at`: a job changed since is not judged by `missingJobPaths`. */
+  scannedAt: string;
 }
 
 export interface FolderCounts {

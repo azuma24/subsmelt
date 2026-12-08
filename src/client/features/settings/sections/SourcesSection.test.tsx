@@ -82,7 +82,7 @@ test("a folder card shows what its own settings change, a Scanned switch and Fol
   for (const tag of [
     "Automation: new files only, since [^<]+",
     "Source: English, then any language",
-    "No subtitle: Do nothing",
+    "No subtitle: Ask me",
   ]) {
     assert.match(page.html, new RegExp(`<li[^>]*>${tag}</li>`));
   }

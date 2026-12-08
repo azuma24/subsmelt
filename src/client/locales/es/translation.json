@@ -148,7 +148,11 @@
       "edited": "editado",
       "analysisTitle": "Contexto / Resumen de la trama / Glosario",
       "showAnalysis": "Mostrar",
-      "hideAnalysis": "Ocultar"
+      "hideAnalysis": "Ocultar",
+      "discardTitle": "¿Descartar tus cambios?",
+      "discardMessage": "Tus cambios en este subtítulo aún no se han guardado. Si cierras la vista previa, se perderán.",
+      "discardConfirm": "Descartar cambios",
+      "keepEditing": "Seguir editando"
     },
     "noJobsEmpty": "Aún no hay trabajos.",
     "noJobsHint": "Haz clic en <strong>Escanear carpetas</strong> para encontrar archivos de subtítulos.",
@@ -276,7 +280,6 @@
     "removePromptOverride": "Quitar",
     "customPrompt": "prompt personalizado",
     "restored": "Restaurado sin su idioma: edítalo para indicarlo. Hasta entonces no traduce nada.",
-    "enabled": "Activado",
     "enabledFor": "Activado para {{lang}}",
     "presets": "Añadir rápido:",
     "previewSource": "Entrada detectada:",
@@ -296,7 +299,8 @@
       "bulkUpdated": "Se actualizaron {{count}} traducciones",
       "bulkFormatUpdated": "Se actualizaron {{count}} traducciones a .{{format}}",
       "bulkUpdateFailed": "Error en la actualización masiva",
-      "saveFailed": "No se pudo guardar: {{message}}"
+      "saveFailed": "No se pudo guardar: {{message}}",
+      "gone": "Esta traducción se eliminó en otro lugar."
     },
     "confirm": {
       "deleteTitle": "Eliminar traducción",
@@ -323,7 +327,14 @@
     "resetRecommended": "Restablecer patrón recomendado",
     "sourceAutoBadge": "Detección automática",
     "sourceAutoHelp": "SubSmelt pide al modelo que detecte automáticamente el idioma de los subtítulos, así solo eliges el idioma de salida.",
-    "quickAdd": "Adición rápida"
+    "quickAdd": "Adición rápida",
+    "restoredNotOffered_one": "{{tasks}} aún no tiene idioma, así que no se ofrece aquí.",
+    "restoredNotOffered_many": "{{tasks}} aún no tienen idioma, así que no se ofrecen aquí.",
+    "restoredNotOffered_other": "{{tasks}} aún no tienen idioma, así que no se ofrecen aquí.",
+    "editRestored": "Editar en Idiomas",
+    "sourceAuto": "Automático",
+    "on": "Activado",
+    "off": "Desactivado"
   },
   "settings": {
     "title": "Configuración",
@@ -1247,7 +1258,9 @@
       "gpuBody": "Whisper y el modelo de traducción comparten una GPU, así que SubSmelt traduce por lotes.",
       "noBackendTitle": "Las descargas continúan. La transcripción espera un backend.",
       "noBackendBody": "Activa la conversión de voz a texto y define la URL del backend en Ajustes.",
-      "unreachableBody": "No se puede conectar con el backend. Los videos esperan y lo intentan de nuevo cada 2 minutos."
+      "unreachableBody": "No se puede conectar con el backend. Los videos esperan y lo intentan de nuevo cada 2 minutos.",
+      "unmountedTitle": "Las descargas no se guardan en una carpeta montada.",
+      "unmountedBody": "{{folders}} está dentro del contenedor, así que sus archivos se pierden al recrearlo. Monta ahí una carpeta del host, o en la carpeta de medios."
     },
     "availability": {
       "public": "Pública",
@@ -1273,7 +1286,14 @@
       "datesUnconfirmed_many": "{{count}} fechas de subida aún sin confirmar",
       "datesUnconfirmed_other": "{{count}} fechas de subida aún sin confirmar",
       "kept": "Conservados",
-      "nextCheck": "Próxima comprobación"
+      "nextCheck": "Próxima comprobación",
+      "filesMissing_one": "A {{count}} video le faltan archivos",
+      "filesMissing_many": "A {{count}} videos les faltan archivos",
+      "filesMissing_other": "A {{count}} videos les faltan archivos",
+      "notTranslated_one": "{{count}} video sin traducir",
+      "notTranslated_many": "{{count}} videos sin traducir",
+      "notTranslated_other": "{{count}} videos sin traducir",
+      "unmounted": "no montada"
     },
     "tabs": {
       "all": "Todos",
@@ -1302,14 +1322,17 @@
       "failed": "Con error",
       "subtitlesNext": "Esperando subtítulos",
       "gpuWait": "Esperando la GPU",
-      "translationHeld": "La traducción espera al lote"
+      "translationHeld": "La traducción espera al lote",
+      "filesMissing": "Faltan archivos",
+      "notTranslated": "Sin traducir"
     },
     "skipKind": {
       "user": "Lo omitiste tú",
       "before_start": "Excluido por el filtro",
       "date_unknown": "Fecha de subida sin confirmar",
       "members_only": "Solo para miembros",
-      "content": "No seguido"
+      "content": "No seguido",
+      "no_speech": "No se detectó voz"
     },
     "privateOrDeleted": "Privado o eliminado en YouTube",
     "removedTag": "Quitado de la lista",
@@ -1488,6 +1511,10 @@
       "done_other": "Deshecho. {{count}} vídeos vuelven a omitirse.",
       "failed": "No se pudo deshacer: {{error}}",
       "dismissFailed": "No se pudo descartar: {{error}}"
+    },
+    "missing": {
+      "mediaNote": "El archivo descargado ya no está en la carpeta. «Ejecutar de nuevo» lo vuelve a descargar.",
+      "translationNote": "Una traducción nunca se escribió. «Ejecutar de nuevo» la traduce."
     }
   },
   "stt": {
@@ -1570,7 +1597,7 @@
       "title_other": "Retenido: {{total}} elementos nuevos en {{count}} carpetas, cada una por encima de tu límite de {{limit}}",
       "startAll": "Iniciar los {{n}}"
     },
-    "upload": "Subir archivo",
+    "upload": "Traducir un archivo…",
     "keyboardHint": "J y K o las flechas para moverte, Enter para abrir, Esc para cerrar.",
     "filter": {
       "label": "Filtrar por estado"
@@ -1632,7 +1659,9 @@
       "openLanguageSettings": "Abrir ajustes de idiomas",
       "alreadyTranslated": "Ya traducido",
       "openJob": "Ver detalles del trabajo",
-      "removeFromQueue": "Quitar de la cola"
+      "removeFromQueue": "Quitar de la cola",
+      "skippedWithoutVideo": "En esta carpeta se omiten los subtítulos sin vídeo.",
+      "openFolderSettings": "Abrir ajustes de la carpeta"
     },
     "bulk": {
       "summary_one": "{{count}} archivo seleccionado",
@@ -1679,7 +1708,10 @@
       "tagNewOnly": "Solo nuevos",
       "videos_one": "{{count}} vídeo",
       "videos_many": "{{count}} vídeos",
-      "videos_other": "{{count}} vídeos"
+      "videos_other": "{{count}} vídeos",
+      "notScanned": "No se escanea",
+      "turnOnScanning": "Activa el escaneo en Fuentes y supervisión",
+      "notScannedEmpty": "Esta carpeta no se escanea, así que sus archivos no aparecen. Activa su escaneo en Ajustes, Fuentes y supervisión."
     },
     "newFolder": {
       "title": "Carpeta nueva encontrada:",
@@ -2100,7 +2132,7 @@
     },
     "noSubtitle": {
       "label": "Si no hay ningún subtítulo utilizable",
-      "ask": "No hacer nada",
+      "ask": "Preguntarme",
       "transcribe": "Transcribir",
       "transcribe_and_translate": "Transcribir y traducir"
     },

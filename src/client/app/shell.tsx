@@ -28,13 +28,13 @@ function ThemeToggle() {
     setPref(next);
     setThemePref(next);
   };
-  const label = t(`settings.interface.theme_${pref}`);
+  const label = `${t("settings.interface.theme")}: ${t(`settings.interface.theme_${pref}`)}`;
   return (
     <button
       type="button"
       onClick={cycle}
-      aria-label={`${t("settings.interface.theme")}: ${label}`}
-      title={`${t("settings.interface.theme")}: ${label}`}
+      aria-label={label}
+      title={label}
       className="mt-2 flex w-full items-center gap-2 rounded-sm border border-border bg-surface-raised px-2 py-2 text-xs text-muted transition-colors hover:text-text hover:border-accent-line"
     >
       <Icon name={THEME_ICON[pref]} />

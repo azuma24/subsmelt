@@ -14,7 +14,8 @@ export type VideoStatus = (typeof VIDEO_STATUSES)[number];
 
 // "content": a Short or live stream on a channel whose follow leaves that kind out.
 // "date_unknown": the filter needs the video's exact upload date and no lookup has found it yet.
-export type SkipKind = "user" | "before_start" | "date_unknown" | "members_only" | "content";
+// "no_speech": Whisper heard nothing in the media, so there is nothing to transcribe.
+export type SkipKind = "user" | "before_start" | "date_unknown" | "members_only" | "content" | "no_speech";
 /** What a channel upload is; null for a playlist entry. */
 export type ContentKind = "video" | "short" | "live";
 export type UserAction = "download" | "retry" | "skip" | "rerun";
@@ -192,6 +193,15 @@ export interface YoutubeVideo {
   subtitles: SubtitlePlan | null;
   /** Download or transcription percentage while running, when the server has one. */
   pct?: number;
+  /** On a done video, what is no longer on disk; absent when nothing is missing. */
+  missing?: MissingOutputs;
+}
+
+/** What a done video lacks on disk now. Run again downloads or translates it again. */
+export interface MissingOutputs {
+  media: boolean;
+  /** Tasks of planned translations that no job is writing and that left no subtitle. */
+  translations: number[];
 }
 
 /** GET /api/youtube/pipeline: what holds the subtitle and translation steps back. */
@@ -299,6 +309,8 @@ export interface YoutubeStatus {
   notes: YoutubeNotesFolder;
   cookies: { present: boolean; updatedAt: string | null };
   cooldown: Pick<Cooldown, "until" | "cause"> | null;
+  /** Followed playlists' download folders, relative to the media folder, that lie in the container's own filesystem. */
+  unmountedDownloadFolders: string[];
 }
 
 export interface YoutubePreviewEntry {

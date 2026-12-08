@@ -3,6 +3,7 @@ import { useTranslation } from "../../i18n";
 import type { Task } from "../../types";
 import { TargetLanguageField } from "../convert/TargetLanguageField";
 import { resolveTargetLanguage, type LanguageResolution } from "../convert/resolve-language";
+import { pickableTasks, RestoredTasksNote } from "../tasks/RestoredTasksNote";
 
 export type TranslateChoice = { kind: "task"; task: Task } | { kind: "language"; resolution: LanguageResolution };
 
@@ -48,13 +49,14 @@ export function TranslateTargetField({
   state: ReturnType<typeof useTranslateChoice>;
 }) {
   const { t } = useTranslation();
+  const offered = pickableTasks(tasks);
   return (
     <>
-      {tasks.length > 0 && (
+      {offered.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">{t("scan.translateFile.yourTasks")}</span>
           <div className="flex flex-wrap gap-2">
-            {tasks.map((task) => {
+            {offered.map((task) => {
               const active = state.pickedTask?.id === task.id;
               return (
                 <button
@@ -71,6 +73,7 @@ export function TranslateTargetField({
           </div>
         </div>
       )}
+      <RestoredTasksNote tasks={tasks} />
       <TargetLanguageField
         value={state.languageInput}
         onChange={state.typeLanguage}

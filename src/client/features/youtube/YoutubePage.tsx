@@ -27,6 +27,9 @@ import { Icon } from "../../ui/Icon";
 
 type DialogState = { kind: "follow"; follow: FollowKind } | { kind: "edit"; playlist: YoutubePlaylist } | null;
 
+/** A media subfolder as the server names it: no empty, leading or trailing parts. */
+const folderPath = (folder: string) => folder.split("/").filter(Boolean).join("/");
+
 export function YoutubePage() {
   const isMobile = useIsMobile();
   const { t } = useTranslation();
@@ -51,6 +54,7 @@ export function YoutubePage() {
   const downloadDir = str(settingsQuery.data?.youtube_download_dir, "YouTube");
   const folderRoot = `${mediaDir}/${downloadDir}`;
   const ytdlpMissing = statusQuery.data?.ytdlp.available === false;
+  const unmountedFolders = statusQuery.data?.unmountedDownloadFolders ?? [];
 
   const openPlaylist = (playlist: YoutubePlaylist | null) =>
     setParams((prev) => {
@@ -157,7 +161,15 @@ export function YoutubePage() {
         </div>
       );
     }
-    if (selected) return <PlaylistDetail key={selected.id} playlist={selected} downloadDir={downloadDir} />;
+    if (selected)
+      return (
+        <PlaylistDetail
+          key={selected.id}
+          playlist={selected}
+          downloadDir={downloadDir}
+          unmounted={unmountedFolders.includes(folderPath(`${downloadDir}/${selected.folder}`))}
+        />
+      );
     if (playlists.length === 0)
       return <EmptyState onFollow={(follow) => setDialog({ kind: "follow", follow })} disabled={ytdlpMissing} />;
     return (
@@ -179,6 +191,11 @@ export function YoutubePage() {
         {ytdlpMissing && (
           <Banner tone="bad" title={t("youtube.banner.noYtdlp")}>
             {t("youtube.banner.noYtdlpHint")}
+          </Banner>
+        )}
+        {!(selected && isMobile) && unmountedFolders.length > 0 && (
+          <Banner tone="bad" title={t("youtube.banner.unmountedTitle")}>
+            {t("youtube.banner.unmountedBody", { folders: unmountedFolders.join(", ") })}
           </Banner>
         )}
         <CooldownBanner

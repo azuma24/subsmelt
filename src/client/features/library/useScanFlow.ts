@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import { getErrorMessage } from "../../lib";
-import { LIBRARY_QUERY_KEY, SCAN_HOLD_QUERY_KEY, useMutationWithInvalidation } from "../../hooks";
+import { str } from "../../lib/settings-value";
+import { LIBRARY_QUERY_KEY, SCAN_HOLD_QUERY_KEY, useMutationWithInvalidation, useSettingsQuery } from "../../hooks";
 import { useToast } from "../../ui/Toast";
 import type { ScanResult } from "../../types";
 import { summarizeScanFolders, type ScanPlan } from "./ScanConfirmModal";
@@ -18,6 +19,7 @@ export function useScanFlow() {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+  const mediaDir = str((useSettingsQuery().data as Record<string, unknown> | undefined)?._media_dir, "/media");
   const [plan, setPlan] = useState<ScanPlan | null>(null);
   const previewMutation = useMutationWithInvalidation(() => api.previewScan());
   const scanMutation = useMutationWithInvalidation(() => api.scanFolder());
@@ -28,7 +30,7 @@ export function useScanFlow() {
     try {
       const preview = await previewMutation.mutateAsync();
       store(preview);
-      setPlan({ ...preview, topFolders: summarizeScanFolders(preview.files) });
+      setPlan({ ...preview, topFolders: summarizeScanFolders(preview.files, mediaDir) });
     } catch (e) {
       fail(e);
     }

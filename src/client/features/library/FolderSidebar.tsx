@@ -324,7 +324,8 @@ function Row({
         onClick={onSelect}
         aria-current={selected ? "true" : undefined}
         title={title ?? label}
-        className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 py-1 text-left"
+        // Room for the pin button while it shows, so it sits beside the count instead of over it.
+        className={`flex min-h-[32px] min-w-0 flex-1 items-center gap-2 py-1 text-left ${onTogglePin ? "@min-[181px]:group-hover:pr-6 @min-[181px]:group-focus-within:pr-6" : ""}`}
       >
         <Icon
           name={icon ?? (expanded ? "folder-open" : "folder")}
@@ -358,7 +359,7 @@ function Row({
           onClick={onTogglePin}
           aria-pressed={pinned}
           aria-label={t(pinned ? "library.folders.unpin" : "library.folders.pin", { folder: label })}
-          // Shown over the count on hover or focus, so no row keeps an empty space for it beside the name.
+          // Shown only on hover or focus, so no row keeps an empty space for it beside the name.
           className={`absolute right-1 inline-flex h-7 w-6 items-center justify-center rounded-sm bg-inherit opacity-0 hover:text-text focus:opacity-100 group-hover:opacity-100 @max-[180px]:hidden ${pinned ? "text-accent" : "text-faint"}`}
         >
           <Icon name="pinned" size={16} />

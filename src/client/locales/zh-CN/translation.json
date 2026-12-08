@@ -144,7 +144,11 @@
       "edited": "已编辑",
       "analysisTitle": "背景 / 剧情摘要 / 术语表",
       "showAnalysis": "展开",
-      "hideAnalysis": "收起"
+      "hideAnalysis": "收起",
+      "discardTitle": "放弃你的修改？",
+      "discardMessage": "你对此字幕的修改尚未保存。关闭预览会丢失这些修改。",
+      "discardConfirm": "放弃修改",
+      "keepEditing": "继续编辑"
     },
     "noJobsEmpty": "暂无任务。",
     "noJobsHint": "点击「扫描文件夹」以搜索字幕文件。",
@@ -267,7 +271,6 @@
     "removePromptOverride": "移除",
     "customPrompt": "自定义提示词",
     "restored": "恢复时缺少语言：请编辑并设置语言。在此之前不会翻译任何内容。",
-    "enabled": "已启用",
     "enabledFor": "{{lang}} 已启用",
     "presets": "快速添加：",
     "previewSource": "检测到的输入：",
@@ -287,7 +290,8 @@
       "bulkUpdated": "已更新 {{count}} 个翻译",
       "bulkFormatUpdated": "已将 {{count}} 个翻译更新为 .{{format}}",
       "bulkUpdateFailed": "批量更新失败",
-      "saveFailed": "保存失败：{{message}}"
+      "saveFailed": "保存失败：{{message}}",
+      "gone": "此翻译已在别处删除。"
     },
     "confirm": {
       "deleteTitle": "删除翻译",
@@ -314,7 +318,13 @@
     "resetRecommended": "重置为推荐格式",
     "sourceAutoBadge": "自动检测",
     "sourceAutoHelp": "SubSmelt 会让模型自动检测字幕语言，所以你只需要选择输出语言。",
-    "quickAdd": "快速添加"
+    "quickAdd": "快速添加",
+    "restoredNotOffered_one": "{{tasks}} 还没有语言，因此这里不提供。",
+    "restoredNotOffered_other": "{{tasks}} 还没有语言，因此这里不提供。",
+    "editRestored": "在“语言”中编辑",
+    "sourceAuto": "自动",
+    "on": "开",
+    "off": "关"
   },
   "settings": {
     "title": "设置",
@@ -1227,7 +1237,9 @@
       "gpuBody": "Whisper 与翻译模型共用一块 GPU，因此 SubSmelt 会分批翻译。",
       "noBackendTitle": "下载继续进行。转录正在等待后端。",
       "noBackendBody": "请在设置中开启语音转字幕并填写后端地址。",
-      "unreachableBody": "无法连接后端。视频会等待，每 2 分钟重试一次。"
+      "unreachableBody": "无法连接后端。视频会等待，每 2 分钟重试一次。",
+      "unmountedTitle": "下载内容未保存到已挂载的文件夹。",
+      "unmountedBody": "{{folders}} 位于容器内部，重建容器时其中的文件会丢失。请在该位置或媒体文件夹挂载主机文件夹。"
     },
     "availability": {
       "public": "公开",
@@ -1251,7 +1263,10 @@
       "keepPosted": "保留自 {{month}} 起发布的视频，以及之后添加的所有视频",
       "datesUnconfirmed_other": "{{count}} 个视频的上传日期尚未确认",
       "kept": "已保留",
-      "nextCheck": "下次检查"
+      "nextCheck": "下次检查",
+      "filesMissing_other": "{{count}} 个视频缺少文件",
+      "notTranslated_other": "{{count}} 个视频未翻译",
+      "unmounted": "未挂载"
     },
     "tabs": {
       "all": "全部",
@@ -1280,14 +1295,17 @@
       "failed": "失败",
       "subtitlesNext": "等待字幕",
       "gpuWait": "等待 GPU",
-      "translationHeld": "翻译等待批次"
+      "translationHeld": "翻译等待批次",
+      "filesMissing": "文件缺失",
+      "notTranslated": "未翻译"
     },
     "skipKind": {
       "user": "你跳过了这个视频",
       "before_start": "被筛选条件排除",
       "date_unknown": "上传日期未确认",
       "members_only": "仅限会员",
-      "content": "未关注"
+      "content": "未关注",
+      "no_speech": "未检测到语音"
     },
     "privateOrDeleted": "在 YouTube 上已设为私享或已删除",
     "removedTag": "已从播放列表中移除",
@@ -1460,6 +1478,10 @@
       "done_other": "已撤销。{{count}} 个视频重新跳过。",
       "failed": "无法撤销：{{error}}",
       "dismissFailed": "无法关闭：{{error}}"
+    },
+    "missing": {
+      "mediaNote": "下载的文件已不在文件夹中。“重新运行”会重新下载。",
+      "translationNote": "有翻译从未写出。“重新运行”会翻译它。"
     }
   },
   "stt": {
@@ -1538,7 +1560,7 @@
       "title_other": "已暂缓：{{count}} 个文件夹中有 {{total}} 个新项目，超过每个文件夹的上限 {{limit}}",
       "startAll": "全部开始（{{n}} 个）"
     },
-    "upload": "上传文件",
+    "upload": "翻译文件…",
     "keyboardHint": "J 和 K 或方向键移动，Enter 打开，Esc 关闭。",
     "filter": {
       "label": "按状态筛选"
@@ -1599,7 +1621,9 @@
       "openLanguageSettings": "打开语言设置",
       "alreadyTranslated": "已翻译",
       "openJob": "显示任务详情",
-      "removeFromQueue": "移出队列"
+      "removeFromQueue": "移出队列",
+      "skippedWithoutVideo": "此文件夹会跳过没有视频的字幕。",
+      "openFolderSettings": "打开文件夹设置"
     },
     "bulk": {
       "summary_one": "已选择 {{count}} 个文件",
@@ -1641,7 +1665,10 @@
       "tagNew": "新",
       "tagNewOnly": "仅新文件",
       "videos_one": "{{count}} 个视频",
-      "videos_other": "{{count}} 个视频"
+      "videos_other": "{{count}} 个视频",
+      "notScanned": "不扫描",
+      "turnOnScanning": "在“来源与监控”中开启扫描",
+      "notScannedEmpty": "此文件夹不扫描，因此不列出其中的文件。请在设置的“来源与监控”中为它开启扫描。"
     },
     "newFolder": {
       "title": "发现新文件夹：",
@@ -2012,7 +2039,7 @@
     },
     "noSubtitle": {
       "label": "如果完全没有可用字幕",
-      "ask": "不处理",
+      "ask": "询问我",
       "transcribe": "转录",
       "transcribe_and_translate": "转录并翻译"
     },

@@ -1,15 +1,15 @@
 # ---- Build Stage ----
-FROM node:22-slim AS builder
+FROM node:26-slim AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
 # ci, not install: the lockfile is authoritative for a reproducible image.
 # --ignore-scripts: better-sqlite3@13 ships a binding.gyp but no install
-# script, so npm 10 auto-runs node-gyp rebuild for it — which needs a Python
-# toolchain node:22-slim does not have. It is unnecessary: the package bundles
-# N-API prebuilds for linux amd64/arm64 and node-gyp-build loads them at
-# require time. The only other install script, esbuild's, is a fallback for a
-# binary the platform optional dependency already provides.
+# script, so npm would infer a node-gyp rebuild for it, which needs a Python
+# toolchain node:26-slim does not have. It is unnecessary: the package bundles
+# N-API prebuilds for linux amd64/arm64 and loads them by platform at require
+# time. The only other install script, esbuild's, is a fallback for a binary
+# the platform optional dependency already provides.
 RUN npm ci --ignore-scripts
 
 COPY . .
@@ -20,7 +20,7 @@ RUN npm run build
 # and convert captions: 7 MB for ffmpeg and ffprobe together, against 390 MB
 # for Debian's package. No MP3 (YouTube never serves it; it would always mean
 # re-encoding through LAME).
-FROM node:22-slim AS ffmpeg
+FROM node:26-slim AS ffmpeg
 ARG FFMPEG_VERSION=7.1.2
 ARG FFMPEG_SHA256=089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304
 RUN apt-get update \
@@ -47,7 +47,7 @@ RUN ./configure --prefix=/opt/ff --disable-everything --disable-autodetect --dis
 # The official standalone build, pinned and checksummed per architecture. It
 # bundles Python and the yt-dlp-ejs scripts; the image's Node runs them
 # (--js-runtimes node), so no extra runtime is downloaded.
-FROM node:22-slim AS ytdlp
+FROM node:26-slim AS ytdlp
 ARG TARGETARCH
 ARG YTDLP_VERSION=2026.08.19
 ARG YTDLP_SHA256_AMD64=58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a
@@ -67,7 +67,7 @@ RUN set -eu; \
   curl -fsSL --connect-timeout 30 --retry 5 --retry-delay 5 --retry-all-errors -o /yt-dlp-LICENSE "https://raw.githubusercontent.com/yt-dlp/yt-dlp/${YTDLP_VERSION}/LICENSE"
 
 # ---- Production Stage ----
-FROM node:22-slim
+FROM node:26-slim
 WORKDIR /app
 
 # Timezone support and compressed Matroska subtitle packets.

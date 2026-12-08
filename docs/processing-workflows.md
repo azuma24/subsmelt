@@ -12,7 +12,7 @@ To measure the upload on your own media, run `npx tsx scripts/benchmark-transcri
 
 ## JSON automation
 
-Run the client from the repository with Node 22. Set `SUBSMELT_URL` or pass `--server`. If a reverse proxy requires authentication, set `SUBSMELT_AUTHORIZATION_FILE` to a file containing the full Authorization header value. `SUBSMELT_AUTHORIZATION` also works.
+Run the client from the repository with Node 26. Set `SUBSMELT_URL` or pass `--server`. If a reverse proxy requires authentication, set `SUBSMELT_AUTHORIZATION_FILE` to a file containing the full Authorization header value. `SUBSMELT_AUTHORIZATION` also works.
 
 ```bash
 export SUBSMELT_URL=http://localhost:3000

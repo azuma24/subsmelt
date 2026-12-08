@@ -72,7 +72,10 @@ test("bilingual export downloads completed matching cues on the original clock",
   assert.equal(await preview(), true);
   const res = await fetch(`${base}/${id}/download?format=bilingual`);
   assert.equal(res.status, 200);
-  assert.equal(res.headers.get("content-disposition"), 'attachment; filename="Movie.fra.bilingual.srt"');
+  assert.equal(
+    res.headers.get("content-disposition"),
+    `attachment; filename="Movie.fra.bilingual.srt"; filename*=UTF-8''Movie.fra.bilingual.srt`,
+  );
   assert.equal(await res.text(), source.replace("Remember the key\n", "Remember the key\nClé\n"));
   assert.equal(fs.readFileSync(sourcePath, "utf8"), source);
   assert.equal(fs.readFileSync(outputPath, "utf8"), translated);
@@ -86,6 +89,16 @@ test("bilingual export downloads completed matching cues on the original clock",
   assert.equal((await fetch(`${base}/${id}/download?format=bilingual`)).status, 409);
   const pending = fixture("pending", "pending");
   assert.equal((await fetch(`${base}/${pending.id}/download?format=bilingual`)).status, 409);
+});
+
+test("a download encodes every character RFC 5987 reserves in its name, so a browser keeps the name", async () => {
+  const { id } = fixture("宁静's (Live) *1*", "done");
+  const res = await fetch(`${base}/${id}/download`);
+  assert.equal(res.status, 200);
+  assert.equal(
+    res.headers.get("content-disposition"),
+    `attachment; filename="__'s (Live) *1*.fra.ass"; filename*=UTF-8''%E5%AE%81%E9%9D%99%27s%20%28Live%29%20%2A1%2A.fra.ass`,
+  );
 });
 
 test("a completed preview leaves a missing row blank and keeps empty cues editable", async () => {
@@ -137,4 +150,18 @@ test("a completed preview of an absent final file shows no translation, and unfi
     (await absent.json()).lines.map((line: { translated: string }) => line.translated),
     ["", ""],
   );
+});
+
+test("downloads keep the subtitle's own name, letters of every script included", async () => {
+  const name = "015 宁静工程 Serenity, «Basis»";
+  const { id } = fixture(name, "done");
+  const savedAs = async (query: string) => {
+    const disposition = (await fetch(`${base}/${id}/download${query}`)).headers.get("content-disposition") ?? "";
+    const encoded = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+    const fallback = /filename="([^"]*)"/.exec(disposition)?.[1] ?? "";
+    assert.match(fallback, /^[\x20-\x7e]+$/, "the plain filename fallback is ASCII");
+    return encoded === undefined ? fallback : decodeURIComponent(encoded);
+  };
+  assert.equal(await savedAs(""), `${name}.fra.ass`);
+  assert.equal(await savedAs("?format=bilingual"), `${name}.fra.bilingual.srt`);
 });

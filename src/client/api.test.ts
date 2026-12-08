@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, fetchJSON, getSettings, getYoutubeNote, getYoutubeNotes, saveSettings } from "./api.js";
+import {
+  ApiError,
+  attachmentName,
+  fetchJSON,
+  getSettings,
+  getYoutubeNote,
+  getYoutubeNotes,
+  saveSettings,
+} from "./api.js";
 
 function jsonResponse(body: unknown, init?: ResponseInit) {
   return new Response(JSON.stringify(body), {
@@ -87,4 +95,9 @@ test("YouTube note queries encode filters and page offsets; detail encodes the v
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("a download name falls back to the plain filename when the UTF-8 one is malformed", () => {
+  assert.equal(attachmentName(`attachment; filename="Show.fra.srt"; filename*=UTF-8''%E0%A4%A`), "Show.fra.srt");
+  assert.equal(attachmentName(`attachment; filename="x.srt"; filename*=UTF-8''%E5%AE%81's.srt`), "宁's.srt");
 });

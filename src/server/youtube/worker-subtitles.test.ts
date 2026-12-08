@@ -841,7 +841,7 @@ test("a backend that answers with an error still counts an attempt and backs off
   assert.deepEqual(warnings(), [`Subtitles of ${VID} failed: ${reason}`]);
 });
 
-test("a video with no speech fails at once with that reason, after a single Whisper run", async (t) => {
+test("a video with no speech is skipped at once with that reason, after a single Whisper run", async (t) => {
   const { store, clock } = rig(t, { taskIds: [], info: {} });
   let whisperRuns = 0;
   const server = http
@@ -861,19 +861,20 @@ test("a video with no speech fails at once with that reason, after a single Whis
   await worker.drainSubtitles();
 
   assert.deepEqual(row(store), {
-    status: "failed",
-    attempts: 1,
+    status: "skipped",
+    attempts: 0,
     reason: "No speech found",
     retry_after: null,
     subtitle_path: null,
   });
-  assert.deepEqual(warnings(), [`Subtitles of ${VID} failed: No speech found`]);
+  assert.equal(store.getVideo(VID)!.skip_kind, "no_speech");
+  assert.deepEqual(warnings(), []);
+  assert.deepEqual(infos().slice(-1), [`Skipped ${VID}: No speech found`]);
 
   clock.now = new Date("2026-10-01T18:00:00.000Z");
   await worker.drainSubtitles();
 
   assert.equal(whisperRuns, 1, "Whisper is not asked again");
-  assert.equal(warnings().length, 1);
 });
 
 test("a video waiting for Whisper does not hold back another video that has creator captions", async (t) => {
@@ -1204,4 +1205,126 @@ test("Run again after the playlist moved to another folder reuses the media wher
   const video = store.getVideo(VID)!;
   assert.deepEqual([video.status, video.media_path], ["done", before.media_path]);
   assert.deepEqual(ytdlpRuns(), [], "the media on disk is reused, so YouTube is asked for nothing");
+});
+
+/** What GET /api/youtube/playlists/:id/videos answers for the rig's video. */
+async function listedVideo(store: Store, worker: InstanceType<typeof YoutubeWorker>) {
+  const app = express();
+  registerYoutubeRoutes(app, store, worker);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const port = (server.address() as net.AddressInfo).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/youtube/playlists/${PL}/videos`);
+    const { videos } = (await res.json()) as { videos: import("../../shared/youtube.js").YoutubeVideo[] };
+    return videos.find((video) => video.video_id === VID)!;
+  } finally {
+    server.close();
+  }
+}
+
+/** The rig's video, done with its Japanese translation on disk and its job finished. */
+async function doneWithJapanese(t: { after: (fn: () => void) => void }) {
+  const rigged = rig(t, { taskIds: [JPN], info: { language: "en", subtitles: { en: [{}] } } });
+  await rigged.worker.drainSubtitles();
+  fs.writeFileSync(`${STEM}.jpn.srt`, CUE("japanese"));
+  db.updateJob(db.getJobs()[0].id, { status: "done" });
+  await rigged.worker.finishTranslated();
+  assert.equal(rigged.store.getVideo(VID)!.status, "done");
+  return rigged;
+}
+
+test("a done video with its media and every translation on disk lists nothing missing", async (t) => {
+  const { store, worker } = await doneWithJapanese(t);
+
+  const video = await listedVideo(store, worker);
+
+  assert.equal(video.status, "done");
+  assert.equal(video.missing, undefined);
+});
+
+test("a deleted translation job that never wrote its subtitle does not count as translated: the done video lists it missing, and Run again translates it", async (t) => {
+  const { store, worker, queueStarts } = rig(t, {
+    taskIds: [JPN],
+    info: { language: "en", subtitles: { en: [{}] } },
+  });
+  await worker.drainSubtitles();
+  db.default.prepare("DELETE FROM jobs").run();
+  await worker.finishTranslated();
+  assert.equal(store.getVideo(VID)!.status, "done");
+
+  const listed = await listedVideo(store, worker);
+  assert.deepEqual(listed.missing, { media: false, translations: [JPN] });
+
+  store.applyUserAction(VID, "rerun", "2026-10-01T10:05:00.000Z");
+  await worker.drain();
+  await worker.drainSubtitles();
+
+  assert.deepEqual(jobs(), [[JPN, `Short talk [${VID}].eng.srt`, `Short talk [${VID}].jpn.srt`, "pending"]]);
+  assert.equal(queueStarts.length, 2);
+  assert.equal(store.getVideo(VID)!.status, "translating");
+});
+
+test("a translation whose job was deleted after it wrote the subtitle still counts as translated", async (t) => {
+  const { store, worker } = await doneWithJapanese(t);
+  db.default.prepare("DELETE FROM jobs").run();
+
+  assert.equal((await listedVideo(store, worker)).missing, undefined);
+});
+
+test("a done video whose media file is gone lists its media missing, and Run again downloads it again", async (t) => {
+  const { store, worker } = await doneWithJapanese(t);
+  fs.rmSync(`${STEM}.m4a`);
+  fs.rmSync(ARGV, { force: true });
+
+  assert.deepEqual((await listedVideo(store, worker)).missing, { media: true, translations: [] });
+
+  store.applyUserAction(VID, "rerun", "2026-10-01T10:05:00.000Z");
+  await worker.drain();
+
+  const downloads = ytdlpRuns().filter((args) => !args.includes("--skip-download"));
+  assert.equal(downloads.length, 1, "the media is downloaded again");
+  const video = store.getVideo(VID)!;
+  assert.ok(fs.existsSync(path.join(root, "media", video.media_path!)), "the new download is on disk");
+});
+
+test("the YouTube status names each followed playlist's download folder that is not on a mounted volume", async (t) => {
+  const { store, worker } = rig(t, { taskIds: [], info: {} });
+  const mountinfo = path.join(root, "mountinfo");
+  process.env.SUBSMELT_MOUNTINFO = mountinfo;
+  t.after(() => delete process.env.SUBSMELT_MOUNTINFO);
+  const status = async () => {
+    const app = express();
+    registerYoutubeRoutes(app, store, worker);
+    const server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const port = (server.address() as net.AddressInfo).port;
+      return (await (await fetch(`http://127.0.0.1:${port}/api/youtube/status`)).json()) as {
+        unmountedDownloadFolders: string[];
+      };
+    } finally {
+      server.close();
+    }
+  };
+
+  fs.writeFileSync(mountinfo, "1361 1199 0:330 / / rw,relatime - overlay overlay rw\n");
+  assert.deepEqual((await status()).unmountedDownloadFolders, ["YouTube/AI"]);
+
+  fs.appendFileSync(mountinfo, `1380 1361 253:1 /x ${path.join(root, "media", "YouTube")} rw - ext4 /dev/sda rw\n`);
+  assert.deepEqual((await status()).unmountedDownloadFolders, []);
+});
+
+test("a translation whose job was skipped for an existing subtitle that is gone since is not translated, and Run again translates it", async (t) => {
+  const { store, worker } = await doneWithJapanese(t);
+  db.updateJob(db.getJobs()[0].id, { status: "skipped" });
+  fs.rmSync(`${STEM}.jpn.srt`);
+
+  assert.deepEqual((await listedVideo(store, worker)).missing, { media: false, translations: [JPN] });
+
+  store.applyUserAction(VID, "rerun", "2026-10-01T10:05:00.000Z");
+  await worker.drain();
+  await worker.drainSubtitles();
+
+  assert.deepEqual(jobs(), [[JPN, `Short talk [${VID}].eng.srt`, `Short talk [${VID}].jpn.srt`, "pending"]]);
 });

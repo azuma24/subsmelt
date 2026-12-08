@@ -38,7 +38,7 @@ test("each choice a folder sets becomes one short tag, what runs on its own firs
     [
       "New files only",
       "Source: English, then any language",
-      "No subtitle: Do nothing",
+      "No subtitle: Ask me",
       "Also into: Japanese",
       "Without a video: Translate",
     ],

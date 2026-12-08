@@ -16,6 +16,7 @@ const { readPlaylists, removePlaylist, savePlaylist } = await import("./playlist
 const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker, youtubeTmpRoot } = await import("./worker.js");
 const { CooldownError } = await import("./lanes.js");
+const db = await import("../db.js");
 type YoutubePlaylist = import("./playlists.js").YoutubePlaylist;
 type Store = InstanceType<typeof YoutubeStore>;
 
@@ -602,4 +603,56 @@ test("Check now answers once the listing is stored, and a cooldown in the date l
     ["uXspbC2srEQ", "BHPDsGVciDk"].map((id) => store.getVideo(id)!.skip_kind),
     ["date_unknown", "date_unknown"],
   );
+});
+
+const errors = () => db.getLogs({ level: "error", category: "youtube" }).map((log) => log.message);
+
+test("downloads into a folder in the container's own filesystem go ahead, and the first logs an error naming the folder", async (t) => {
+  const mountinfo = path.join(root, "mountinfo");
+  fs.writeFileSync(mountinfo, "1361 1199 0:330 / / rw,relatime - overlay overlay rw\n");
+  process.env.SUBSMELT_MOUNTINFO = mountinfo;
+  t.after(() => delete process.env.SUBSMELT_MOUNTINFO);
+  const { store, worker } = rig(t);
+  db.default.prepare("DELETE FROM logs").run();
+
+  await worker.drain();
+
+  assert.deepEqual(row(store), DOWNLOADED);
+  store.applyListing(
+    PL,
+    [
+      {
+        videoId: "BHPDsGVciDk",
+        title: "A second lesson",
+        channel: "TED-Ed",
+        durationS: 120,
+        publishedAt: "2023-10-02",
+        position: 2,
+        initial: { status: "queued" },
+      },
+    ],
+    { complete: false, now: T0 },
+  );
+  await worker.drain();
+
+  assert.equal(store.getVideo("BHPDsGVciDk")!.status, "transcribing");
+  assert.deepEqual(errors(), [
+    "Download folder YouTube/AI is not on a mounted volume: files written there stay inside the container and are lost when it is recreated",
+  ]);
+});
+
+test("a download into a mounted folder logs no error", async (t) => {
+  const mountinfo = path.join(root, "mountinfo");
+  fs.writeFileSync(
+    mountinfo,
+    `1361 1199 0:330 / / rw,relatime - overlay overlay rw\n1380 1361 253:1 /x ${path.join(root, "media")} rw - ext4 /dev/sda rw\n`,
+  );
+  process.env.SUBSMELT_MOUNTINFO = mountinfo;
+  t.after(() => delete process.env.SUBSMELT_MOUNTINFO);
+  const { worker } = rig(t);
+  db.default.prepare("DELETE FROM logs").run();
+
+  await worker.drain();
+
+  assert.deepEqual(errors(), []);
 });

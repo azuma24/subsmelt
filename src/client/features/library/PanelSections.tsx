@@ -129,6 +129,9 @@ interface SubtitleLanguagesProps {
   /** Each waiting job's place in line, as the queue will run them. */
   queue?: ReadonlyMap<number, QueuePlace>;
   showName: boolean;
+  /** The folder skips subtitles without a video, which is why this one has no languages. */
+  skippedWithoutVideo?: boolean;
+  onOpenFolderSettings?: () => void;
   onPreview: (jobId: number) => void;
 }
 
@@ -224,14 +227,29 @@ function LanguageActions({ srtPath, task, status, job, onPreview }: LanguageActi
   );
 }
 
-export function SubtitleLanguages({ subtitle, jobsById, queue, showName, onPreview }: SubtitleLanguagesProps) {
+export function SubtitleLanguages({
+  subtitle,
+  jobsById,
+  queue,
+  showName,
+  skippedWithoutVideo = false,
+  onOpenFolderSettings,
+  onPreview,
+}: SubtitleLanguagesProps) {
   const { t } = useTranslation();
   const [translating, setTranslating] = useState(false);
   return (
     <section className="space-y-2">
       <h3 className={HEADING}>{t("library.panel.languages")}</h3>
       {showName && <p className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{subtitle.srtName}</p>}
-      {subtitle.tasks.length === 0 ? (
+      {subtitle.tasks.length === 0 && skippedWithoutVideo ? (
+        <p className="text-sm text-muted">
+          {t("library.panel.skippedWithoutVideo")}{" "}
+          <button type="button" onClick={onOpenFolderSettings} className="font-medium text-accent underline">
+            {t("library.panel.openFolderSettings")}
+          </button>
+        </p>
+      ) : subtitle.tasks.length === 0 ? (
         <p className="text-sm text-muted">
           {t("library.panel.noLanguages")}{" "}
           <Link to="/settings/languages" className="font-medium text-accent underline">

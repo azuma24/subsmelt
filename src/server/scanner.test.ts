@@ -351,6 +351,81 @@ test("the YouTube download folder is left to its playlists: no jobs, no auto-tra
   assert.deepEqual(jobsIn(shows), [["Pilot.en.srt", "Pilot.zh.srt"]]);
 });
 
+test("a scan dates the rows of jobs in the YouTube folder by upload date, else by subtitle date", async (t) => {
+  useTasks("zh");
+  config.setSetting("youtube_download_dir", "Dated tube");
+  t.after(() => config.setSetting("youtube_download_dir", "YouTube"));
+  const tube = path.join(mediaDir, "Dated tube", "AI");
+  fs.mkdirSync(tube, { recursive: true });
+  const at = (file: string, date: string) => {
+    fs.writeFileSync(file, "");
+    fs.utimesSync(file, new Date(date), new Date(date));
+  };
+  // Transcribed in the opposite order to their upload dates.
+  const old = path.join(tube, "Old upload [abcdefghijk]");
+  const recent = path.join(tube, "Recent upload [bcdefghijkl]");
+  at(`${old}.m4a`, "2024-01-01");
+  at(`${old}.en.srt`, "2026-06-01");
+  at(`${recent}.m4a`, "2025-01-01");
+  at(`${recent}.en.srt`, "2026-01-01");
+  const mediaGone = path.join(tube, "Media gone [cdefghijklm]");
+  at(`${mediaGone}.en.srt`, "2026-03-01");
+  const allGone = path.join(tube, "All gone [defghijklmn]");
+  const taskId = config.getTasks()[0].id;
+  for (const base of [old, recent, mediaGone, allGone])
+    db.createJob({
+      task_id: taskId,
+      srt_path: `${base}.en.srt`,
+      output_path: `${base}.zh.srt`,
+      video_path: `${base}.m4a`,
+    });
+
+  const { jobRowMtimes } = await scanFolder(false);
+
+  assert.deepEqual(Object.fromEntries(Object.entries(jobRowMtimes).filter(([srt]) => srt.startsWith(tube))), {
+    [`${old}.en.srt`]: Date.parse("2024-01-01"),
+    [`${recent}.en.srt`]: Date.parse("2025-01-01"),
+    [`${mediaGone}.en.srt`]: Date.parse("2026-03-01"),
+    [`${allGone}.en.srt`]: null,
+  });
+});
+
+test("a scan names the job sources and finished outputs in the YouTube folder that are gone from disk", async (t) => {
+  useTasks("zh");
+  config.setSetting("youtube_download_dir", "Thinned tube");
+  t.after(() => config.setSetting("youtube_download_dir", "YouTube"));
+  const tube = path.join(mediaDir, "Thinned tube", "AI");
+  fs.mkdirSync(tube, { recursive: true });
+  const kept = path.join(tube, "Kept [abcdefghijk]");
+  const outputGone = path.join(tube, "Output gone [bcdefghijkl]");
+  const allGone = path.join(tube, "All gone [cdefghijklm]");
+  fs.writeFileSync(`${kept}.en.srt`, "");
+  fs.writeFileSync(`${kept}.zh.srt`, "");
+  fs.writeFileSync(`${outputGone}.en.srt`, "");
+  const taskId = config.getTasks()[0].id;
+  const waiting = path.join(tube, "Waiting [defghijklmn]");
+  fs.writeFileSync(`${waiting}.en.srt`, "");
+  for (const base of [kept, outputGone, allGone])
+    db.createJob({
+      task_id: taskId,
+      srt_path: `${base}.en.srt`,
+      output_path: `${base}.zh.srt`,
+      video_path: null,
+      status: "done",
+    });
+  db.createJob({ task_id: taskId, srt_path: `${waiting}.en.srt`, output_path: `${waiting}.zh.srt`, video_path: null });
+
+  const { missingJobPaths, scannedAt } = await scanFolder(false);
+
+  assert.deepEqual(missingJobPaths.filter((file) => file.startsWith(tube)).sort(), [
+    `${allGone}.en.srt`,
+    `${allGone}.zh.srt`,
+    `${outputGone}.zh.srt`,
+  ]);
+  const created = db.getJobBySrtAndTask(`${outputGone}.en.srt`, taskId)?.updated_at ?? "";
+  assert.ok(created !== "" && created <= scannedAt, "the scan is dated on the jobs' own clock, after the jobs it read");
+});
+
 test("a scan that finds videos sets the sticky media_scanned flag; an empty scan does not", async (t) => {
   useTasks("zh");
   // Earlier tests in this suite have scanned libraries with videos; the flag

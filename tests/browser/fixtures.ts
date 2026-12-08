@@ -55,6 +55,13 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
   for (const target of [configDirectory, dataDirectory, mediaDirectory]) fs.mkdirSync(target);
   const listingFile = path.join(directory, "youtube-listing.json");
   fs.writeFileSync(listingFile, "{}");
+  // A container with nothing mounted at or above the media folder, so every platform reports its download folders
+  // as unmounted, the way a Linux runner without this file would.
+  const mountinfoFile = path.join(directory, "mountinfo");
+  fs.writeFileSync(
+    mountinfoFile,
+    "1 0 0:1 / / rw,relatime - overlay overlay rw\n2 1 0:2 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw\n",
+  );
   let calls = 0;
   const model = http.createServer((request, response) => {
     response.setHeader("content-type", "application/json");
@@ -165,6 +172,7 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
         // A download stays in progress, so the videos behind it stay queued.
         FAKE_YTDLP_SLEEP_MS: "60000",
         FAKE_YTDLP_SLEEP_WHEN_ARG: "--paths",
+        SUBSMELT_MOUNTINFO: mountinfoFile,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

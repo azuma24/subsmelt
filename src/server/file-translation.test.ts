@@ -102,8 +102,8 @@ test("an output already on disk, a path outside the media folder or a non-subtit
   });
 });
 
-test("a failed job is reset to pending; a finished one is refused", () => {
-  const dir = library("retry", ["Clip.srt", "Done.srt"]);
+test("a failed job is reset to pending; a finished one whose translation is on disk is refused", () => {
+  const dir = library("retry", ["Clip.srt", "Done.srt", "Done.eng.srt"]);
   const failed = db.createJob({
     task_id: 1,
     srt_path: path.join(dir, "Clip.srt"),
@@ -128,6 +128,26 @@ test("a failed job is reset to pending; a finished one is refused", () => {
     status: 409,
     error: "Done.srt is already translated to eng; use re-translate on its job instead",
   });
+});
+
+test("a finished job whose translation was deleted is queued again, and then runs", () => {
+  const dir = library("deleted-output", ["Gone.srt"]);
+  const done = Number(
+    db.createJob({
+      task_id: 1,
+      srt_path: path.join(dir, "Gone.srt"),
+      output_path: path.join(dir, "Gone.eng.srt"),
+      video_path: null,
+      status: "done",
+    }).lastInsertRowid,
+  );
+
+  assert.deepEqual(queueFileTranslation(path.join(dir, "Gone.srt"), { taskId: 1 }), {
+    kind: "queued",
+    jobId: done,
+    taskId: 1,
+  });
+  assert.equal(db.claimPendingJob(new Set([done]))?.id, done, "the queue picks it up");
 });
 
 test("a scan shows the one-off task on its subtitle, never lists its output as a source, and applies it nowhere else", async () => {

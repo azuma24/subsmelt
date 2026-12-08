@@ -182,12 +182,12 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
 
 /**
  * A job already holds this transcript and task, so createJob inserted nothing.
- * When it finished and its output is gone, it runs again. Returns how many
+ * When it finished or was skipped and its output is gone, it runs again. Returns how many
  * jobs were queued.
  */
 function requeueFinishedJob(transcriptPath: string, taskId: number, outputPath: string): number {
   const existing = findJobForTask(transcriptPath, taskId);
-  if (!existing || (existing.status !== "done" && existing.status !== "error")) return 0;
+  if (!existing || !["done", "error", "skipped"].includes(existing.status)) return 0;
   const queued = resetJob(existing.id, outputPath);
   if (queued > 0) {
     logger.info(
@@ -230,6 +230,28 @@ export function translationFailures(
         message: `Translation to ${task.target_lang} failed: ${job.error ?? "no error recorded"}`,
       },
     ];
+  });
+}
+
+/**
+ * The tasks of planned translations of `transcriptPath` that no job is
+ * writing and that left no subtitle beside `mediaPath` in any spelling: the
+ * job was deleted before it ran, or the subtitle was deleted since. A task
+ * deleted since is not counted.
+ */
+export function missingTranslations(
+  mediaPath: string,
+  transcriptPath: string,
+  routes: readonly Pick<SubtitleRoute, "taskId" | "kind">[],
+): number[] {
+  const stem = mediaPath.slice(0, -path.extname(mediaPath).length);
+  return routes.flatMap((route) => {
+    if (route.kind !== "translate") return [];
+    const task = getTask(route.taskId);
+    const job = findJobForTask(transcriptPath, route.taskId);
+    if (!task || job?.status === "pending" || job?.status === "translating") return [];
+    const written = taskOutputPaths(stem, task).some((output) => fs.existsSync(output) || findAnyCase(output) !== null);
+    return written ? [] : [route.taskId];
   });
 }
 

@@ -16,7 +16,7 @@ import {
 import { getJob, createJob, findJobForTask, findUnfinishedJobForOutput, getJobOutputOwner, resetJob } from "./db.js";
 import { logger } from "./logger.js";
 import { MEDIA_DIR } from "./scanner.js";
-import { existingTaskOutput, stripLangSuffix, taskOutputName } from "./output-names.js";
+import { existingTaskOutput, findAnyCase, stripLangSuffix, taskOutputName } from "./output-names.js";
 import { standardTaskLangCode } from "./language-codes.js";
 import { assertMediaPathAllowed } from "./transcription-client.js";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "./media-paths.js";
@@ -126,7 +126,10 @@ export function queueFileTranslation(srtPathInput: string, target: FileTranslati
   if (existing?.status === "pending" || existing?.status === "translating") {
     return { kind: "already-queued", jobId: existing.id, taskId: existing.task_id };
   }
-  if (existing?.status === "done" || existing?.status === "skipped")
+  // A finished job whose translation was deleted is queued again, as a scan would.
+  const finishedOutput =
+    existing?.status === "done" || existing?.status === "skipped" ? getJob(existing.id)?.output_path : undefined;
+  if (finishedOutput !== undefined && findAnyCase(finishedOutput) !== null)
     return reject(
       409,
       `${path.basename(srtPath)} is already translated to ${shape.lang_code}; use re-translate on its job instead`,

@@ -501,7 +501,7 @@ class TranscriptionAttempt {
       return error;
     }
     const cancelled = isCancellationError(error) || run.controller.signal.aborted;
-    const summary = summarizeTranscriptionError(error);
+    const summary = summarizeTranscriptionError(error, MEDIA_DIR);
     this.finishFailed(cancelled ? "cancelled" : "failed", cancelled ? "Transcription cancelled" : summary);
     // A cancel is not a failure: broadcast {cancelled:true} WITHOUT error so the
     // client renders "cancelled" rather than an error state. Real failures still

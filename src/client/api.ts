@@ -289,12 +289,23 @@ export const saveJobCues = (id: number, edits: CueEditInput[], opts?: FetchOpts)
   });
 // URL for an <a href download> that streams the translated output file.
 export const jobDownloadUrl = (id: number) => `${BASE}/jobs/${id}/download`;
+/** The UTF-8 `filename*` first: the plain `filename` has every letter outside ASCII replaced. */
+export const attachmentName = (disposition: string): string => {
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  if (utf8) {
+    try {
+      return decodeURIComponent(utf8);
+    } catch {
+      // A proxy can mangle the encoding; the plain name still downloads the file.
+    }
+  }
+  return /filename="([^"]+)"/.exec(disposition)?.[1] ?? "bilingual.srt";
+};
 export const getBilingualJobDownload = async (id: number) => {
   const url = `${jobDownloadUrl(id)}?format=bilingual`;
   const response = await fetch(url);
   if (!response.ok) throw new ApiError("Bilingual export unavailable", response.status, url);
-  const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "bilingual.srt";
-  return { blob: await response.blob(), name };
+  return { blob: await response.blob(), name: attachmentName(response.headers.get("Content-Disposition") ?? "") };
 };
 
 // Queue

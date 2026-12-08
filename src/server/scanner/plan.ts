@@ -20,6 +20,9 @@ export interface WalkedLibrary {
   sources: ReadonlyMap<string, SourcePlan>;
   videoMtimes: ReadonlyMap<string, number | null>;
   orphanMtimes: ReadonlyMap<string, number | null>;
+  jobRowMtimes: ReadonlyMap<string, number | null>;
+  missingJobPaths: string[];
+  scannedAt: string;
   signal?: AbortSignal;
 }
 
@@ -71,6 +74,9 @@ class ScanPlan {
       totalSubtitles: index.srtFiles.length,
       complete: errors.length === 0,
       errors,
+      jobRowMtimes: Object.fromEntries(this.library.jobRowMtimes),
+      missingJobPaths: this.library.missingJobPaths,
+      scannedAt: this.library.scannedAt,
     };
   }
 

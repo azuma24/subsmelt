@@ -404,10 +404,26 @@ export function findJobForTask(
     | undefined;
 }
 
-/** srt_path and status only — folder counts never need the other columns. */
-export function listJobPathsAndStatuses(): Array<{ srt_path: string; status: string; batch_id: number | null }> {
-  return db.prepare("SELECT srt_path, status, batch_id FROM jobs").all() as Array<{
+/**
+ * Now on the clock of the jobs' `updated_at`, to the millisecond, so the two
+ * compare as strings and a job changed earlier in the same second sorts first.
+ */
+export function databaseNow(): string {
+  return db.prepare("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now')").pluck().get() as string;
+}
+
+/** Paths and status only: folder counts and row dates never need the other columns. */
+export function listJobPathsAndStatuses(): Array<{
+  srt_path: string;
+  output_path: string;
+  video_path: string | null;
+  status: string;
+  batch_id: number | null;
+}> {
+  return db.prepare("SELECT srt_path, output_path, video_path, status, batch_id FROM jobs").all() as Array<{
     srt_path: string;
+    output_path: string;
+    video_path: string | null;
     status: string;
     batch_id: number | null;
   }>;
@@ -612,7 +628,9 @@ export function getJobOutputsForTask(taskId: number): string[] {
  * A task now translates into another language. Its finished jobs stand for
  * the old language's files, so they go and the files stay. The rest write
  * `outputFor` their source from now on, and give up the claim on the old
- * name. Returns the finished jobs dropped and the old names of the jobs moved.
+ * name. A re-translate asked to replace the old language's file, so the
+ * moved job is no longer forced: a file already under the new name stays.
+ * Returns the finished jobs dropped and the old names of the jobs moved.
  */
 export function moveTaskJobsToNewLanguage(
   taskId: number,
@@ -627,7 +645,7 @@ export function moveTaskJobsToNewLanguage(
     output_path: string;
   }>;
   const move = db.prepare(
-    "UPDATE jobs SET output_path = ?, output_claim = NULL, updated_at = datetime('now') WHERE id = ?",
+    "UPDATE jobs SET output_path = ?, output_claim = NULL, force = 0, updated_at = datetime('now') WHERE id = ?",
   );
   for (const job of waiting) move.run(outputFor(job), job.id);
   return { dropped, movedFrom: waiting.map((job) => job.output_path) };

@@ -82,3 +82,8 @@ test("Settings links its own pages in order: Languages, Usage, Logs", () => {
   assert.deepEqual(page.links, ["Languages", "Usage", "Logs"]);
   assert.match(page.html, /href="\/settings\/usage"/);
 });
+
+test("the sidebar's theme button says it is the theme, not just its value", () => {
+  const page = renderPage(<DesktopSidebar queueRunning={false} dependencyWaits={[]} errorCount={0} currentPath="/" />);
+  assert.ok(page.buttons.includes("Theme: System"), page.buttons.join(" | "));
+});

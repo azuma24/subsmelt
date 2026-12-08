@@ -3,7 +3,7 @@ import { useEffect } from "react";
 export function useSwitchPolyfill(): void {
   useEffect(() => {
     if (!("switch" in HTMLInputElement.prototype)) {
-      // The polyfill fetches its stylesheet from beside its own file, which the bundle does not keep.
+      // The polyfill also fetches this stylesheet from beside its own chunk; the build ships a copy there (vite.config.ts).
       void import("input-switch-polyfill/input-switch-polyfill.css");
       void import("input-switch-polyfill");
     }

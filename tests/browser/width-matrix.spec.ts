@@ -119,6 +119,7 @@ for (const locale of ["en", "de", "ru"] as const) {
   test(`a playlist's first video starts clear of the fold on a phone in ${locale}`, async ({ page, seeded }) => {
     await page.setViewportSize(WIDTHS[0]);
     await visit(page, `${seeded.url}/youtube?playlist=${PLAYLIST_IDS[0]}`, locale, undefined);
+    await expect(page.getByText(` · ${translate(locale, "youtube.summary.unmounted")}`)).toBeVisible();
     expect((await findLayoutDefects(page)).firstRowClearance).toBeGreaterThanOrEqual(FIRST_VIDEO_CLEARANCE_PX);
   });
 
@@ -140,6 +141,7 @@ for (const locale of ["en", "de", "ru"] as const) {
       header.getByText(FIRST_PLAYLIST_TITLE, { exact: true }),
       header.getByText(/^YouTube\/Serenity Engineering Deep Dive/),
       header.getByText(notice, { exact: true }),
+      header.getByText(` · ${translate(locale, "youtube.summary.unmounted")}`, { exact: true }),
     ]) {
       await expect(text).toBeVisible();
       expect(await text.evaluate(fullyShown)).toBe(true);

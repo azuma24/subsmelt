@@ -41,7 +41,9 @@ import { isChannelUploads, isPlaylistId, isVideoId, parseChannelInput, parsePlay
 import { USER_ACTIONS, type UserAction } from "../youtube/video-status.js";
 import type { YoutubePipeline, YoutubePlaylistSummary, YoutubeStatus } from "../../shared/youtube.js";
 import { CooldownError } from "../youtube/lanes.js";
-import type { YoutubeWorker } from "../youtube/worker.js";
+import { missingOutputs, playlistFolder, type YoutubeWorker } from "../youtube/worker.js";
+import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
+import { MEDIA_DIR } from "../scanner.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
 import { errorMessage } from "../errors.js";
@@ -66,7 +68,15 @@ export async function youtubeStatus(notesRoot: string, worker?: YoutubeWorker): 
     notes: notesFolderStatus(notesRoot),
     cookies: cookiesStatus(),
     cooldown: cooldown && { until: cooldown.until, cause: cooldown.cause },
+    unmountedDownloadFolders: unmountedDownloadFolders(),
   };
+}
+
+function unmountedDownloadFolders(): string[] {
+  const mountinfo = readMountinfo();
+  const folders = readPlaylists().flatMap((playlist) => playlistFolder(playlist) ?? []);
+  const unmounted = folders.filter((folder) => inContainerFilesystem(folder.abs, mountinfo));
+  return [...new Set(unmounted.map((folder) => folder.rel))];
 }
 
 /** What holds the subtitle and translation steps back: the shared GPU, or a transcription backend that is not set up or away. */
@@ -423,13 +433,15 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
   app.get("/api/youtube/playlists/:id/videos", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
-    const videos = store.playlistVideos(playlist.id).map(({ subtitle_plan, ...video }) => {
+    const videos = store.playlistVideos(playlist.id).map((row) => {
+      const { subtitle_plan, ...video } = row;
       const pct =
         video.status === "downloading" || video.status === "transcribing"
           ? worker.progressOf(video.video_id)
           : undefined;
       const subtitles = subtitle_plan ? JSON.parse(subtitle_plan) : null;
-      return pct === undefined ? { ...video, subtitles } : { ...video, subtitles, pct };
+      const missing = video.status === "done" ? missingOutputs(row) : null;
+      return { ...video, subtitles, ...(pct === undefined ? {} : { pct }), ...(missing ? { missing } : {}) };
     });
     res.json({ videos });
   });

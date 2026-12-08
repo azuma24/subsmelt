@@ -7,7 +7,7 @@
 # Media is never chowned: the host user must already be able to write there.
 set -eu
 
-# Keep node:22-slim's own entrypoint behaviour, which this script replaces:
+# Keep node:26-slim's own entrypoint behaviour, which this script replaces:
 # an option, an unknown command or a non-executable file (`--version`,
 # `dist/server/index.js`) runs through node.
 if [ "${1#-}" != "${1}" ] || [ -z "$(command -v "${1}")" ] || { [ -f "${1}" ] && ! [ -x "${1}" ]; }; then

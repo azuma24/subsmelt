@@ -40,6 +40,9 @@ function languageChanges(stored: Task, edited: Partial<Task>): boolean {
   );
 }
 
+/** The server no longer has the task: another tab or device deleted it. */
+const isGone = (error: unknown) => error instanceof api.ApiError && error.status === 404;
+
 interface UpdateTaskVars {
   id: number;
   payload: Partial<Task>;
@@ -65,6 +68,11 @@ export function TranslationLanguagesPage() {
 
   const tasks = tasksQuery.data || [];
   const selectedTasks = tasks.filter((task) => selectedTaskIds.has(task.id));
+
+  const forgetDeleted = () => {
+    addToast(t("translation_languages.toast.gone"), "info");
+    void tasksQuery.refetch();
+  };
 
   const handleSave = async () => {
     if (!editing?.target_lang || !editing.lang_code) return;
@@ -108,8 +116,11 @@ export function TranslationLanguagesPage() {
         addToast(t("translation_languages.toast.updated"), "success");
       }
     } catch (e: unknown) {
-      addToast(t("translation_languages.toast.saveFailed", { message: getErrorMessage(e) }), "error");
-      return;
+      if (!isGone(e)) {
+        addToast(t("translation_languages.toast.saveFailed", { message: getErrorMessage(e) }), "error");
+        return;
+      }
+      forgetDeleted();
     }
     setEditing(null);
     setIsNew(false);
@@ -127,8 +138,12 @@ export function TranslationLanguagesPage() {
     try {
       await deleteMutation.mutateAsync(task.id);
     } catch (e) {
-      addToast(e instanceof Error ? e.message : String(e), "error");
-      return;
+      if (!isGone(e)) {
+        addToast(getErrorMessage(e), "error");
+        return;
+      }
+      // Deleted elsewhere already: the outcome asked for, once the list catches up.
+      void tasksQuery.refetch();
     }
     addToast(t("translation_languages.toast.deleted"), "info");
     setSelectedTaskIds((prev) => {
@@ -170,7 +185,8 @@ export function TranslationLanguagesPage() {
       addToast(t("translation_languages.toast.bulkUpdated", { count: selectedTasks.length }), "success");
       await tasksQuery.refetch();
     } catch (e) {
-      addToast(e instanceof Error ? e.message : t("translation_languages.toast.bulkUpdateFailed"), "error");
+      if (isGone(e)) forgetDeleted();
+      else addToast(e instanceof Error ? e.message : t("translation_languages.toast.bulkUpdateFailed"), "error");
     }
   };
 
@@ -185,7 +201,8 @@ export function TranslationLanguagesPage() {
       addToast(t("translation_languages.toast.bulkFormatUpdated", { count: selectedTasks.length, format }), "success");
       await tasksQuery.refetch();
     } catch (e) {
-      addToast(e instanceof Error ? e.message : t("translation_languages.toast.bulkUpdateFailed"), "error");
+      if (isGone(e)) forgetDeleted();
+      else addToast(e instanceof Error ? e.message : t("translation_languages.toast.bulkUpdateFailed"), "error");
     }
   };
 
@@ -207,17 +224,21 @@ export function TranslationLanguagesPage() {
         .replace("{{lang_code}}", editing.lang_code || "xx")
         .replaceAll("{{ext}}", selectedOutputFormat)
     : "";
+  // "Translate to" names each option by its language; a task whose code is not in the
+  // catalog also shows its code there, so it does not read as a second copy of a catalog entry.
   const modalLanguageOptions = useMemo(() => {
-    if (!editing?.lang_code || LANGUAGE_OPTIONS.some((option) => option.value === editing.lang_code))
-      return LANGUAGE_OPTIONS;
+    const catalog = LANGUAGE_OPTIONS.map((option) => ({ ...option, targetLabel: option.targetLang }));
+    if (!editing?.lang_code || LANGUAGE_OPTIONS.some((option) => option.value === editing.lang_code)) return catalog;
+    const label = `${editing.target_lang || editing.lang_code} · ${editing.lang_code}`;
     return [
       {
         value: editing.lang_code,
-        label: `${editing.target_lang || editing.lang_code} · ${editing.lang_code}`,
+        label,
         targetLang: editing.target_lang || editing.lang_code,
+        targetLabel: label,
         outputPattern: editing.output_pattern || DEFAULT_OUTPUT_PATTERN,
       },
-      ...LANGUAGE_OPTIONS,
+      ...catalog,
     ];
   }, [editing?.lang_code, editing?.output_pattern, editing?.target_lang]);
 
@@ -320,7 +341,11 @@ export function TranslationLanguagesPage() {
                   <div className="min-w-0 flex-1">
                     {/* L1: Source → Target */}
                     <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-text">
-                      <span>{task.source_lang}</span>
+                      <span>
+                        {task.source_lang === AUTO_SOURCE_LANG
+                          ? t("translation_languages.sourceAuto")
+                          : task.source_lang}
+                      </span>
                       <span className="text-faint">→</span>
                       <span>{task.target_lang}</span>
                     </div>
@@ -343,11 +368,22 @@ export function TranslationLanguagesPage() {
                       aria-label={t("translation_languages.enabledFor", { lang: task.target_lang })}
                       checked={Boolean(task.enabled)}
                       onChange={() =>
-                        updateMutation.mutate({ id: task.id, payload: { enabled: task.enabled ? 0 : 1 } })
+                        updateMutation.mutate(
+                          { id: task.id, payload: { enabled: task.enabled ? 0 : 1 } },
+                          {
+                            onError: (e) =>
+                              isGone(e)
+                                ? forgetDeleted()
+                                : addToast(
+                                    t("translation_languages.toast.saveFailed", { message: getErrorMessage(e) }),
+                                    "error",
+                                  ),
+                          },
+                        )
                       }
                       className="shrink-0 accent-accent"
                     />
-                    {t("translation_languages.enabled")}
+                    {task.enabled ? t("translation_languages.on") : t("translation_languages.off")}
                   </label>
                   {/* Edit stays inline (≤2 clicks); Delete → overflow menu */}
                   <div className="flex items-center gap-2">
@@ -402,7 +438,7 @@ export function TranslationLanguagesPage() {
                 setEditing(next);
                 setSelectedOutputFormat(inferOutputFormat(next.output_pattern));
               }}
-              options={modalLanguageOptions.map((option) => ({ value: option.value, label: option.targetLang }))}
+              options={modalLanguageOptions.map((option) => ({ value: option.value, label: option.targetLabel }))}
               required
             />
             <SelectField

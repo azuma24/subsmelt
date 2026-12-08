@@ -150,3 +150,14 @@ Planned for after the 1.0 release.
 - [ ] **Turning a parent back on also scans a child skipped earlier.**
       Skipping a parent drops the child's own entry.
 - [ ] **A pattern without `{{lang_code}}` keeps the old language's file after a language change.** With `{{name}}.translated.srt`, a task moved from Japanese to German treats the Japanese file as German. Refuse the change, or require `{{lang_code}}`, for such a pattern.
+
+### Found while fixing 1.0.1
+
+- [ ] **"Ask me" doesn't ask.** A folder's "When a video has no subtitle: Ask me" only leaves the video alone with a "No subtitles" chip. Make it really ask (a "needs you" view), or rename it.
+- [ ] **The folder settings drawer closes on Escape without asking about unsaved changes.** It is a native modal dialog, and the app's confirm box draws underneath it, so it needs an inline prompt.
+- [ ] **The file drawer's "skipped" reason ignores the folder settings while they load or fail** (`LibraryPanel.tsx`), and the list row still says "No language applies" for that case.
+- [ ] **`input-switch-polyfill.css` ships twice** (one hashed copy, one not) and the unhashed copy is cached as immutable.
+- [ ] **A done job whose output was never written can show Done** in a scanned folder where the file's language does not apply (seen once, not traced).
+- [ ] **Re-translate on a skipped job replaces a file SubSmelt didn't write** when the user explicitly asks; the row doesn't say the file isn't SubSmelt's.
+- [ ] **The mount check knows only `overlay` roots**, so `fuse-overlayfs`, `btrfs`, `zfs` and `vfs` Docker storage drivers miss a container-local download folder (no false warning, only a missed one).
+- [ ] **A done YouTube video whose transcript alone is deleted still shows Done.**

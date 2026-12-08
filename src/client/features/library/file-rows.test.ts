@@ -247,3 +247,57 @@ test("sorting covers both directions, absent dates last and stable ties, without
   assert.deepEqual(keys(sortRows(rows, "date-asc")), [c, b, a, az, d]);
   assert.deepEqual(keys(rows), [b, a, az, c, d]);
 });
+
+test("job-only rows in a folder the scan skips sort by the dates the scan gives them", () => {
+  const tube = "/media/YouTube Playlist Downloads/AI";
+  const jobsOnly = ["Alpha", "Beta", "Gamma"].map((name, i) =>
+    makeJob({ id: 40 + i, srt_path: `${tube}/${name}.en.srt`, video_path: `${tube}/${name}.m4a` }),
+  );
+  const mtimes = { [`${tube}/Alpha.en.srt`]: 20, [`${tube}/Beta.en.srt`]: 30, [`${tube}/Gamma.en.srt`]: 10 };
+  const rows = fileRows(libraryItems([], jobsOnly, MEDIA, mtimes), new Map(jobsOnly.map((job) => [job.id, job])));
+  const names = (sorted: FileRow[]) => sorted.map((row) => row.item.name);
+  assert.deepEqual(names(sortRows(rows, "date-desc")), ["Beta.en.srt", "Alpha.en.srt", "Gamma.en.srt"]);
+  assert.deepEqual(names(sortRows(rows, "date-asc")), ["Gamma.en.srt", "Alpha.en.srt", "Beta.en.srt"]);
+});
+
+test("job-only rows in a folder the scan skips show what is on disk: no source, no row; no output, not translated", () => {
+  const tube = "/media/YouTube Playlist Downloads/AI";
+  const done = (id: number, name: string) =>
+    makeJob({
+      id,
+      status: "done",
+      task_id: 1,
+      srt_path: `${tube}/${name}.en.srt`,
+      output_path: `${tube}/${name}.zh.srt`,
+      video_path: `${tube}/${name}.m4a`,
+    });
+  const jobs = [done(50, "Kept"), done(51, "Output gone"), done(52, "All gone")];
+  const missing = [`${tube}/Output gone.zh.srt`, `${tube}/All gone.en.srt`, `${tube}/All gone.zh.srt`];
+  const rows = fileRows(
+    libraryItems([], jobs, MEDIA, {}, missing, "2026-12-08 10:00:00.000"),
+    new Map(jobs.map((job) => [job.id, job])),
+  );
+  assert.deepEqual(states(rows), { "Kept.en.srt": "done", "Output gone.en.srt": "notQueued" });
+});
+
+test("a translation that finished after the scan reads done, though the scan found no file for it", () => {
+  const tube = "/media/YouTube Playlist Downloads/AI";
+  const scannedAt = "2026-12-08 10:00:00.000";
+  const finished = (id: number, name: string, updatedAt: string) =>
+    makeJob({
+      id,
+      status: "done",
+      task_id: 1,
+      srt_path: `${tube}/${name}.en.srt`,
+      output_path: `${tube}/${name}.zh.srt`,
+      video_path: `${tube}/${name}.m4a`,
+      updated_at: updatedAt,
+    });
+  const jobs = [finished(60, "Finished since", "2026-12-08 10:00:05"), finished(61, "Deleted", "2026-12-08 09:59:00")];
+  const missing = [`${tube}/Finished since.zh.srt`, `${tube}/Deleted.zh.srt`];
+  const rows = fileRows(
+    libraryItems([], jobs, MEDIA, {}, missing, scannedAt),
+    new Map(jobs.map((job) => [job.id, job])),
+  );
+  assert.deepEqual(states(rows), { "Finished since.en.srt": "done", "Deleted.en.srt": "notQueued" });
+});

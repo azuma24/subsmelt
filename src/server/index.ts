@@ -158,6 +158,11 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// An API path no route answers is a 404 in the API's own shape, not the app's page.
+app.use("/api", (req, res) => {
+  res.status(404).json({ error: `No such API route: ${req.method} ${req.originalUrl.split("?")[0]}` });
+});
+
 // ======== SPA Fallback ========
 app.get("/{*splat}", (_req, res) => {
   res.sendFile(path.join(staticDir, "index.html"), { dotfiles: "allow" });

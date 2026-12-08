@@ -291,6 +291,7 @@ export function registerSettingsTasksRoutes(app: Express): void {
       if (langCodeError) return res.status(400).json({ error: langCodeError });
     }
     const result = updateTask(id, update.value);
+    if (result.kind === "missing") return res.status(404).json({ error: "Translation task not found" });
     if (result.kind === "running")
       return res.status(409).json({
         error: "This task is translating a file now. Stop that job, then change the task's language.",
@@ -313,11 +314,10 @@ export function registerSettingsTasksRoutes(app: Express): void {
       return res
         .status(409)
         .json({ error: "This task is translating a file now. Stop that job, then delete the task." });
-    if (deletion === "deleted") {
-      dropFolderSettingsThatInheritEverything();
-      for (const output of outputs) removeJobPartialOutput(output);
-      logger.info("system", `Deleted translation task #${id} and its ${outputs.length} job(s)`);
-    }
+    if (deletion === "missing") return res.status(404).json({ error: "Translation task not found" });
+    dropFolderSettingsThatInheritEverything();
+    for (const output of outputs) removeJobPartialOutput(output);
+    logger.info("system", `Deleted translation task #${id} and its ${outputs.length} job(s)`);
     res.json({ ok: true });
   });
 }

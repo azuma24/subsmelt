@@ -188,3 +188,95 @@ test("a task whose pattern writes into a subfolder moves its waiting jobs to tha
   const outputs = raw.prepare("SELECT output_path FROM jobs WHERE task_id = ?").pluck().all(id);
   assert.deepEqual(outputs, [path.join(dir, "subs/Show.ita.srt")]);
 });
+
+const HAND_MADE = "1\n00:00:01,000 --> 00:00:02,000\na subtitle made by hand\n";
+
+/** A folder with Show.srt translated to Japanese by `taskId`, and its job re-translated (forced) and waiting. */
+function forcedJapaneseShow(name: string, taskId: number, source = "Show.srt"): { dir: string; job: number } {
+  const dir = path.join(mediaDir, name);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, source), SOURCE);
+  fs.writeFileSync(path.join(dir, "Show.jpn.srt"), JAPANESE);
+  const output = path.join(dir, "Show.jpn.srt");
+  const job = Number(
+    raw
+      .prepare("INSERT INTO jobs (task_id, srt_path, output_path, status, output_claim) VALUES (?, ?, ?, 'done', ?)")
+      .run(taskId, path.join(dir, source), output, output.toLowerCase()).lastInsertRowid,
+  );
+  assert.equal(db.forceJob(job), 1);
+  return { dir, job };
+}
+
+test("a waiting re-translate moved to Spanish leaves the Spanish file already there alone", async () => {
+  const id = japaneseTask(false);
+  const { dir } = forcedJapaneseShow("forced-hand-made", id);
+  fs.writeFileSync(path.join(dir, "Show.spa.srt"), HAND_MADE);
+
+  assert.equal((await moveTask(id, "Spanish", "spa")).status, 200);
+  await queue.processQueue();
+
+  assert.deepEqual(filesIn(dir), { "Show.srt": SOURCE, "Show.jpn.srt": JAPANESE, "Show.spa.srt": HAND_MADE });
+});
+
+test("a re-translate that failed, moved to Portuguese and retried, leaves the Portuguese file already there alone", async () => {
+  const id = japaneseTask(false);
+  const { dir, job } = forcedJapaneseShow("forced-failed", id);
+  raw.prepare("UPDATE jobs SET status = 'error', error = 'The LLM did not answer' WHERE id = ?").run(job);
+  fs.writeFileSync(path.join(dir, "Show.por.srt"), HAND_MADE);
+
+  assert.equal((await moveTask(id, "Portuguese", "por")).status, 200);
+  assert.deepEqual(db.resetJobs([job]), [job]);
+  await queue.processQueue();
+
+  assert.deepEqual(filesIn(dir), { "Show.srt": SOURCE, "Show.jpn.srt": JAPANESE, "Show.por.srt": HAND_MADE });
+});
+
+test("a waiting re-translate moved to its own source's language never writes over the source", async () => {
+  const id = japaneseTask(false);
+  const { dir, job } = forcedJapaneseShow("forced-into-source", id, "Show.nld.srt");
+
+  assert.equal((await moveTask(id, "Dutch", "nld")).status, 200);
+  await queue.processQueue();
+
+  assert.deepEqual(filesIn(dir), { "Show.nld.srt": SOURCE, "Show.jpn.srt": JAPANESE });
+  assert.equal(db.getJob(job)?.status, "error");
+  assert.match(String(db.getJob(job)?.error), /source/);
+  db.forceJob(job);
+  await queue.processQueue();
+  assert.equal(
+    fs.readFileSync(path.join(dir, "Show.nld.srt"), "utf8"),
+    SOURCE,
+    "re-translating it again is refused too",
+  );
+});
+
+test("a job whose output is its own source never runs, even forced", async () => {
+  const id = japaneseTask(false);
+  const dir = path.join(mediaDir, "output-is-source");
+  fs.mkdirSync(dir);
+  const source = path.join(dir, "Show.srt");
+  fs.writeFileSync(source, SOURCE);
+  const job = Number(
+    raw
+      .prepare("INSERT INTO jobs (task_id, srt_path, output_path, status, force) VALUES (?, ?, ?, 'pending', 1)")
+      .run(id, source, path.join(dir, "show.SRT")).lastInsertRowid,
+  );
+
+  await queue.processQueue();
+
+  assert.deepEqual(filesIn(dir), { "Show.srt": SOURCE });
+  assert.equal(db.getJob(job)?.status, "error");
+  assert.match(String(db.getJob(job)?.error), /source/);
+});
+
+test("editing or deleting a task that is gone answers 404", async () => {
+  const id = japaneseTask(false);
+  raw.prepare("DELETE FROM tasks WHERE id = ?").run(id);
+
+  const edit = await moveTask(id, "Korean", "kor");
+  const deletion = await fetch(`${url}/api/tasks/${id}`, { method: "DELETE" });
+
+  assert.equal(edit.status, 404);
+  assert.equal(deletion.status, 404);
+  assert.equal(config.getTask(id), undefined);
+});

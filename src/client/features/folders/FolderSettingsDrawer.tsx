@@ -18,6 +18,7 @@ import { ActionButton } from "../../ui/primitives";
 import { useSwitchPolyfill } from "../../ui/use-switch-polyfill";
 import { listsForFolder } from "../corrections/model";
 import { isScanned, skippingAncestor } from "../settings/media-sources/model";
+import { pickableTasks, RestoredTasksNote } from "../tasks/RestoredTasksNote";
 import { LANGUAGE_OPTIONS } from "../tasks/translation-defaults";
 import {
   automationLabel,
@@ -135,7 +136,7 @@ function FolderSettingsForm({
   };
   const busy = save.isPending || remove.isPending;
   const enabledTasks = view.tasks.filter((task) => task.enabled);
-  const optionalTasks = view.tasks.filter((task) => !task.enabled);
+  const optionalTasks = pickableTasks(view.tasks).filter((task) => !task.enabled);
   const inheritedExtra = new Set(
     (inherited?.extraTasks ?? []).map((entry) => entry.taskId).filter((id) => !draft.extraTaskIds.includes(id)),
   );
@@ -361,6 +362,7 @@ function FolderSettingsForm({
               </div>
             </>
           )}
+          <RestoredTasksNote tasks={view.tasks} />
         </fieldset>
 
         <fieldset className={FIELDSET}>

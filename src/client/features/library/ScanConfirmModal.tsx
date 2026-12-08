@@ -6,8 +6,10 @@ import type { ScannedFile } from "../../types";
 import { ModalShell } from "../../ui/ModalShell";
 import { Icon } from "../../ui/Icon";
 import { ScanWarning } from "./ScanWarning";
+import { relativeFolder } from "./library-model";
 
 export interface ScanFolderCount {
+  /** Path under the media folder; "" is the media folder itself. */
   name: string;
   count: number;
 }
@@ -40,12 +42,11 @@ export function countUntargetedSubtitles(files: ScannedFile[]): number {
 }
 
 /** Subtitle count per parent folder, largest first; the same population as countScanSubtitles. */
-export function summarizeScanFolders(files: ScannedFile[]): ScanFolderCount[] {
+export function summarizeScanFolders(files: ScannedFile[], mediaDir: string): ScanFolderCount[] {
   const counts = new Map<string, number>();
   for (const file of files) {
     for (const subtitle of targeted(file)) {
-      const chunks = subtitle.srtPath.replace(/\\/g, "/").split("/").filter(Boolean);
-      const folder = chunks.length > 1 ? chunks[chunks.length - 2] : "root";
+      const folder = relativeFolder(subtitle.srtPath, mediaDir);
       counts.set(folder, (counts.get(folder) || 0) + 1);
     }
   }
@@ -89,7 +90,10 @@ export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfir
   const untargetedSubtitles = countUntargetedSubtitles(scanPlan.files);
   const noTargetApplies = subtitles === 0 && untargetedSubtitles > 0;
   const folders = scanPlan.topFolders.map((folder) =>
-    t("dashboard.scanConfirm.folderCount", { name: folder.name, count: folder.count }),
+    t("dashboard.scanConfirm.folderCount", {
+      name: folder.name === "" ? t("library.folder.root") : folder.name,
+      count: folder.count,
+    }),
   );
   const titleId = useId();
   return (

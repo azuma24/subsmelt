@@ -16,11 +16,14 @@ import { TranslateFolderButton } from "./TranslateFolderDialog";
  */
 export function FolderHeader({
   folder,
+  scanned,
   stats,
   onSelect,
   onOpenSettings,
 }: {
   folder: string;
+  /** False when the folder's Scanned switch is off: nothing in it runs, so no automation or Translate folder is offered. */
+  scanned: boolean;
   /** This folder's totals, subfolders included, from the Library's own rows; undefined until the files are known. */
   stats: FolderStats | undefined;
   onSelect: (folder: string) => void;
@@ -77,25 +80,40 @@ export function FolderHeader({
       )}
       {/* The settings take the header's width, with the buttons under them, until both fit on one line. */}
       <div className="flex flex-col items-start gap-2 @3xl:flex-row @3xl:items-center">
-        <ul aria-label={t("folderSettings.title")} className="flex min-w-0 flex-1 flex-wrap gap-2">
-          {tags.map((tag) => {
-            const look = `rounded-full px-3 py-1 text-xs font-medium ${tag.emphasis ? "bg-accent-soft text-accent" : "bg-surface-raised text-muted"}`;
-            return (
-              <li key={tag.key} className="flex">
-                {tag.key === "automation" ? (
-                  // What runs on its own is the tag people act on, so it opens the settings that change it.
-                  <button type="button" onClick={onOpenSettings} className={`${look} hover:underline`}>
-                    {tag.label}
-                  </button>
-                ) : (
-                  <span className={look}>{tag.label}</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        {!scanned && (
+          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full bg-surface-raised px-3 py-1 font-medium text-muted">
+              {t("library.folders.notScanned")}
+            </span>
+            <Link
+              to="/settings?section=sources"
+              className="inline-flex min-h-touch items-center text-accent hover:underline"
+            >
+              {t("library.folders.turnOnScanning")}
+            </Link>
+          </p>
+        )}
+        {scanned && (
+          <ul aria-label={t("folderSettings.title")} className="flex min-w-0 flex-1 flex-wrap gap-2">
+            {tags.map((tag) => {
+              const look = `rounded-full px-3 py-1 text-xs font-medium ${tag.emphasis ? "bg-accent-soft text-accent" : "bg-surface-raised text-muted"}`;
+              return (
+                <li key={tag.key} className="flex">
+                  {tag.key === "automation" ? (
+                    // What runs on its own is the tag people act on, so it opens the settings that change it.
+                    <button type="button" onClick={onOpenSettings} className={`${look} hover:underline`}>
+                      {tag.label}
+                    </button>
+                  ) : (
+                    <span className={look}>{tag.label}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <TranslateFolderButton folder={folder} onOpenSettings={onOpenSettings} />
+          {scanned && <TranslateFolderButton folder={folder} onOpenSettings={onOpenSettings} />}
           <button
             type="button"
             onClick={onOpenSettings}

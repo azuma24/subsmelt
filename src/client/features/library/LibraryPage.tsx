@@ -28,6 +28,7 @@ import { PreviewOverlay } from "./PreviewOverlay";
 import { JobDetailsDrawer } from "./JobDetailsDrawer";
 import { useManualTranscription } from "./useManualTranscription";
 import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
+import { isScanned, parseFolders } from "../settings/media-sources/model";
 import { dashboardSearchParams, LIBRARY_VIEWS, parseDashboardParams, type DashboardParams } from "./dashboard-params";
 import { FileList, FileListSkeleton } from "./FileList";
 import { FolderHeader } from "./FolderHeader";
@@ -106,6 +107,9 @@ export function LibraryPage() {
   const filesReady = filesLoad.kind === "ready";
   const { jobsById, queue, rows, stats, inFolder, languages, counts, status, shown } = useFileRows({
     files: libraryQuery.data?.files,
+    jobRowMtimes: libraryQuery.data?.jobRowMtimes,
+    missingJobPaths: libraryQuery.data?.missingJobPaths,
+    scannedAt: libraryQuery.data?.scannedAt,
     jobs,
     batches: jobsQuery.data?.batches ?? NO_BATCHES,
     mediaDir,
@@ -164,9 +168,12 @@ export function LibraryPage() {
   const detailsJob = detailsJobId === null ? null : (jobsById.get(detailsJobId) ?? null);
   const openItem = openKey === null ? undefined : rows.find((row) => row.item.key === openKey)?.item;
   const folderName = params.folder === "" ? t("library.folders.all") : params.folder.split("/").pop();
+  const scanned = isScanned(parseFolders(str(settingsQuery.data?.scan_exclude_folders)), params.folder);
   const emptyText = query.trim()
     ? t("library.noResults.title", { query: query.trim() })
-    : t(`dashboard.empty.${status}`);
+    : scanned
+      ? t(`dashboard.empty.${status}`)
+      : t("library.folders.notScannedEmpty");
   // A link can name the Transcriptions view while transcription is off; until the settings say, it is kept.
   const transcriptionsShown = settingsQuery.isPending ? params.view === "transcriptions" : transcriptionEnabled;
   const view = transcriptionsShown ? params.view : "files";
@@ -180,6 +187,7 @@ export function LibraryPage() {
   const folderHeader = folderTree.data && (
     <FolderHeader
       folder={params.folder}
+      scanned={scanned}
       stats={stats && statsFor(stats, params.folder)}
       onSelect={selectFolder}
       onOpenSettings={() => openFolderSettings(params.folder)}
@@ -376,6 +384,7 @@ export function LibraryPage() {
                   onClose={() => setOpenKey(null)}
                   onPreview={setPreviewJobId}
                   onOpenJob={setDetailsJobId}
+                  onOpenFolderSettings={openFolderSettings}
                 />
               )}
             </div>

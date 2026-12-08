@@ -144,7 +144,11 @@
       "edited": "已編輯",
       "analysisTitle": "背景 / 劇情摘要 / 詞彙表",
       "showAnalysis": "展開",
-      "hideAnalysis": "收合"
+      "hideAnalysis": "收合",
+      "discardTitle": "放棄你的修改？",
+      "discardMessage": "你對此字幕的修改尚未儲存。關閉預覽會遺失這些修改。",
+      "discardConfirm": "放棄修改",
+      "keepEditing": "繼續編輯"
     },
     "noJobsEmpty": "尚無任務。",
     "noJobsHint": "點擊「掃描資料夾」以搜尋字幕檔案。",
@@ -267,7 +271,6 @@
     "removePromptOverride": "移除",
     "customPrompt": "自訂提示詞",
     "restored": "還原時缺少語言：請編輯並設定語言。在此之前不會翻譯任何內容。",
-    "enabled": "已啟用",
     "enabledFor": "{{lang}} 已啟用",
     "presets": "快速新增：",
     "previewSource": "偵測到的輸入：",
@@ -287,7 +290,8 @@
       "bulkUpdated": "已更新 {{count}} 個翻譯",
       "bulkFormatUpdated": "已將 {{count}} 個翻譯更新為 .{{format}}",
       "bulkUpdateFailed": "批次更新失敗",
-      "saveFailed": "儲存失敗：{{message}}"
+      "saveFailed": "儲存失敗：{{message}}",
+      "gone": "此翻譯已在別處刪除。"
     },
     "confirm": {
       "deleteTitle": "刪除翻譯",
@@ -314,7 +318,13 @@
     "resetRecommended": "重設為建議格式",
     "sourceAutoBadge": "自動偵測",
     "sourceAutoHelp": "SubSmelt 會讓模型自動偵測字幕語言，所以你只需要選擇輸出語言。",
-    "quickAdd": "快速新增"
+    "quickAdd": "快速新增",
+    "restoredNotOffered_one": "{{tasks}} 還沒有語言，因此這裡不提供。",
+    "restoredNotOffered_other": "{{tasks}} 還沒有語言，因此這裡不提供。",
+    "editRestored": "在「語言」中編輯",
+    "sourceAuto": "自動",
+    "on": "開",
+    "off": "關"
   },
   "settings": {
     "title": "設定",
@@ -1227,7 +1237,9 @@
       "gpuBody": "Whisper 與翻譯模型共用一張 GPU，所以 SubSmelt 會分批翻譯。",
       "noBackendTitle": "下載繼續進行。轉錄正在等待後端。",
       "noBackendBody": "請在設定中開啟語音轉字幕並填寫後端網址。",
-      "unreachableBody": "無法連線到後端。影片會等待，每 2 分鐘重試一次。"
+      "unreachableBody": "無法連線到後端。影片會等待，每 2 分鐘重試一次。",
+      "unmountedTitle": "下載內容並未存到已掛載的資料夾。",
+      "unmountedBody": "{{folders}} 位於容器內部，重建容器時其中的檔案會遺失。請在該位置或媒體資料夾掛載主機資料夾。"
     },
     "availability": {
       "public": "公開",
@@ -1251,7 +1263,10 @@
       "keepPosted": "保留自 {{month}} 起發布的影片，以及之後新增的所有影片",
       "datesUnconfirmed_other": "{{count}} 部影片的上傳日期尚未確認",
       "kept": "已保留",
-      "nextCheck": "下次檢查"
+      "nextCheck": "下次檢查",
+      "filesMissing_other": "{{count}} 部影片缺少檔案",
+      "notTranslated_other": "{{count}} 部影片未翻譯",
+      "unmounted": "未掛載"
     },
     "tabs": {
       "all": "全部",
@@ -1280,14 +1295,17 @@
       "failed": "失敗",
       "subtitlesNext": "等待字幕",
       "gpuWait": "等待 GPU",
-      "translationHeld": "翻譯等待批次"
+      "translationHeld": "翻譯等待批次",
+      "filesMissing": "檔案遺失",
+      "notTranslated": "未翻譯"
     },
     "skipKind": {
       "user": "你略過了這部影片",
       "before_start": "被篩選條件排除",
       "date_unknown": "上傳日期未確認",
       "members_only": "僅限會員",
-      "content": "未追蹤"
+      "content": "未追蹤",
+      "no_speech": "未偵測到語音"
     },
     "privateOrDeleted": "在 YouTube 上已設為私人或已刪除",
     "removedTag": "已從播放清單中移除",
@@ -1460,6 +1478,10 @@
       "done_other": "已復原。{{count}} 部影片重新略過。",
       "failed": "無法復原：{{error}}",
       "dismissFailed": "無法關閉：{{error}}"
+    },
+    "missing": {
+      "mediaNote": "下載的檔案已不在資料夾中。「重新執行」會重新下載。",
+      "translationNote": "有翻譯從未寫出。「重新執行」會翻譯它。"
     }
   },
   "stt": {
@@ -1538,7 +1560,7 @@
       "title_other": "已暫緩：{{count}} 個資料夾中有 {{total}} 個新項目，超過每個資料夾的上限 {{limit}}",
       "startAll": "全部開始（{{n}} 個）"
     },
-    "upload": "上傳檔案",
+    "upload": "翻譯檔案…",
     "keyboardHint": "J 與 K 或方向鍵移動，Enter 開啟，Esc 關閉。",
     "filter": {
       "label": "依狀態篩選"
@@ -1599,7 +1621,9 @@
       "openLanguageSettings": "開啟語言設定",
       "alreadyTranslated": "已翻譯",
       "openJob": "顯示工作詳情",
-      "removeFromQueue": "移出佇列"
+      "removeFromQueue": "移出佇列",
+      "skippedWithoutVideo": "此資料夾會略過沒有影片的字幕。",
+      "openFolderSettings": "開啟資料夾設定"
     },
     "bulk": {
       "summary_one": "已選取 {{count}} 個檔案",
@@ -1641,7 +1665,10 @@
       "tagNew": "新",
       "tagNewOnly": "僅新檔案",
       "videos_one": "{{count}} 部影片",
-      "videos_other": "{{count}} 部影片"
+      "videos_other": "{{count}} 部影片",
+      "notScanned": "不掃描",
+      "turnOnScanning": "在「來源與監控」中開啟掃描",
+      "notScannedEmpty": "此資料夾不掃描，因此不會列出其中的檔案。請在設定的「來源與監控」中為它開啟掃描。"
     },
     "newFolder": {
       "title": "發現新資料夾：",
@@ -2012,7 +2039,7 @@
     },
     "noSubtitle": {
       "label": "如果完全沒有可用的字幕",
-      "ask": "不處理",
+      "ask": "詢問我",
       "transcribe": "轉錄",
       "transcribe_and_translate": "轉錄並翻譯"
     },

@@ -5,6 +5,7 @@ import { PLAYLISTS_TABLE_SQL } from "./playlists-table.js";
 import { blockedNoteReason, NoteJournal, relativeNotePath } from "./note-journal.js";
 import { isChannelUploads } from "./urls.js";
 import { isSoftRateLimit } from "./ytdlp.js";
+import { NO_SPEECH_SUMMARY } from "../transcription-history.js";
 import { canTransition, USER_ACTIONS, type SkipKind, type UserAction, type VideoStatus } from "./video-status.js";
 import type {
   ContentKind,
@@ -300,6 +301,10 @@ export class YoutubeStore {
         rebuildTable(db, "youtube_videos", videosTableSql);
       });
     }
+    // A video with no speech used to fail; it is skipped for that reason now.
+    db.prepare(
+      "UPDATE youtube_videos SET status = 'skipped', skip_kind = 'no_speech', attempts = 0 WHERE status = 'failed' AND reason = ?",
+    ).run(NO_SPEECH_SUMMARY);
     this.journal = new NoteJournal(db);
     if (options.notesRoot) this.journal.seed(options.notesRoot, new Date().toISOString());
   }

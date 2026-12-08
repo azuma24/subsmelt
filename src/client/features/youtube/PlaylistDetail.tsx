@@ -56,7 +56,16 @@ const BAR_SEGMENTS: { filter: VideoFilter; color: string }[] = [
 ];
 
 /** `downloadDir` is the YouTube download folder, relative to the media root as the Library names folders. */
-export function PlaylistDetail({ playlist, downloadDir }: { playlist: YoutubePlaylist; downloadDir: string }) {
+export function PlaylistDetail({
+  playlist,
+  downloadDir,
+  unmounted,
+}: {
+  playlist: YoutubePlaylist;
+  downloadDir: string;
+  /** Its download folder is not on a mounted volume, so a recreated container loses the files. */
+  unmounted: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const videosQuery = useYoutubeVideosQuery(playlist.id);
   const pipelineQuery = useYoutubePipelineQuery();
@@ -104,6 +113,10 @@ export function PlaylistDetail({ playlist, downloadDir }: { playlist: YoutubePla
   const availability = availabilityLabel(playlist.sync.availability, t);
   const listed = playlist.sync.count ?? playlist.counts.total;
   const datesUnconfirmed = playlist.sync.datesUnconfirmed;
+  const filesMissing = videos.filter((video) => video.status === "done" && video.missing?.media).length;
+  const notTranslated = videos.filter(
+    (video) => video.status === "done" && video.missing && !video.missing.media,
+  ).length;
 
   const tabs = [
     { key: "all", label: t("youtube.tabs.all"), count: counts.all },
@@ -153,6 +166,7 @@ export function PlaylistDetail({ playlist, downloadDir }: { playlist: YoutubePla
             <Icon name="folder" label={t("youtube.dialog.folder")} className="mt-0.5" />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {downloadDir}/{playlist.folder}
+              {unmounted && <span className="text-danger"> · {t("youtube.summary.unmounted")}</span>}
             </span>
           </p>
           {counts.all > 0 && (
@@ -175,6 +189,21 @@ export function PlaylistDetail({ playlist, downloadDir }: { playlist: YoutubePla
                   <Icon name="warning" size={16} />
                   {t("youtube.summary.datesUnconfirmed", { count: datesUnconfirmed })}
                 </span>
+              )}
+              {[
+                { key: "filesMissing", count: filesMissing },
+                { key: "notTranslated", count: notTranslated },
+              ].map(
+                ({ key, count }) =>
+                  count > 0 && (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1 rounded-sm border border-danger-line bg-danger-soft px-2 leading-5 text-danger"
+                    >
+                      <Icon name="warning" size={16} />
+                      {t(`youtube.summary.${key}`, { count })}
+                    </span>
+                  ),
               )}
             </div>
           )}
@@ -289,7 +318,7 @@ export function PlaylistDetail({ playlist, downloadDir }: { playlist: YoutubePla
         <div data-testid="primary-content" className="overflow-hidden rounded-md border border-border bg-surface">
           {filter === "all" ? (
             ALL_GROUPS.map((group) => {
-              const rows = shown.filter((v) => videoFilterOf(v.status, v.reason) === group);
+              const rows = shown.filter((v) => videoFilterOf(v) === group);
               if (rows.length === 0) return null;
               return (
                 <section key={group}>
@@ -486,7 +515,9 @@ function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
         ? t(`youtube.contentOff.${video.content_kind}`)
         : video.status === "skipped" && video.skip_kind
           ? t(`youtube.skipKind.${video.skip_kind}`)
-          : video.reason;
+          : video.status === "done" && video.missing
+            ? t(video.missing.media ? "youtube.missing.mediaNote" : "youtube.missing.translationNote")
+            : video.reason;
   const retry =
     video.retry_after && (video.status === "queued" || video.status === "waiting")
       ? t("youtube.retryAt", { time: relativeFromNow(video.retry_after, i18n.language) })
@@ -539,7 +570,9 @@ function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
             </span>
             {subtitles && <span className="block break-words text-muted">{subtitles}</span>}
             {(note || retry) && (
-              <span className={`block break-words ${video.status === "failed" ? "text-danger" : ""}`}>
+              <span
+                className={`block break-words ${video.status === "failed" || video.missing?.media ? "text-danger" : ""}`}
+              >
                 {[note, retry].filter(Boolean).join(" · ")}
               </span>
             )}

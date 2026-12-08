@@ -144,7 +144,11 @@
       "edited": "編集済み",
       "analysisTitle": "コンテキスト / あらすじ / 用語集",
       "showAnalysis": "表示",
-      "hideAnalysis": "非表示"
+      "hideAnalysis": "非表示",
+      "discardTitle": "編集を破棄しますか？",
+      "discardMessage": "この字幕の編集はまだ保存されていません。プレビューを閉じると失われます。",
+      "discardConfirm": "編集を破棄",
+      "keepEditing": "編集を続ける"
     },
     "noJobsEmpty": "ジョブがありません。",
     "noJobsHint": "「フォルダをスキャン」をクリックして字幕ファイルを検索してください。",
@@ -267,7 +271,6 @@
     "removePromptOverride": "削除",
     "customPrompt": "カスタムプロンプト",
     "restored": "言語なしで復元されました。編集して言語を設定するまで、何も翻訳しません。",
-    "enabled": "有効",
     "enabledFor": "{{lang}}: 有効",
     "presets": "クイック追加：",
     "previewSource": "検出された入力:",
@@ -287,7 +290,8 @@
       "bulkUpdated": "{{count}} 件の翻訳を更新しました",
       "bulkFormatUpdated": "{{count}} 件の翻訳を .{{format}} に更新しました",
       "bulkUpdateFailed": "一括更新に失敗しました",
-      "saveFailed": "保存に失敗しました：{{message}}"
+      "saveFailed": "保存に失敗しました：{{message}}",
+      "gone": "この翻訳は別の場所で削除されました。"
     },
     "confirm": {
       "deleteTitle": "翻訳を削除",
@@ -314,7 +318,13 @@
     "resetRecommended": "推奨パターンにリセット",
     "sourceAutoBadge": "自動検出",
     "sourceAutoHelp": "SubSmelt は字幕の言語をモデルに自動検出させるため、出力言語だけを選べば使えます。",
-    "quickAdd": "クイック追加"
+    "quickAdd": "クイック追加",
+    "restoredNotOffered_one": "{{tasks}} にはまだ言語がないため、ここには表示されません。",
+    "restoredNotOffered_other": "{{tasks}} にはまだ言語がないため、ここには表示されません。",
+    "editRestored": "「言語」で編集",
+    "sourceAuto": "自動",
+    "on": "オン",
+    "off": "オフ"
   },
   "settings": {
     "title": "設定",
@@ -1227,7 +1237,9 @@
       "gpuBody": "Whisper と翻訳モデルが 1 枚の GPU を共有しているため、SubSmelt はまとめて翻訳します。",
       "noBackendTitle": "ダウンロードは続きます。文字起こしはバックエンドを待っています。",
       "noBackendBody": "設定で音声認識をオンにし、バックエンドの URL を入力してください。",
-      "unreachableBody": "バックエンドに接続できません。動画は待機し、2 分ごとに再試行します。"
+      "unreachableBody": "バックエンドに接続できません。動画は待機し、2 分ごとに再試行します。",
+      "unmountedTitle": "ダウンロード先がマウントされたフォルダーではありません。",
+      "unmountedBody": "{{folders}} はコンテナー内にあるため、コンテナーを作り直すとファイルが失われます。そこかメディアフォルダーにホストのフォルダーをマウントしてください。"
     },
     "availability": {
       "public": "公開",
@@ -1251,7 +1263,10 @@
       "keepPosted": "{{month}}以降に投稿された動画と、それ以降に追加されたすべての動画を保持",
       "datesUnconfirmed_other": "投稿日が未確認の動画 {{count}}本",
       "kept": "保持",
-      "nextCheck": "次回の確認"
+      "nextCheck": "次回の確認",
+      "filesMissing_other": "ファイルが欠けている動画 {{count}}本",
+      "notTranslated_other": "未翻訳の動画 {{count}}本",
+      "unmounted": "マウントされていません"
     },
     "tabs": {
       "all": "すべて",
@@ -1280,14 +1295,17 @@
       "failed": "失敗",
       "subtitlesNext": "字幕待ち",
       "gpuWait": "GPU を待っています",
-      "translationHeld": "翻訳はバッチ待ち"
+      "translationHeld": "翻訳はバッチ待ち",
+      "filesMissing": "ファイルがありません",
+      "notTranslated": "未翻訳"
     },
     "skipKind": {
       "user": "あなたがスキップしました",
       "before_start": "フィルタにより除外",
       "date_unknown": "投稿日が未確認",
       "members_only": "メンバー限定",
-      "content": "フォロー対象外"
+      "content": "フォロー対象外",
+      "no_speech": "音声が見つかりません"
     },
     "privateOrDeleted": "YouTubeで非公開または削除済み",
     "removedTag": "プレイリストから削除済み",
@@ -1460,6 +1478,10 @@
       "done_other": "元に戻しました。{{count}} 本の動画を再びスキップします。",
       "failed": "元に戻せませんでした: {{error}}",
       "dismissFailed": "閉じられませんでした: {{error}}"
+    },
+    "missing": {
+      "mediaNote": "ダウンロードしたファイルがフォルダーにありません。「もう一度実行」で再ダウンロードします。",
+      "translationNote": "翻訳が書き出されていません。「もう一度実行」で翻訳します。"
     }
   },
   "stt": {
@@ -1538,7 +1560,7 @@
       "title_other": "保留中：{{count}} 個のフォルダに新しい項目が {{total}} 件あり、フォルダごとの上限 {{limit}} 件を超えています",
       "startAll": "{{n}} 件すべて開始"
     },
-    "upload": "ファイルをアップロード",
+    "upload": "ファイルを翻訳…",
     "keyboardHint": "J と K または矢印キーで移動、Enter で開く、Esc で閉じる。",
     "filter": {
       "label": "ステータスで絞り込み"
@@ -1599,7 +1621,9 @@
       "openLanguageSettings": "言語の設定を開く",
       "alreadyTranslated": "翻訳済み",
       "openJob": "ジョブの詳細を表示",
-      "removeFromQueue": "キューから外す"
+      "removeFromQueue": "キューから外す",
+      "skippedWithoutVideo": "このフォルダでは動画のない字幕はスキップされます。",
+      "openFolderSettings": "フォルダ設定を開く"
     },
     "bulk": {
       "summary_one": "{{count}} 件のファイルを選択中",
@@ -1641,7 +1665,10 @@
       "tagNew": "新規",
       "tagNewOnly": "新規のみ",
       "videos_one": "{{count}} 本の動画",
-      "videos_other": "{{count}} 本の動画"
+      "videos_other": "{{count}} 本の動画",
+      "notScanned": "スキャン対象外",
+      "turnOnScanning": "「ソースと監視」でスキャンをオンにする",
+      "notScannedEmpty": "このフォルダーはスキャン対象外のため、ファイルは一覧に表示されません。設定の「ソースと監視」でスキャンをオンにしてください。"
     },
     "newFolder": {
       "title": "新しいフォルダが見つかりました：",
@@ -2012,7 +2039,7 @@
     },
     "noSubtitle": {
       "label": "使える字幕がまったくない場合",
-      "ask": "何もしない",
+      "ask": "確認する",
       "transcribe": "文字起こし",
       "transcribe_and_translate": "文字起こしして翻訳"
     },

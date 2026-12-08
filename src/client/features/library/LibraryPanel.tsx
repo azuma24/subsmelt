@@ -12,6 +12,7 @@ import { canProbeEmbeddedSubtitles } from "../../../shared/embedded-subtitles";
 import type { QueuePlace } from "../../../shared/queue-order";
 import { EmbeddedSubtitles } from "./EmbeddedSubtitles";
 import { FolderCorrections } from "../corrections/FolderCorrections";
+import { useFolderSettings } from "../folders/folder-model";
 
 /** At this width the panel sits beside the list; below it, it overlays as a drawer or sheet. */
 const INLINE_PANEL_QUERY = "(min-width: 1024px)";
@@ -39,6 +40,7 @@ interface LibraryPanelProps {
   onClose: () => void;
   onPreview: (jobId: number) => void;
   onOpenJob: (jobId: number) => void;
+  onOpenFolderSettings: (folder: string) => void;
 }
 
 export function LibraryPanel({
@@ -50,8 +52,11 @@ export function LibraryPanel({
   onClose,
   onPreview,
   onOpenJob,
+  onOpenFolderSettings,
 }: LibraryPanelProps) {
   const { t } = useTranslation();
+  const folders = useFolderSettings();
+  const skippedWithoutVideo = item.file.videoPath === null && !folders.resolve(item.folder).withoutVideo.value;
   const { addToast } = useToast();
   const closeRef = useRef<HTMLButtonElement>(null);
   const inline = useInlinePanel();
@@ -162,6 +167,8 @@ export function LibraryPanel({
               jobsById={jobsById}
               queue={queue}
               showName={item.kind === "video"}
+              skippedWithoutVideo={skippedWithoutVideo}
+              onOpenFolderSettings={() => onOpenFolderSettings(item.folder)}
               onPreview={onPreview}
             />
           ))}
