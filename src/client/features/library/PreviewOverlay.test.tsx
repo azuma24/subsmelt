@@ -144,3 +144,31 @@ test("a line the review flagged shows its note after the quality chips, and only
     "a preview without review flags offers no such filter",
   );
 });
+
+test("a flagged line whose text changed since the review offers no Apply", () => {
+  const changed: JobPreview = {
+    ...preview,
+    analysis: "",
+    lines: [preview.lines[0], { ...preview.lines[1], translated: "肯諾比將軍，你好。" }],
+    review: {
+      outcome: { status: "reviewed", mode: "flag" },
+      flags: [
+        {
+          index: 2,
+          issue: "name_or_number",
+          note: "Kenobi is a name.",
+          suggestion: "肯諾比將軍！",
+          translation: "肯諾比將軍。",
+          applied: false,
+        },
+      ],
+    },
+  };
+  const page = renderPage(
+    <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+    [[["job-preview", 7], changed]],
+  );
+
+  assert.match(page.text, /Suggestion: 肯諾比將軍！ This line changed since the review\./);
+  assert.ok(!page.buttons.some((button) => button.startsWith("Apply")));
+});

@@ -19,8 +19,8 @@ const flag: ReviewFlag = {
   applied: false,
 };
 
-const render = (shown: ReviewFlag, state?: ApplyState) =>
-  renderPage(<ReviewFlagNote descriptionId="note-4" flag={shown} state={state} onApply={() => {}} />);
+const render = (shown: ReviewFlag, state?: ApplyState, current = shown.translation) =>
+  renderPage(<ReviewFlagNote descriptionId="note-4" flag={shown} current={current} state={state} onApply={() => {}} />);
 
 test("a flagged line names its issue and the review's note, and offers the suggestion with Apply", () => {
   const page = render(flag);
@@ -54,6 +54,15 @@ test("a line that holds its suggestion shows it was corrected and the text it re
   assert.doesNotMatch(page.text, /Suggestion:/);
 });
 
+test("a line changed since the review keeps the suggestion to read and says so in place of Apply", () => {
+  const page = render(flag, undefined, "Cap sur Anchor, vite.");
+  assert.equal(
+    page.text,
+    "Wrong name or number The source names Anchor, not Serenity. Suggestion: Cap sur Anchor. This line changed since the review.",
+  );
+  assert.deepEqual(page.buttons, []);
+});
+
 test("a flag without a suggestion shows the note alone", () => {
   const { suggestion: _, ...bare } = flag;
   const page = render(bare);
@@ -67,6 +76,13 @@ test("Apply refused because another job owns the output says so in its own words
     applyErrorMessage(t, conflict),
     "Another job writes this file, or it is being translated. Edit this line from that job once it finishes.",
   );
+  const stale = new ApiError(
+    "The line changed since the review",
+    409,
+    "/api/jobs/7/review-flags/4/apply",
+    "review_line_changed",
+  );
+  assert.equal(applyErrorMessage(t, stale), "This line changed since the review.");
   const missing = new ApiError("Output file not found", 404, "/api/jobs/7/cues");
   assert.equal(applyErrorMessage(t, missing), "Output file not found");
   assert.equal(

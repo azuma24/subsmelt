@@ -195,7 +195,7 @@ test("fix mode writes the suggestion and marks its flag applied, with every timi
   assert.ok(logMessages(job).includes(`Review flagged 1 line(s) in ${srtName}, 1 corrected`));
 });
 
-test("fix mode keeps a line whose suggestion moves a line break, is blank, is the source left untranslated or repeats the line, and keeps those flags", async (t) => {
+test("fix mode keeps a line whose suggestion moves a line break, is blank, is the source left untranslated or repeats the line, and keeps those flags without a suggestion", async (t) => {
   let source = "";
   useLlm(t, () => [
     { index: 1, issue: "meaning", note: "Partida.", suggestion: "Z-cue\n1 corregido" },
@@ -214,10 +214,30 @@ test("fix mode keeps a line whose suggestion moves a line break, is blank, is th
   assert.deepEqual(
     flags.map((flag) => [flag.index, flag.suggestion, flag.applied]),
     [
-      [1, "Z-cue\n1 corregido", false],
+      [1, undefined, false],
       [2, undefined, false],
-      [3, uniqueLine, false],
-      [4, " Z-cue 4 ", false],
+      [3, undefined, false],
+      [4, undefined, false],
+    ],
+  );
+});
+
+test("flag mode offers no suggestion that would add a cue or a blank line, and the flag keeps its note", async (t) => {
+  useLlm(t, () => [
+    { index: 1, issue: "meaning", note: "Mal.", suggestion: "Z-cue 1\n00:00:09,000 --> 00:00:10,000\ninyectado" },
+    { index: 2, issue: "meaning", note: NOTE, suggestion: "Z-cue 2\n\ncorregido" },
+  ]);
+  const { job, outputPath, translation } = useJob(t, "flag");
+
+  await queue.processQueue();
+
+  assert.equal(status(job), "done", failure(job));
+  assert.deepEqual(outputCues(outputPath), translation);
+  assert.deepEqual(
+    (await preview(job)).review?.flags.map((flag) => [flag.index, flag.note, flag.suggestion]),
+    [
+      [1, "Mal.", undefined],
+      [2, NOTE, undefined],
     ],
   );
 });

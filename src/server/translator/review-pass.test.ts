@@ -342,42 +342,38 @@ test("fix mode applies a suggestion that changes the line and keeps its line bre
   assert.equal(flag.applied, true);
 });
 
-test("flag mode corrects the suggestion the same way and applies nothing", () => {
+test("flag mode offers the suggestion corrected the same way and applies nothing", () => {
   const lines = [line("Serenity called.", "Llamó Anchor.")];
   const [flag] = settleSuggestions([flagged(1, "Llamó Serenity.")], lines, "flag", GUARD);
   assert.deepEqual([flag.suggestion, flag.applied], ["Llamó Sereniti.", false]);
 });
 
-test("fix mode refuses a suggestion that moves a line break, drops markup, repeats the line or leaves the source untranslated, and keeps the flag", () => {
-  const lines = [
-    line("Hi there.\nHow are you?", "Hola.\n¿Cómo estás?"),
-    line("{\\an8}Look up.", "{\\an8}Mira abajo."),
-    line("She left.", "Se fue."),
-    line("Bonjour à tous", "Hola a todos"),
-    line("Serenity called.", "Llamó Sereniti."),
-  ];
-  const settled = settleSuggestions(
-    [
-      flagged(1, "Hola. ¿Cómo estás?"),
-      flagged(2, "Mira arriba."),
-      flagged(3, "  Se fue.  "),
-      flagged(4, "Bonjour à tous"),
-      flagged(5, "Llamó Serenity."),
-    ],
-    lines,
-    "fix",
-    GUARD,
-  );
-  assert.deepEqual(
-    settled.map((flag) => [flag.index, flag.applied, flag.suggestion !== undefined]),
-    [
-      [1, false, true],
-      [2, false, true],
-      [3, false, true],
-      [4, false, true],
-      [5, false, true],
-    ],
-  );
+const UNSAFE: [string, string, string][] = [
+  ["Hi there.\nHow are you?", "Hola.\n¿Cómo estás?", "Hola. ¿Cómo estás?"],
+  ["Hi there.", "Hola.", "Hola.\n00:00:09,000 --> 00:00:10,000\ninyectado"],
+  ["Hi there.\nHow are you?", "Hola.\n¿Cómo estás?", "Hola.\n\n¿Qué tal?"],
+  ["{\\an8}Look up.\\NNow.", "{\\an8}Mira abajo.\\NYa.", "{\\an8}Mira arriba.\nYa."],
+  ["{\\an8}Look up.", "{\\an8}Mira abajo.", "Mira arriba."],
+  ["<i>Look</i> <b>up</b>.", "<i>Mira</i> <b>abajo</b>.", "<b>Mira</b> <i>arriba</i>."],
+  ["She left.", "Se fue.", "  Se fue.  "],
+  ["Bonjour à tous", "Hola a todos", "Bonjour à tous"],
+  ["Serenity called.", "Llamó Sereniti.", "Llamó Serenity."],
+  ...["\u0000", "\u001b", "\u000b", "\t", "\u0085", "\ufeff", "\u2028", "\u2029", "\u007f"].map(
+    (control): [string, string, string] => ["She left.", "Él se fue.", `Ella${control} se fue.`],
+  ),
+];
+
+test("a suggestion that changes the line's breaks, adds a blank or timing line, changes its tags, holds a control character, repeats the line or leaves the source untranslated is dropped in both modes, and the flag keeps its note", () => {
+  const lines = UNSAFE.map(([source, translation]) => line(source, translation));
+  const flags = UNSAFE.map(([, , suggestion], i) => flagged(i + 1, suggestion));
+  for (const mode of ["flag", "fix"] as const) {
+    const settled = settleSuggestions(flags, lines, mode, GUARD);
+    assert.deepEqual(
+      settled.map((flag) => [flag.index, flag.note, flag.suggestion, flag.applied]),
+      flags.map((flag) => [flag.index, "Wrong.", undefined, false]),
+      mode,
+    );
+  }
 });
 
 test("a flag without a suggestion stays as it is in fix mode", () => {
