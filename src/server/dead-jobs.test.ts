@@ -48,6 +48,8 @@ function ranJob(dir: string, source: string, output: string, status: string): nu
   db.updateJob(id, { status: "translating" });
   assert.equal(db.claimJobOutput(id, path.join(dir, output)), true);
   db.updateJob(id, { status });
+  // A scan judges only jobs unchanged since before its own second; these ended long ago.
+  db.default.prepare("UPDATE jobs SET updated_at = datetime('now', '-1 hour') WHERE id = ?").run(id);
   return id;
 }
 
