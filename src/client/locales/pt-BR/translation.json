@@ -237,7 +237,16 @@
       "keptSource_other": "{{count}} linhas mantiveram o texto original",
       "untranslated_one": "{{count}} linha ficou sem tradução",
       "untranslated_many": "{{count}} linhas ficaram sem tradução",
-      "untranslated_other": "{{count}} linhas ficaram sem tradução"
+      "untranslated_other": "{{count}} linhas ficaram sem tradução",
+      "cleanupFixed_one": "A limpeza da transcrição corrigiu {{count}} linha",
+      "cleanupFixed_many": "A limpeza da transcrição corrigiu {{count}} linhas",
+      "cleanupFixed_other": "A limpeza da transcrição corrigiu {{count}} linhas",
+      "cleanupSkipped": {
+        "not_transcript": "Limpeza ignorada: não é uma transcrição do SubSmelt, ou foi editada depois",
+        "already_cleaned": "Limpeza ignorada: já foi limpa",
+        "not_saved": "Limpeza não salva; o log diz por quê",
+        "no_answer": "Limpeza ignorada: o LLM não deu resposta útil, então a transcrição fica como foi transcrita e a próxima execução tenta de novo"
+      }
     },
     "analysing": "Analisando contexto…",
     "etaLeft": "~{{time}} restante",
@@ -398,6 +407,8 @@
       "refinePassHint": "Executa uma segunda passagem de edição do LLM para que as traduções fiquem mais naturais — melhor qualidade, mas cerca de 2× o custo em tokens e mais lento. Se a edição falhar, usa a tradução da primeira passagem. Desativado por padrão.",
       "titleSidecar": "Arquivo auxiliar do título traduzido",
       "titleSidecarHint": "Após cada tradução, salva o título da mídia traduzido para o idioma de destino em um arquivo .subsmelt_titles.json ao lado da saída. Títulos já registrados são ignorados. Os nomes dos arquivos no disco nunca são alterados. Desativado por padrão.",
+      "transcriptCleanup": "Limpeza de transcrições",
+      "transcriptCleanupHint": "Antes de traduzir uma transcrição que o SubSmelt fez com o Whisper, o LLM corrige no arquivo os erros de reconhecimento de fala: palavras mal ouvidas, nomes, homófonos e pontuação. O número de legendas e seus tempos nunca mudam, e uma edição que muda demais uma linha é recusada. O primeiro original é guardado na pasta de dados. Legendas que o SubSmelt não transcreveu nunca são alteradas. Custa uma requisição ao LLM a cada 50 linhas. Desativado por padrão.",
       "resetPromptTitle": "Redefinir o prompt do sistema?",
       "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido."
     },
@@ -1987,7 +1998,8 @@
       "refine": "Refinamento",
       "title": "Título",
       "convert": "Conversão",
-      "check": "Verificação de correções"
+      "check": "Verificação de correções",
+      "cleanup": "Limpeza de transcrição"
     },
     "topFiles": {
       "title": "Principais arquivos"

@@ -237,7 +237,16 @@
       "keptSource_other": "{{count}} lignes ont gardé leur texte source",
       "untranslated_one": "{{count}} ligne est restée non traduite",
       "untranslated_many": "{{count}} lignes sont restées non traduites",
-      "untranslated_other": "{{count}} lignes sont restées non traduites"
+      "untranslated_other": "{{count}} lignes sont restées non traduites",
+      "cleanupFixed_one": "Le nettoyage de la transcription a corrigé {{count}} ligne",
+      "cleanupFixed_many": "Le nettoyage de la transcription a corrigé {{count}} lignes",
+      "cleanupFixed_other": "Le nettoyage de la transcription a corrigé {{count}} lignes",
+      "cleanupSkipped": {
+        "not_transcript": "Nettoyage ignoré : pas une transcription de SubSmelt, ou modifiée depuis",
+        "already_cleaned": "Nettoyage ignoré : déjà nettoyée",
+        "not_saved": "Nettoyage non enregistré ; le journal indique pourquoi",
+        "no_answer": "Nettoyage ignoré : le LLM n'a donné aucune réponse exploitable, la transcription reste telle quelle et la prochaine exécution réessaie"
+      }
     },
     "analysing": "Analyse du contexte…",
     "etaLeft": "~{{time}} restant",
@@ -398,6 +407,8 @@
       "refinePassHint": "Exécute une seconde passe d'édition par le LLM pour rendre les traductions plus naturelles : meilleure qualité, mais environ 2 fois le coût en jetons et plus lent. En cas d'échec de l'édition, la traduction de la première passe est conservée. Désactivé par défaut.",
       "titleSidecar": "Fichier annexe du titre traduit",
       "titleSidecarHint": "Après chaque traduction, enregistre le titre du média traduit dans la langue cible dans un fichier .subsmelt_titles.json à côté de la sortie. Les titres déjà enregistrés sont ignorés. Les noms de fichiers sur le disque ne sont jamais modifiés. Désactivé par défaut.",
+      "transcriptCleanup": "Nettoyage des transcriptions",
+      "transcriptCleanupHint": "Avant de traduire une transcription que SubSmelt a faite avec Whisper, le LLM corrige dans le fichier ses erreurs de reconnaissance vocale : mots mal entendus, noms, homophones et ponctuation. Le nombre de sous-titres et leurs horaires ne changent jamais, et une modification qui change trop une ligne est refusée. Le premier original est conservé dans le dossier de données. Les sous-titres que SubSmelt n'a pas transcrits ne sont jamais modifiés. Coûte une requête LLM par tranche de 50 lignes. Désactivé par défaut.",
       "resetPromptTitle": "Réinitialiser le prompt système ?",
       "resetPromptMessage": "Votre prompt personnalisé sera remplacé par celui par défaut. Le prompt actuel ne sera pas conservé."
     },
@@ -1987,7 +1998,8 @@
       "refine": "Affinage",
       "title": "Titre",
       "convert": "Conversion",
-      "check": "Vérification des corrections"
+      "check": "Vérification des corrections",
+      "cleanup": "Nettoyage de transcription"
     },
     "topFiles": {
       "title": "Fichiers les plus utilisés"

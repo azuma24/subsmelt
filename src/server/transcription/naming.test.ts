@@ -20,6 +20,7 @@ const { getAllSettings } = await import("../config.js");
 const { embeddedVideoIdentity } = await import("../embedded-subtitles.js");
 const { runTranscriptionAttempt } = await import("./runtime.js");
 const { transcriptionHistory } = await import("../transcription-history.js");
+const { contentSha, transcriptMark } = await import("../transcript-marks.js");
 
 /** An upload backend: it returns the transcript as content and reports `detected`. */
 async function uploadBackend(detected: string, beforeRespond?: () => void) {
@@ -215,4 +216,29 @@ test("an unattended upload run refuses a video that changed during recognition, 
   });
   assert.equal(result.outputPath, subtitle);
   assert.match(fs.readFileSync(subtitle, "utf8"), /hello/);
+});
+
+test("a published transcript is marked as SubSmelt's own, with its corrections applied", async () => {
+  const video = path.join(mediaDir, "show", "Marked.mkv");
+  fs.writeFileSync(video, "video");
+  const rule = {
+    id: "hello",
+    find: "hello",
+    replace: "Hello",
+    stage: "source",
+    match: "word",
+    caseSensitive: true,
+    languages: [],
+    enabled: true,
+  };
+  const rules = [{ id: "greeting", name: "Greeting", enabled: true, paths: [""], rules: [rule] }];
+  const run = await runTranscriptionAttempt({
+    videoPath: video,
+    postAction: "transcribe_only",
+    settings: { ...settingsFor(await uploadBackend("en")), correction_rule_sets: JSON.stringify(rules) },
+  });
+
+  const bytes = fs.readFileSync(run.outputPath);
+  assert.match(bytes.toString("utf8"), /Hello/);
+  assert.equal(transcriptMark(contentSha(bytes)), "transcribed");
 });
