@@ -237,16 +237,7 @@
       "keptSource_other": "{{count}} líneas conservaron el texto original",
       "untranslated_one": "{{count}} línea quedó sin traducir",
       "untranslated_many": "{{count}} líneas quedaron sin traducir",
-      "untranslated_other": "{{count}} líneas quedaron sin traducir",
-      "cleanupFixed_one": "La limpieza de la transcripción corrigió {{count}} línea",
-      "cleanupFixed_many": "La limpieza de la transcripción corrigió {{count}} líneas",
-      "cleanupFixed_other": "La limpieza de la transcripción corrigió {{count}} líneas",
-      "cleanupSkipped": {
-        "not_transcript": "Limpieza omitida: no es una transcripción de SubSmelt, o se editó después",
-        "already_cleaned": "Limpieza omitida: ya se limpió",
-        "not_saved": "La limpieza no se guardó; el registro indica por qué",
-        "no_answer": "Limpieza omitida: el LLM no dio una respuesta útil, así que la transcripción queda como se transcribió y la próxima ejecución lo vuelve a intentar"
-      }
+      "untranslated_other": "{{count}} líneas quedaron sin traducir"
     },
     "analysing": "Analizando el contexto…",
     "etaLeft": "~{{time}} restante",
@@ -407,8 +398,6 @@
       "refinePassHint": "Ejecuta un segundo pase de edición con el LLM para que las traducciones suenen más naturales: mejor calidad, pero unas 2 veces el coste en tokens y más lento. Si la edición falla, se usa la traducción del primer pase. Desactivado por defecto.",
       "titleSidecar": "Título traducido (archivo auxiliar)",
       "titleSidecarHint": "Después de cada traducción, guarda el título del medio traducido al idioma de destino en un archivo .subsmelt_titles.json junto a la salida. Los títulos ya registrados se omiten. Los nombres de archivo en disco nunca se modifican. Desactivado por defecto.",
-      "transcriptCleanup": "Limpieza de transcripciones",
-      "transcriptCleanupHint": "Antes de traducir una transcripción que SubSmelt hizo con Whisper, el LLM corrige en el archivo sus errores de reconocimiento de voz: palabras mal oídas, nombres, homófonos y puntuación. El número de subtítulos y sus tiempos nunca cambian, y se rechaza una edición que cambia demasiado una línea. El primer original se guarda en la carpeta de datos. Los subtítulos que SubSmelt no transcribió nunca se modifican. Cuesta una solicitud al LLM por cada 50 líneas. Desactivado por defecto.",
       "resetPromptTitle": "¿Restablecer el prompt del sistema?",
       "resetPromptMessage": "Tu prompt personalizado se sustituirá por el predeterminado. El prompt actual no se conservará."
     },
@@ -773,7 +762,8 @@
       "cookiesRemoved": "Cookies eliminadas",
       "cookiesFailed": "No se pudieron guardar las cookies: {{error}}",
       "cookiesRemoveTitle": "¿Quitar las cookies subidas?",
-      "cookiesRemoveMessage": "Las listas privadas dejan de descargarse hasta que subas cookies nuevas. Las listas no listadas y públicas siguen funcionando."
+      "cookiesRemoveMessage": "Las listas privadas dejan de descargarse hasta que subas cookies nuevas. Las listas no listadas y públicas siguen funcionando.",
+      "sharedHint": "Las herramientas externas que preguntan a SubSmelt qué notas leer reciben las notas de estas listas. Activa o desactiva el uso compartido en el diálogo Editar de cada lista."
     },
     "rejectedKeys": "No guardado: {{keys}}. Este servidor no usa estos ajustes.",
     "configLoadError": {
@@ -1402,8 +1392,6 @@
       "routeCaptions": "El creador subió subtítulos en ese idioma: SubSmelt los descarga.",
       "routeTranslate": "En cualquier otro caso: transcribe y luego traduce.",
       "languagesHint": "Los idiomas salen de tu lista de Traducciones. La transcripción en el idioma hablado siempre se conserva para tus notas.",
-      "secondBrain": "Activar para la base de conocimientos",
-      "secondBrainHint": "Las notas se guardan para todas las listas. Esto selecciona la lista para una futura sincronización con la base de conocimientos; aún no se copia ni indexa nada. Desactivarlo no borra archivos.",
       "more": "Más opciones: cuándo descargar, subtítulos, carpeta",
       "modeLabel": "Descargar vídeos nuevos",
       "modeAuto": "Automáticamente",
@@ -1463,7 +1451,6 @@
     },
     "followChannel": "Añadir canal",
     "channelTag": "Canal",
-    "secondBrainTag": "Base de conocimientos",
     "contentOff": {
       "video": "Vídeo, no seguido",
       "short": "Short, no seguido",
@@ -1482,10 +1469,9 @@
       "title": "Notas",
       "search": "Buscar notas",
       "searchPlaylists": "Buscar listas",
-      "selectedOnly": "Seleccionadas para la base de conocimientos",
       "all": "Todas",
       "saved": "Guardadas",
-      "blocked": "Exportación bloqueada",
+      "blocked": "Sin guardar",
       "previous": "Anterior",
       "next": "Siguiente",
       "back": "Volver",
@@ -1494,16 +1480,22 @@
       "loading": "Cargando",
       "healthTitle": "La carpeta de notas no está disponible",
       "healthFix": "Monta una carpeta de notas con permiso de escritura en el servidor SubSmelt.",
-      "description": "Buscar notas · Todas",
       "playlist": "Listas de reproducción",
       "allPlaylists": "Todas · Listas de reproducción",
       "filter": "Todas / Guardadas / Exportación bloqueada",
-      "mirrorEligible": "Ahora no se copian notas",
       "healthBody": "La carpeta de notas no está disponible ({{path}}).",
-      "blockedCount": "Exportación bloqueada: {{count}}",
       "results": "{{count}} · Notas",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "Guardadas · Notas"
+      "readOnly": "Nota generada · solo lectura; una nueva exportación puede reemplazarla.",
+      "summary_one": "Cada vídeo terminado recibe una nota en Markdown en {{path}}. Las herramientas externas pueden leer las notas de {{count}} lista compartida.",
+      "summary_many": "Cada vídeo terminado recibe una nota en Markdown en {{path}}. Las herramientas externas pueden leer las notas de {{count}} listas compartidas.",
+      "summary_other": "Cada vídeo terminado recibe una nota en Markdown en {{path}}. Las herramientas externas pueden leer las notas de {{count}} listas compartidas.",
+      "summaryNone": "Cada vídeo terminado recibe una nota en Markdown en {{path}}. Todavía no hay ninguna lista compartida con herramientas externas.",
+      "blockedFix": "Revisa la carpeta de notas en Configuración",
+      "blockedCount_one": "{{count}} nota sin guardar",
+      "blockedCount_many": "{{count}} notas sin guardar",
+      "blockedCount_other": "{{count}} notas sin guardar",
+      "filterHint": "Las notas guardadas están en la carpeta de notas. Una nota queda sin guardar cuando la carpeta falta o es de solo lectura, o cuando falló al escribirse, y SubSmelt sigue intentándolo hasta lograrlo. Una nota borrada o movida fuera de SubSmelt también aparece sin guardar. Elige Ejecutar de nuevo en su vídeo para escribirla otra vez."
     },
     "undo": {
       "title_one": "{{count}} vídeo está en cola porque «Vídeos que ya están en la lista» cambió a {{choice}}.",
@@ -1526,6 +1518,53 @@
     "missing": {
       "mediaNote": "El archivo descargado ya no está en la carpeta. «Ejecutar de nuevo» lo vuelve a descargar.",
       "translationNote": "Una traducción nunca se escribió. «Ejecutar de nuevo» la traduce."
+    },
+    "knowledgeBase": {
+      "switch": "Compartir con la base de conocimientos",
+      "switchHint": "Las notas se escriben para todas las listas de todos modos. Si está activado, la lista figura como compartida, así que las herramientas externas que preguntan a SubSmelt qué notas leer la incluyen. Si está desactivado, esas herramientas dejan de leerla. No se borra nada en ningún lado, y SubSmelt nunca copia ni indexa notas por sí mismo.",
+      "shared": "Compartida con la base de conocimientos",
+      "guideOpen": "Cómo leen estas notas otras herramientas",
+      "noteCount_one": "{{count}} nota",
+      "noteCount_many": "{{count}} notas",
+      "noteCount_other": "{{count}} notas",
+      "noPlaylists": "Todavía no sigues ninguna lista. Añade primero una lista o un canal y luego compártelo.",
+      "noneShared": "Todavía no hay ninguna lista compartida. Abre una lista, elige Editar y activa Compartir con la base de conocimientos.",
+      "openYoutube": "Abrir listas de YouTube",
+      "guide": {
+        "title": "Cómo leen otras herramientas las notas compartidas",
+        "intro": "SubSmelt escribe una nota en Markdown por cada vídeo terminado de cada lista que sigues. Compartir una lista la añade a un listado que las herramientas externas consultan para decidir qué notas tomar, por ejemplo un vault de Obsidian, un índice de búsqueda, un servidor MCP o un script propio. SubSmelt nunca copia, envía ni indexa nada por sí mismo.",
+        "nowTitle": "Compartido ahora",
+        "filesTitle": "A. Leer los archivos",
+        "filesBody": "Apunta tu herramienta a la carpeta de notas. SubSmelt escribe las notas en `{{path}}`. En Docker esa ruta está dentro del contenedor, y en el host es la carpeta que tu volumen monta ahí, por ejemplo `./notes`. Cada lista compartida escribe en su propia subcarpeta, indicada arriba.",
+        "filesWarn": "Lee solo esas subcarpetas. La carpeta de notas también guarda las notas de listas que no están compartidas.",
+        "filesFits": "Sirve para un vault de Obsidian, una sincronización de carpetas o un indexador que vigila archivos.",
+        "apiTitle": "B. Consultar la API HTTP",
+        "apiBody": "Envía las solicitudes a este servidor. Las respuestas son JSON, y cada ruta que contienen es relativa a la carpeta de notas.",
+        "apiFits": "Sirve para un script, un servidor MCP o un índice de búsqueda que guarda su propia copia.",
+        "baseUrl": "URL base",
+        "example": {
+          "syncState": "Qué listas están compartidas y dónde va el feed de cambios",
+          "changes": "Qué cambió, de lo más antiguo a lo más reciente, hasta 100 eventos por página",
+          "note": "Una nota, con su Markdown en `content`. Sustituye `VIDEO_ID` por un `videoId` del feed.",
+          "folders": "Las carpetas que puede tomar una copia de carpetas completas"
+        },
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
+        "syncTitle": "Mantener una copia sincronizada",
+        "step1": "Lee `sync-state`. Guarda `selection`, el conjunto de listas compartidas, y `selectionRevision`.",
+        "step2": "Lee `changes` desde el principio hasta que `hasMore` sea `false`, pasando `after=nextCursor` cada vez. Registra cada evento por su `videoId`.",
+        "step3": "Para cada vídeo cuyo evento más reciente sea un `upsert` y cuyo `playlistId` esté en `selection`, obtén la nota.",
+        "step4": "Guarda `nextCursor`. Después, cada pocos minutos, lee `sync-state` y `changes?after=` con tu cursor guardado. Cuando cambie `selectionRevision`, vuelve a comparar `selection`.",
+        "offTitle": "Al desactivar una lista",
+        "offBody": "Sale de `selection`, y `selectionRevision` cambia. Las herramientas que respetan el listado dejan de tomar sus notas. No se borra nada. Las notas siguen en la carpeta de notas, y las copias que una herramienta ya hizo se quedan hasta que esa herramienta las quite.",
+        "securityTitle": "SubSmelt no tiene inicio de sesión.",
+        "securityBody": "Cualquiera que llegue a esta dirección puede leer todas las notas, compartidas o no, y cambiar la configuración. Compartir es un listado que las herramientas aceptan seguir, no un candado. Mantén SubSmelt en una red privada o detrás de un proxy inverso que pida inicio de sesión. Si configuras `SUBSMELT_ALLOWED_HOSTS`, incluye cada host y puerto que usáis tú y tus herramientas, también las direcciones IP.",
+        "reference": "Referencia completa en GitHub: cada campo, cursor y error",
+        "loadFailed": "No se pudo cargar lo compartido: {{message}}",
+        "refreshFailed": "No se pudo actualizar lo compartido: {{message}}"
+      },
+      "folderWithheld": "Esta carpeta también guarda notas de una lista que no está compartida. Da a esta lista su propia carpeta en Editar, Más opciones, Carpeta antes de que una herramienta lea los archivos."
     }
   },
   "stt": {
@@ -1998,8 +2037,7 @@
       "refine": "Refinado",
       "title": "Título",
       "convert": "Conversión",
-      "check": "Comprobación de correcciones",
-      "cleanup": "Limpieza de transcripción"
+      "check": "Comprobación de correcciones"
     },
     "topFiles": {
       "title": "Archivos principales"

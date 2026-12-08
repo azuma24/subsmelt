@@ -10,16 +10,13 @@ export type StatusFilter = FileState | "all";
 
 export const FILE_SORTS = ["name-asc", "name-desc", "date-desc", "date-asc"] as const;
 export type FileSort = (typeof FILE_SORTS)[number];
-/** The order of a folder nobody has picked a sort in. */
-export const DEFAULT_FILE_SORT: FileSort = "name-asc";
 
 /** The Library's state, kept in the URL so a filter or folder can be linked and survives reload. */
 export interface DashboardParams {
   view: LibraryView;
   /** The status filter someone chose, or null when none was: then the page opens where the work is (openingStatus). */
   status: StatusFilter | null;
-  /** The sort the link names, or null when it names none: then the folder shows the sort last picked in it (folder-sort-memory). */
-  sort: FileSort | null;
+  sort: FileSort;
   /** The folder shown, media-relative ("AnKor/Tutorials"), with its subfolders; empty for the whole library. */
   folder: string;
   /** The target language code the files are shown by ("jpn"), or empty for every language. */
@@ -29,7 +26,7 @@ export interface DashboardParams {
 export const DEFAULT_DASHBOARD_PARAMS: Readonly<DashboardParams> = {
   view: "files",
   status: null,
-  sort: null,
+  sort: "name-asc",
   folder: "",
   language: "",
 };
@@ -69,7 +66,7 @@ export function parseDashboardParams(search: URLSearchParams): DashboardParams {
     // Older links name the Jobs view, which became the Files view.
     view: LIBRARY_VIEWS.find((candidate) => candidate === search.get("view")) ?? DEFAULT_DASHBOARD_PARAMS.view,
     status: chosenStatus(search.get("status")) ?? chosenStatus(search.get("filter")),
-    sort: FILE_SORTS.find((candidate) => candidate === search.get("sort")) ?? null,
+    sort: FILE_SORTS.find((candidate) => candidate === search.get("sort")) ?? DEFAULT_DASHBOARD_PARAMS.sort,
     // Older links can spell the whole library as `folder=all`.
     folder: folder === "all" && search.get("folderScope") !== "path" ? "" : folder,
     language: search.get("lang")?.trim() ?? "",

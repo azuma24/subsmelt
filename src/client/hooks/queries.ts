@@ -264,6 +264,20 @@ export function useYoutubeNoteQuery(videoId: string | null) {
   });
 }
 
+export function useYoutubeNotesSyncStateQuery() {
+  return useQuery({
+    queryKey: ["youtube", "sync-state"],
+    queryFn: ({ signal }) => api.getYoutubeNotesSyncState({ signal }),
+  });
+}
+
+export function useYoutubeSecondBrainQuery() {
+  return useQuery({
+    queryKey: ["youtube", "second-brain"],
+    queryFn: ({ signal }) => api.getYoutubeSecondBrain({ signal }),
+  });
+}
+
 export function useYoutubePipelineQuery() {
   return useQuery({
     queryKey: ["youtube", "pipeline"],

@@ -237,16 +237,7 @@
       "keptSource_other": "{{count}} lignes ont gardé leur texte source",
       "untranslated_one": "{{count}} ligne est restée non traduite",
       "untranslated_many": "{{count}} lignes sont restées non traduites",
-      "untranslated_other": "{{count}} lignes sont restées non traduites",
-      "cleanupFixed_one": "Le nettoyage de la transcription a corrigé {{count}} ligne",
-      "cleanupFixed_many": "Le nettoyage de la transcription a corrigé {{count}} lignes",
-      "cleanupFixed_other": "Le nettoyage de la transcription a corrigé {{count}} lignes",
-      "cleanupSkipped": {
-        "not_transcript": "Nettoyage ignoré : pas une transcription de SubSmelt, ou modifiée depuis",
-        "already_cleaned": "Nettoyage ignoré : déjà nettoyée",
-        "not_saved": "Nettoyage non enregistré ; le journal indique pourquoi",
-        "no_answer": "Nettoyage ignoré : le LLM n'a donné aucune réponse exploitable, la transcription reste telle quelle et la prochaine exécution réessaie"
-      }
+      "untranslated_other": "{{count}} lignes sont restées non traduites"
     },
     "analysing": "Analyse du contexte…",
     "etaLeft": "~{{time}} restant",
@@ -407,8 +398,6 @@
       "refinePassHint": "Exécute une seconde passe d'édition par le LLM pour rendre les traductions plus naturelles : meilleure qualité, mais environ 2 fois le coût en jetons et plus lent. En cas d'échec de l'édition, la traduction de la première passe est conservée. Désactivé par défaut.",
       "titleSidecar": "Fichier annexe du titre traduit",
       "titleSidecarHint": "Après chaque traduction, enregistre le titre du média traduit dans la langue cible dans un fichier .subsmelt_titles.json à côté de la sortie. Les titres déjà enregistrés sont ignorés. Les noms de fichiers sur le disque ne sont jamais modifiés. Désactivé par défaut.",
-      "transcriptCleanup": "Nettoyage des transcriptions",
-      "transcriptCleanupHint": "Avant de traduire une transcription que SubSmelt a faite avec Whisper, le LLM corrige dans le fichier ses erreurs de reconnaissance vocale : mots mal entendus, noms, homophones et ponctuation. Le nombre de sous-titres et leurs horaires ne changent jamais, et une modification qui change trop une ligne est refusée. Le premier original est conservé dans le dossier de données. Les sous-titres que SubSmelt n'a pas transcrits ne sont jamais modifiés. Coûte une requête LLM par tranche de 50 lignes. Désactivé par défaut.",
       "resetPromptTitle": "Réinitialiser le prompt système ?",
       "resetPromptMessage": "Votre prompt personnalisé sera remplacé par celui par défaut. Le prompt actuel ne sera pas conservé."
     },
@@ -773,7 +762,8 @@
       "cookiesRemoved": "Cookies supprimés",
       "cookiesFailed": "Impossible d’enregistrer les cookies : {{error}}",
       "cookiesRemoveTitle": "Supprimer les cookies importés ?",
-      "cookiesRemoveMessage": "Les playlists privées ne se téléchargent plus tant que vous n’importez pas de nouveaux cookies. Les playlists non répertoriées et publiques continuent de fonctionner."
+      "cookiesRemoveMessage": "Les playlists privées ne se téléchargent plus tant que vous n’importez pas de nouveaux cookies. Les playlists non répertoriées et publiques continuent de fonctionner.",
+      "sharedHint": "Les outils externes qui demandent à SubSmelt quelles notes lire reçoivent les notes de ces playlists. Activez ou désactivez le partage dans la fenêtre Modifier d’une playlist."
     },
     "rejectedKeys": "Non enregistré : {{keys}}. Ce serveur n’utilise pas ces réglages.",
     "configLoadError": {
@@ -1402,8 +1392,6 @@
       "routeCaptions": "Le créateur a mis en ligne des sous-titres dans cette langue : SubSmelt les télécharge.",
       "routeTranslate": "Sinon : transcription, puis traduction.",
       "languagesHint": "Les langues viennent de votre liste Traductions. La transcription dans la langue parlée est toujours conservée pour vos notes.",
-      "secondBrain": "Activer pour la base de connaissances",
-      "secondBrainHint": "Les notes sont enregistrées pour chaque playlist. Cette option sélectionne la playlist pour une future synchronisation avec la base de connaissances ; rien n’est encore copié ni indexé. La désactivation ne supprime aucun fichier.",
       "more": "Plus d’options : moment du téléchargement, sous-titres, dossier",
       "modeLabel": "Télécharger les nouvelles vidéos",
       "modeAuto": "Automatiquement",
@@ -1463,7 +1451,6 @@
     },
     "followChannel": "Ajouter une chaîne",
     "channelTag": "Chaîne",
-    "secondBrainTag": "Base de connaissances",
     "contentOff": {
       "video": "Vidéo, non suivie",
       "short": "Short, non suivi",
@@ -1482,10 +1469,9 @@
       "title": "Notes",
       "search": "Rechercher des notes",
       "searchPlaylists": "Rechercher des playlists",
-      "selectedOnly": "Sélectionnées pour la base de connaissances",
       "all": "Toutes",
       "saved": "Enregistrées",
-      "blocked": "Export bloqué",
+      "blocked": "Non enregistrées",
       "previous": "Précédent",
       "next": "Suivant",
       "back": "Retour",
@@ -1494,16 +1480,22 @@
       "loading": "Chargement",
       "healthTitle": "Dossier de notes indisponible",
       "healthFix": "Montez un dossier de notes accessible en écriture sur le serveur SubSmelt.",
-      "description": "Rechercher des notes · Toutes",
       "playlist": "Playlists",
       "allPlaylists": "Toutes · Playlists",
       "filter": "Toutes / Enregistrées / Export bloqué",
-      "mirrorEligible": "Aucune note n’est copiée maintenant ",
       "healthBody": "Dossier de notes indisponible ({{path}}).",
-      "blockedCount": "Export bloqué: {{count}}",
       "results": "{{count}} · Notes",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "Enregistrées · Notes"
+      "readOnly": "Note générée · lecture seule ; un nouvel export peut la remplacer.",
+      "summary_one": "Chaque vidéo terminée reçoit une note Markdown dans {{path}}. Les outils externes peuvent lire les notes de {{count}} playlist partagée.",
+      "summary_many": "Chaque vidéo terminée reçoit une note Markdown dans {{path}}. Les outils externes peuvent lire les notes de {{count}} playlists partagées.",
+      "summary_other": "Chaque vidéo terminée reçoit une note Markdown dans {{path}}. Les outils externes peuvent lire les notes de {{count}} playlists partagées.",
+      "summaryNone": "Chaque vidéo terminée reçoit une note Markdown dans {{path}}. Aucune playlist n’est encore partagée avec des outils externes.",
+      "blockedFix": "Vérifier le dossier des notes dans les Paramètres",
+      "blockedCount_one": "{{count}} note non enregistrée",
+      "blockedCount_many": "{{count}} notes non enregistrées",
+      "blockedCount_other": "{{count}} notes non enregistrées",
+      "filterHint": "Les notes enregistrées se trouvent dans le dossier des notes. Une note n’est pas enregistrée quand le dossier est absent ou en lecture seule, ou quand son écriture a échoué, et SubSmelt réessaie jusqu’à y parvenir. Une note supprimée ou déplacée hors de SubSmelt apparaît aussi comme non enregistrée. Choisissez Relancer sur sa vidéo pour l’écrire de nouveau."
     },
     "undo": {
       "title_one": "{{count}} vidéo est en file d’attente, car « Vidéos déjà dans la playlist » est passé à {{choice}}.",
@@ -1526,6 +1518,53 @@
     "missing": {
       "mediaNote": "Le fichier téléchargé n’est plus dans le dossier. « Relancer » le télécharge à nouveau.",
       "translationNote": "Une traduction n’a jamais été écrite. « Relancer » la traduit."
+    },
+    "knowledgeBase": {
+      "switch": "Partager avec la base de connaissances",
+      "switchHint": "Les notes sont écrites pour chaque playlist dans tous les cas. Activé, la playlist figure comme partagée, et les outils externes qui demandent à SubSmelt quelles notes lire l’incluent. Désactivé, ces outils cessent de la lire. Rien n’est supprimé d’un côté ni de l’autre, et SubSmelt lui-même ne copie ni n’indexe jamais les notes.",
+      "shared": "Partagée avec la base de connaissances",
+      "guideOpen": "Comment d’autres outils lisent ces notes",
+      "noteCount_one": "{{count}} note",
+      "noteCount_many": "{{count}} notes",
+      "noteCount_other": "{{count}} notes",
+      "noPlaylists": "Aucune playlist n’est encore suivie. Ajoutez d’abord une playlist ou une chaîne, puis partagez-la.",
+      "noneShared": "Aucune playlist n’est encore partagée. Ouvrez une playlist, choisissez Modifier et activez Partager avec la base de connaissances.",
+      "openYoutube": "Ouvrir les playlists YouTube",
+      "guide": {
+        "title": "Comment d’autres outils lisent les notes partagées",
+        "intro": "SubSmelt écrit une note Markdown pour chaque vidéo terminée de chaque playlist suivie. Partager une playlist l’ajoute à une liste que les outils externes consultent pour choisir les notes à prendre, par exemple un vault Obsidian, un index de recherche, un serveur MCP ou un script à vous. SubSmelt lui-même ne copie, n’envoie ni n’indexe rien.",
+        "nowTitle": "Partagé en ce moment",
+        "filesTitle": "A. Lire les fichiers",
+        "filesBody": "Pointez votre outil vers le dossier des notes. SubSmelt écrit les notes dans `{{path}}`. Avec Docker, ce chemin se trouve dans le conteneur, et sur l’hôte c’est le dossier que votre volume y monte, par exemple `./notes`. Chaque playlist partagée écrit dans son propre sous-dossier, listé ci-dessus.",
+        "filesWarn": "Ne lisez que ces sous-dossiers. Le dossier des notes contient aussi les notes de playlists non partagées.",
+        "filesFits": "Convient à un vault Obsidian, à une synchronisation de dossier ou à un indexeur qui surveille les fichiers.",
+        "apiTitle": "B. Interroger l’API HTTP",
+        "apiBody": "Envoyez les requêtes à ce serveur. Les réponses sont en JSON, et chaque chemin qu’elles contiennent est relatif au dossier des notes.",
+        "apiFits": "Convient à un script, à un serveur MCP ou à un index de recherche qui garde sa propre copie.",
+        "baseUrl": "URL de base",
+        "example": {
+          "syncState": "Quelles playlists sont partagées, et où en est le flux de modifications",
+          "changes": "Ce qui a changé, du plus ancien au plus récent, jusqu’à 100 événements par page",
+          "note": "Une note, avec son Markdown dans `content`. Remplacez `VIDEO_ID` par un `videoId` du flux.",
+          "folders": "Les dossiers qu’une copie de dossiers entiers peut prendre"
+        },
+        "copy": "Copier",
+        "copied": "Copié",
+        "copyFailed": "Copie impossible. Sélectionnez le texte et copiez-le à la main.",
+        "syncTitle": "Garder une copie synchronisée",
+        "step1": "Lisez `sync-state`. Gardez `selection`, la liste des playlists partagées, et `selectionRevision`.",
+        "step2": "Lisez `changes` depuis le début jusqu’à ce que `hasMore` vaille `false`, en passant `after=nextCursor` à chaque fois. Enregistrez chaque événement par `videoId`.",
+        "step3": "Pour chaque vidéo dont l’événement le plus récent est un `upsert` et dont le `playlistId` figure dans `selection`, récupérez la note.",
+        "step4": "Enregistrez `nextCursor`. Ensuite, toutes les quelques minutes, lisez `sync-state` et `changes?after=` avec votre curseur enregistré. Quand `selectionRevision` change, comparez de nouveau `selection`.",
+        "offTitle": "Quand vous désactivez une playlist",
+        "offBody": "Elle quitte `selection`, et `selectionRevision` change. Les outils qui respectent la liste cessent de prendre ses notes. Rien n’est supprimé. Les notes restent dans le dossier des notes, et les copies déjà faites par un outil restent jusqu’à ce que cet outil les retire.",
+        "securityTitle": "SubSmelt ne demande aucune connexion.",
+        "securityBody": "Toute personne qui atteint cette adresse peut lire chaque note, partagée ou non, et modifier les paramètres. Le partage est une liste que les outils acceptent de suivre, pas un verrou. Gardez SubSmelt sur un réseau privé ou derrière un proxy inverse qui exige une connexion. Si vous définissez `SUBSMELT_ALLOWED_HOSTS`, indiquez chaque hôte et port que vous et vos outils utilisez, adresses IP comprises.",
+        "reference": "Référence complète sur GitHub : chaque champ, curseur et erreur",
+        "loadFailed": "Impossible de charger ce qui est partagé : {{message}}",
+        "refreshFailed": "Impossible d’actualiser ce qui est partagé : {{message}}"
+      },
+      "folderWithheld": "Ce dossier contient aussi les notes d’une playlist non partagée. Donnez à cette playlist son propre dossier dans Modifier, Plus d’options, Dossier avant qu’un outil lise les fichiers."
     }
   },
   "stt": {
@@ -1998,8 +2037,7 @@
       "refine": "Affinage",
       "title": "Titre",
       "convert": "Conversion",
-      "check": "Vérification des corrections",
-      "cleanup": "Nettoyage de transcription"
+      "check": "Vérification des corrections"
     },
     "topFiles": {
       "title": "Fichiers les plus utilisés"

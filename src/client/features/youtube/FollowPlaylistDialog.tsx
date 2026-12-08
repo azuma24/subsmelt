@@ -28,6 +28,7 @@ import {
 } from "./estimate";
 import { MonthPicker, monthKey, type YearMonth } from "./MonthPicker";
 import { Icon } from "../../ui/Icon";
+import { KnowledgeBaseGuideButton } from "./KnowledgeBaseGuide";
 
 type BackfillKind = YoutubeBackfill["kind"];
 type VideoMedia = Extract<YoutubeMedia, { type: "video" }>;
@@ -546,11 +547,12 @@ export function FollowPlaylistDialog({
               aria-describedby={`${ids.secondBrain}-hint`}
               className="accent-accent"
             />
-            {t("youtube.dialog.secondBrain")}
+            {t("youtube.knowledgeBase.switch")}
           </label>
           <p id={`${ids.secondBrain}-hint`} className={hintCls}>
-            {t("youtube.dialog.secondBrainHint")}
+            {t("youtube.knowledgeBase.switchHint")}
           </p>
+          <KnowledgeBaseGuideButton />
         </div>
 
         <details className="rounded-sm border border-border px-3">

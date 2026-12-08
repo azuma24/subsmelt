@@ -68,23 +68,6 @@ test("a number out of range does not hold back another field, and keeps its edit
   await expect(reason).toContainText(/from 1 to 32/);
 });
 
-test("Transcript Cleanup starts off, and turning it on saves at once and stays on after a reload", async ({
-  page,
-  app,
-}) => {
-  expect((await app.settings()).transcript_cleanup).toBe("0");
-  await page.goto(`${app.url}/settings?section=engine`);
-  await page.getByRole("button", { name: "Advanced" }).click();
-  const toggle = page.getByRole("checkbox", { name: /Transcript Cleanup/ });
-  await expect(toggle).not.toBeChecked();
-
-  await toggle.check();
-  await expect.poll(async () => (await app.settings()).transcript_cleanup).toBe("1");
-  await page.reload();
-  await page.getByRole("button", { name: "Advanced" }).click();
-  await expect(page.getByRole("checkbox", { name: /Transcript Cleanup/ })).toBeChecked();
-});
-
 test("leaving Settings with a refused edit says it was not saved", async ({ page, app }) => {
   await page.goto(`${app.url}/settings?section=engine`);
   await page.getByRole("button", { name: "Advanced" }).click();

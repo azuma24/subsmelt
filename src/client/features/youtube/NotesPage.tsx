@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
-import { useYoutubeNoteQuery, useYoutubeNotesQuery } from "../../hooks";
+import { useYoutubeNoteQuery, useYoutubeNotesQuery, useYoutubeStatusQuery } from "../../hooks";
 import { InlineError } from "../../ui/QueryState";
 import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import type { YoutubeNote, YoutubeNotesResponse } from "../../api";
 import type { YoutubePlaylist } from "../../types";
 import { Banner } from "./parts";
 import { readableNoteMarkdown } from "./notes-reader";
+import { KnowledgeBaseGuideButton } from "./KnowledgeBaseGuide";
 
 const PAGE_SIZE = 30;
 type NoteState = "all" | "saved" | "blocked";
@@ -48,6 +50,9 @@ export function NotesPage({
     return () => clearTimeout(timer);
   }, [search]);
   const list = useYoutubeNotesQuery({ query, playlistId, state, limit: PAGE_SIZE, offset });
+  const notesPath = useYoutubeStatusQuery().data?.notes.path ?? "…";
+  const shared = playlists.filter((p) => p.secondBrainExport).length;
+  const filterHintId = useId();
   const detail = useYoutubeNoteQuery(selectedId);
   const notes = list.data?.notes ?? [];
   const selected = notes.find((n) => n.videoId === selectedId);
@@ -69,9 +74,16 @@ export function NotesPage({
   };
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text">{t("youtube.notes.title")}</h1>
-        <p className="text-sm text-muted">{t("youtube.notes.description")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-[280px]">
+          <h1 className="text-xl font-semibold text-text">{t("youtube.notes.title")}</h1>
+          <p className="text-sm leading-6 text-muted">
+            {shared === 0
+              ? t("youtube.notes.summaryNone", { path: notesPath })
+              : t("youtube.notes.summary", { path: notesPath, count: shared })}
+          </p>
+        </div>
+        <KnowledgeBaseGuideButton variant="button" />
       </div>
       <NotesHealth health={list.data?.health} />
       <div className="flex flex-wrap gap-2">
@@ -101,6 +113,7 @@ export function NotesPage({
           className="flex gap-1 overflow-x-auto"
           role="group"
           aria-label={t("youtube.notes.filter")}
+          aria-describedby={filterHintId}
         >
           {(["all", "saved", "blocked"] as const).map((value) => (
             <button
@@ -115,6 +128,12 @@ export function NotesPage({
           ))}
         </div>
       </div>
+      <p id={filterHintId} className="text-xs leading-5 text-muted">
+        {t("youtube.notes.filterHint")}{" "}
+        <Link to="/settings?section=youtube" className="font-medium text-accent underline underline-offset-4">
+          {t("youtube.notes.blockedFix")}
+        </Link>
+      </p>
       {list.isError ? (
         <InlineError onRetry={() => void list.refetch()} />
       ) : list.isLoading ? (

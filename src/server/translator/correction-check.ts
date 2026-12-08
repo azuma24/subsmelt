@@ -152,19 +152,11 @@ export async function checkCorrections(
   return { texts: out, confirmed, kept, failedBatches };
 }
 
-const CHECK_SYSTEM_PROMPT = "You check subtitle corrections. You answer with JSON only.";
-
-export interface AskOptions {
-  abortSignal?: AbortSignal;
-  requestTimeoutMs?: number;
-  onUsage?: (u: TokenUsage) => void;
-  /** The correction check's when unset. */
-  system?: string;
-  maxOutputTokens?: number;
-}
-
 /** An `ask` that sends the prompt to one connection. */
-export function askConnection(conn: CheckConnection, opts: AskOptions): (prompt: string) => Promise<string> {
+export function askConnection(
+  conn: CheckConnection,
+  opts: { abortSignal?: AbortSignal; requestTimeoutMs?: number; onUsage?: (u: TokenUsage) => void },
+): (prompt: string) => Promise<string> {
   return async (prompt) => {
     const ai = getAi({ apiKey: conn.apiKey, apiHost: conn.apiHost, provider: conn.provider });
     const result = normalizeResult(
@@ -173,10 +165,10 @@ export function askConnection(conn: CheckConnection, opts: AskOptions): (prompt:
           generateText({
             model: ai(conn.model),
             temperature: 0,
-            system: opts.system ?? CHECK_SYSTEM_PROMPT,
+            system: "You check subtitle corrections. You answer with JSON only.",
             prompt,
             maxRetries: 1,
-            maxOutputTokens: opts.maxOutputTokens ?? CHECK_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: CHECK_MAX_OUTPUT_TOKENS,
             abortSignal,
           }),
         opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS,

@@ -25,6 +25,8 @@ import type {
   WhisperModelDeleteResult,
   WhisperModelDownloadOperation,
   WhisperModelDownloadResult,
+  YoutubeNotesSyncState,
+  YoutubeSecondBrain,
   YoutubePlaylist,
   YoutubePlaylistFields,
   YoutubePreview,
@@ -555,6 +557,9 @@ export const getYoutubeNotes = (params: YoutubeNotesParams, opts?: FetchOpts) =>
 };
 export const getYoutubeNote = (videoId: string, opts?: FetchOpts) =>
   fetchJSON<{ note: YoutubeNote; content: string }>(`/youtube/notes/${encodeURIComponent(videoId)}`, opts);
+export const getYoutubeNotesSyncState = (opts?: FetchOpts) =>
+  fetchJSON<YoutubeNotesSyncState>("/youtube/notes/sync-state", opts);
+export const getYoutubeSecondBrain = (opts?: FetchOpts) => fetchJSON<YoutubeSecondBrain>("/youtube/second-brain", opts);
 export const getYoutubePipeline = (opts?: FetchOpts) => fetchJSON<YoutubePipeline>("/youtube/pipeline", opts);
 export const getYoutubePlaylists = (opts?: FetchOpts) =>
   fetchJSON<{ playlists: YoutubePlaylist[] }>("/youtube/playlists", opts);

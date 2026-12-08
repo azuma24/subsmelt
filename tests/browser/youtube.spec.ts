@@ -113,7 +113,7 @@ test("an unrelated edit keeps a cutoff saved for the middle of a month", async (
     (s) => s.counts.byStatus.skipped === 20,
   );
   const dialog = await openEdit(page, app.url);
-  await dialog.getByRole("checkbox", { name: "Enable for knowledge base" }).check();
+  await dialog.getByRole("checkbox", { name: "Share with knowledge base" }).check();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(await summaryOf(app.url)).toMatchObject({

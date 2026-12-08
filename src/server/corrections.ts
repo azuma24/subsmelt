@@ -11,15 +11,13 @@ import {
 } from "../shared/corrections.js";
 import { getSetting } from "./config.js";
 import { MEDIA_DIR } from "./scanner.js";
-import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
-import type { CueEdit } from "./translator/cue-edits.js";
+import { cuesOf, normalizeTimeToMs, parseSubtitle } from "./translator/convert.js";
 import { errorMessage } from "./errors.js";
-import { carryTranscriptMark, contentSha, markTranscript, type TranscriptMark } from "./transcript-marks.js";
 
 /**
- * Rewrites subtitle FILES (correction rules, transcript cleanup) without
- * disturbing anything but cue text: cue numbers, timings, styles, blank lines,
- * line endings, the BOM and every byte of unchanged text stay as they were. The file is edited
+ * Applies correction rules to subtitle FILES without disturbing anything but
+ * cue text: cue numbers, timings, styles, blank lines, line endings, the BOM
+ * and every byte of non-matching text stay as they were. The file is edited
  * line by line rather than parsed and re-serialised, because re-serialising
  * normalises whitespace and timestamps, and a source file rewritten that way
  * would look changed to every tool that reads it.
@@ -39,16 +37,12 @@ function bodyOf(line: string): { body: string; eol: string } {
   return { body: line.slice(0, line.length - eol.length), eol };
 }
 
-type CueLineMap = (text: string, cue: number, line: number) => string;
-
 /** SRT and WebVTT: a line is cue text when it follows a timing line, up to the next cue's id or timing. */
-function mapSrtVtt(content: string, map: CueLineMap): string {
+function correctSrtVtt(content: string, rules: readonly CompiledCorrection[], counts: CorrectionCounts): string {
   const lines = splitLines(content);
   let inCue = false;
   let skipping = false;
   let previousBlank = true;
-  let cue = -1;
-  let lineInCue = 0;
   for (let i = 0; i < lines.length; i++) {
     const { body, eol } = bodyOf(lines[i]);
     const blank = body.trim() === "";
@@ -61,8 +55,6 @@ function mapSrtVtt(content: string, map: CueLineMap): string {
       inCue = true;
       skipping = false;
       previousBlank = false;
-      cue++;
-      lineInCue = 0;
       continue;
     }
     const nextIsTiming = i + 1 < lines.length && TIMING_RE.test(bodyOf(lines[i + 1]).body);
@@ -70,18 +62,17 @@ function mapSrtVtt(content: string, map: CueLineMap): string {
     previousBlank = false;
     // A cue id (SRT number, VTT identifier) sits right above its timing line.
     if (!inCue || skipping || nextIsTiming) continue;
-    const mapped = map(body, cue, lineInCue++);
-    if (mapped !== body) lines[i] = mapped + eol;
+    const corrected = correctCueText(body, rules, counts).text;
+    if (corrected !== body) lines[i] = corrected + eol;
   }
   return lines.join("");
 }
 
 /** ASS/SSA: only the Text field of Dialogue lines in [Events]. */
-function mapAss(content: string, map: CueLineMap): string {
+function correctAss(content: string, rules: readonly CompiledCorrection[], counts: CorrectionCounts): string {
   const lines = splitLines(content);
   let inEvents = false;
   let textField = 9;
-  let cue = -1;
   for (let i = 0; i < lines.length; i++) {
     const { body, eol } = bodyOf(lines[i]);
     const trimmed = body.trim();
@@ -99,7 +90,6 @@ function mapAss(content: string, map: CueLineMap): string {
     }
     const dialogue = /^(\s*Dialogue\s*:\s*)/i.exec(body);
     if (!dialogue) continue;
-    cue++;
     // Text is everything after the textField-th comma; it may hold commas itself.
     let cut = dialogue[1].length;
     for (let n = 0; n < textField; n++) {
@@ -112,19 +102,11 @@ function mapAss(content: string, map: CueLineMap): string {
     }
     if (cut < 0) continue;
     const text = body.slice(cut);
-    const mapped = map(text, cue, 0);
-    if (mapped !== text) lines[i] = body.slice(0, cut) + mapped + eol;
+    const corrected = correctCueText(text, rules, counts).text;
+    if (corrected !== text) lines[i] = body.slice(0, cut) + corrected + eol;
   }
   return lines.join("");
 }
-
-function mapCueLines(content: string, format: string, map: CueLineMap): string {
-  if (format === "srt" || format === "vtt") return mapSrtVtt(content, map);
-  if (format === "ass" || format === "ssa") return mapAss(content, map);
-  throw new Error(`Unsupported subtitle format: ${format}`);
-}
-
-const formatOf = (ext: string) => ext.toLowerCase().replace(/^\./, "");
 
 export interface ContentCorrection {
   content: string;
@@ -143,60 +125,44 @@ export function correctSubtitleContent(
   ext: string,
   rules: readonly CompiledCorrection[],
 ): ContentCorrection {
-  const format = formatOf(ext);
+  const format = ext.toLowerCase().replace(/^\./, "");
   if (!rules.length) return { content, counts: {}, total: 0 };
   const counts: CorrectionCounts = {};
-  const output = mapCueLines(content, format, (text) => correctCueText(text, rules, counts).text);
+  let output: string;
+  if (format === "srt" || format === "vtt") output = correctSrtVtt(content, rules, counts);
+  else if (format === "ass" || format === "ssa") output = correctAss(content, rules, counts);
+  else throw new Error(`Unsupported subtitle format: ${format}`);
   const total = totalCorrections(counts);
   if (total === 0) return { content, counts: {}, total: 0 };
-  const corrected = assertSameCues(content, output, format, (text) => correctCueText(text, rules).text);
+  validateCorrection(content, output, format, rules);
+  return { content: output, counts, total };
+}
+
+function validateCorrection(before: string, after: string, format: string, rules: readonly CompiledCorrection[]): void {
+  const original = cuesOf(parseSubtitle(before, format));
+  const corrected = cuesOf(parseSubtitle(after, format));
+  if (original.length === 0) throw new Error("No subtitle cues found");
+  if (original.length !== corrected.length) {
+    throw new Error(`Correction changed the cue count (${original.length} → ${corrected.length})`);
+  }
+  for (let i = 0; i < original.length; i++) {
+    const a = original[i].data ?? {};
+    const b = corrected[i].data ?? {};
+    if (
+      normalizeTimeToMs(a.start) !== normalizeTimeToMs(b.start) ||
+      normalizeTimeToMs(a.end) !== normalizeTimeToMs(b.end)
+    ) {
+      throw new Error(`Correction changed the timing of cue ${i + 1}`);
+    }
+    const expected = correctCueText(String(a.text ?? ""), rules).text;
+    if (String(b.text ?? "") !== expected)
+      throw new Error(`Correction left cue ${i + 1} different from what the rules give`);
+  }
   for (const cue of corrected) {
     const again = correctCueText(String(cue.data?.text ?? ""), rules);
     if (totalCorrections(again.counts) > 0)
       throw new Error("The correction rules are not stable: a second pass changes the text again");
   }
-  return { content: output, counts, total };
-}
-
-/**
- * Replaces the text of the cues `edits` names (1-based, as the preview numbers
- * them) and keeps every other byte. An edit keeps its cue's line count. Throws
- * unless the result parses to the same cues and timings with exactly the
- * edited texts.
- */
-export function editCueTexts(content: string, ext: string, edits: readonly CueEdit[]): string {
-  const format = formatOf(ext);
-  const byCue = new Map(edits.map((edit) => [edit.index - 1, edit.text]));
-  const output = mapCueLines(content, format, (text, cue, line) => byCue.get(cue)?.split("\n")[line] ?? text);
-  assertSameCues(content, output, format, (text, cue) => byCue.get(cue) ?? text);
-  return output;
-}
-
-function assertSameCues(
-  before: string,
-  after: string,
-  format: string,
-  expected: (text: string, cue: number) => string,
-): SubtitleCue[] {
-  const original = cuesOf(parseSubtitle(before, format));
-  const rewritten = cuesOf(parseSubtitle(after, format));
-  if (original.length === 0) throw new Error("No subtitle cues found");
-  if (original.length !== rewritten.length) {
-    throw new Error(`The rewrite changed the cue count (${original.length} → ${rewritten.length})`);
-  }
-  for (let i = 0; i < original.length; i++) {
-    const a = original[i].data ?? {};
-    const b = rewritten[i].data ?? {};
-    if (
-      normalizeTimeToMs(a.start) !== normalizeTimeToMs(b.start) ||
-      normalizeTimeToMs(a.end) !== normalizeTimeToMs(b.end)
-    ) {
-      throw new Error(`The rewrite changed the timing of cue ${i + 1}`);
-    }
-    if (String(b.text ?? "") !== expected(String(a.text ?? ""), i))
-      throw new Error(`The rewrite left cue ${i + 1} different from what was expected`);
-  }
-  return rewritten;
 }
 
 export interface FileCorrectionResult {
@@ -237,41 +203,18 @@ function keepOriginal(filePath: string, bytes: Buffer, stat: fs.Stats): void {
   }
 }
 
-/** Correct a subtitle file in place with `rules`, as rewriteSubtitleFile writes. Never throws. */
-export function correctSubtitleFile(linkPath: string, rules: readonly CompiledCorrection[]): FileCorrectionResult {
-  if (!rules.length) return { counts: {}, total: 0 };
-  let correction: ContentCorrection = { content: "", counts: {}, total: 0 };
-  const result = rewriteSubtitleFile(linkPath, (content, ext) => {
-    correction = correctSubtitleContent(content, ext, rules);
-    return correction.content;
-  });
-  if (result.error) return { counts: {}, total: 0, error: result.error };
-  return { counts: correction.counts, total: correction.total };
-}
-
-export interface FileRewrite {
-  /** Set when the file could not be rewritten; the file is then left untouched. */
-  error?: string;
-}
-
 /**
- * Rewrite a subtitle file in place with `rewrite`, which gets the file's text
- * and extension and returns the new text (the same text to change nothing) or
- * throws to refuse. Atomic (temp file, then rename), keeps the original
- * modification time — the scanner orders mutual translations
+ * Correct a subtitle file in place. Atomic (temp file, then rename), keeps
+ * the original modification time — the scanner orders mutual translations
  * (`Movie.eng.srt` ↔ `Movie.chi.srt`) by it, so a newer source would swap
  * roles with its own translation — and never re-encodes: a file that is not
  * UTF-8 is reported and left as it is. The rewrite also keeps the file's
- * permissions and (as far as the process may) its owner, goes through a
- * symlink to its target rather than replacing the link, and gives the new bytes
- * the transcript mark `mark`, or else the old bytes' mark. The first rewrite
+ * permissions and (as far as the process may) its owner, and goes through a
+ * symlink to its target rather than replacing the link. The first rewrite
  * keeps the file as it was at `correctionOriginalPath`. Never throws.
  */
-export function rewriteSubtitleFile(
-  linkPath: string,
-  rewrite: (content: string, ext: string) => string,
-  mark?: TranscriptMark,
-): FileRewrite {
+export function correctSubtitleFile(linkPath: string, rules: readonly CompiledCorrection[]): FileCorrectionResult {
+  if (!rules.length) return { counts: {}, total: 0 };
   try {
     // Renaming over a symlink would replace the link and leave its target as it was.
     const filePath = fs.realpathSync(linkPath);
@@ -280,47 +223,39 @@ export function rewriteSubtitleFile(
     try {
       content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     } catch {
-      return { error: "the file is not UTF-8, so it was not rewritten" };
+      return { counts: {}, total: 0, error: "the file is not UTF-8, so it was not rewritten" };
     }
-    const output = rewrite(content, path.extname(filePath));
-    if (output === content) return {};
-    // ignoreBOM kept the BOM in `content`; written back as UTF-8 it is the same three bytes.
-    const out = Buffer.from(output, "utf8");
-    if (bytes.subarray(0, 3).equals(UTF8_BOM) && !out.subarray(0, 3).equals(UTF8_BOM)) {
-      throw new Error("the byte-order mark was lost");
-    }
-    // Before the rename, so the new bytes are never on disk with the wrong mark,
-    // and a failed mark write leaves the file untouched, as `error` promises.
-    if (mark) markTranscript(contentSha(out), mark);
-    else carryTranscriptMark(contentSha(bytes), contentSha(out));
-    replaceKeepingAttributes(linkPath, filePath, bytes, out);
-    return {};
-  } catch (error) {
-    return { error: errorMessage(error) || String(error) };
-  }
-}
-
-function replaceKeepingAttributes(linkPath: string, filePath: string, bytes: Buffer, out: Buffer): void {
-  const stat = fs.statSync(filePath);
-  keepOriginal(linkPath, bytes, stat);
-  // Beside the file, so the rename stays on one filesystem.
-  const tmp = `${filePath}.${process.pid}.${crypto.randomUUID()}.corrections.tmp`;
-  try {
-    fs.writeFileSync(tmp, out);
-    // writeFileSync's mode is masked by the umask (a shared 0666 transcript came
-    // back 0644), so set it explicitly; the owner is kept where the process may
-    // (as root in the container), so a user's own file does not turn root's.
-    fs.chmodSync(tmp, stat.mode & 0o7777);
+    const result = correctSubtitleContent(content, path.extname(filePath), rules);
+    if (result.total === 0) return { counts: {}, total: 0 };
+    const stat = fs.statSync(filePath);
+    keepOriginal(linkPath, bytes, stat);
+    // Beside the file, so the rename stays on one filesystem.
+    const tmp = `${filePath}.${process.pid}.${crypto.randomUUID()}.corrections.tmp`;
     try {
-      fs.chownSync(tmp, stat.uid, stat.gid);
-    } catch {
-      // Not permitted for an unprivileged process: the file keeps its new owner.
+      // ignoreBOM kept the BOM in `content`; written back as UTF-8 it is the same three bytes.
+      const out = Buffer.from(result.content, "utf8");
+      if (bytes.subarray(0, 3).equals(UTF8_BOM) && !out.subarray(0, 3).equals(UTF8_BOM)) {
+        throw new Error("the byte-order mark was lost");
+      }
+      fs.writeFileSync(tmp, out);
+      // writeFileSync's mode is masked by the umask (a shared 0666 transcript came
+      // back 0644), so set it explicitly; the owner is kept where the process may
+      // (as root in the container), so a user's own file does not turn root's.
+      fs.chmodSync(tmp, stat.mode & 0o7777);
+      try {
+        fs.chownSync(tmp, stat.uid, stat.gid);
+      } catch {
+        // Not permitted for an unprivileged process: the file keeps its new owner.
+      }
+      fs.utimesSync(tmp, stat.atime, stat.mtime);
+      fs.renameSync(tmp, filePath);
+    } catch (error) {
+      fs.rmSync(tmp, { force: true });
+      throw error;
     }
-    fs.utimesSync(tmp, stat.atime, stat.mtime);
-    fs.renameSync(tmp, filePath);
+    return { counts: result.counts, total: result.total };
   } catch (error) {
-    fs.rmSync(tmp, { force: true });
-    throw error;
+    return { counts: {}, total: 0, error: errorMessage(error) || String(error) };
   }
 }
 

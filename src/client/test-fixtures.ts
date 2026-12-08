@@ -1,4 +1,4 @@
-import type { Job, Task, TaskStatus } from "./types";
+import type { Job, Task, TaskStatus, YoutubePlaylist } from "./types";
 
 /**
  * Whole API objects for tests, so a fixture names only what the test is
@@ -19,7 +19,6 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     used_connections: null,
     kept_source_lines: null,
     untranslated_lines: null,
-    transcript_cleanup: null,
     duration_seconds: null,
     input_tokens: 0,
     output_tokens: 0,
@@ -54,4 +53,33 @@ export function makeTaskStatus(
   partial: Partial<TaskStatus> & Pick<TaskStatus, "taskId" | "langCode" | "targetLang" | "status">,
 ): TaskStatus {
   return { outputName: "", outputPath: "", jobId: null, translatedTitle: null, outputExists: false, ...partial };
+}
+
+export function makeYoutubePlaylist(
+  partial: Partial<YoutubePlaylist> & Pick<YoutubePlaylist, "id" | "title">,
+): YoutubePlaylist {
+  return {
+    folder: partial.title,
+    enabled: true,
+    mode: "auto",
+    backfill: { kind: "none" },
+    media: { type: "audio", format: "m4a" },
+    captions: "prefer_youtube",
+    subtitleTaskIds: [],
+    checkEveryMinutes: 60,
+    include: { shorts: false, live: false },
+    secondBrainExport: false,
+    sync: {
+      lastCheckedAt: null,
+      lastError: null,
+      count: null,
+      availability: null,
+      checking: false,
+      nextCheckAt: null,
+      datesUnconfirmed: 0,
+    },
+    counts: { total: 0, removed: 0, byStatus: {}, byKind: {} },
+    undo: null,
+    ...partial,
+  };
 }

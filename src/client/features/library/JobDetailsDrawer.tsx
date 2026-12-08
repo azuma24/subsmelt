@@ -1,6 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { type TFunction, useTranslation } from "../../i18n";
-import { parseTranscriptCleanup, type TranscriptCleanup } from "../../../shared/transcript-cleanup";
+import { useTranslation } from "../../i18n";
 import { classifyError, errorHintKeys } from "../../lib/errorTaxonomy";
 import type { Job } from "../../types";
 import { Drawer } from "../../ui/primitives";
@@ -22,7 +21,6 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
   if (!job) return null;
 
   const srtName = job.srt_path.split("/").pop() || job.srt_path;
-  const cleanup = parseTranscriptCleanup(job.transcript_cleanup);
 
   return (
     <Drawer open={open} onClose={onClose} title={t("dashboard.details.title")} width="max-w-lg">
@@ -93,7 +91,6 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
               {t("dashboard.details.untranslated", { count: job.untranslated_lines })}
             </p>
           ) : null}
-          {cleanup ? <p className="mt-1 text-xs text-muted">{cleanupNote(cleanup, t)}</p> : null}
         </section>
 
         {/* Tokens + estimated cost */}
@@ -192,10 +189,4 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
       </div>
     </Drawer>
   );
-}
-
-function cleanupNote(cleanup: TranscriptCleanup, t: TFunction): string {
-  return cleanup.status === "skipped"
-    ? t(`dashboard.details.cleanupSkipped.${cleanup.reason}`)
-    : t("dashboard.details.cleanupFixed", { count: cleanup.lines });
 }

@@ -25,7 +25,6 @@ import { broadcast } from "../sse.js";
 import { mkdirShared, shareFile } from "../shared-files.js";
 import { standardLangCode } from "../language-codes.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
-import { markTranscribed } from "../transcript-marks.js";
 import { logger } from "../logger.js";
 import { describeCorrections, splitChecked } from "../../shared/corrections.js";
 import type { TranscriptionHistoryEntry, TranscriptionTimings } from "../../shared/transcription.js";
@@ -464,7 +463,6 @@ class TranscriptionAttempt {
       await writeAtomically(finalPath, content);
       applyTranscriptCorrections(finalPath, settings.correction_rule_sets);
     }
-    markTranscribed(finalPath);
     return finalPath;
   }
 

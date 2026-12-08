@@ -107,12 +107,6 @@ export function EngineSection({ settings, updateAndSave, updateAndSaveDebounced 
             checked={settings.title_sidecar === "1"}
             onChange={(checked) => updateAndSave("title_sidecar", checked ? "1" : "0")}
           />
-          <ToggleRow
-            title={t("settings.translationEngine.transcriptCleanup")}
-            description={t("settings.translationEngine.transcriptCleanupHint")}
-            checked={settings.transcript_cleanup === "1"}
-            onChange={(checked) => updateAndSave("transcript_cleanup", checked ? "1" : "0")}
-          />
         </div>
       </Accordion>
     </div>

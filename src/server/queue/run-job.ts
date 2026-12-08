@@ -35,10 +35,6 @@ import {
 import { writeJobTitle } from "./titles.js";
 import { extractJobSource } from "./batch-source.js";
 import { workKey } from "../translator/work-key.js";
-import { type ConnectionEvent, createConnectionHealth } from "../translator/connection-health.js";
-import { loadSeriesGlossary } from "../translator/context.js";
-import { idleFirst } from "../translator/translation-job.js";
-import { type CleanupStep, cleanJobTranscript, withSourceLock } from "./transcript-cleanup.js";
 import { loadCueProgress } from "../translator/cue-progress.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
 import { fileLangCodes } from "../language-codes.js";
@@ -89,13 +85,6 @@ interface JobContext {
   resumeKey?: string;
   /** The cues saved under `resumeKey` when the translation started. */
   savedCuesAtStart?: number;
-}
-
-interface JobCorrections {
-  source: CompiledCorrection[];
-  output: CompiledCorrection[];
-  /** The source file could not be rewritten, so the rules apply in memory only. */
-  inMemoryOnly: boolean;
 }
 
 /** The job's primary connection, prompt and translation plan. */
@@ -271,7 +260,7 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
       conns.map((c) => ({ id: c.id, label: c.label, host: c.apiHost, model: c.model })),
     );
   }
-  const corrections = await prepareSource(ctx, plan);
+  const corrections = prepareCorrections(ctx);
   const key = workKey(job.srt_path, [
     ctx.targetLang,
     ctx.task?.source_lang || "",
@@ -323,7 +312,22 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
         stage: invalidReply ? "llm_reply_mismatch" : "llm_connection_error",
       });
     },
-    ...connectionHealthEvents(ctx),
+    onConnectionUnavailable: ({ id, label, error }) => {
+      markConnectionOffline(id);
+      dropSplitJobConnection(job.id, id);
+      logger.warn(
+        "translate",
+        `LLM connection unavailable after 5 attempts; skipping for this queue run: ${label} (${id}) — ${error}`,
+        job.id,
+        { stage: "llm_connection_unavailable" },
+      );
+    },
+    onConnectionDropped: ({ id, label, error }) => {
+      dropSplitJobConnection(job.id, id);
+      logger.warn("translate", `LLM connection dropped for the rest of this job: ${label} (${id}) — ${error}`, job.id, {
+        stage: "llm_connection_dropped",
+      });
+    },
     // Only cascades reach this (the primary is reserved by the worker); they
     // must not block on another worker's job-long hold.
     acquireConnection: tryAcquireConnectionLock,
@@ -335,6 +339,21 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
     seriesMemory: typed.series_memory,
     abortSignal: ctx.abort.signal,
     onProgress: (completed, total) => recordProgress(ctx, completed, total),
+    onRetry: (attempt, error, backoff, maxRetries) => {
+      const diagnostics = summarizeTranslationError(error);
+      logger.warn(
+        "translate",
+        `Retry ${attempt}/${maxRetries ?? "?"}: ${diagnostics.message} (backoff ${backoff}ms)`,
+        job.id,
+        {
+          stage: "translate_retry",
+          status: diagnostics.status,
+          code: diagnostics.code,
+          responseSnippet: diagnostics.responseSnippet,
+          causeMessage: diagnostics.causeMessage,
+        },
+      );
+    },
     onUsage: (u) => recordJobUsage(ctx, u),
     savedAnalysis: savedAnalysis ?? undefined,
     resumeKey: key ?? undefined,
@@ -386,95 +405,18 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
   });
 }
 
-function connectionHealthEvents(ctx: JobContext) {
-  const jobId = ctx.job.id;
-  return {
-    onConnectionUnavailable: ({ id, label, error }: ConnectionEvent) => {
-      markConnectionOffline(id);
-      dropSplitJobConnection(jobId, id);
-      logger.warn(
-        "translate",
-        `LLM connection unavailable after 5 attempts; skipping for this queue run: ${label} (${id}) — ${error}`,
-        jobId,
-        { stage: "llm_connection_unavailable" },
-      );
-    },
-    onConnectionDropped: ({ id, label, error }: ConnectionEvent) => {
-      dropSplitJobConnection(jobId, id);
-      logger.warn("translate", `LLM connection dropped for the rest of this job: ${label} (${id}) — ${error}`, jobId, {
-        stage: "llm_connection_dropped",
-      });
-    },
-    onRetry: (attempt: number, error: unknown, backoff: number, maxRetries?: number) => {
-      const diagnostics = summarizeTranslationError(error);
-      logger.warn(
-        "translate",
-        `Retry ${attempt}/${maxRetries ?? "?"}: ${diagnostics.message} (backoff ${backoff}ms)`,
-        jobId,
-        {
-          stage: "translate_retry",
-          status: diagnostics.status,
-          code: diagnostics.code,
-          responseSnippet: diagnostics.responseSnippet,
-          causeMessage: diagnostics.causeMessage,
-        },
-      );
-    },
-  };
-}
-
-// Before the work key hashes the source, so a resumed job's key names the cleaned
-// bytes; one job per file at a time, so a second task finds the transcript cleaned.
-function prepareSource(ctx: JobContext, plan: JobPlan): Promise<JobCorrections> {
-  return withSourceLock(
-    ctx.job.srt_path,
-    async () => {
-      const corrections = prepareCorrections(ctx);
-      if (ctx.typed.transcript_cleanup) await cleanJobTranscript(cleanupStep(ctx, plan, corrections.source));
-      return corrections;
-    },
-    ctx.abort.signal,
-  );
-}
-
-function cleanupStep(ctx: JobContext, plan: JobPlan, sourceRules: CompiledCorrection[]): CleanupStep {
-  const { job, conns } = ctx;
-  const sourceLang = ctx.task?.source_lang;
-  const seriesTerms = ctx.typed.series_memory ? Object.keys(loadSeriesGlossary(job.srt_path).terms) : [];
-  const isBusy = busyWithTranscription(job.id, conns);
-  return {
-    job,
-    srtName: ctx.srtName,
-    language: sourceLang && sourceLang !== "Automatic" ? sourceLang : undefined,
-    hints: [...correctionGlossaryTerms(sourceRules), ...seriesTerms],
-    plainSourceRules: splitChecked(sourceRules).plain,
-    llm: {
-      connections: conns,
-      health: createConnectionHealth({
-        ...connectionHealthEvents(ctx),
-        acquireConnection: tryAcquireConnectionLock,
-        reservedConnectionIds: ctx.reservedConnectionIds,
-        abortSignal: ctx.abort.signal,
-      }),
-      signal: ctx.abort.signal,
-      requestTimeoutMs: plan.translation.options.requestTimeoutMs,
-      idleFirst: (order) => idleFirst(order, isBusy),
-      onUsage: (connection, usage) => recordJobUsage(ctx, { ...usage, kind: "cleanup", connection }),
-      onConnectionError: ({ id, label }, error) =>
-        logger.warn("translate", `Transcript cleanup: ${label} (${id}) failed — ${errorMessage(error)}`, job.id, {
-          stage: "llm_connection_error",
-        }),
-    },
-  };
-}
-
 /**
  * Subtitle corrections for this job. Source rules are written into the source
  * file first — before the resume key is taken from its bytes, so the key names
  * the corrected file — and then given to the engine as well, which fixes in
  * memory whatever the rewrite could not. A failed rewrite never fails the job.
  */
-function prepareCorrections(ctx: JobContext): JobCorrections {
+function prepareCorrections(ctx: JobContext): {
+  source: CompiledCorrection[];
+  output: CompiledCorrection[];
+  /** The source file could not be rewritten, so the rules apply in memory only. */
+  inMemoryOnly: boolean;
+} {
   const { job, srtName } = ctx;
   const langCodes = ctx.task ? fileLangCodes(ctx.task) : [ctx.langCode];
   const source = correctionsForFile(job.srt_path, "source");
