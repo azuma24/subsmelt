@@ -25,6 +25,8 @@ export interface JobRow {
   kept_source_lines: number | null;
   /** Lines the model sent back untranslated, retried or not, which kept its answer; null until the job is done. */
   untranslated_lines: number | null;
+  /** What the transcript cleanup did, as JSON (see transcript-cleanup.ts); null when it never ran for this job. */
+  transcript_cleanup: string | null;
   duration_seconds: number | null;
   input_tokens: number | null;
   output_tokens: number | null;

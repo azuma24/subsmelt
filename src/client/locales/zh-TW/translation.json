@@ -228,7 +228,14 @@
       "costLocal": "本機",
       "costApprox": "僅供參考：依公開的模型定價估算，實際費用可能不同。",
       "keptSource_other": "{{count}} 行保留原文",
-      "untranslated_other": "{{count}} 行仍未翻譯"
+      "untranslated_other": "{{count}} 行仍未翻譯",
+      "cleanupFixed_other": "轉錄校正修正了 {{count}} 行",
+      "cleanupSkipped": {
+        "not_transcript": "已略過轉錄校正：不是 SubSmelt 產生的轉錄，或之後被編輯過",
+        "already_cleaned": "已略過轉錄校正：已校正過",
+        "not_saved": "轉錄校正未儲存；原因請見記錄",
+        "no_answer": "已略過轉錄校正：LLM 沒有給出可用回覆，轉錄保持原樣，下次執行會重試"
+      }
     },
     "analysing": "正在分析上下文…",
     "etaLeft": "約剩 {{time}}",
@@ -388,6 +395,8 @@
       "refinePassHint": "再執行一次 LLM 編輯，讓譯文更自然流暢——品質更好，但約需 2 倍的 token 成本且速度較慢。若編輯失敗，則回退至第一遍的譯文。預設關閉。",
       "titleSidecar": "翻譯標題附屬檔案",
       "titleSidecarHint": "每次翻譯後，將翻譯成目標語言的媒體標題儲存到輸出旁的 .subsmelt_titles.json 檔案中。已記錄的標題將被跳過。磁碟上的檔案名稱永遠不會變更。預設關閉。",
+      "transcriptCleanup": "轉錄校正",
+      "transcriptCleanupHint": "在翻譯 SubSmelt 以 Whisper 產生的轉錄字幕之前，由 LLM 直接在檔案中修正語音辨識錯誤：聽錯的詞、名稱、同音詞與標點。字幕條數與時間軸不會改變，改動一行過多的修改會被拒絕。第一份原始檔會保留在資料資料夾中。不是 SubSmelt 轉錄的字幕永遠不會被修改。每 50 行多一次 LLM 請求。預設關閉。",
       "resetPromptTitle": "要重設系統提示詞嗎？",
       "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。",
       "qualityChecks": "字幕品質檢查",
@@ -1914,7 +1923,8 @@
       "refine": "潤飾",
       "title": "標題",
       "convert": "轉換",
-      "check": "校正確認"
+      "check": "校正確認",
+      "cleanup": "轉錄校正"
     },
     "topFiles": {
       "title": "熱門檔案"

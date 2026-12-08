@@ -49,6 +49,7 @@ export interface ClientSettings {
   refine_pass?: StringBool;
   series_memory?: StringBool;
   title_sidecar?: StringBool;
+  transcript_cleanup?: StringBool;
   quality_checks?: StringBool;
   prompt?: string;
 
