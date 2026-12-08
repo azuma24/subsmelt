@@ -1,0 +1,846 @@
+# SubSmelt: how it is built and how it runs
+
+This page describes SubSmelt as the code on `main` has it. It covers the parts,
+how they connect, the rules that keep work safe, and where each piece lives. It
+has no history. For what changed and when, read
+[../CHANGELOG.md](../CHANGELOG.md). For open work, read [TODO.md](TODO.md).
+
+## What SubSmelt does
+
+SubSmelt is a self-hosted service for one operator. It scans a media folder,
+finds subtitle files, and translates each one into the target languages the
+operator sets, with an LLM. A video with no subtitle can get one from speech to
+text, through a separate Whisper backend. SubSmelt can also follow YouTube
+playlists and channels: it downloads new videos, makes their subtitles,
+translates them, and writes a Markdown note per video.
+
+Three things ship from this repository:
+
+| Deployable | Built from | Published as |
+|---|---|---|
+| SubSmelt app | `Dockerfile` | `ghcr.io/azuma24/subsmelt` (amd64, arm64) |
+| Whisper backend, Windows | `backend-whisper/packaging/windows/` | `SubSmeltWhisperBackend-Setup-<version>.exe` |
+| Whisper backend, Apple Silicon | `backend-whisper/packaging/macos/` | `subsmelt-whisper-macos-arm64-<version>.zip` |
+
+The backend also has a Linux `backend-whisper/Dockerfile`, which no workflow
+publishes.
+
+The app and the backend carry separate versions: `version` in `package.json`
+and `_DEFAULT_VERSION` in `backend-whisper/app/version.py`. They match only
+after a coordinated release, which bumps both and pushes the `v<version>` and
+`whisper-v<version>` tags on one commit. An app-only release pushes only
+`v<version>`, and the backend keeps the version of its last release. In both
+cases the app's GitHub release uses `--latest=false`, so GitHub's Latest link
+stays on the backend downloads. [RELEASING.md](RELEASING.md) has the steps.
+
+## The stack
+
+- The server is Node.js with Express 5, written in TypeScript and run with `tsx`
+  in development. The Docker image uses `node:22-slim`. `package.json` allows
+  Node `>=22.14.0 <23 || >=24 <25`.
+- SQLite holds the database, through `better-sqlite3` in WAL mode.
+- The client is a React 19 single-page app built with Vite and Tailwind CSS 4.
+  It uses `@tanstack/react-query` for server data and `react-router-dom` for
+  routes.
+- LLM calls go through the Vercel AI SDK (`ai`) with the OpenAI, Anthropic,
+  Google, and OpenAI-compatible providers.
+- The Whisper backend is Python with FastAPI. It runs three engines:
+  faster-whisper, NVIDIA Nemotron through the bundled `nemo-speech`, and
+  whisper.cpp on a Mac (`backend-whisper/app/transcribe.py`).
+- The image bundles `ffmpeg` and `yt-dlp`.
+- Biome lints and formats the TypeScript. Ruff does the same for Python.
+
+## How the parts connect
+
+`src/server/index.ts` is the one server process. It serves the built client
+from `dist/client`, mounts every `/api` route, and at boot starts the workers in
+this order:
+
+1. Reset jobs left `translating` to `pending`, and mark interrupted
+   transcription attempts as failed.
+2. Date downloaded YouTube files, for up to 30 seconds
+   (`youtube/media-dates.ts`), newest downloads first. If time runs out, work
+   starts once the file being dated is done, or after 5 more seconds
+   (`IN_FLIGHT_DATING_WAIT_MS`), and the files not yet dated wait for the next
+   start. So an upload or subtitle intake sees a file's time change only when
+   that file's dating hangs, and then fails once and is retried; the log names
+   the file. A missing file or one with no known upload
+   time is looked at again after a day.
+3. Recover and start the transcription work runner.
+4. Start the library watcher, resume the translation queue, and start the
+   YouTube worker.
+
+`src/server/state-bootstrap.ts` runs before anything else. It takes an owner
+lock (`.subsmelt-owner.sqlite`, `state-ownership.ts`) in each of the data, the
+config, and the Convert batch directories, so two processes never share one
+state.
+
+### Storage
+
+| What | Where |
+|---|---|
+| Settings | `CONFIG_DIR/config.json` (`src/server/config.ts`) |
+| The last 10 earlier versions of `config.json` | `CONFIG_DIR/config-backups/` (`src/server/config.ts`) |
+| Translation tasks, jobs, logs, folder settings, translation batches | `DATA_DIR/subsmelt.db` (`src/server/db.ts`) |
+| Followed playlists | `DATA_DIR/subsmelt.db` (`youtube/playlists.ts`) |
+| LLM usage ledger (`llm_usage`) | `DATA_DIR/subsmelt.db` (`src/server/usage.ts`) |
+| YouTube videos, sync state, note changes | `DATA_DIR/subsmelt.db` (`youtube/store.ts`, `youtube/note-journal.ts`) |
+| Log file | `DATA_DIR/app.log` (`src/server/logger.ts`) |
+| Queued transcription work | `DATA_DIR/transcription-work.json` (`transcription/work.ts`) |
+| Transcription history | `DATA_DIR/transcription-history.json` (`transcription-history.ts`) |
+| Files with no speech found | `DATA_DIR/transcription-no-speech.json` (`transcription-history.ts`) |
+| YouTube cookies | `DATA_DIR/youtube/cookies.txt` (`youtube/cookies.ts`) |
+| `yt-dlp` scratch space, emptied at boot | `DATA_DIR/youtube/tmp` (`youtube/ytdlp.ts`) |
+| Downloaded `yt-dlp` | `DATA_DIR/bin/yt-dlp` (`youtube/ytdlp.ts`) |
+| Convert batches | `DATA_DIR/convert-batches` or `CONVERT_BATCH_DIR` |
+| Partial translations | `<output>.part` and `<output>.part.json` beside the output |
+| Subtitles as they were before Corrections first rewrote them | `DATA_DIR/corrections-originals/<path in the media folder>` (`corrections.ts`) |
+
+A translation task is one target language with its output pattern, for example
+`{{name}}.{{lang_code}}.srt`. Tasks are rows of the `tasks` table, and
+`config.ts` keeps its task functions (`getTasks`, `createTask`, `updateTask`,
+`deleteTask`) over it. Followed playlists are rows of `youtube_playlists`: the
+`follow` column holds a follow's settings as JSON and is `NULL` once the
+playlist is unfollowed. The row stays after an unfollow, because the videos it
+downloaded keep pointing at it.
+
+Every row that names a task or a playlist has a foreign key to it. Each
+relation has its own delete policy:
+
+| Rows | Point at | On delete | Why |
+|---|---|---|---|
+| `jobs.task_id` | `tasks` | cascade | A job of a deleted task can never run, and the Library has no language to show it under. The delete dialog has always said "All associated jobs will also be removed". |
+| `translation_batches.task_id` | `tasks` | cascade | A folder batch translates into one task. Its jobs go with the task; `jobs.batch_id` is set null as before. |
+| `youtube_playlist_tasks` | `tasks`, `youtube_playlists` | cascade | Which tasks a follow makes subtitles with, in order. A deleted task leaves every follow. |
+| `folder_tasks` | `tasks`, `folder_settings` | cascade | A folder's extra tasks. A folder left with no choice of its own then loses its record (`dropFolderSettingsThatInheritEverything`). |
+| `youtube_videos.playlist_id` | `youtube_playlists` | restrict | A video and its note outlive the follow. A row with videos cannot be deleted, so unfollowing only clears `follow`. |
+
+Deleting a task is refused with 409 while one of its jobs is translating,
+because the worker still holds the task (`deleteTask` checks and deletes in one
+transaction). The route then removes the `.part` files of the deleted jobs. A
+deleted task's id is never handed out again: `tasks` uses `AUTOINCREMENT`.
+
+An edit that moves a task to another language (its resolved target language
+or its standard code changes) runs in the same transaction as the save
+(`updateTask`). Its `done` and `skipped` jobs are deleted: they stand for the
+old language's files, which stay on disk untouched, so the Library shows the
+new language as not translated and no force re-translate can write into an
+old-language name. Its other jobs get the new language's output name in their
+own folder and lose their `output_claim`, and the route removes their old
+`.part` files and logs both counts. A job translating now refuses the edit
+with 409, as deleting the task does. An edit that keeps the language (a
+spelling such as `en` to `eng`, the prompt, enabling) leaves the jobs alone.
+
+### Server-sent events
+
+The client opens one `EventSource` on `GET /api/events` (`src/server/sse.ts`).
+The server broadcasts events such as `job:progress`, `queue:waiting`,
+`scan:complete`, `transcription:progress`, and `youtube:video`. It sends a
+heartbeat every 30 seconds and refuses more than 100 clients.
+
+On the client, `src/client/hooks/sse.ts` maps each event kind to the
+react-query keys it invalidates. A new event kind needs an entry there, or no
+page refreshes for it. While the stream is open, `useSsePollInterval` slows the
+pages' polling down.
+
+### The translation queue
+
+`src/server/queue.ts` runs translation jobs from the `jobs` table. A run starts
+a pool of worker slots, one per configured connection and at most 32. Each slot
+reads the LLM mode again before every claim, so a mode change applies mid-run:
+
+- `single` and `fallback` run one job at a time. `fallback` moves to the next
+  connection when one fails.
+- `parallel` runs one job per connection, with the other connections as
+  fallbacks.
+- `parallel` with `llm_split_file` on runs one file at a time and sends its
+  chunks to every connection at once (`translator/split-run.ts`).
+
+`claimPendingJob` in `db.ts` claims a pending job in one SQLite transaction,
+so two slots never take the same job. The queue skips a job whose output file
+already exists, unless the job is forced (`force`).
+`acquireConnectionLock` (`src/server/connection-lock.ts`) holds a connection for
+the job, with a bounded wait. `queue/run-job.ts` runs one job through these
+stages: extract the source, plan (probe the model's context), translate,
+settle, and translate the title when `title_sidecar` is on. `queue/state.ts`
+holds the live run's state.
+
+A **Stop** sends running jobs back to `pending`. A **Cancel** ends the job as an
+error, and **Retry** continues from its saved chunks.
+
+### The translator
+
+`src/server/translator/engine.ts` exports `translateFile`, which translates one
+file:
+
+1. Open the subtitle (`subtitle-translation.ts`) and apply source corrections.
+2. Build the context: glossary analysis, series memory, and the system prompt
+   (`context.ts`, `prompt.ts`).
+3. Resume from saved cues, ask again for the saved lines the checkpoint marks
+   untranslated, then run the chunk pass (`chunk-pass.ts`, `chunk-worker.ts`).
+   The saved lines have their own budget of 5 rounds per run
+   (`roundsPerResume`), and asking stops at the first unanswered request.
+   Each chunk cascades through the job's connections (`chunk-translator.ts`).
+4. When a chunk's replies do not fit, such as a miscounted or cut-off answer,
+   the translator sends the chunk again in halves. A piece of 5 lines or fewer
+   goes line by line (`MIN_HALVED_CHUNK_LINES` in `fallback-policy.ts`). Once
+   2 such pieces of a file have not fit (`HALVING_MISFITS_PER_FILE`), the
+   file stops halving and every later chunk that does not fit goes line by
+   line.
+5. The translator asks again for lines that come back untranslated, together
+   with the chunk's other flagged lines (`untranslated-line.ts`). The budget is
+   one round per chunk and 20 rounds per file (`UNTRANSLATED_RETRY`). A retry
+   replaces the first answer only when its share of source-script letters is at
+   least 0.25 lower. The detector does not count names (also ones that start
+   in lowercase, such as `iPhone`), an answer of names only, English terms
+   kept in the singular, a line whose words are more than half code
+   (`codeShare`), such as `npm install react`, or, in a file mostly in another
+   script, a line already in the target's script. A sentence that only
+   mentions a program, a site or a flag still counts.
+6. Give each leftover cue one more try (`translateLeftovers`), apply output
+   corrections, and publish.
+
+Chunk size (20 lines) and the analysis sample (500 lines) are constants, not
+settings (`CHUNK` and `ANALYSIS_MAX_LINES` in `translator/plan.ts`). Each
+connection may set its own temperature from 0 to 2 in Settings. A connection
+that sets none uses `DEFAULT_TEMPERATURE` (0.3) from `src/shared/llm.ts`.
+
+The chunk hedge (`chunk-hedge.ts`) sends a stalled chunk to another connection
+when workers run out of chunks, keeps the first complete answer, and aborts the
+other request.
+
+Incremental saves go to `<output>.part`, and the real output path gets the file
+only when the job finishes. Because the queue skips a job whose output exists,
+unless the job is forced, this rule keeps a partial file from passing as
+finished. `<output>.part.json`
+(`cue-progress.ts`) records which cues are really translated, under a work key
+(`work-key.ts`). The key hashes the source bytes, the languages, the prompt, and
+the refine setting. A job resumes only from progress saved under a matching
+key.
+
+### Transcription
+
+The Whisper backend is a separate HTTP service. SubSmelt talks to it only by
+upload (`src/server/transcription/http-upload.ts`). SubSmelt sends the media
+bytes to `/transcribe/upload/stream`, reads NDJSON progress, and writes the
+returned subtitle beside the video. With `transcription_audio_only_upload` on,
+which is the default, SubSmelt first packs the audio into mono FLAC with
+`ffmpeg`. Media over 5 GB always goes as packed audio.
+
+If the backend does not stream, SubSmelt falls back to the JSON route
+`/transcribe/upload` (`transcribeWithBackendUpload`). The other backend calls
+are `/health` and `/logs` (`http-health.ts`), and the model manager routes
+under `/models` (`http-models.ts`).
+
+`transcription/runtime.ts` owns one transcription attempt:
+`runTranscriptionAttempt` and `withTranscriptionRun`. It limits concurrent runs
+to one, a constant (see [TODO.md](TODO.md)), with one set of slots that
+transcription work and the YouTube worker share. A run takes its slot only for
+the backend call, waits for it first in, first out, and gives up the wait when
+it is cancelled. The limit is read at each take and each release, so a raised
+limit lets waiting runs in. The run then waits for the GPU gate, records each
+attempt in `transcription-history.ts`, and applies source corrections to the
+saved transcript. A `TranscriptionAttempt` runs one attempt's steps: recognize,
+publish, then succeed or fail. `in-flight.ts` refuses a second run on the same
+file.
+
+Work that the library scan or the CLI queues goes through
+`transcription/work.ts`.
+`WorkRunner` runs queued items from `DATA_DIR/transcription-work.json`, oldest
+first, up to the concurrency limit at once. Each item still takes a
+runtime slot for its backend call, so an item that starts beside a YouTube run
+at the limit shows as running while it waits for that slot. A lowered limit
+lets the running items finish and starts fewer. A raised one starts more at a
+run's next progress report, a scan, or a run's end. A file queued again
+while its cancelled run still winds down waits for that run to end, since
+`in-flight.ts` would refuse it. An item set to `transcribe_and_translate` scans
+that video afterwards so its translation jobs start.
+
+### The library scan
+
+`scanAndEnqueue` in `src/server/library-scan.ts` runs a scan. A manual scan, a
+watcher poll, and a settings change all go through it, and two scans never run
+at once. One scan does this:
+
+1. `walkLibrary` (`src/server/scanner.ts`) walks `MEDIA_DIR`. The work is split
+   across `src/server/scanner/`: `walk.ts` lists files, `library-index.ts`
+   pairs videos with subtitles, `task-outputs.ts` tells a source from a
+   translation, `intake.ts` decides caption-first sources, and `plan.ts` plans
+   the jobs.
+2. Folder settings decide what may start on its own in each folder
+   (`folder-settings.ts`, the `folder_settings` table). A folder can follow the
+   global settings, take new files only, or stay manual.
+3. Videos with no usable subtitle become transcription work when the folder's
+   rule allows it and a backend is set.
+4. The scan hold (`scan-hold.ts`) holds a top-level folder whose new work would
+   pass `scan_hold_limit`. The Library lists held folders with **Start**.
+5. `walk.commit` writes the new jobs and starts the queue.
+
+The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
+scan every `auto_scan_interval` minutes unless `watcher_paused` is on.
+
+### YouTube
+
+`src/server/youtube/` follows playlists and channels with `yt-dlp`.
+`YoutubeStore` (`store.ts`) owns the video tables. It refuses any status move
+that the table in `video-status.ts` does not allow. A video moves through these
+statuses in order: `new`, `queued`, `downloading`, `transcribing`,
+`translating`, and `done`. Side statuses are `waiting` (a premiere not out
+yet), `skipped`, `unavailable`, and `failed`.
+
+`YoutubeWorker` (`worker.ts`) ticks every 30 seconds. It runs every `yt-dlp`
+call through `ytdlp.ts`, which passes an argument array, starts the process in
+its own process group, and kills the whole group on stop or timeout. The calls
+use two serial lanes (`lanes.ts`):
+
+- The video lane takes downloads and caption fetches, which can take an hour.
+- The metadata lane takes the short calls a person may wait on: a preview, a
+  playlist check, and a date lookup.
+
+Both lanes refuse calls during a cooldown. When YouTube rate-limits or asks for
+a bot check, the cooldown starts at 1 hour and grows to at most 24 hours.
+
+The YouTube flow runs like this:
+
+1. A check lists the playlist on the metadata lane (`sync.ts`). The
+   playlist's `backfill` filter decides which older videos join: all, none, or
+   those posted since a date. A filter change can release skipped videos, and
+   **Undo** puts the last change back (`backfill-undo.ts`). The change
+   records, for each video it moved or left waiting for its date, where the
+   video was before and where the filter put it. Later date checks and the
+   Shorts and live switch update that record. Undo returns each video still
+   where the filter put it, and leaves alone any video downloaded, picked or
+   skipped by hand since. Only a change that releases videos can be undone,
+   only while some of them still wait to download, and only for 7 days after
+   the change (`UNDO_WINDOW_MS`); the route refuses otherwise.
+2. In `auto` mode new videos go to `queued`. In `manual` mode they wait as `new`
+   for the operator.
+3. The video lane downloads the media into `youtube_download_dir`, a folder
+   inside `MEDIA_DIR` (`download.ts`).
+4. The subtitle step (`subtitles.ts`) fetches YouTube captions or asks Whisper
+   (`whisper.ts`), as the playlist's `captions` setting says. It then creates
+   translation jobs for the playlist's tasks.
+5. `onSubtitlesComplete` is the only way out of `translating`. It writes the
+   note into the notes folder, `/notes` (`NOTES_ROOT` in `store.ts`, `note-export.ts`). The video then moves to
+   `done`, or to `failed` when one of its translations failed.
+
+An ordinary failure retries after 10 minutes, 1 hour, and 6 hours, and the
+fourth failure sets `failed`. A video whose subtitles cannot be made yet, for
+example because the backend is away, looks again after 2 minutes. If that pass
+asked YouTube for captions and failed, it looks again after 1 hour
+(`NOT_YET_AFTER_YOUTUBE_MS`). An active cooldown replaces both waits. A date
+lookup that finds nothing asks again after 1 hour, doubling up to 7 days. A
+check, a filter change and the Shorts and live switch each ask for at most 20
+dates, and only for dates whose wait is over. A video a change cannot decide
+waits under Skipped for the checks, even one that was queued. Unfollowing
+forgets the waits of the playlist's videos.
+
+SubSmelt never creates the notes folder, so a missing mount shows as an error.
+[second-brain.md](second-brain.md) describes the mirror endpoint
+`GET /api/youtube/second-brain`.
+
+### Convert
+
+The Convert page (`/convert`) converts or translates single subtitle files
+(`.srt`, `.vtt`, `.ass`, `.ssa`). The browser uploads a batch to
+`POST /api/convert/batches`. `ConvertBatchStore` in
+`src/server/convert/batches.ts` writes it to disk and processes files one at a
+time, apart from the translation queue, with `translateFile`. A batch holds at
+most 10 files of 1 MiB each, the store keeps at most 20 batches, and results
+expire 24 hours after they finish. `startConvertBatches` makes the one store
+and its one-minute sweep timer, and a later call returns the same store.
+[convert-batches.md](convert-batches.md) has the details.
+
+### Corrections
+
+Corrections are find-and-replace rules for terms that keep coming out wrong.
+The `correction_rule_sets` setting holds lists of rules, and each list names
+the media folders it applies to. Subfolders inherit.
+`src/shared/corrections.ts` holds the matching and validation, so the Settings
+preview and the server agree.
+
+- Source rules rewrite the source file after a transcript is saved
+  (`transcription/runtime.ts`) and when a job starts (`queue/run-job.ts`).
+  `translator/engine.ts` also applies them in memory.
+- Output rules fix translated cues before the final save.
+- `src/server/corrections.ts` rewrites files line by line, so only cue text
+  changes. It keeps the file's mtime, because `scanner/task-outputs.ts` uses
+  mtime to tell a source from its translation.
+- The first rewrite of a file keeps the file as it was in
+  `DATA_DIR/corrections-originals/`, at the file's path inside the media
+  folder (`correctionOriginalPath`). A file outside the media folder goes under
+  `_outside/` with its absolute path. Later rewrites leave that copy alone, and
+  a rewrite whose copy cannot be saved does not happen. To restore a file, copy
+  its original back over it. A file replaced at the same path, for example by a
+  new transcript, keeps the copy of the first one.
+- **Fix everywhere** (`corrections-scan.ts`, `routes/corrections.ts`) runs a dry
+  run, then applies the rules to files the library scan knows.
+
+[subtitle-corrections.md](subtitle-corrections.md) is the user guide.
+
+### The client
+
+`src/client/App.tsx` defines the routes:
+
+| Route | Page |
+|---|---|
+| `/` | Library: one row per file, a chip per language (`features/library/`) |
+| `/whisper` | Transcribe (`features/whisper/`) |
+| `/youtube` | YouTube playlists and notes (`features/youtube/`) |
+| `/convert` | Convert (`features/convert/`) |
+| `/settings` | Settings, with `languages`, `usage`, and `logs` under it |
+| `/jobs/:id` | One job (`features/jobs/`) |
+
+In Settings, every change saves on its own. Structured fields save on Enter or
+when they lose focus.
+
+## Reliability rules
+
+These rules decide what SubSmelt does when something it needs fails.
+
+### An outage means wait, with backoff
+
+Work that cannot reach what it needs waits instead of failing. There is one
+wait per dependency, `DependencyWait` in `src/server/dependency-wait.ts`: the
+Whisper backend (`whisperWait`, `transcription/backend-wait.ts`) and the LLM
+connections (`llmWait`, `llm-wait.ts`). Each engine whose work found the
+dependency away enters the wait, or joins one under way without first failing
+an item. The wait asks the dependency after 1, 2, 5, and then every 10 minutes
+(`dependencyRetryDelayMs`), and resumes every engine once it answers. A new
+start asks at once, and a Stop leaves the wait. A dependency that goes away
+again within 10 minutes of answering continues the same wait and its backoff.
+
+What counts as away (`dependency-unavailable.ts`):
+
+- No answer at all: a refused connection, an unreachable host, a name that does
+  not resolve, a TLS or certificate failure, a connection that broke, or no
+  answer in time.
+- A gateway's 502, 503 or 504 with no error body of the dependency's own. The
+  translator's own probe of a connection (`ensureReady` in
+  `translator/connection-health.ts`) reads it the same way, so a job whose
+  hosts sit behind a proxy that answers 502 waits instead of failing.
+- A refused token or key (401 or 403) from the Whisper backend, or a `/health`
+  answer with `tokenAccepted: false`.
+- The Whisper backend's own 503 with code `backend_busy`: it runs another
+  transcription. A busy backend never counts toward the 3-loss cap.
+
+Any other answer is about the item, which fails as before. The LLM wait asks
+each connection for its model list: a local host at `/models`, a cloud
+provider at its own models endpoint, which is not billed. Any answer of the
+host's own, a refused key included, counts as answered.
+
+Each engine:
+
+- **Translation queue.** When every connection is unreachable, the translator
+  throws `DependencyUnavailableError`. The job goes back to `pending` with its
+  finished chunks kept, and the run ends and joins the LLM wait. A job that
+  saved a chunk before it lost its connections starts the backoff again at 1
+  minute.
+- **Transcription work.** `WorkRunner` checks the backend's `/health` before
+  each run; its `tokenAccepted` says whether the backend takes the token. An
+  outage puts the item back to `queued` and joins the Whisper wait. While
+  the wait lasts no item starts; the items still running finish or join the
+  wait themselves, and the wait's answer starts them again. A loss while more
+  than one item ran counts against none of them, since it cannot say which file
+  brought the backend down. The runner then runs items one at a time until a
+  run succeeds, so the next loss lands on the one file that ran (see the 3-loss
+  cap). An item the backend turns away as busy waits without a loss,
+  and a run that succeeds meanwhile asks the backend at once instead of after
+  the backoff. Cancelling the last queued item, or Stop all, leaves the wait.
+- **Convert.** A translating batch that finds no connection keeps its files
+  `pending`, shows `waiting_connection`, and joins the LLM wait. A batch that
+  only converts runs meanwhile. A waiting batch still counts toward
+  `MAX_BATCH_JOBS`. The band says that Convert batches wait and links to the
+  Convert page, where Cancel batch (`POST /api/convert/batches/:id/cancel`)
+  drops the files not done yet and keeps the finished ones. A batch with no
+  finished file is removed at once and frees its place; the last cancelled
+  batch leaves the wait. A batch that is translating stops after its file
+  under way.
+- **YouTube.** The subtitle step checks the backend the same way. A video whose
+  backend is away keeps its attempts and looks again after 2 minutes; later
+  videos wait without asking. A run that loses the backend after the check
+  passed (a proxy's 502, 503 or 504, a refused token, a broken connection, or
+  no answer while the PC sleeps) also joins the wait without spending an
+  attempt, and counts toward the 3-loss cap. Translations wait in the queue.
+
+`GET /api/queue/status` returns `dependencyWaits`: per dependency, the engines
+that wait, since when, the next try, the cause, and the last error. The
+sidebar's queue line and the Library's queue band say "Waiting for Whisper
+backend" or "Waiting for an LLM connection" in place of "Queue idle", with that
+cause (`client/app/dependency-waits.tsx`). The wait logs its start, each change
+of cause, and its end. At the first ask after the outage has lasted 30 minutes
+(`DEPENDENCY_NOTICE_AFTER_MS`), whatever its causes were, it logs an error once
+with the latest cause and the band shows one notice that links to Settings.
+Only an answer from the dependency resets that clock. A Start during the wait
+asks at once and leaves the backoff where it was.
+
+### Never save source text on a server failure
+
+A cue must end with some text, so a line the model declines keeps its source
+text. A server that declines every line is failing, not declining.
+`translateOrPassThrough` in `translator/chunk-pass.ts` tells the two apart with
+a canary. After a decline, it asks the declining connection to translate
+`CANARY_LINE` ("Good morning."). The source passes through only if the canary
+translates. Otherwise the job fails, and no file full of source text is saved.
+A file may keep any number of declined lines, such as lyrics or lines a
+content filter blocks.
+The job details drawer (`features/library/JobDetailsDrawer.tsx`) shows how
+many lines kept their source text.
+
+### The 3-loss cap
+
+A job that loses every connection 3 times in a row without saving a new chunk
+fails instead of waiting again (`CONNECTION_LOSS_LIMIT` in `queue/run-job.ts`).
+Transcription work, YouTube videos and Convert files have the same cap: a
+file whose run loses the backend 3 times after its check passed
+(`BACKEND_LOSS_LIMIT` in `transcription/backend-wait.ts`), or loses every
+connection 3 times (`CONNECTION_LOSS_LIMIT` in `convert/batches.ts`), fails
+with the cause.
+For transcription work a loss counts only against a file that ran alone; a
+loss with several files running sends the runner to one file at a time until a
+run succeeds.
+The cap stops a host that fails only while one job runs on it from blocking the
+queue forever. Saving more cues than the job ever held starts the count again.
+The count lives in memory, so a restart resets it. Stop, Retry and a forced
+re-translate reset it too.
+
+### The GPU gate
+
+`gpu_shared` and `convert_gpu_shared` are both off by default. With
+`gpu_shared` on, Whisper and the translation model share one GPU, and
+`src/server/gpu-gate.ts` makes them take turns:
+
+- Translation waits while a transcription runs, or while YouTube videos still
+  need Whisper. The queue start is held, not dropped.
+- The wait ends early when 20 subtitles are waiting to translate
+  (`SUBTITLES_WAITING_CAP`), after the current transcription.
+- A running translation batch always finishes first. A transcription waits
+  for it and is never the reason a batch aborts.
+- With `convert_gpu_shared` also on, a translating Convert batch takes the GPU
+  in the same way.
+
+Even with `gpu_shared` off, `llmBusyWithTranscription` moves a local
+connection to the back of the order while its host is transcribing. The
+translator checks it before each chunk.
+
+## Configuration
+
+### config.json settings
+
+`src/shared/settings.ts` lists all 46 settings with their kind (string,
+secret, flag, int, float, enum, or JSON) and bounds. The server validates a
+save against that table, and the client reads numeric bounds from it.
+`config.ts` holds the defaults.
+
+- At boot, SubSmelt logs the saved keys it does not read and drops them at the
+  next save.
+- If `config.json` cannot be parsed, SubSmelt copies it to
+  `config.json.broken-<time>` and refuses to save settings until the operator
+  fixes or replaces it.
+- Each save that changes `config.json` first copies the version it replaces to
+  `CONFIG_DIR/config-backups/config-<UTC time>.json` and keeps the newest 10
+  (`CONFIG_BACKUP_COUNT`). A save that changes nothing writes nothing.
+
+### List settings and stale saves
+
+`llm_connections`, `correction_rule_sets` and `scan_profiles` each store a whole
+list as one JSON value (`LIST_SETTING_KEYS` in `routes/settings-tasks.ts`: every
+JSON setting). A save replaces the whole list, so a tab that loaded an older
+list would undo what changed since. Tasks and playlists are rows with their own
+routes, which change one row at a time, so they carry no list revision.
+
+- `GET /api/settings` returns `_revisions`, a hash of each list's stored value.
+  A save sends the revision each list was edited from in `_base_revisions`.
+- A list whose base is missing or old, and whose value would change, is refused
+  with `409 changed_elsewhere` and the current value (keys redacted) with its
+  revision. Nothing in the request is written. A request with no
+  `_base_revisions` comes from a page loaded before revisions: its other
+  settings are written, and the 409 tells the person to reload the page.
+- The client merges its edit into the current list (`rebaseList` in
+  `src/client/lib/list-merge.ts`): items by id, objects field by field, plain
+  arrays as sets. It retries once. The edit is held when both sides changed
+  the same field, an edited item was deleted on the other side, both sides
+  reordered the list, or both changed a rule's `languages` and one of them
+  went between empty (every language) and some languages. Settings shows a
+  held edit with **Save mine** and **Discard mine**, and the corrections
+  drafts show the same notice.
+- A connection's `provider`, `endpoint` and `apiKey` merge as one unit, so a
+  typed key is never sent with an address changed elsewhere. A typed key
+  differs from the redaction marker. Because the server shows a saved key
+  only as the marker, a key replaced elsewhere looks unchanged, and a key
+  typed here wins unless the other side changed the provider, endpoint or key
+  as GET shows them.
+- The Settings form keeps each list edit's base (`bases` in `settings-form.ts`).
+  The Library's folder corrections and the Fix dialog save through
+  `saveListSetting` in `api.ts`.
+- Scalar settings have no revision. The last save wins.
+
+### Secrets
+
+The secrets are the Whisper backend token (`transcription_backend_token`) and
+each connection's API key inside `llm_connections`. They live in plaintext in
+`config.json`, which `config.ts` writes with mode 0600. The copies in
+`config-backups/` hold the same secrets, also with mode 0600, in a 0700
+folder.
+
+- `GET /api/settings` returns each secret as a redaction marker, and a save
+  that sends the marker back keeps the stored secret.
+- A saved secret belongs to the server it was saved for. A save that moves
+  `transcription_backend_url` to another origin is refused unless it sets the
+  token again or clears it (`SECRETS_BY_SERVER_SETTING` in
+  `routes/settings-tasks.ts`).
+- A connection gets its stored key back only when its provider and endpoint
+  origin match the saved ones (`sameKeyServer` in `connections.ts`). Otherwise
+  the key becomes empty.
+- `log-redaction.ts` removes saved secrets, auth headers, and keys in URLs from
+  every log message and its metadata before the logger writes it.
+
+### How to add a setting
+
+1. Add the key and its kind to `SETTINGS` in `src/shared/settings.ts`.
+2. Add its default to `DEFAULT_SETTINGS` in `src/server/config.ts`. The
+   writable allow-list (`WRITABLE_SETTING_KEYS`) is built from
+   `DEFAULT_SETTINGS`, so a key without a default cannot be saved, and
+   `loadConfig` drops it.
+
+A list whose items other rows point at, as tasks and playlists are, belongs in
+a table with foreign keys, not in `config.json`.
+
+### Migrations
+
+There is no migration framework. `db.ts` and `youtube/store.ts` create their
+tables with `CREATE TABLE IF NOT EXISTS`, then read `PRAGMA table_info` and run
+`ALTER TABLE ... ADD COLUMN` for each missing column. To change the schema, add
+another guarded `ALTER TABLE` there. SQLite cannot add a foreign key to a
+table, so `rebuildTable` (`table-rebuild.ts`) copies the table into the new
+shape, keeping its indexes and its `AUTOINCREMENT` counter. Run it inside
+`transactionCheckingForeignKeys`, which turns foreign keys off for the copy.
+Before it commits, a row that names a missing parent is repaired as the key
+would have handled the parent's delete: a `SET NULL` column is cleared (a job
+whose folder batch is gone keeps running outside it), any other row is
+removed. Each repair is logged.
+
+`loadConfig` in `config.ts` migrates `config.json` as it loads. It merges
+defaults, drops unknown keys, moves the old single-connection settings into
+`llm_connections`, and standardizes task language codes. At startup,
+`folder-settings.ts` moves the old folder-rule keys into the `folder_settings`
+table.
+
+Tasks and playlists moved out of `config.json` at the first start of this
+version (`migrate-list-tables.ts`, called from `config.ts`; the copies and the
+disk checks are in `upgrade-rollback.ts`):
+
+1. When the database has not recorded the move (`schema_migrations` has no
+   `list-tables` row) and holds something to move, it first checks the free
+   space in the data folder. The move peaks at the rollback copy plus each
+   table still to rebuild (`jobs`, `translation_batches`, `youtube_videos`,
+   each until it has its foreign key, sized from `dbstat`) written twice: once to the write-ahead log and once to new pages
+   while the old table still holds its own. It asks for 1.1 times that. If it
+   is not free, it logs the sizes and refuses to start, before writing
+   anything. Running on without the move would leave the app with no task
+   table to read. Measured, the estimate was 14% above the peak on a 43 MB
+   database that was mostly jobs (103 MB extra at the peak) and 32% above it
+   on a 471 MB one (966 MB extra). A disk that fills during the move anyway
+   (`SQLITE_FULL` or `ENOSPC`) rolls the transaction back and stops with the
+   same message; the next start with room finishes it.
+2. It copies `config.json` to `config.json.pre-tables.bak` and the database to
+   `subsmelt.db.pre-tables.bak` (`VACUUM INTO`). With no `config.json`, only
+   the database is copied and the log says there was none. When copies exist
+   and still hold this state (same `config.json` bytes, same row counts and
+   newest ids and times in jobs, batches, folder settings and baselines,
+   videos and playlist items), as after a crash before the commit, they are
+   kept. When the state differs, as when the user went back to 1.0.0 by
+   restoring the copies and used it, new copies go to
+   `<file>.pre-tables.<time>.bak`, so every rollback point stays. The two
+   copies of one point share a suffix, and a new point takes a suffix neither
+   file has: a copy the user deleted from one pair never makes the other
+   file's old copy count as this point's. The log says when a copy already
+   stood at a name and was kept.
+3. One transaction adds the tasks with their ids, the follows in their order, the follows' and folders' task choices,
+   rebuilds `jobs` and `translation_batches` with their foreign keys, and
+   records `list-tables`. A task id given as a numeric string ("5") counts as
+   the number. An id listed twice keeps its first entry and logs a warning. A
+   listed task never replaces a row already in `tasks`, and a listed follow
+   never replaces a playlist the database already follows, one saved while
+   `config.json` could not be read: the log names it, and it stays in the copy.
+   - With a task list in `config.json`, rows that name a task the list does
+     not have are a deleted task's leftovers and are removed, and the log
+     counts them. A folder whose every choice was such a task, and that
+     inherits everything else, loses its record. A task entry too broken to
+     read is left out (it stays in the copy), but rows naming its id are kept
+     under a placeholder.
+   - With no task list (no `config.json`, or an unreadable one replaced from
+     Settings), no row counts as a leftover. Each task id that jobs, folder
+     batches or folder choices name, and `tasks` lacks, comes back disabled
+     and marked `restored` (a column), named "Restored task 5" with code
+     `task5`. Its language is never guessed from output names, because ".spa.hi.srt"
+     reads as Hindi and a guess could write the wrong language under the
+     right name. With nothing named, a first start gets the default English
+     task.
+4. Then `config.json` is saved without `tasks`, `_next_task_id` and the
+   `youtube_playlists` setting, the write-ahead log is truncated, and the
+   database is compacted (`VACUUM`) when twice its live size is free. The rebuild otherwise leaves the old tables'
+   pages free inside the file: on the 1.4 GB test database the file stayed at
+   2.2 GB, and `VACUUM` took 2.8 s and brought it to 0.9 GB.
+
+A crash before step 3 commits leaves both files as they were, and a crash after
+it leaves only step 4, which the next start does. Every start, and the move
+itself, keeps the `tasks` sequence above each id that `_next_task_id`, a job,
+a folder batch or a folder choice names (`reserveTaskIds`); once the move is
+recorded, a start skips that scan of the jobs, as `AUTOINCREMENT` and the
+foreign keys then keep ids apart. A task added after a task was deleted so
+never takes over another task's jobs. An unreadable `config.json`
+postpones the move until the user replaces it from Settings; the copy then
+keeps the unreadable file. Until then no task can be added
+(`taskCreationRefusal`): the Languages page, one-off and folder translations
+get 409 with "Fix config.json first", because a new task could take the id of
+one only the unreadable file describes, and a follow or folder naming that id
+would use it once the file is fixed. If `config.json` holds the lists again once the
+move is recorded, as running 1.0.0 on the moved database makes it, the
+database wins: both files are copied to `<file>.pre-tables.<time>.bak` and the
+lists are taken out of `config.json`. Later in the same start, `YoutubeStore`
+rebuilds `youtube_videos` with its foreign key, giving every playlist its
+videos name a row first. `migrate-list-tables.test.ts` runs the move on the
+0.9.17 and 1.0.0 schemas in `src/server/testdata/`, including a hard kill
+before the commit, a missing and a broken `config.json`, a re-upgrade after
+going back, and a full disk.
+
+A task marked `restored` has no language to translate into, so it translates
+nothing until an edit changes its name, which clears the mark. The move sets
+its waiting jobs to error. Two triggers on `jobs` keep any of its jobs from
+waiting or running: an insert fails (`createJob` logs and skips it) and an
+update to pending or translating leaves the row as it was (so a retry, force
+or bulk retry changes nothing; the single-job routes say why). The scanner
+leaves it out even where a folder chose it, one-off and folder translations
+refuse it and never reuse it by its code, and the Languages page marks it.
+`rebuildTable` carries a table's triggers over with its indexes.
+
+`createJob` skips, with a log line, a job whose task was deleted while the
+work that asked for it waited (a YouTube download, a scan). It returns no
+change, so its callers count nothing queued. A YouTube video then records no
+translate route for that task, and a folder translation whose task was deleted
+while the folder was planned is refused with 409.
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT`, `HOST` | `3000`, `0.0.0.0` | Listen address |
+| `TZ` | `UTC` | Time zone for logs |
+| `CONFIG_DIR` | `./config` (`/app/config` in Docker) | Where `config.json` lives |
+| `DATA_DIR` | `./data` (`/app/data` in Docker) | Database, logs, and queued work |
+| `MEDIA_DIR` | `/media` | The library root |
+| `NOTES_DIR` | `/notes` | The folder YouTube notes are written to |
+| `CONVERT_BATCH_DIR` | `DATA_DIR/convert-batches` | Convert batch storage |
+| `PUID`, `PGID` | unset, so root | `docker-entrypoint.sh` drops to this user |
+| `SUBSMELT_ALLOWED_HOSTS` | IP addresses and `localhost` | Host names SubSmelt answers to |
+| `SUBSMELT_FFMPEG` | `ffmpeg` | The `ffmpeg` for audio packing |
+| `SUBSMELT_YTDLP_BIN` | `DATA_DIR/bin/yt-dlp`, then the image's copy, then `PATH` | The `yt-dlp` binary |
+| `TRANSLATION_REQUEST_TIMEOUT_MS` | `300000`, at least `5000` | LLM request timeout where `request_timeout_s` does not apply |
+
+Connections and the transcription backend come only from Settings. If
+`LLM_ENDPOINT`, `API_KEY`, `MODEL`, `WHISPER_BACKEND_URL`, or another variable
+in `RETIRED_ENV_VARIABLES` (`config.ts`) is set, SubSmelt logs a warning and
+ignores it. `SUBSMELT_BASIC_USER` and `SUBSMELT_BASIC_PASSWORD` stop startup
+instead, because SubSmelt has no Basic authentication (`createIngressGuard`).
+
+### Host allow-list and access
+
+SubSmelt has no login. `createIngressGuard` in `src/server/cross-site-guard.ts`
+answers only to Host headers in `SUBSMELT_ALLOWED_HOSTS`. Unset, it answers only
+to IP addresses and `localhost`, which blocks DNS rebinding. The variable takes
+a comma-separated list of exact `host:port` names and replaces the default, and
+a malformed list stops startup. `crossSiteGuard` refuses cross-site browser
+writes. The README's "Security and ingress" section is the operator guide.
+
+The Whisper backend binds `0.0.0.0:8001` by default. Set
+`SUBSMELT_WHISPER_TOKEN` on the backend and the same value in **Backend token**
+in Settings.
+
+## Where things live
+
+```
+src/shared/            Types and tables both halves import: settings,
+                       corrections, charset detection, YouTube types.
+src/server/
+  index.ts             Express app, route mounting, boot order
+  config.ts            config.json settings, and the task functions over SQLite
+  db.ts                SQLite schema and job queries
+  migrate-list-tables.ts  The move of tasks and playlists from config.json
+  table-rebuild.ts     Rebuilding a table to add a foreign key
+  upgrade-rollback.ts  Copies for going back, and the disk checks, around that move
+  queue.ts             The translation queue and its worker slots
+  queue/               One job's stages (run-job.ts) and the live run's state
+  translator/          translateFile and its parts: chunks, fallback, prompts,
+                       untranslated-line retry, SRT/WebVTT/ASS parsers
+  scanner.ts           walkLibrary
+  scanner/             The scan's steps: walk, index, intake, plan
+  library-scan.ts      scanAndEnqueue: scan, hold, enqueue
+  transcription/       Backend client, runtime, work runner
+  youtube/             Store, worker, lanes, yt-dlp, sync, notes
+  convert/             Convert batch store and engine
+  routes/              HTTP route registration and request validation
+  gpu-gate.ts          Turn-taking between Whisper and translation
+  corrections.ts       File rewriter for correction rules; keeps originals
+  watcher.ts           Scheduled scans
+  sse.ts               Event broadcast
+src/client/
+  App.tsx, app/        Routes, shell, navigation
+  features/            Pages and Settings sections by feature
+  hooks/               Queries, mutations, the SSE stream
+  ui/                  Primitive components
+  i18n/, locales/      Translation runtime and 10 interface languages
+backend-whisper/       FastAPI backend: app/, tests/, packaging/
+scripts/               Dev runner, state backup, CLI client (subsmelt.mjs)
+tests/browser/         Playwright tests
+```
+
+## Run, test, and release
+
+Use a Node version in the `engines` range. `better-sqlite3` is a native module,
+so a shell on another Node version fails with `NODE_MODULE_VERSION` errors.
+
+```bash
+npm ci
+npm run dev            # server (tsx watch) and the Vite dev server
+npm run lint           # Biome, then the three typechecks
+npm test               # node:test over src/**/*.test.ts(x)
+npm run build          # typecheck, vite build, then tsc for the server
+npx playwright install chromium
+npm run test:browser   # builds, then runs tests/browser/
+```
+
+`npm run typecheck` checks three TypeScript projects: the client
+(`tsconfig.json`), the server (`tsconfig.server.json`), and the browser tests
+(`tsconfig.browser.json`). `vite build` does not typecheck.
+
+Component tests (`*.test.tsx`) server-render a page with seeded query data
+through `src/client/test-render.tsx`. They see only the first frame: no effects
+and no clicks. Anything that needs a click belongs in `tests/browser/`.
+
+For the backend, run these from `backend-whisper/`:
+
+```bash
+python -m pytest tests -q
+ruff check . && ruff format --check .
+```
+
+`.github/workflows/ci.yml` runs the app on Node 22.14.0, 24.0.0, and the
+latest Node 24, the browser tests, the backend's Ruff and pytest, and an image
+build for amd64 and arm64. [RELEASING.md](RELEASING.md) covers tags,
+workflows, and app-only releases. [backup-restore.md](backup-restore.md) covers
+`npm run backup` and `npm run restore`.
+[processing-workflows.md](processing-workflows.md) covers the CLI client.
+
+## Known limits
+
+[TODO.md](TODO.md) lists the open items. These limits are the most likely to
+surprise a new maintainer:
+
+- SubSmelt has no authentication. Keep it on a trusted network or behind an
+  authenticating proxy.
+- The outage rule covers only the translation queue.
+- The work key does not include the model, so a job resumed on another
+  connection can mix two models' wording in one file.
+- GPU paths are tested only on real hardware, because CI has no GPU.
+- The Windows installer is unsigned.

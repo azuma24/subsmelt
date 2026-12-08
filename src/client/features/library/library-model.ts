@@ -1,0 +1,166 @@
+import type { Job, ScannedFile, TaskStatus } from "../../types";
+import { getTaskStatus } from "./task-status";
+
+/** What one target language of one subtitle looks like to the person. */
+export type LanguageState = "done" | "missing" | "queued" | "translating" | "error";
+
+/** Scan and job statuses → language state. "skipped" means the target file
+ *  already exists (found on disk, or written by a sibling subtitle). */
+const LANGUAGE_STATE: Record<string, LanguageState> = {
+  done: "done",
+  skipped: "done",
+  new: "missing",
+  pending: "queued",
+  translating: "translating",
+  error: "error",
+};
+
+export function languageState(status: string): LanguageState {
+  return LANGUAGE_STATE[status] ?? "missing";
+}
+
+/** A video or an orphan subtitle, as the Library lists it. */
+export interface LibraryItem {
+  /** videoPath, or the subtitle path for an orphan subtitle. */
+  key: string;
+  kind: "video" | "subtitle";
+  name: string;
+  /** Folder relative to the media root; "" is the root itself. */
+  folder: string;
+  file: ScannedFile;
+}
+
+function normalize(path: string): string {
+  return path.replace(/\\/g, "/");
+}
+
+export function relativeFolder(filePath: string, mediaDir: string): string {
+  const path = normalize(filePath);
+  const root = normalize(mediaDir).replace(/\/+$/, "");
+  const dir = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+  if (dir === root) return "";
+  return dir.startsWith(`${root}/`) ? dir.slice(root.length + 1) : dir;
+}
+
+export function toLibraryItems(files: ScannedFile[], mediaDir: string): LibraryItem[] {
+  return files.flatMap((file): LibraryItem[] => {
+    const key = file.videoPath ?? file.subtitles[0]?.srtPath;
+    if (!key) return [];
+    return [
+      {
+        key,
+        kind: file.videoPath ? "video" : "subtitle",
+        name: file.videoName ?? file.subtitles[0].srtName,
+        folder: relativeFolder(key, mediaDir),
+        file,
+      },
+    ];
+  });
+}
+
+const baseName = (path: string) => normalize(path).split("/").pop() ?? path;
+
+/** A job's language as the scan would list it. */
+function jobTask(job: Job): TaskStatus {
+  return {
+    taskId: job.task_id,
+    targetLang: job.target_lang,
+    langCode: job.lang_code,
+    outputPath: job.output_path,
+    outputName: baseName(job.output_path),
+    status: job.status as TaskStatus["status"],
+    jobId: job.id,
+    translatedTitle: null,
+    outputExists: job.status === "done",
+  };
+}
+
+/**
+ * The scan's files with every job on them, as the Library lists them. A job
+ * the scan has not seen (queued since, a batch reading a video's own track, a
+ * Convert upload) joins its subtitle, else its video, else stands as a
+ * subtitle file of its own, so no job is left without a row.
+ */
+export function libraryItems(files: ScannedFile[], jobs: readonly Job[], mediaDir: string): LibraryItem[] {
+  const seen = new Set(files.flatMap((file) => file.subtitles.flatMap((sub) => sub.tasks.map((task) => task.jobId))));
+  const unseen = new Map<string, Job[]>();
+  for (const job of jobs) {
+    if (!seen.has(job.id)) unseen.set(job.srt_path, [...(unseen.get(job.srt_path) ?? []), job]);
+  }
+  if (unseen.size === 0) return toLibraryItems(files, mediaDir);
+
+  // The scan lists a finished job's language as new once its output is gone from disk.
+  const outputGone = (job: Job, tasks: TaskStatus[]) =>
+    (job.status === "done" || job.status === "skipped") &&
+    tasks.some((task) => task.taskId === job.task_id && task.status === "new" && task.jobId === null);
+  const withTasks = (tasks: TaskStatus[], jobs: Job[]) => {
+    const added = jobs.filter((job) => !outputGone(job, tasks));
+    return [...tasks.filter((task) => !added.some((job) => job.task_id === task.taskId)), ...added.map(jobTask)];
+  };
+  const joined = files.map((file) => {
+    if (!file.subtitles.some((sub) => unseen.has(sub.srtPath))) return file;
+    return {
+      ...file,
+      subtitles: file.subtitles.map((sub) => {
+        const added = unseen.get(sub.srtPath);
+        if (!added) return sub;
+        unseen.delete(sub.srtPath);
+        return { ...sub, tasks: withTasks(sub.tasks, added) };
+      }),
+    };
+  });
+  const byVideo = new Map(joined.flatMap((file, i) => (file.videoPath ? [[file.videoPath, i] as const] : [])));
+  for (const [srtPath, added] of unseen) {
+    const subtitle = { srtPath, srtName: baseName(srtPath), tasks: added.map(jobTask) };
+    const video = byVideo.get(added[0].video_path ?? "");
+    if (video === undefined) joined.push({ videoPath: null, videoName: null, videoMtime: null, subtitles: [subtitle] });
+    else joined[video] = { ...joined[video], subtitles: [...joined[video].subtitles, subtitle] };
+  }
+  return toLibraryItems(joined, mediaDir);
+}
+
+export function itemTasks(item: LibraryItem): TaskStatus[] {
+  return item.file.subtitles.flatMap((sub) => sub.tasks);
+}
+
+// The job a person most likely wants when opening a file's jobs: what failed, then what is moving.
+const JOB_RELEVANCE = ["error", "translating", "pending"];
+
+/** The file's most relevant job (error, translating, pending, else the newest), or null when it has none. */
+export function relevantJobId(item: LibraryItem, jobsById: Map<number, Job>): number | null {
+  const jobs = itemTasks(item).flatMap((task) => {
+    const job = task.jobId === null ? undefined : jobsById.get(task.jobId);
+    return job ? [job] : [];
+  });
+  for (const status of JOB_RELEVANCE) {
+    const match = jobs.find((job) => job.status === status);
+    if (match) return match.id;
+  }
+  return jobs.length === 0 ? null : Math.max(...jobs.map((job) => job.id));
+}
+
+// Which state a language shows when several source subtitles disagree: what is moving first, done last.
+const CHIP_PRIORITY = ["translating", "pending", "error", "new", "done", "skipped"];
+const chipRank = (status: string) => {
+  const rank = CHIP_PRIORITY.indexOf(status);
+  return rank === -1 ? CHIP_PRIORITY.indexOf("new") : rank;
+};
+
+/**
+ * One chip per target language of a file, in the order the languages were
+ * set up. Every source subtitle of a video translates into the same output,
+ * so a language listed once per source only repeats itself; the chip shows
+ * its most pressing state across them.
+ */
+export function itemLanguageChips(
+  item: LibraryItem,
+  jobsById: Map<number, Job>,
+): { task: TaskStatus; status: string }[] {
+  const byTask = new Map<number, { task: TaskStatus; status: string }>();
+  for (const task of itemTasks(item)) {
+    const status = getTaskStatus(task, jobsById);
+    const current = byTask.get(task.taskId);
+    if (!current || chipRank(status) < chipRank(current.status)) byTask.set(task.taskId, { task, status });
+  }
+  return [...byTask.values()].sort((a, b) => a.task.taskId - b.task.taskId);
+}
