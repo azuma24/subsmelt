@@ -38,15 +38,30 @@ function clockPrecision(source: CueTrack, target: CueTrack): number {
   return !isAssFormat(source.ext) && isAssFormat(target.ext) ? 10 : 1;
 }
 
-// Start times alone identify a cue: a quality fix moves end times, never starts.
+// A quality fix moves end times, never starts, so a start alone can identify a cue.
 function matchingStart(source: SubtitleCue | undefined, target: SubtitleCue, precision: number): boolean {
-  const start = strictCueTime(source?.data?.start);
-  const targetStart = strictCueTime(target.data?.start);
-  return (
-    start !== null &&
-    targetStart !== null &&
-    (start === targetStart || Math.floor(start / precision) * precision === targetStart)
-  );
+  return sameClock(source?.data?.start, target.data?.start, precision);
+}
+
+function matchingEnd(source: SubtitleCue | undefined, target: SubtitleCue, precision: number): boolean {
+  return sameClock(source?.data?.end, target.data?.end, precision);
+}
+
+function sameClock(source: number | string | undefined, target: number | string | undefined, precision: number): boolean {
+  const from = strictCueTime(source);
+  const to = strictCueTime(target);
+  return from !== null && to !== null && (from === to || Math.floor(from / precision) * precision === to);
+}
+
+/**
+ * Among the source cues from `first` on that start when `cue` does, the one that also ends when it
+ * does; `first` when none does, which is a cue whose end a fix moved.
+ */
+function rowSharingStart(source: SubtitleCue[], first: number, cue: SubtitleCue, precision: number): number {
+  for (let row = first; row < source.length && matchingStart(source[row], cue, precision); row++) {
+    if (matchingEnd(source[row], cue, precision)) return row;
+  }
+  return first;
 }
 
 /** Source row for each cue in a shorter output whose start times identify it as a subsequence. */
@@ -59,6 +74,7 @@ export function alignShorterTranslation(source: CueTrack, target: CueTrack): num
   for (const cue of target.cues) {
     while (row < source.cues.length && !matchingStart(source.cues[row], cue, precision)) row++;
     if (row === source.cues.length) return undefined;
+    row = rowSharingStart(source.cues, row, cue, precision);
     rows.push(row++);
   }
   return rows;
