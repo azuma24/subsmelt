@@ -2,13 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compileCorrectionsFor, type CorrectionRuleSet } from "../../shared/corrections.js";
 import { REVIEW_ISSUES, type ReviewFlag } from "../../shared/review.js";
+import { DependencyUnavailableError } from "../dependency-unavailable.js";
+import { controlledAbortError } from "./ai-client.js";
+import { ContextOverflowError } from "./context-overflow.js";
 import {
   buildReviewPrompt,
   proposeReview,
   REVIEW_BATCH_CUES,
   REVIEW_MAX_GLOSSARY_TERMS,
   REVIEW_NOTE_MAX_CHARS,
-  REVIEW_NOTES_MAX_CHARS,
+  REVIEW_REQUEST,
   REVIEW_RETRIES,
   REVIEW_SUGGESTION_MAX_CHARS,
   type ReviewContext,
@@ -43,6 +46,7 @@ const CONTEXT: ReviewContext = {
 const START: ReviewProgress = { done: 0, flags: [] };
 const noSave = () => {};
 const answer = (flags: unknown) => async () => JSON.stringify({ flags });
+const ASCII_TOKENS = (text: string) => Math.ceil(text.length / 4);
 const payloadOf = (prompt: string) => JSON.parse(prompt.slice(prompt.lastIndexOf("\n{\n") + 1));
 
 test("a batch's prompt names both languages and sends only the lines with a source and a translation, numbered from 1", () => {
@@ -88,9 +92,45 @@ test("a detected source language is not named, and the neighbours of a batch are
   ]);
 });
 
-test("long notes are cut at the last line end within the cap, and the glossary is capped", () => {
-  const head = "a".repeat(REVIEW_NOTES_MAX_CHARS - 10);
-  const notes = `${head}\nthis line crosses the cap ${"b".repeat(20)}\nlast line`;
+test("the prompt says what is not an error, to keep tags exactly, and not to flag when unsure", () => {
+  const prompt = buildReviewPrompt(LINES, 0, LINES.length, CONTEXT);
+
+  assert.match(prompt, /condensed[^\n]*fillers, repetitions or honorifics[^\n]*is not an omission/);
+  assert.match(prompt, /subject or object the source leaves implied[^\n]*is not an addition/);
+  assert.match(prompt, /moved to the next or previous line[^\n]*neither/);
+  assert.match(prompt, /When unsure, do not flag\./);
+  assert.ok(prompt.includes("<i>, {\\an8} and \\N exactly as they are"), "tags kept exactly");
+  assert.doesNotMatch(prompt, /The translator was told/, "no instructions of the user's own, none sent");
+});
+
+test("the user's own translation instructions go to the reviewer, so it knows the style asked for", () => {
+  const prompt = buildReviewPrompt(LINES, 0, LINES.length, {
+    ...CONTEXT,
+    instructions: "Keep honorifics such as -san. Casual Taiwanese Mandarin.",
+  });
+
+  assert.match(prompt, /The translator was told:\nKeep honorifics such as -san\. Casual Taiwanese Mandarin\./);
+});
+
+test("notes too long for the request lose their glossary entries first, so the characters and genders stay", () => {
+  const glossary = (count: number, block: string) =>
+    `${block}\n${Array.from({ length: count }, (_, i) => `- term: Name${i} | preferredTranslation: Nombre${i}`).join("\n")}`;
+  const notes = [
+    "Keep the tone casual.",
+    glossary(300, "[Series Glossary]"),
+    "[Context]\n### Characters\n- Anchor: male, the pilot.\n- The captain: female.",
+    glossary(300, "### Glossary"),
+  ].join("\n\n");
+  const prompt = buildReviewPrompt(LINES, 0, LINES.length, { ...CONTEXT, notes, contextTokens: 4000 });
+
+  assert.match(prompt, /Notes on this file:\nKeep the tone casual\./);
+  assert.match(prompt, /- Anchor: male, the pilot\.\n- The captain: female\./);
+  assert.doesNotMatch(prompt, /preferredTranslation/);
+  assert.ok(ASCII_TOKENS(prompt) < 3000, `prompt of ${ASCII_TOKENS(prompt)} tokens`);
+});
+
+test("notes still too long after that are cut at a line end, and the glossary of the batch is capped", () => {
+  const notes = Array.from({ length: 2000 }, (_, i) => `- Note ${i} about the story.`).join("\n");
   const glossary = Array.from({ length: REVIEW_MAX_GLOSSARY_TERMS + 10 }, (_, i) => ({
     term: `Term${i}`,
     translation: `Término${i}`,
@@ -98,8 +138,9 @@ test("long notes are cut at the last line end within the cap, and the glossary i
   const source = glossary.map((entry) => entry.term).join(" ");
   const prompt = buildReviewPrompt([line(source, "traducción")], 0, 1, { ...CONTEXT, notes, glossary });
 
-  assert.match(prompt, new RegExp(`Notes on this file:\\n${head}\\n\\n`));
-  assert.doesNotMatch(prompt, /crosses the cap/);
+  assert.match(prompt, /Notes on this file:\n- Note 0 about the story\.\n/);
+  assert.match(prompt, /- Note \d+ about the story\.\n\n/, "the notes end at a whole line");
+  assert.doesNotMatch(prompt, /Note 1999/);
   assert.equal(prompt.match(/^- Term\d+ -> /gm)?.length, REVIEW_MAX_GLOSSARY_TERMS);
 });
 
@@ -156,13 +197,13 @@ test("entries outside the batch, on a line without both texts, with an unknown i
     noSave,
   );
   assert.deepEqual(
-    result?.flags.map((flag) => [flag.index, flag.issue, flag.note]),
+    result.flags.map((flag) => [flag.index, flag.issue, flag.note]),
     [
       [2, "meaning", "Wrong gender."],
       [4, "other", "Kept."],
     ],
   );
-  assert.equal(result?.rejected, 10);
+  assert.equal(result.rejected, 10);
 });
 
 test("a blank or over-long suggestion is dropped and its flag kept", async () => {
@@ -178,14 +219,14 @@ test("a blank or over-long suggestion is dropped and its flag kept", async () =>
     noSave,
   );
   assert.deepEqual(
-    result?.flags.map((flag) => [flag.index, "suggestion" in flag]),
+    result.flags.map((flag) => [flag.index, "suggestion" in flag]),
     [
       [1, false],
       [2, false],
       [4, false],
     ],
   );
-  assert.equal(result?.rejected, 0);
+  assert.equal(result.rejected, 0);
 });
 
 test("a line every connection declined, which kept its source text, can only be flagged untranslated", async () => {
@@ -201,10 +242,10 @@ test("a line every connection declined, which kept its source text, can only be 
     noSave,
   );
   assert.deepEqual(
-    result?.flags.map((flag) => [flag.index, flag.issue]),
+    result.flags.map((flag) => [flag.index, flag.issue]),
     [[1, "untranslated"]],
   );
-  assert.equal(result?.rejected, 1);
+  assert.equal(result.rejected, 1);
 });
 
 const BATCHES = Array.from({ length: 3 * REVIEW_BATCH_CUES }, (_, i) => line(`line ${i + 1}`, `línea ${i + 1}`));
@@ -224,7 +265,7 @@ test("a batch answered with prose is asked again at a higher temperature, and it
     noSave,
   );
   assert.deepEqual(
-    result?.flags.map((flag) => flag.index),
+    result.flags.map((flag) => flag.index),
     [1, REVIEW_BATCH_CUES + 1],
   );
   assert.deepEqual(asked, [
@@ -235,24 +276,99 @@ test("a batch answered with prose is asked again at a higher temperature, and it
   ]);
 });
 
-test("a batch never answered with a flag list ends the review after its retries, and later batches are not sent", async () => {
+test("a part never answered with a flag list is left unreviewed after its retries, and the parts after it are still reviewed", async () => {
   let asked = 0;
   const result = await proposeReview(
     BATCHES,
     CONTEXT,
-    async () => (++asked === 1 ? flagOn(1) : "I could not find any problem."),
+    async (prompt) => {
+      asked++;
+      const first = payloadOf(prompt).lines[0].index;
+      return first === REVIEW_BATCH_CUES + 1 ? "I could not find any problem." : flagOn(first);
+    },
     START,
     noSave,
   );
-  assert.equal(result, null);
-  assert.equal(asked, 1 + 1 + REVIEW_RETRIES);
+  assert.deepEqual(
+    result.flags.map((flag) => flag.index),
+    [1, 2 * REVIEW_BATCH_CUES + 1],
+  );
+  assert.deepEqual(result.gap, { lines: REVIEW_BATCH_CUES, of: BATCHES.length, reason: "no_answer" });
+  assert.equal(asked, 1 + 1 + REVIEW_RETRIES + 1);
 });
 
-test("a batch no connection answered ends the review at once, without asking again", async () => {
+test("parts that fail in a row end the review after the third, and every line left counts as unreviewed", async () => {
+  const lines = Array.from({ length: 5 * REVIEW_BATCH_CUES }, (_, i) => line(`line ${i + 1}`, `línea ${i + 1}`));
   let asked = 0;
-  const result = await proposeReview(BATCHES, CONTEXT, async () => (++asked === 1 ? flagOn(1) : null), START, noSave);
-  assert.equal(result, null);
+  const result = await proposeReview(
+    lines,
+    CONTEXT,
+    async () => {
+      asked++;
+      return "Looks fine.";
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(result, {
+    flags: [],
+    rejected: 0,
+    gap: { lines: lines.length, of: lines.length, reason: "no_answer" },
+  });
+  assert.equal(asked, 3 * (1 + REVIEW_RETRIES));
+});
+
+test("a part no connection answered is not asked again, and the review goes on", async () => {
+  const asked: number[] = [];
+  const result = await proposeReview(
+    BATCHES,
+    CONTEXT,
+    async (prompt) => {
+      const first = payloadOf(prompt).lines[0].index;
+      asked.push(first);
+      return first === REVIEW_BATCH_CUES + 1 ? null : flagOn(first);
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(asked, [1, REVIEW_BATCH_CUES + 1, 2 * REVIEW_BATCH_CUES + 1]);
+  assert.deepEqual(result.gap, { lines: REVIEW_BATCH_CUES, of: BATCHES.length, reason: "no_answer" });
+});
+
+test("when no connection can be reached the review stops at once, keeps what it found, and the rest counts as unreachable", async () => {
+  let asked = 0;
+  const result = await proposeReview(
+    BATCHES,
+    CONTEXT,
+    async () => {
+      if (++asked === 1) return flagOn(1);
+      throw new DependencyUnavailableError("No LLM connection can be reached: connect ENETUNREACH");
+    },
+    START,
+    noSave,
+  );
   assert.equal(asked, 2);
+  assert.deepEqual(
+    result.flags.map((flag) => flag.index),
+    [1],
+  );
+  assert.deepEqual(result.gap, { lines: 2 * REVIEW_BATCH_CUES, of: BATCHES.length, reason: "unreachable" });
+});
+
+test("a stop during the review is not caught", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("STOP_REQUESTED"));
+  await assert.rejects(
+    proposeReview(
+      BATCHES,
+      CONTEXT,
+      async () => {
+        throw controlledAbortError(controller.signal);
+      },
+      START,
+      noSave,
+    ),
+  );
 });
 
 test("a batch with no line to review is not sent, and each finished batch is reported with the flags so far", async () => {
@@ -274,14 +390,14 @@ test("a batch with no line to review is not sent, and each finished batch is rep
   assert.deepEqual(
     saved.map((progress) => [progress.done, progress.flags.map((flag) => flag.index)]),
     [
-      [1, []],
-      [2, [REVIEW_BATCH_CUES + 1]],
-      [3, [REVIEW_BATCH_CUES + 1, 2 * REVIEW_BATCH_CUES + 1]],
+      [REVIEW_BATCH_CUES, []],
+      [2 * REVIEW_BATCH_CUES, [REVIEW_BATCH_CUES + 1]],
+      [3 * REVIEW_BATCH_CUES, [REVIEW_BATCH_CUES + 1, 2 * REVIEW_BATCH_CUES + 1]],
     ],
   );
 });
 
-test("a review that goes on from saved progress asks only the batches left and keeps the saved flags", async () => {
+test("a review that goes on from saved progress asks only the lines left, and keeps the saved flags and unreviewed lines", async () => {
   const savedFlag: ReviewFlag = {
     index: 3,
     issue: "omission",
@@ -297,11 +413,110 @@ test("a review that goes on from saved progress asks only the batches left and k
       asked.push(payloadOf(prompt).lines[0].index);
       return '{"flags": []}';
     },
-    { done: 2, flags: [savedFlag] },
+    { done: 2 * REVIEW_BATCH_CUES, flags: [savedFlag], missed: { lines: 7, reason: "no_answer" } },
     noSave,
   );
   assert.deepEqual(asked, [2 * REVIEW_BATCH_CUES + 1]);
-  assert.deepEqual(result, { flags: [savedFlag], rejected: 0 });
+  assert.deepEqual(result, {
+    flags: [savedFlag],
+    rejected: 0,
+    gap: { lines: 7, of: BATCHES.length, reason: "no_answer" },
+  });
+});
+
+const LONG = Array.from({ length: 3 * REVIEW_BATCH_CUES }, (_, i) =>
+  line(`This is source line ${i + 1}, which says rather a lot.`, `Esta es la línea ${i + 1}, que dice bastante.`),
+);
+const overflow = (contextTokens: number | null) => new ContextOverflowError(contextTokens, "maximum context length");
+
+test("with a known context window every request fits it: fewer lines a request, notes cut, and a quarter of the window left for the reply", async () => {
+  const window = 2000;
+  const sent: number[] = [];
+  const result = await proposeReview(
+    LONG,
+    { ...CONTEXT, notes: `## Characters\n${"- A sailor who speaks a lot.\n".repeat(200)}`, contextTokens: window },
+    async (prompt, _temperature, maxOutputTokens) => {
+      assert.ok(maxOutputTokens !== undefined && maxOutputTokens <= window / 4, `reply room ${maxOutputTokens}`);
+      const used = ASCII_TOKENS(`${REVIEW_REQUEST.system}${prompt}`) + maxOutputTokens;
+      assert.ok(used <= window, `request of ${used} tokens`);
+      sent.push(...payloadOf(prompt).lines.map((entry: { index: number }) => entry.index));
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(
+    sent,
+    LONG.map((_, i) => i + 1),
+    "every line is sent once",
+  );
+  assert.equal(result.gap, undefined);
+});
+
+test("a request the server says is too long is sent again with fewer lines until it fits, and each line is reviewed once", async () => {
+  let overflows = 0;
+  const sent: number[] = [];
+  const result = await proposeReview(
+    LONG,
+    CONTEXT,
+    async (prompt) => {
+      if (ASCII_TOKENS(prompt) > 1200) {
+        overflows++;
+        throw overflow(null);
+      }
+      sent.push(...payloadOf(prompt).lines.map((entry: { index: number }) => entry.index));
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(
+    sent,
+    LONG.map((_, i) => i + 1),
+  );
+  assert.equal(result.gap, undefined);
+  assert.ok(overflows > 0 && overflows <= 3, `${overflows} requests overflowed`);
+});
+
+test("a window the overflow error names sizes every later request, the reply room included", async () => {
+  const window = 3000;
+  let overflows = 0;
+  const sent: number[] = [];
+  await proposeReview(
+    LONG,
+    CONTEXT,
+    async (prompt, _temperature, maxOutputTokens = 0) => {
+      if (ASCII_TOKENS(`${REVIEW_REQUEST.system}${prompt}`) + maxOutputTokens > window) {
+        overflows++;
+        throw overflow(window);
+      }
+      sent.push(...payloadOf(prompt).lines.map((entry: { index: number }) => entry.index));
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+  );
+  assert.equal(overflows, 1);
+  assert.equal(sent.length, LONG.length);
+});
+
+test("a line too long for the window even alone counts as unreviewed with that reason, and the others are reviewed", async () => {
+  const lines = [
+    ...LONG.slice(0, 10),
+    line(`${"word ".repeat(2000)}`, `${"palabra ".repeat(2000)}`),
+    ...LONG.slice(10, 20),
+  ];
+  const result = await proposeReview(
+    lines,
+    CONTEXT,
+    async (prompt) => {
+      if (prompt.includes("word word")) throw overflow(null);
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(result.gap, { lines: 1, of: lines.length, reason: "too_long" });
 });
 
 const RULES: CorrectionRuleSet = {

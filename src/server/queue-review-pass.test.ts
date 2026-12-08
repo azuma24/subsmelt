@@ -61,6 +61,11 @@ interface Llm {
   answer: (lines: Sent[]) => unknown[] | string;
   stall?: (lines: Sent[]) => boolean;
   down?: boolean;
+  /** The model's context window: LM Studio's probe reports it when `probed`, and a review request beyond it is refused. */
+  window?: number;
+  probed?: boolean;
+  overflows: number;
+  reviewTokens: number[];
 }
 
 const unreachable = () =>
@@ -75,15 +80,25 @@ function stall(init?: RequestInit): Promise<Response> {
 }
 
 function useLlm(t: TestContext, answer: Llm["answer"]): Llm {
-  const llm: Llm = { reviews: [], translated: [], answer };
+  const llm: Llm = { reviews: [], translated: [], answer, overflows: 0, reviewTokens: [] };
   globalThis.fetch = streamable((async (input: string | URL | Request, init?: RequestInit) => {
     if (llm.down) throw unreachable();
     const url = String(input instanceof Request ? input.url : input);
-    if (url.endsWith("/models")) return new Response('{"data":[]}', { status: 200 });
+    if (url.endsWith("/models")) {
+      const loaded = llm.probed ? [{ id: "m", loaded_context_length: llm.window }] : [];
+      return new Response(JSON.stringify({ data: loaded }), { status: 200 });
+    }
     const body = JSON.parse(String(init?.body ?? "{}"));
     const system = String(body.messages?.find((m: { role: string }) => m.role === "system")?.content ?? "");
     const user = String(body.messages?.find((m: { role: string }) => m.role === "user")?.content ?? "");
     if (system.includes("meaning errors")) {
+      const tokens =
+        Math.ceil((system.length + user.length) / 4) + Number(body.max_tokens ?? body.max_completion_tokens ?? 0);
+      llm.reviewTokens.push(tokens);
+      if (llm.window && tokens > llm.window) {
+        llm.overflows++;
+        return tooLong(llm.window);
+      }
       const { lines } = JSON.parse(user.slice(user.lastIndexOf("\n{\n") + 1)) as { lines: Sent[] };
       llm.reviews.push(lines);
       if (llm.stall?.(lines)) return stall(init);
@@ -99,6 +114,14 @@ function useLlm(t: TestContext, answer: Llm["answer"]): Llm {
     globalThis.fetch = moduleFetch;
   });
   return llm;
+}
+
+function tooLong(window: number): Response {
+  const error = {
+    message: `This model's maximum context length is ${window} tokens. Please reduce the length of the messages.`,
+    code: "context_length_exceeded",
+  };
+  return new Response(JSON.stringify({ error }), { status: 400, headers: { "content-type": "application/json" } });
 }
 
 const NOTE = "Dice dos, no tres.";
@@ -296,34 +319,146 @@ async function advance(t: TestContext, ms: number, done: () => boolean) {
   }
 }
 
-test("when every connection goes down during the review, the job waits with nothing published, then reviews and finishes", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  let replies = 0;
-  const llm = useLlm(t, (lines) => {
-    if (++replies > 1) return flagCue2(lines);
-    llm.down = true;
-    return "One moment.";
-  });
-  const { job, outputPath } = useJob(t, "fix");
+async function runThrough(t: TestContext) {
   t.after(() => queue.requestStop());
-
   const run = queue.processQueue();
   let settled = false;
   void run.finally(() => {
     settled = true;
   });
-  await advance(t, 5 * MINUTE_MS, () => settled);
+  await advance(t, 30 * MINUTE_MS, () => settled);
+  assert.ok(settled, "the queue run ended without waiting for a connection");
+}
 
-  assert.equal(status(job), "pending", failure(job));
-  assert.equal(fs.existsSync(outputPath), false);
-  assert.equal(outcome(job), null);
+test("when every connection goes down during the review, the translation is published, the job ends done, and the review says the LLM could not be reached", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const llm = useLlm(t, () => {
+    llm.down = true;
+    return "One moment.";
+  });
+  const { job, outputPath, translation, srtName } = useJob(t, "fix");
 
-  llm.down = false;
-  await advance(t, 15 * MINUTE_MS, () => status(job) === "done" && !queue.isQueueRunning());
+  await runThrough(t);
+
+  assert.equal(status(job), "done", failure(job));
+  assert.deepEqual(outputCues(outputPath), translation);
+  assert.equal(fs.existsSync(`${outputPath}.part`), false);
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "unreachable" });
+  assert.ok(
+    logMessages(job).includes(
+      `Review skipped for ${srtName}: the LLM could not be reached, so the translation stays as it is`,
+    ),
+  );
+});
+
+test("an outage during the review never counts toward the connection-loss limit: three runs in a row end done", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const llm = useLlm(t, () => {
+    llm.down = true;
+    return "One moment.";
+  });
+  const { job, outputPath, translation } = useJob(t, "flag");
+
+  for (let run = 0; run < 3; run++) {
+    llm.down = false;
+    if (run > 0) assert.equal(queue.forceJobFromScratch(job), 1);
+    await runThrough(t);
+    assert.equal(status(job), "done", `run ${run + 1}: ${failure(job)}`);
+  }
+  assert.deepEqual(outputCues(outputPath), translation);
+});
+
+test("a part of the file the review gets no answer for is left out, and the parts that answered are kept and fixed", async (t) => {
+  const firstBatch = (lines: Sent[]) => lines[0].index === 1;
+  useLlm(t, (lines) => (firstBatch(lines) ? flagCue2(lines) : "I am not sure."));
+  const cues = REVIEW_BATCH_CUES + 2;
+  const { job, outputPath, srtName } = useJob(t, "fix", cues);
+
+  await queue.processQueue();
 
   assert.equal(status(job), "done", failure(job));
   assert.equal(outputCues(outputPath)[1], CORRECTED);
-  assert.deepEqual(outcome(job), { status: "reviewed", mode: "fix" });
+  assert.deepEqual(outcome(job), {
+    status: "reviewed",
+    mode: "fix",
+    gap: { lines: 2, of: cues, reason: "no_answer" },
+  });
+  assert.ok(
+    logMessages(job).includes(
+      `Review flagged 1 line(s) in ${srtName}, 1 corrected; 2 of ${cues} lines could not be reviewed: the LLM gave no usable answer`,
+    ),
+  );
+});
+
+test("with LM Studio's window known, every review request fits it and none is refused", async (t) => {
+  const llm = useLlm(t, flagCue2);
+  llm.window = 2500;
+  llm.probed = true;
+  const { job } = useJob(t, "flag", 3 * REVIEW_BATCH_CUES);
+
+  await queue.processQueue();
+
+  assert.equal(status(job), "done", failure(job));
+  assert.equal(llm.overflows, 0);
+  assert.ok(llm.reviews.length > 3, `${llm.reviews.length} review requests`);
+  assert.deepEqual(outcome(job), { status: "reviewed", mode: "flag" });
+  assert.deepEqual(
+    (await preview(job)).review?.flags.map((flag) => flag.index),
+    [2],
+  );
+});
+
+test("a server that refuses a review request as too long for its window gets smaller ones, and the review finishes", async (t) => {
+  const llm = useLlm(t, flagCue2);
+  llm.window = 2500;
+  const { job } = useJob(t, "flag", 3 * REVIEW_BATCH_CUES);
+
+  await queue.processQueue();
+
+  assert.equal(status(job), "done", failure(job));
+  assert.equal(llm.overflows, 1, "the window the refusal names sizes the rest");
+  assert.deepEqual(outcome(job), { status: "reviewed", mode: "flag" });
+  assert.deepEqual(
+    (await preview(job)).review?.flags.map((flag) => flag.index),
+    [2],
+  );
+});
+
+test("a review that cannot fit the window at all says so, and the translation stays as it is", async (t) => {
+  const llm = useLlm(t, flagCue2);
+  llm.window = 300;
+  llm.probed = true;
+  const { job, outputPath, translation, srtName } = useJob(t, "fix");
+
+  await queue.processQueue();
+
+  assert.equal(status(job), "done", failure(job));
+  assert.deepEqual(outputCues(outputPath), translation);
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "too_long" });
+  assert.ok(
+    logMessages(job).includes(
+      `Review skipped for ${srtName}: a request does not fit the model's context window, so the translation stays as it is`,
+    ),
+  );
+});
+
+test("while the review runs, the job says so", async (t) => {
+  const llm = useLlm(t, flagCue2);
+  llm.stall = () => true;
+  const { job } = useJob(t, "flag");
+  const reviewing = async () =>
+    (await api<{ jobs: { id: number; reviewing_since: number | null }[] }>("GET", "/api/jobs")).body.jobs.find(
+      (row) => row.id === job,
+    )?.reviewing_since;
+
+  const run = queue.processQueue();
+  await waitFor(() => llm.reviews.length === 1, "the review request");
+  const during = await reviewing();
+  queue.requestJobCancel(job);
+  await run;
+
+  assert.equal(typeof during, "number");
+  assert.equal(await reviewing(), null);
 });
 
 test("a job cancelled during its review ends cancelled with no output, and its saved progress still matches its partial file", async (t) => {
