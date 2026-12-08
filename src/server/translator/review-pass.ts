@@ -115,9 +115,10 @@ const countReviewable = (lines: readonly ReviewLine[], start: number, end: numbe
  * Reviews the lines from `progress.done` on, a batch at a time, each sized to
  * the model's window. A batch without a usable answer is left out and the
  * review goes on; one the server finds too long is sent again with fewer
- * lines, and a single line that still does not fit is left out. The review
- * ends early when no connection can be reached, or after
- * REVIEW_FAILED_PARTS_LIMIT batches in a row left out.
+ * lines, and a single line that still does not fit is left out, after which
+ * batches go back to the size they had before that line. The review ends
+ * early when no connection can be reached, or after REVIEW_FAILED_PARTS_LIMIT
+ * batches in a row left out.
  */
 export async function proposeReview(
   lines: readonly ReviewLine[],
@@ -131,6 +132,8 @@ export async function proposeReview(
   let rejected = 0;
   let budget = reviewBudget(context.contextTokens);
   let cap = REVIEW_BATCH_CUES;
+  /** The size batches had before an overflow made them smaller, until the batch that overflowed is behind. */
+  let narrowed: { cap: number; until: number } | null = null;
   let failedInARow = 0;
   const leaveOut = (start: number, end: number, reason: ReviewSkip) => {
     const count = countReviewable(lines, start, end);
@@ -146,10 +149,14 @@ export async function proposeReview(
         continue;
       }
       if (end - start > 1) {
+        narrowed ??= { cap, until: end };
         cap = Math.ceil((end - start) / 2);
         continue;
       }
       answer = { kind: "unanswered", reason: "too_long" };
+      // One line was too long, not the batches before it.
+      if (narrowed) cap = narrowed.cap;
+      narrowed = null;
     }
     if (answer?.kind === "answered") {
       flags.push(...answer.flags);
@@ -163,6 +170,7 @@ export async function proposeReview(
       }
     }
     start = end;
+    if (narrowed && start >= narrowed.until) narrowed = null;
     onBatch({ done: end, flags: [...flags], ...(missed && { missed }) });
   }
   const of = countReviewable(lines, 0, lines.length);

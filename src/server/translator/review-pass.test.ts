@@ -555,7 +555,7 @@ test("after one line too long for an unstated window, the review goes back to fu
   assert.ok(requests <= batches + 2 * narrowing, `${requests} requests for ${batches} batches`);
 });
 
-test("when even one line at a time never fits, the review ends after three tries instead of asking line by line", async () => {
+test("when even one line at a time never fits, the review ends after three such lines instead of asking line by line", async () => {
   let asked = 0;
   const result = await proposeReview(
     LONG,
@@ -568,7 +568,8 @@ test("when even one line at a time never fits, the review ends after three tries
     noSave,
   );
   assert.deepEqual(result.gap, { lines: LONG.length, of: LONG.length, reason: "too_long" });
-  assert.ok(asked <= 6 + REVIEW_FAILED_PARTS_LIMIT, `${asked} requests`);
+  const narrowing = Math.ceil(Math.log2(REVIEW_BATCH_CUES)) + 1;
+  assert.ok(asked <= REVIEW_FAILED_PARTS_LIMIT * narrowing, `${asked} requests`);
 });
 
 const RULES: CorrectionRuleSet = {
