@@ -645,6 +645,57 @@ test("a suggestion that changes the line's breaks, adds a blank or timing line, 
   }
 });
 
+/** Characters that change how a line shows without showing themselves, each in a suggestion for "She left." */
+const GARBLING: [string, string, string][] = [
+  ...["\u202a", "\u202b", "\u202c", "\u202d", "\u202e"].map((mark): [string, string, string] => [
+    "srt",
+    "Él se fue.",
+    `Ella ${mark}se fue.`,
+  ]),
+  ["srt", "Él se fue.", "Ella \u2067se fue."],
+  ["srt", "Él se fue.", "Ella se fue.\u2069"],
+  ["srt", "Él se fue.", "Ella \u2069se \u2068fue."],
+  ...["\ufff9", "\ufffa", "\ufffb"].map((mark): [string, string, string] => [
+    "srt",
+    "Él se fue.",
+    `Ella ${mark}se fue.`,
+  ]),
+  ["srt", "Él se fue.", "Ella \ud800se fue."],
+  ["srt", "Él se fue.", "Ella se fue.\udc00"],
+  ["srt", "Él se fue.", "Ella \u{e0001}\u{e0065}\u{e006e}se fue."],
+  ["srt", "Él se fue.", "Ella se fue. 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"],
+  ["ass", "Él se fue.", "Ella { se fue."],
+  ["ass", "Él se fue.", "Ella } se fue."],
+  ["ass", "{\\an8}Él se fue.", "{\\an8}Ella {se fue."],
+];
+
+test("a suggestion holding a character that garbles how the line shows is dropped: bidi overrides, an isolate left open or never opened, annotation marks, tag characters, a lone surrogate, and a stray brace in ASS", () => {
+  for (const [ext, translation, suggestion] of GARBLING) {
+    const [flag] = settleSuggestions([flagged(1, suggestion)], [line("She left.", translation)], "fix", {
+      ...GUARD,
+      ext,
+    });
+    assert.equal(flag.suggestion, undefined, `${ext} ${JSON.stringify(suggestion)}`);
+  }
+});
+
+test("right-to-left text keeps its suggestion: marks, joiners and isolates that close are no garbling", () => {
+  const kept: [string, string, string][] = [
+    ["srt", "قال مرحبا", "قال \u200fأهلا"],
+    ["srt", "السلام", "\u061cالسلام عليكم"],
+    ["srt", "میخواهم", "می\u200cخواهم"],
+    ["srt", "Familia", "👨\u200d👩\u200d👧"],
+    ["srt", "המחיר 5$", "המחיר 6\u200e$"],
+    ["srt", "قال Serenity مرحبا", "قال \u2068Sereniti\u2069 أهلا"],
+    ["srt", "שלום ABC\nעולם", "\u2066ABC\u2069 שלום\n\u2067עולם\u2069"],
+    ["ass", "{\\i1}مرحبا{\\i0}", "{\\i1}أهلا{\\i0}"],
+  ];
+  for (const [ext, translation, suggestion] of kept) {
+    const [flag] = settleSuggestions([flagged(1, suggestion)], [line("Hello", translation)], "fix", { ...GUARD, ext });
+    assert.equal(flag.suggestion, suggestion, `${ext} ${JSON.stringify(suggestion)}`);
+  }
+});
+
 test("a suggestion is kept whenever the cue editor would save it: an arrow in the text, and in ASS a blank line the file already had", () => {
   const kept: [string, string, string, string][] = [
     ["srt", "Price: 5 --> 6", "Precio: 5 -> 6", "Precio: 5 --> 6"],
