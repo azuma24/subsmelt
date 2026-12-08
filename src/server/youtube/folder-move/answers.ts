@@ -1,4 +1,10 @@
-import type { BusyWork, FolderMoveFailure, FolderMoveRefusal, FollowRef } from "../../../shared/youtube-folders.js";
+import type {
+  BusyWork,
+  FolderMoveFailure,
+  FolderMoveRefusal,
+  FolderMoveReport,
+  FollowRef,
+} from "../../../shared/youtube-folders.js";
 import { followDetail } from "../../../shared/youtube-folders.js";
 import { FOLDER_NAME_ERRORS } from "../playlists.js";
 
@@ -55,6 +61,18 @@ export function failureAnswer(failure: FolderMoveFailure): string {
   const state =
     failure.state === "unchanged"
       ? "Every file is back where it was."
-      : "Choose Finish move on the playlist, or SubSmelt finishes it at its next start.";
+      : "No record was changed. Its playlist shows where the files are and what to do next.";
   return `Moving the folder stopped at ${failure.path}: ${failure.cause}. ${state}`;
+}
+
+export const reservedAnswer = (playlist: FollowRef): string =>
+  `A folder move of ${followLabel(playlist)} that did not finish uses that folder. Finish that move first, or choose another folder.`;
+
+const TREE_ROOTS = { media: "the media folder", notes: "the notes folder", originals: "the correction backups" };
+
+export function forgetAnswer(report: FolderMoveReport): string {
+  const folders = report.forget.unresolved
+    .map(({ tree, folder, files }) => `${files} in ${folder}${tree ? ` (${TREE_ROOTS[tree]})` : ""}`)
+    .join("; ");
+  return `The records name files that are not on disk: ${folders}. Put them back there, then try again.`;
 }

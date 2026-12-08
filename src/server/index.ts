@@ -179,7 +179,7 @@ app.get("/{*splat}", (_req, res) => {
 // ======== Start ========
 resetInterruptedJobs();
 try {
-  resumeFolderMove({ store: youtubeStore, worker: youtubeWorker, transcribeInputs });
+  await resumeFolderMove({ store: youtubeStore, worker: youtubeWorker, transcribeInputs });
 } catch (error) {
   // The record stays, so its playlist stays held; the rest of SubSmelt still starts.
   logger.error("youtube", `A stopped folder move could not be resumed: ${errorMessage(error)}`);

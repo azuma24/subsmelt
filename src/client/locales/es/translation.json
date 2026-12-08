@@ -1604,9 +1604,10 @@
       "mirror": "Las aplicaciones que sincronizan tus notas ven cada nota como movida, no como borrada y nueva.",
       "confirm": "Mover carpeta y guardar",
       "moving": "Moviendo archivos…",
+      "progress": "Moviendo archivos: {{done}} de {{total}}",
       "back": "Volver",
       "failedUnchanged": "El traslado se detuvo en {{path}}: {{cause}}. Todos los archivos volvieron a su sitio; no cambió nada.",
-      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. Algunos archivos ya están en la nueva carpeta. Elige Terminar traslado en la lista, o SubSmelt lo termina cuando vuelva a iniciarse.",
+      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. No se cambió ningún registro. La lista muestra dónde están sus archivos y qué hacer a continuación.",
       "savedAfterMove": "La carpeta se movió, pero los demás cambios no se guardaron: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1638,24 +1639,29 @@
       "andMore": "{{titles}} y {{more}} más",
       "stopped": {
         "title": "El traslado de la carpeta de esta lista no terminó.",
-        "media": {
-          "from": "Sus descargas siguen en {{from}}.",
-          "to": "Sus descargas están en {{to}}.",
-          "both": "Tanto {{from}} como {{to}} tienen sus descargas.",
-          "away": "Ni {{from}} ni {{to}} están en el disco; comprueba que su volumen esté montado."
-        },
-        "notes": {
-          "from": "Sus notas siguen en {{from}}.",
-          "to": "Sus notas están en {{to}}.",
-          "both": "Las dos carpetas de notas, {{from}} y {{to}}, tienen sus notas.",
-          "away": "Ninguna carpeta de notas, ni {{from}} ni {{to}}, está en el disco; comprueba que el volumen de notas esté montado."
-        },
+        "checking": "Leyendo el disco…",
+        "where": "Archivos en {{to}}: {{moved}} de {{total}}. Aún en {{from}}: {{waiting}}.",
+        "missing": "En ninguna de las dos carpetas: {{count}}.",
+        "changed": "Modificados desde que empezó el traslado, por lo que no se puede probar que sean los mismos archivos: {{count}}.",
+        "duplicate": "En ambas carpetas, o bloqueados por otro archivo con el mismo nombre: {{count}}.",
+        "either": "{{from}} o {{to}}",
+        "expected": "Se esperaban en {{folders}}.",
+        "restore": "No se moverá nada más hasta que cada archivo esté exactamente en una de sus dos carpetas. Devuelve los archivos a su sitio y elige Terminar traslado.",
         "held": "Las nuevas descargas de esta lista esperan hasta que termine el traslado.",
         "unreadable": "SubSmelt no puede leer el registro de este traslado, así que no puede terminarlo. Las nuevas descargas de esta lista siguen en espera.",
         "detail": "Detalles: {{error}}",
         "finish": "Terminar traslado",
         "finishing": "Terminando…",
         "finished": "La carpeta se trasladó a {{folder}}.",
+        "checkAgain": "Comprobar de nuevo",
+        "forget": {
+          "action": "Olvidar este traslado",
+          "offer": "Terminar traslado no puede probar estos archivos, pero cada archivo que nombran los registros está en el disco donde indican. Al olvidar el traslado, los archivos y los registros quedan como están.",
+          "title": "¿Olvidar este traslado?",
+          "message": "Archivos que nombran los registros y que están en el disco donde los registros indican: {{count}}. Son todos. Olvidar termina el traslado aquí: no se mueve ni se elimina ningún archivo y no cambia ningún registro. La lista conserva la carpeta {{folder}}.",
+          "unresolved": "El traslado aún no se puede olvidar. Archivos que nombran los registros y que no están en {{folder}}: {{count}}. Devuélvelos allí.",
+          "done": "Se olvidó el traslado. No se movió ningún archivo."
+        },
         "unfollowFirst": "Un traslado de carpeta de {{title}} no terminó. Termínalo desde la lista antes de dejar de seguirla."
       }
     }

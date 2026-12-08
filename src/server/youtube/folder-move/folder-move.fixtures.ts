@@ -105,13 +105,15 @@ export const jobRow = (id: number) =>
     video_path: string;
     output_claim: string;
   };
+/** Drops the record of a move the way no running app may: without a proof. */
+export const forgetMove = () => db.prepare("DELETE FROM youtube_folder_moves").run();
 export const listing = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null);
 
 beforeEach(() => {
   for (const followed of readPlaylists()) removePlaylist(followed.id);
   for (const table of ["jobs", "llm_usage", "youtube_note_changes", "youtube_playlist_items", "youtube_videos"])
     db.prepare(`DELETE FROM ${table}`).run();
-  intent.clearIntent();
+  forgetMove();
   for (const dir of [MEDIA, NOTES, ORIGINALS]) fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(NOTES, { recursive: true });
   active.clear();

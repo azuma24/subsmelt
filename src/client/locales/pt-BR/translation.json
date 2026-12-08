@@ -1604,9 +1604,10 @@
       "mirror": "Aplicativos que sincronizam suas notas veem cada nota como movida, e não como apagada e criada de novo.",
       "confirm": "Mover pasta e salvar",
       "moving": "Movendo arquivos…",
+      "progress": "Movendo arquivos: {{done}} de {{total}}",
       "back": "Voltar",
       "failedUnchanged": "A movimentação parou em {{path}}: {{cause}}. Todos os arquivos voltaram ao lugar; nada mudou.",
-      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Alguns arquivos já estão na nova pasta. Escolha Concluir movimentação na playlist, ou o SubSmelt a conclui quando iniciar de novo.",
+      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Nenhum registro foi alterado. A playlist mostra onde estão os arquivos e o que fazer em seguida.",
       "savedAfterMove": "A pasta foi movida, mas as outras alterações não foram salvas: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1638,24 +1639,29 @@
       "andMore": "{{titles}} e mais {{more}}",
       "stopped": {
         "title": "A movimentação da pasta desta playlist não terminou.",
-        "media": {
-          "from": "Os downloads ainda estão em {{from}}.",
-          "to": "Os downloads estão em {{to}}.",
-          "both": "Tanto {{from}} quanto {{to}} têm os downloads.",
-          "away": "Nem {{from}} nem {{to}} estão no disco; verifique se o volume está montado."
-        },
-        "notes": {
-          "from": "As notas ainda estão em {{from}}.",
-          "to": "As notas estão em {{to}}.",
-          "both": "As duas pastas de notas, {{from}} e {{to}}, têm as notas.",
-          "away": "Nenhuma pasta de notas, nem {{from}} nem {{to}}, está no disco; verifique se o volume de notas está montado."
-        },
+        "checking": "Lendo o disco…",
+        "where": "Arquivos em {{to}}: {{moved}} de {{total}}. Ainda em {{from}}: {{waiting}}.",
+        "missing": "Em nenhuma das duas pastas: {{count}}.",
+        "changed": "Alterados desde o início da movimentação, sem como provar que são os mesmos arquivos: {{count}}.",
+        "duplicate": "Nas duas pastas, ou bloqueados por outro arquivo com o mesmo nome: {{count}}.",
+        "either": "{{from}} ou {{to}}",
+        "expected": "Eles eram esperados em {{folders}}.",
+        "restore": "Nada mais será movido até que cada arquivo esteja em exatamente uma das duas pastas. Coloque os arquivos de volta e escolha Concluir movimentação.",
         "held": "Os novos downloads desta playlist esperam até a movimentação terminar.",
         "unreadable": "O SubSmelt não consegue ler o registro desta movimentação, então não pode concluí-la. Os novos downloads desta playlist continuam em espera.",
         "detail": "Detalhes: {{error}}",
         "finish": "Concluir movimentação",
         "finishing": "Concluindo…",
         "finished": "A pasta foi movida para {{folder}}.",
+        "checkAgain": "Verificar de novo",
+        "forget": {
+          "action": "Esquecer esta movimentação",
+          "offer": "Concluir movimentação não consegue provar esses arquivos, mas todos os arquivos citados nos registros estão no disco onde os registros indicam. Esquecer a movimentação deixa os arquivos e os registros como estão.",
+          "title": "Esquecer esta movimentação?",
+          "message": "Arquivos citados nos registros que estão no disco onde os registros indicam: {{count}}. São todos. Esquecer encerra a movimentação aqui: nenhum arquivo é movido ou excluído e nenhum registro muda. A playlist mantém a pasta {{folder}}.",
+          "unresolved": "A movimentação ainda não pode ser esquecida. Arquivos citados nos registros que não estão em {{folder}}: {{count}}. Coloque-os de volta lá.",
+          "done": "A movimentação foi esquecida. Nenhum arquivo foi movido."
+        },
         "unfollowFirst": "Uma movimentação de pasta de {{title}} não terminou. Conclua-a pela playlist antes de deixar de segui-la."
       }
     }

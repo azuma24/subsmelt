@@ -92,103 +92,133 @@ test("following a second Latest suggests the channel's name and refuses a folder
   await expect(dialog.getByRole("button", { name: "Follow playlist", exact: true })).toBeDisabled();
 });
 
-/** Stops SubSmelt as if it died after renaming Latest to Serenity, with the old folder made again holding a stray file. */
-async function stopMoveWithStray(app: { directories: { media: string; data: string }; stop: () => Promise<void> }) {
-  const youtube = path.join(app.directories.media, "YouTube");
-  await app.stop();
-  fs.mkdirSync(path.join(youtube, "Serenity"), { recursive: true });
-  fs.writeFileSync(path.join(youtube, "Serenity", "Tide talk [serenity001].m4a"), "media");
-  fs.mkdirSync(path.join(youtube, "Latest"), { recursive: true });
-  fs.writeFileSync(path.join(youtube, "Latest", "stray.txt"), "made by another program");
+type App = { directories: { media: string; data: string } };
+const TALKS = ["Tide talk [serenity001].m4a", "Harbor talk [serenity002].m4a"];
+const youtubeDir = (app: App) => path.join(app.directories.media, "YouTube");
+
+/** Writes the record a move of Latest to Serenity leaves when its process dies, listing the talks as they are in Latest now. */
+function recordStoppedMove(app: App) {
+  const files = TALKS.map((name) => {
+    const { size, mtimeMs } = fs.statSync(path.join(youtubeDir(app), "Latest", name));
+    return [name, size, Math.round(mtimeMs)];
+  });
   const move = {
+    version: 3,
     playlistId: SERENITY,
     mode: "whole",
     folder: { from: "Latest", to: "Serenity" },
     media: { from: "YouTube/Latest", to: "YouTube/Serenity" },
-    notes: { from: "Latest", to: "Serenity" },
+    notes: null,
     split: { media: false, notes: false },
     videoIds: [],
-    steps: [{ tree: "media", kind: "dir", from: "YouTube/Latest", to: "YouTube/Serenity" }],
+    files: { media: files, notes: [], originals: [] },
   };
   const database = new Database(path.join(app.directories.data, "subsmelt.db"));
   try {
     database
       .prepare(
-        "INSERT INTO youtube_folder_moves (id, playlist_id, move, phase, started_at) VALUES (1, ?, ?, 'moving', ?)",
+        `INSERT INTO youtube_folder_moves (id, playlist_id, source, target, move, phase, started_at)
+         VALUES (1, ?, 'Latest', 'Serenity', ?, 'moving', ?)`,
       )
       .run(SERENITY, JSON.stringify(move), new Date().toISOString());
   } finally {
     database.close();
   }
-  return path.join(youtube, "Latest", "stray.txt");
 }
 
-test("a stopped folder move shows on its playlist and in Edit, and Finish move completes it", async ({ page, app }) => {
+/** Follows Latest with two talks on disk, stops the app and records a move that renamed the first talk only. */
+async function stopMidMove(app: App & { url: string; stop(): Promise<void>; youtubeListing(listing: unknown): void }) {
   app.youtubeListing(listing(SERENITY, "Serenity"));
   await post(`${app.url}/api/youtube/playlists`, { url: SERENITY, title: "Latest", folder: "Latest", mode: "manual" });
-  const stray = await stopMoveWithStray(app);
+  const latest = path.join(youtubeDir(app), "Latest");
+  fs.mkdirSync(latest, { recursive: true });
+  for (const name of TALKS) fs.writeFileSync(path.join(latest, name), `media of ${name}`);
+  await app.stop();
+  recordStoppedMove(app);
+  fs.mkdirSync(path.join(youtubeDir(app), "Serenity"));
+  fs.renameSync(path.join(latest, TALKS[0]!), path.join(youtubeDir(app), "Serenity", TALKS[0]!));
+}
+
+const STOPPED = "Moving this playlist's folder did not finish.";
+
+test("a stopped folder move counts its missing files on its playlist and in Edit, and Finish move completes it once they are back", async ({
+  page,
+  app,
+}) => {
+  await stopMidMove(app);
+  const waiting = path.join(youtubeDir(app), "Latest", TALKS[1]!);
+  const away = path.join(app.directories.data, "away.m4a");
+  fs.renameSync(waiting, away);
   await app.start();
 
   await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
-  const banner = page.getByRole("alert").filter({ hasText: "Moving this playlist's folder did not finish." });
-  await expect(banner).toContainText("Both Latest and Serenity hold its downloads.");
+  const banner = page.getByRole("alert").filter({ hasText: STOPPED });
+  await expect(banner).toContainText("Files in Serenity: 1 of 2. Still in Latest: 0.");
+  await expect(banner).toContainText("In neither folder: 1.");
+  await expect(banner).toContainText("They were expected in YouTube/Latest or YouTube/Serenity.");
   await expect(banner).toContainText("New downloads of this playlist wait until the move finishes.");
-  await expect(banner).toContainText("Details: YouTube/Latest: holds files, and so does YouTube/Serenity");
+  await expect(banner).toContainText("Files the records name that are not in YouTube/Latest: 2.");
+  await expect(banner).toContainText(`Details: YouTube/Latest/${TALKS[1]}: is missing from both folders`);
+  await expect(banner.getByRole("button", { name: "Finish move" })).toBeHidden();
+  await expect(banner.getByRole("button", { name: "Forget this move" })).toBeHidden();
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Latest" });
-  await expect(dialog.getByText("Moving this playlist's folder did not finish.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Finish move" }).click();
-  await expect(
-    page.getByText(/Moving the folder stopped at YouTube\/Latest|Moving stopped at YouTube\/Latest/),
-  ).toBeVisible();
+  await expect(dialog.getByText(STOPPED)).toBeVisible();
+  await expect(dialog.getByText("In neither folder: 1.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  fs.rmSync(stray);
+  fs.renameSync(away, waiting);
+  await banner.getByRole("button", { name: "Check again" }).click();
+  await expect(banner).toContainText("Files in Serenity: 1 of 2. Still in Latest: 1.");
   await banner.getByRole("button", { name: "Finish move" }).click();
   await expect(page.getByText("The folder moved to Serenity.")).toBeVisible();
   await expect(banner).toBeHidden();
   const { playlists } = await (await fetch(`${app.url}/api/youtube/playlists`)).json();
   expect([playlists[0].folder, playlists[0].folderMove]).toEqual(["Serenity", null]);
+  expect(fs.readdirSync(path.join(youtubeDir(app), "Serenity")).sort()).toEqual([...TALKS].sort());
+});
+
+test("a move the disk cannot prove is forgotten from its banner once every file is where the records say", async ({
+  page,
+  app,
+}) => {
+  await stopMidMove(app);
+  const latest = path.join(youtubeDir(app), "Latest");
+  // Both talks are back in Latest as copies from a backup: the names the records hold, but not the files the move listed.
+  fs.rmSync(path.join(youtubeDir(app), "Serenity"), { recursive: true });
+  for (const name of TALKS) fs.writeFileSync(path.join(latest, name), "restored from a backup");
+  await app.start();
+
+  await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
+  const banner = page.getByRole("alert").filter({ hasText: STOPPED });
+  await expect(banner).toContainText("Changed since the move began, so not provably the same files: 2.");
+  await expect(banner).toContainText("Forgetting the move leaves the files and the records as they are.");
+  await expect(banner.getByRole("button", { name: "Finish move" })).toBeHidden();
+  await banner.getByRole("button", { name: "Forget this move" }).click();
+  const confirm = page.getByRole("dialog", { name: "Forget this move?" });
+  await expect(confirm).toContainText("on disk where the records say: 2. That is all of them.");
+  await expect(confirm).toContainText("The playlist keeps the folder Latest.");
+  await confirm.getByRole("button", { name: "Forget this move" }).click();
+
+  await expect(page.getByText("The move was forgotten. No file was moved.")).toBeVisible();
+  await expect(banner).toBeHidden();
+  const { playlists } = await (await fetch(`${app.url}/api/youtube/playlists`)).json();
+  expect([playlists[0].folder, playlists[0].folderMove]).toEqual(["Latest", null]);
+  expect(fs.readdirSync(latest).sort()).toEqual([...TALKS].sort());
 });
 
 test("a folder move cut short by a stop is finished when SubSmelt starts again", async ({ page, app }) => {
-  app.youtubeListing(listing(SERENITY, "Serenity"));
-  await post(`${app.url}/api/youtube/playlists`, { url: SERENITY, title: "Latest", folder: "Latest", mode: "manual" });
-  const youtube = path.join(app.directories.media, "YouTube");
-  fs.mkdirSync(path.join(youtube, "Latest"), { recursive: true });
-  fs.writeFileSync(path.join(youtube, "Latest", "Tide talk [serenity001].m4a"), "media");
-  await app.stop();
-
-  const move = {
-    playlistId: SERENITY,
-    mode: "whole",
-    folder: { from: "Latest", to: "Serenity" },
-    media: { from: "YouTube/Latest", to: "YouTube/Serenity" },
-    notes: { from: "Latest", to: "Serenity" },
-    split: { media: false, notes: false },
-    videoIds: [],
-    steps: [{ tree: "media", kind: "dir", from: "YouTube/Latest", to: "YouTube/Serenity" }],
-  };
-  fs.renameSync(path.join(youtube, "Latest"), path.join(youtube, "Serenity"));
-  const database = new Database(path.join(app.directories.data, "subsmelt.db"));
-  try {
-    database
-      .prepare(
-        "INSERT INTO youtube_folder_moves (id, playlist_id, move, phase, started_at) VALUES (1, ?, ?, 'moving', ?)",
-      )
-      .run(SERENITY, JSON.stringify(move), new Date().toISOString());
-  } finally {
-    database.close();
-  }
+  await stopMidMove(app);
   await app.start();
 
   const { playlists } = await (await fetch(`${app.url}/api/youtube/playlists`)).json();
-  expect(playlists[0].folder).toBe("Serenity");
+  expect([playlists[0].folder, playlists[0].folderMove]).toEqual(["Serenity", null]);
   await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
   await expect(page.getByText(/YouTube\/Serenity/).first()).toBeVisible();
-  expect(fs.existsSync(path.join(youtube, "Serenity", "Tide talk [serenity001].m4a"))).toBe(true);
+  expect(fs.readdirSync(path.join(youtubeDir(app), "Serenity")).sort()).toEqual([...TALKS].sort());
+  expect(fs.existsSync(path.join(youtubeDir(app), "Latest"))).toBe(false);
 });
 
 test("the folder move works from the keyboard: focus follows each step and never leaves the dialog", async ({

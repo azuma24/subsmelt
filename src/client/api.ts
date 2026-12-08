@@ -39,6 +39,7 @@ import type {
   YoutubeFolderMoveFailure,
   YoutubeFolderMovePlan,
   YoutubeFolderMoveRefusal,
+  YoutubeFolderMoveReport,
 } from "./types";
 import { rebaseList } from "./lib/list-merge";
 
@@ -604,6 +605,19 @@ export type YoutubeFolderFinishResult =
 export async function finishYoutubeFolderMove(playlistId: string): Promise<YoutubeFolderFinishResult> {
   const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder/finish`, {
     method: "POST",
+  });
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
+}
+export const getYoutubeFolderMove = (playlistId: string, opts?: FetchOpts) =>
+  fetchJSON<YoutubeFolderMoveReport>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, opts);
+export type YoutubeFolderForgetResult =
+  | { ok: true; playlist: YoutubePlaylist }
+  | { ok: false; error: string; report?: YoutubeFolderMoveReport };
+
+export async function forgetYoutubeFolderMove(playlistId: string): Promise<YoutubeFolderForgetResult> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, {
+    method: "DELETE",
   });
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };

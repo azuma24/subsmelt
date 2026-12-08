@@ -44,6 +44,7 @@ import { recordUsage } from "./usage.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import type { DependencyUnavailableError } from "./dependency-unavailable.js";
 import type { Waiter } from "./dependency-wait.js";
+import { folderMoveRunning, untilNoFolderMove } from "./folder-move-lock.js";
 import { llmWait } from "./llm-wait.js";
 import { DEFAULT_TEMPERATURE } from "../shared/llm.js";
 import type { QueueStartOutcome } from "../shared/jobs.js";
@@ -503,6 +504,11 @@ async function adaptiveWorker(index: number, filter: Set<number> | null) {
   const IDLE_MAX_MS = 5_000;
   let idleWaitMs = IDLE_MIN_MS;
   while (!isStopRequested() && !noConnectionReachable) {
+    // A folder move renames the files a job would read. Nothing below waits before the claim, so no move can start in between.
+    if (folderMoveRunning()) {
+      await untilNoFolderMove();
+      continue;
+    }
     const { mode, pool: resolvedPool } = resolveConnectionPool(getAllSettings());
     const pool = availablePool(resolvedPool);
     const parallel = mode === "parallel" && pool.length > 1;

@@ -5,6 +5,7 @@ import { getErrorMessage } from "../../lib";
 import { Icon } from "../../ui/Icon";
 import type { YoutubeFolderMovePlan } from "../../types";
 import { failureText, refusalText, sharedWithText } from "./folder-move-text";
+import { useFolderMoveProgress } from "./useFolderMoveProgress";
 
 export function useFolderMove(playlistId: string | null) {
   const { t } = useTranslation();
@@ -13,6 +14,7 @@ export function useFolderMove(playlistId: string | null) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  const reported = useFolderMoveProgress(playlistId);
 
   /** Asks what the move would do: true when it can go ahead, so the confirm step shows. */
   const review = async (folder: string): Promise<boolean> => {
@@ -56,7 +58,8 @@ export function useFolderMove(playlistId: string | null) {
     setError(null);
   };
 
-  return { plan, refusal, error, moving, review, run, back, clearRefusal: () => setRefusal(null) };
+  const progress = moving ? reported : null;
+  return { plan, refusal, error, moving, progress, review, run, back, clearRefusal: () => setRefusal(null) };
 }
 
 interface FolderMoveStepProps {

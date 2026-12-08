@@ -5,6 +5,7 @@ import path from "node:path";
 import { decidedTopFolders, folderPolicy, folderSettingsRevision, markTopFoldersSeen } from "./folder-settings.js";
 import { MEDIA_DIR, scanFolder, topFolder, walkLibrary, type ScanResult } from "./scanner.js";
 import { earlierWork, planHolds, recordHolds, scanWork } from "./scan-hold.js";
+import { folderMoveCount, folderMoveRunning, untilNoFolderMove } from "./folder-move-lock.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
 import {
@@ -52,6 +53,9 @@ export async function scanAndEnqueue(
 
 async function planWithSettledFolderSettings(signal?: AbortSignal) {
   for (;;) {
+    // A folder move during the walk leaves it naming paths the files have left, so the plan is made again.
+    if (folderMoveRunning()) await untilNoFolderMove();
+    const moves = folderMoveCount();
     const revision = folderSettingsRevision();
     const typed = readSettings();
     const transcriptionAvailable = typed.transcription_enabled && Boolean(getTranscriptionBackendUrl(getAllSettings()));
@@ -68,7 +72,8 @@ async function planWithSettledFolderSettings(signal?: AbortSignal) {
             ...(await intakeTranscripts(automatic, signal)),
           ])
         : [];
-    if (revision === folderSettingsRevision()) return { walk, draft, automatic, transcripts, policy };
+    if (revision === folderSettingsRevision() && moves === folderMoveCount() && !folderMoveRunning())
+      return { walk, draft, automatic, transcripts, policy };
   }
 }
 

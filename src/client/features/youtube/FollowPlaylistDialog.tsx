@@ -694,7 +694,9 @@ export function FollowPlaylistDialog({
             {t("youtube.folderMove.back")}
           </button>
           <ActionButton onClick={() => void confirmMove()} busy={move.moving} autoFocus>
-            {move.moving ? t("youtube.folderMove.moving") : t("youtube.folderMove.confirm")}
+            {move.progress
+              ? t("youtube.folderMove.progress", { ...move.progress })
+              : t(move.moving ? "youtube.folderMove.moving" : "youtube.folderMove.confirm")}
           </ActionButton>
         </div>
       )}

@@ -35,6 +35,7 @@ import { beginTranscriptionRun, endTranscriptionRun, holdGpuForAbandonedRun } fr
 import { errorMessage } from "../errors.js";
 import { publishSubtitleSidecar } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
+import { folderMoveRunning, untilNoFolderMove } from "../folder-move-lock.js";
 import { probeMediaSeconds } from "./audio-tracks.js";
 
 const MAX_SUBTITLE_BYTES = 50 * 1024 * 1024; // 50 MB cap for written subtitle content
@@ -166,6 +167,8 @@ export async function withTranscriptionRun<T>(
   signal: AbortSignal | undefined,
   body: (run: TranscriptionRun) => Promise<T>,
 ): Promise<T> {
+  // A folder move renames the files a run would read; with no move the run starts without a wait, as before.
+  if (folderMoveRunning()) await untilNoFolderMove();
   const controller = beginTranscriptionRun(runId);
   const onCallerAbort = () => controller.abort();
   if (signal?.aborted) controller.abort();

@@ -1576,9 +1576,10 @@
       "mirror": "Apps that mirror your notes see each note as moved, not as deleted and new.",
       "confirm": "Move folder and save",
       "moving": "Moving files…",
+      "progress": "Moving files: {{done}} of {{total}}",
       "back": "Back",
       "failedUnchanged": "Moving stopped at {{path}}: {{cause}}. Every file is back where it was; nothing changed.",
-      "failedPending": "Moving stopped at {{path}}: {{cause}}. Some files are already in the new folder. Choose Finish move on the playlist, or SubSmelt finishes the move when it starts again.",
+      "failedPending": "Moving stopped at {{path}}: {{cause}}. No record was changed. The playlist shows where its files are and what to do next.",
       "savedAfterMove": "The folder moved, but the other changes were not saved: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1610,24 +1611,29 @@
       "andMore": "{{titles}} and {{more}} more",
       "stopped": {
         "title": "Moving this playlist's folder did not finish.",
-        "media": {
-          "from": "Its downloads are still in {{from}}.",
-          "to": "Its downloads are in {{to}}.",
-          "both": "Both {{from}} and {{to}} hold its downloads.",
-          "away": "Neither {{from}} nor {{to}} is on disk; check that its volume is mounted."
-        },
-        "notes": {
-          "from": "Its notes are still in {{from}}.",
-          "to": "Its notes are in {{to}}.",
-          "both": "Both notes folders, {{from}} and {{to}}, hold its notes.",
-          "away": "Neither notes folder, {{from}} nor {{to}}, is on disk; check that the notes volume is mounted."
-        },
+        "checking": "Reading the disk…",
+        "where": "Files in {{to}}: {{moved}} of {{total}}. Still in {{from}}: {{waiting}}.",
+        "missing": "In neither folder: {{count}}.",
+        "changed": "Changed since the move began, so not provably the same files: {{count}}.",
+        "duplicate": "In both folders, or kept out by another file of the same name: {{count}}.",
+        "either": "{{from}} or {{to}}",
+        "expected": "They were expected in {{folders}}.",
+        "restore": "Nothing more moves until every file is in exactly one of its two folders. Put the files back, then choose Finish move.",
         "held": "New downloads of this playlist wait until the move finishes.",
         "unreadable": "SubSmelt cannot read the record of this move, so it cannot finish it. New downloads of this playlist stay on hold.",
         "detail": "Details: {{error}}",
         "finish": "Finish move",
         "finishing": "Finishing…",
         "finished": "The folder moved to {{folder}}.",
+        "checkAgain": "Check again",
+        "forget": {
+          "action": "Forget this move",
+          "offer": "Finish move cannot prove these files, but every file the records name is on disk where they name it. Forgetting the move leaves the files and the records as they are.",
+          "title": "Forget this move?",
+          "message": "Files the records name that are on disk where the records say: {{count}}. That is all of them. Forgetting ends the move here: no file is moved or deleted, and no record changes. The playlist keeps the folder {{folder}}.",
+          "unresolved": "The move cannot be forgotten yet. Files the records name that are not in {{folder}}: {{count}}. Put them back there.",
+          "done": "The move was forgotten. No file was moved."
+        },
         "unfollowFirst": "A folder move of {{title}} did not finish. Finish it from the playlist before unfollowing."
       }
     }

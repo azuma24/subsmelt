@@ -5,20 +5,24 @@ import { caseKey } from "../../media-paths.js";
 import { MEDIA_DIR } from "../../scanner.js";
 import { findPlaylist, savePlaylist } from "../playlists.js";
 import type { YoutubeStore } from "../store.js";
+import type { MovedProof } from "./classify.js";
 import { markCommitted } from "./intent.js";
+import type { Roots, Tree } from "./manifest.js";
 import { likePrefix, movedPath, type StoredMove } from "./plan.js";
-import type { Roots } from "./steps.js";
+
+/** Where a stored path belongs now; null when the move does not own it or its file stayed behind. */
+type Moved = (tree: Tree, file: string) => string | null;
 
 const mediaPrefix = (move: StoredMove) => path.join(MEDIA_DIR, ...move.media.from.split("/"));
 
-function movedStored(move: StoredMove, roots: Roots, stored: string | null): string | null {
+function movedStored(moved: Moved, stored: string | null): string | null {
   if (!stored) return null;
-  const moved = movedPath(move, roots, "media", path.isAbsolute(stored) ? stored : path.join(MEDIA_DIR, stored));
-  if (!moved) return null;
-  return path.isAbsolute(stored) ? moved : path.relative(MEDIA_DIR, moved).split(path.sep).join("/");
+  const target = moved("media", path.isAbsolute(stored) ? stored : path.join(MEDIA_DIR, stored));
+  if (!target) return null;
+  return path.isAbsolute(stored) ? target : path.relative(MEDIA_DIR, target).split(path.sep).join("/");
 }
 
-function rewriteVideos(store: YoutubeStore, move: StoredMove, roots: Roots, now: string): void {
+function rewriteVideos(store: YoutubeStore, move: StoredMove, roots: Roots, moved: Moved, now: string): void {
   const videos = store.db;
   const rows = videos
     .prepare(
@@ -35,8 +39,8 @@ function rewriteVideos(store: YoutubeStore, move: StoredMove, roots: Roots, now:
     "UPDATE youtube_videos SET media_path = ?, subtitle_path = ?, updated_at = ? WHERE video_id = ?",
   );
   for (const row of rows) {
-    const media = movedStored(move, roots, row.media_path);
-    const subtitle = movedStored(move, roots, row.subtitle_path);
+    const media = movedStored(moved, row.media_path);
+    const subtitle = movedStored(moved, row.subtitle_path);
     if (media || subtitle) update.run(media ?? row.media_path, subtitle ?? row.subtitle_path, now, row.video_id);
   }
   if (!move.notes) return;
@@ -47,12 +51,12 @@ function rewriteVideos(store: YoutubeStore, move: StoredMove, roots: Roots, now:
     note_path: string;
   }[];
   for (const row of notes) {
-    const moved = movedPath(move, roots, "notes", row.note_path);
-    if (moved) store.setNotePath(row.video_id, moved, now, roots.notes);
+    const target = moved("notes", row.note_path);
+    if (target) store.setNotePath(row.video_id, target, now, roots.notes);
   }
 }
 
-function rewriteJobs(move: StoredMove, roots: Roots): void {
+function rewriteJobs(move: StoredMove, movedTo: Moved): void {
   const prefix = likePrefix(mediaPrefix(move));
   const rows = db
     .prepare(
@@ -69,7 +73,7 @@ function rewriteJobs(move: StoredMove, roots: Roots): void {
   const update = db.prepare(
     "UPDATE jobs SET srt_path = ?, output_path = ?, video_path = ?, output_claim = ? WHERE id = ?",
   );
-  const moved = (file: string) => movedPath(move, roots, "media", file) ?? file;
+  const moved = (file: string) => movedTo("media", file) ?? file;
   for (const job of rows) {
     const output = moved(job.output_path);
     const claim = job.output_claim === null ? null : caseKey(output);
@@ -92,13 +96,26 @@ function rewriteLibraryFolder(move: StoredMove): void {
   ).run(to, from, from, from, from);
 }
 
-export function rewriteRecords(store: YoutubeStore, move: StoredMove, roots: Roots, now: string): void {
+/**
+ * Points every stored path of the move at the new folder, in one transaction with the move's own record.
+ * It takes the proof that every listed file is there. A path whose file stayed in the old folder, because
+ * the move never listed it, keeps naming the old folder.
+ */
+export function rewriteRecords(
+  store: YoutubeStore,
+  move: StoredMove,
+  roots: Roots,
+  proof: MovedProof,
+  leftAtOld: ReadonlySet<string>,
+  now: string,
+): void {
+  const moved: Moved = (tree, file) => (leftAtOld.has(file) ? null : movedPath(move, roots, tree, file));
   db.transaction(() => {
-    rewriteVideos(store, move, roots, now);
-    rewriteJobs(move, roots);
+    rewriteVideos(store, move, roots, moved, now);
+    rewriteJobs(move, moved);
     rewriteLibraryFolder(move);
     const playlist = findPlaylist(move.playlistId);
     if (playlist) savePlaylist({ ...playlist, folder: move.folder.to });
-    markCommitted();
+    markCommitted(proof);
   })();
 }

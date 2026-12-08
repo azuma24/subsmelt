@@ -17,7 +17,7 @@ const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker, youtubeTmpRoot } = await import("./worker.js");
 const { CooldownError } = await import("./lanes.js");
 const db = await import("../db.js");
-const { clearIntent, writeIntent } = await import("./folder-move/intent.js");
+const { writeIntent } = await import("./folder-move/intent.js");
 type YoutubePlaylist = import("./playlists.js").YoutubePlaylist;
 type Store = InstanceType<typeof YoutubeStore>;
 
@@ -195,15 +195,16 @@ test("a playlist whose folder move did not finish downloads nothing until the mo
     notes: null,
     split: { media: false, notes: false },
     videoIds: [VID],
-    steps: [{ tree: "media", kind: "dir", from: "YouTube/AI", to: "YouTube/Talks" }],
+    entries: [],
   });
-  t.after(clearIntent);
+  const forgetMove = () => db.default.prepare("DELETE FROM youtube_folder_moves").run();
+  t.after(forgetMove);
 
   await worker.drain();
   assert.equal(row(store).status, "queued");
   assert.deepEqual(ytdlpRuns(), []);
 
-  clearIntent();
+  forgetMove();
   await worker.drain();
   assert.deepEqual(row(store), DOWNLOADED);
 });

@@ -1576,9 +1576,10 @@
       "mirror": "Apps, die deine Notizen synchronisieren, sehen jede Notiz als verschoben, nicht als gelöscht und neu angelegt.",
       "confirm": "Ordner verschieben und speichern",
       "moving": "Dateien werden verschoben…",
+      "progress": "Dateien werden verschoben: {{done}} von {{total}}",
       "back": "Zurück",
       "failedUnchanged": "Das Verschieben stoppte bei {{path}}: {{cause}}. Jede Datei liegt wieder an ihrem Platz; nichts wurde geändert.",
-      "failedPending": "Das Verschieben stoppte bei {{path}}: {{cause}}. Einige Dateien liegen schon im neuen Ordner. Wähle „Verschieben abschließen“ bei der Playlist, oder SubSmelt schließt das Verschieben beim nächsten Start ab.",
+      "failedPending": "Das Verschieben wurde bei {{path}} angehalten: {{cause}}. Kein Eintrag wurde geändert. Die Playlist zeigt, wo ihre Dateien liegen und was als Nächstes zu tun ist.",
       "savedAfterMove": "Der Ordner wurde verschoben, aber die übrigen Änderungen wurden nicht gespeichert: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1610,24 +1611,29 @@
       "andMore": "{{titles}} und {{more}} weitere",
       "stopped": {
         "title": "Das Verschieben des Ordners dieser Playlist wurde nicht abgeschlossen.",
-        "media": {
-          "from": "Ihre Downloads liegen noch in {{from}}.",
-          "to": "Ihre Downloads liegen in {{to}}.",
-          "both": "Sowohl {{from}} als auch {{to}} enthalten ihre Downloads.",
-          "away": "Weder {{from}} noch {{to}} ist auf dem Datenträger; prüfe, ob sein Laufwerk eingebunden ist."
-        },
-        "notes": {
-          "from": "Ihre Notizen liegen noch in {{from}}.",
-          "to": "Ihre Notizen liegen in {{to}}.",
-          "both": "Beide Notizordner, {{from}} und {{to}}, enthalten ihre Notizen.",
-          "away": "Keiner der Notizordner, weder {{from}} noch {{to}}, ist auf dem Datenträger; prüfe, ob das Notizlaufwerk eingebunden ist."
-        },
+        "checking": "Datenträger wird gelesen…",
+        "where": "Dateien in {{to}}: {{moved}} von {{total}}. Noch in {{from}}: {{waiting}}.",
+        "missing": "In keinem der beiden Ordner: {{count}}.",
+        "changed": "Seit Beginn des Verschiebens geändert und daher nicht nachweislich dieselben Dateien: {{count}}.",
+        "duplicate": "In beiden Ordnern oder durch eine andere Datei gleichen Namens blockiert: {{count}}.",
+        "either": "{{from}} oder {{to}}",
+        "expected": "Erwartet wurden sie in {{folders}}.",
+        "restore": "Es wird nichts weiter verschoben, bis jede Datei in genau einem ihrer beiden Ordner liegt. Legen Sie die Dateien zurück und wählen Sie dann „Verschieben abschließen“.",
         "held": "Neue Downloads dieser Playlist warten, bis das Verschieben abgeschlossen ist.",
         "unreadable": "SubSmelt kann die Aufzeichnung dieses Verschiebens nicht lesen und es daher nicht abschließen. Neue Downloads dieser Playlist bleiben angehalten.",
         "detail": "Details: {{error}}",
         "finish": "Verschieben abschließen",
         "finishing": "Wird abgeschlossen…",
         "finished": "Der Ordner liegt jetzt in {{folder}}.",
+        "checkAgain": "Erneut prüfen",
+        "forget": {
+          "action": "Verschieben vergessen",
+          "offer": "„Verschieben abschließen“ kann diese Dateien nicht nachweisen, aber jede Datei aus den Einträgen liegt dort, wo die Einträge es angeben. Beim Vergessen bleiben Dateien und Einträge, wie sie sind.",
+          "title": "Dieses Verschieben vergessen?",
+          "message": "Dateien aus den Einträgen, die auf dem Datenträger dort liegen, wo die Einträge es angeben: {{count}}. Das sind alle. Das Vergessen beendet das Verschieben an dieser Stelle: Keine Datei wird verschoben oder gelöscht, kein Eintrag wird geändert. Die Playlist behält den Ordner {{folder}}.",
+          "unresolved": "Das Verschieben kann noch nicht vergessen werden. Dateien aus den Einträgen, die nicht in {{folder}} liegen: {{count}}. Legen Sie sie dorthin zurück.",
+          "done": "Das Verschieben wurde vergessen. Es wurde keine Datei verschoben."
+        },
         "unfollowFirst": "Das Verschieben des Ordners von {{title}} wurde nicht abgeschlossen. Schließe es in der Playlist ab, bevor du ihr nicht mehr folgst."
       }
     }

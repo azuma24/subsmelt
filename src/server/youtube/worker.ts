@@ -5,6 +5,7 @@ import { gpuShared, setYoutubeBacklogSource, transcriptionMayStart, translationH
 import { logger } from "../logger.js";
 import { playlistFolder, type PlaylistFolder } from "./playlist-folder.js";
 import { playlistWithPendingMove } from "./folder-move/intent.js";
+import { folderMoveRunning } from "../folder-move-lock.js";
 import { runQueueSafely, startHeldQueue } from "../queue.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { broadcast } from "../sse.js";
@@ -545,7 +546,7 @@ export class YoutubeWorker {
 
   /** Makes the subtitles of the next downloaded video. False when no video could be taken. */
   private async subtitleNext(): Promise<boolean> {
-    if (this.stopped) return false;
+    if (this.stopped || folderMoveRunning()) return false;
     const nowIso = this.now().toISOString();
     const video = this.store
       .videosInStatus("transcribing")
@@ -754,7 +755,8 @@ export class YoutubeWorker {
 
   /** Takes the next queued video and downloads it. False when there was nothing to take. */
   private async downloadNext(): Promise<boolean> {
-    if (this.stopped) return false;
+    // The route that moved the folder kicks both steps again when the move ends.
+    if (this.stopped || folderMoveRunning()) return false;
     const nowIso = this.now().toISOString();
     for (const video of this.store.dueWaiting(nowIso)) this.move(video, "queued", { now: nowIso });
     if (this.activeCooldown()) return false;
