@@ -279,6 +279,21 @@ test("a quality fix touches only the kinds it is asked for", async () => {
   assert.equal(fs.readFileSync(outputPath, "utf8"), TRANSLATED.replace("00:00:05,400", "00:00:05,833"));
 });
 
+test("a fix with nothing to change leaves a CRLF file and a WebVTT file with cue identifiers byte for byte", async () => {
+  const crlf = fixture("crlf", { output: TRANSLATED.replace("00:00:05,400", "00:00:07,000").replaceAll("\n", "\r\n") });
+  const captions = fixture("named-cues", {
+    ext: "vtt",
+    output:
+      "WEBVTT\n\nintro\n00:00:01.000 --> 00:00:03.000\nHello\n\nNOTE kept as written\n\noutro\n00:00:05.000 --> 00:00:07.000\nBye\n",
+  });
+  for (const { id, outputPath } of [crlf, captions]) {
+    const bytes = fs.readFileSync(outputPath);
+    const response = await fix(id, { kinds: ["short"] });
+    assert.equal((await response.json()).fixed, 0);
+    assert.ok(fs.readFileSync(outputPath).equals(bytes), path.basename(outputPath));
+  }
+});
+
 test("a quality fix of a WebVTT output keeps its header and cue settings", async () => {
   const output =
     "WEBVTT - Serenity\n\n00:00:01.000 --> 00:00:01.400 align:start position:10%\nHi\n\n00:00:05.000 --> 00:00:07.000 line:0\nThere\n";
@@ -331,6 +346,13 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
     /belongs to another job or is being translated/,
   );
   assert.equal(refused.code, "output_in_use");
+  const edit = await fetch(`${base}/${owned.id}/cues`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ edits: [{ index: 1, text: "Changed" }] }),
+  });
+  assert.equal(edit.status, 409, "a manual edit is refused the same way");
+  assert.equal(((await edit.json()) as { code?: string }).code, "output_in_use");
   assert.equal(fs.readFileSync(owned.outputPath, "utf8"), TRANSLATED);
 
   const missing = fixture("gone");
