@@ -559,7 +559,14 @@
       "resetPromptTitle": "Reset the system prompt?",
       "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept.",
       "qualityChecks": "Subtitle quality checks",
-      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off."
+      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off.",
+      "reviewPass": "Translation review",
+      "reviewPassHint": "After each translation, the LLM reads every source line beside its translation and flags meaning errors: a mistranslation, meaning left out or added, a wrong name or number, a wrong speaker, gender or tense, or a line left in the wrong language. Flag lists them in the job details and marks them in the preview, where Apply takes a suggestion. Flag and fix also writes the corrections, but only those that keep the line's breaks and are no longer in the source language. Costs about one more pass of input tokens per language. Default off.",
+      "reviewPassModes": {
+        "off": "Off",
+        "flag": "Flag",
+        "fix": "Flag and fix"
+      }
     },
     "sources": {
       "title": "Sources & Monitoring",

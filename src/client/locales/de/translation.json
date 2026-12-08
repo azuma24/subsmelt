@@ -406,7 +406,14 @@
       "resetPromptTitle": "System-Prompt zurücksetzen?",
       "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt.",
       "qualityChecks": "Untertitel-Qualitätsprüfung",
-      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus."
+      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus.",
+      "reviewPass": "Übersetzungsprüfung",
+      "reviewPassHint": "Nach jeder Übersetzung liest das LLM jede Ausgangszeile neben ihrer Übersetzung und markiert Sinnfehler: falsch Übersetztes, ausgelassene oder hinzugefügte Bedeutung, einen falschen Namen oder eine falsche Zahl, falschen Sprecher, falsches Geschlecht oder falsche Zeitform oder eine Zeile in der falschen Sprache. „Markieren“ listet sie in den Auftragsdetails auf und kennzeichnet sie in der Vorschau, wo „Übernehmen“ einen Vorschlag einsetzt. „Markieren und korrigieren“ schreibt die Korrekturen außerdem, aber nur solche, die die Zeilenumbrüche beibehalten und nicht mehr in der Ausgangssprache stehen. Kostet etwa einen weiteren Durchlauf an Eingabe-Tokens pro Sprache. Standardmäßig aus.",
+      "reviewPassModes": {
+        "off": "Aus",
+        "flag": "Markieren",
+        "fix": "Markieren und korrigieren"
+      }
     },
     "sources": {
       "title": "Quellen & Überwachung",

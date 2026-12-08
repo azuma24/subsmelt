@@ -3,6 +3,7 @@ import { Accordion, ActionButton, TextArea } from "../../../ui/primitives";
 import { CommittedField } from "../committed-input";
 import { str } from "../../../lib/settings-value";
 import { ToggleRow } from "./shared";
+import { ReviewPassField } from "./ReviewPassField";
 import { useIsMobile } from "../../../hooks";
 import { useConfirm } from "../../../ui/ConfirmModal";
 import { SETTINGS } from "../../../../shared/settings";
@@ -16,7 +17,7 @@ interface EngineSectionProps {
 
 /**
  * Translation Engine. The prompt saves once its typing pauses, each number when
- * it is committed, each toggle at once.
+ * it is committed, each toggle and choice at once.
  *
  * The "Prompt" accordion is the section's primary content and stays open by
  * default; "Advanced" is collapsed, matching Sources and Speech-to-Text.
@@ -119,6 +120,7 @@ export function EngineSection({ settings, updateAndSave, updateAndSaveDebounced 
             checked={settings.quality_checks === "1"}
             onChange={(checked) => updateAndSave("quality_checks", checked ? "1" : "0")}
           />
+          <ReviewPassField settings={settings} updateAndSave={updateAndSave} />
         </div>
       </Accordion>
     </div>

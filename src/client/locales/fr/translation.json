@@ -413,7 +413,14 @@
       "resetPromptTitle": "Réinitialiser le prompt système ?",
       "resetPromptMessage": "Votre prompt personnalisé sera remplacé par celui par défaut. Le prompt actuel ne sera pas conservé.",
       "qualityChecks": "Contrôles de qualité des sous-titres",
-      "qualityChecksHint": "Après chaque traduction, signale les lignes qui défilent trop vite pour être lues, chevauchent la suivante, restent trop peu de temps à l'écran ou sont trop longues pour une rangée. « Corriger » dans les détails de la tâche ne modifie que le minutage et les retours à la ligne, jamais les mots. S'applique aux sorties SRT et VTT. Désactivé par défaut."
+      "qualityChecksHint": "Après chaque traduction, signale les lignes qui défilent trop vite pour être lues, chevauchent la suivante, restent trop peu de temps à l'écran ou sont trop longues pour une rangée. « Corriger » dans les détails de la tâche ne modifie que le minutage et les retours à la ligne, jamais les mots. S'applique aux sorties SRT et VTT. Désactivé par défaut.",
+      "reviewPass": "Relecture de la traduction",
+      "reviewPassHint": "Après chaque traduction, le LLM lit chaque ligne source à côté de sa traduction et signale les erreurs de sens : un contresens, du sens omis ou ajouté, un nom ou un nombre erroné, un mauvais locuteur, genre ou temps, ou une ligne dans la mauvaise langue. « Signaler » les liste dans les détails de la tâche et les marque dans l'aperçu, où « Appliquer » reprend une suggestion. « Signaler et corriger » écrit aussi les corrections, mais seulement celles qui gardent les retours à la ligne et ne sont plus dans la langue source. Coûte environ une passe de plus en jetons d'entrée par langue. Désactivé par défaut.",
+      "reviewPassModes": {
+        "off": "Désactivée",
+        "flag": "Signaler",
+        "fix": "Signaler et corriger"
+      }
     },
     "sources": {
       "title": "Sources et surveillance",

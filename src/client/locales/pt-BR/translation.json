@@ -413,7 +413,14 @@
       "resetPromptTitle": "Redefinir o prompt do sistema?",
       "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido.",
       "qualityChecks": "Verificações de qualidade das legendas",
-      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão."
+      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão.",
+      "reviewPass": "Revisão da tradução",
+      "reviewPassHint": "Após cada tradução, o LLM lê cada linha de origem ao lado da tradução e marca erros de sentido: uma tradução errada, sentido omitido ou acrescentado, um nome ou número errado, falante, gênero ou tempo verbal errado, ou uma linha no idioma errado. \"Marcar\" lista os erros nos detalhes do trabalho e os assinala na visualização, onde \"Aplicar\" usa uma sugestão. \"Marcar e corrigir\" também grava as correções, mas só as que mantêm as quebras de linha e não estão mais no idioma de origem. Custa cerca de uma passagem a mais de tokens de entrada por idioma. Desativado por padrão.",
+      "reviewPassModes": {
+        "off": "Desativada",
+        "flag": "Marcar",
+        "fix": "Marcar e corrigir"
+      }
     },
     "sources": {
       "title": "Fontes e monitoramento",
