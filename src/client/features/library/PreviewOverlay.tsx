@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "../../i18n";
+import { type TFunction, useTranslation } from "../../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useJobPreview, useIsMobile } from "../../hooks";
 import { formatTimecode } from "../../lib";
@@ -31,6 +31,20 @@ function splitAnalysisSections(analysis: string) {
   const plot = plotMatch?.[1]?.trim() || "";
   const glossary = glossaryMatch?.[1]?.trim() || "";
   return { plot, glossary };
+}
+
+/** The message for each reason the server refuses a line's edit (`edit_` and the reason in cue-edits.ts). */
+const EDIT_REFUSED = new Map([
+  ["edit_blank_line", "dashboard.preview.editBlankLine"],
+  ["edit_timing_line", "dashboard.preview.editTimingLine"],
+  ["edit_vtt_arrow", "dashboard.preview.editVttArrow"],
+  ["edit_breaks_cue", "dashboard.preview.editBreaksCue"],
+]);
+
+function saveErrorMessage(t: TFunction, error: unknown): string {
+  if (!(error instanceof ApiError)) return t("dashboard.preview.saveFailed");
+  const refused = error.code === undefined ? undefined : EDIT_REFUSED.get(error.code);
+  return refused ? t(refused, { line: error.line }) : error.message;
 }
 
 // Above this many cue rows we window the list; below it we render the list
@@ -238,13 +252,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       setEdits(new Map());
       await previewQuery.refetch();
     } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? error.code === "edit_breaks_cue"
-            ? t("dashboard.preview.editBreaksCue", { line: error.line })
-            : error.message
-          : t("dashboard.preview.saveFailed");
-      addToast(message, "error");
+      addToast(saveErrorMessage(t, error), "error");
     } finally {
       setIsSaving(false);
     }

@@ -151,7 +151,10 @@
       "discardMessage": "你对此字幕的修改尚未保存。关闭预览会丢失这些修改。",
       "discardConfirm": "放弃修改",
       "keepEditing": "继续编辑",
-      "editBreaksCue": "第 {{line}} 行会拆开它的字幕或多出一条字幕（例如行内的时间轴）。请修改后重新保存。"
+      "editBreaksCue": "第 {{line}} 行会在重新读取文件时拆开它的字幕或多出一条字幕。请修改后重新保存。",
+      "editBlankLine": "第 {{line}} 行中间有空行，大多数播放器会在那里结束这条字幕。请删除空行后重新保存。",
+      "editTimingLine": "第 {{line}} 行中有一行会被播放器当作时间轴，从而开始一条新字幕。请修改后重新保存。",
+      "editVttArrow": "第 {{line}} 行包含 -->，WebVTT 文本中不能出现它。请修改后重新保存。"
     },
     "noJobsEmpty": "暂无任务。",
     "noJobsHint": "点击「扫描文件夹」以搜索字幕文件。",

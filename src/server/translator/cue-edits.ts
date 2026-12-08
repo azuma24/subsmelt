@@ -31,16 +31,42 @@ const PROBES: Record<string, string> = {
 const PROBE_CUE = 2;
 
 /**
- * A cue's new text as an edit writes it into an `ext` file, or null when the
- * file would no longer read back as the same cues. Windows and old Mac line
- * ends become plain ones, and blank lines at either end are dropped.
+ * Why an edit is not written. The first three are what standard players make
+ * of an SRT or VTT cue: a blank line ends it, a timing line starts a new one,
+ * and WebVTT text may not hold `-->`. `breaks_cue`: SubSmelt itself would not
+ * read the file back as the same cues.
  */
-export function cueTextForEdit(text: string, ext: string): string | null {
+export type CueEditRefusal = "blank_line" | "timing_line" | "vtt_arrow" | "breaks_cue";
+export type CueEditCheck = { text: string } | { refusal: CueEditRefusal };
+
+/**
+ * A timing line as lenient players such as ffmpeg read one: two clocks around
+ * `-->`, with or without spaces between any of their parts, `,` or `.` before
+ * the milliseconds, and hours left out. Only the edit guard uses it; the
+ * parser keeps its stricter `TIMING_RE`.
+ */
+const LENIENT_CLOCK = String.raw`(?:\d+\s*:\s*)?\d+\s*:\s*\d+\s*[,.]\s*\d+`;
+const LENIENT_TIMING_LINE = new RegExp(String.raw`^\s*${LENIENT_CLOCK}\s*-->\s*${LENIENT_CLOCK}`);
+
+/**
+ * A cue's new text as an edit writes it into an `ext` file, or why it is not
+ * written. Windows and old Mac line ends become plain ones, and blank lines at
+ * either end are dropped, so a text cleared to nothing is an empty cue.
+ */
+export function cueTextForEdit(text: string, ext: string): CueEditCheck {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length > 0 && !lines[0].trim()) lines.shift();
   while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
   const edited = lines.join("\n");
-  return readsBackAs(edited, ext) ? edited : null;
+  const refusal = playerRefusal(lines, ext) ?? (readsBackAs(edited, ext) ? null : "breaks_cue");
+  return refusal ? { refusal } : { text: edited };
+}
+
+function playerRefusal(lines: readonly string[], ext: string): CueEditRefusal | null {
+  if (ext !== "srt" && ext !== "vtt") return null;
+  if (lines.some((line) => !line.trim())) return "blank_line";
+  if (lines.some((line) => LENIENT_TIMING_LINE.test(line))) return "timing_line";
+  return ext === "vtt" && lines.some((line) => line.includes("-->")) ? "vtt_arrow" : null;
 }
 
 /**

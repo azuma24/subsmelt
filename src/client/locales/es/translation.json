@@ -155,7 +155,10 @@
       "discardMessage": "Tus cambios en este subtítulo aún no se han guardado. Si cierras la vista previa, se perderán.",
       "discardConfirm": "Descartar cambios",
       "keepEditing": "Seguir editando",
-      "editBreaksCue": "La línea {{line}} dividiría su subtítulo o añadiría uno, por ejemplo con una marca de tiempo. Cámbiala y vuelve a guardar."
+      "editBreaksCue": "La línea {{line}} dividiría su subtítulo o añadiría uno al volver a leer el archivo. Cámbiala y vuelve a guardar.",
+      "editBlankLine": "La línea {{line}} tiene una línea en blanco, y la mayoría de los reproductores terminan el subtítulo ahí. Quita la línea en blanco y vuelve a guardar.",
+      "editTimingLine": "La línea {{line}} tiene una línea que los reproductores leen como marca de tiempo, que empezaría un subtítulo nuevo. Cámbiala y vuelve a guardar.",
+      "editVttArrow": "La línea {{line}} contiene -->, que no puede aparecer en el texto WebVTT. Cámbiala y vuelve a guardar."
     },
     "noJobsEmpty": "Aún no hay trabajos.",
     "noJobsHint": "Haz clic en <strong>Escanear carpetas</strong> para encontrar archivos de subtítulos.",

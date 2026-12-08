@@ -153,7 +153,10 @@
       "discardMessage": "Ihre Änderungen an diesem Untertitel sind noch nicht gespeichert. Beim Schließen der Vorschau gehen sie verloren.",
       "discardConfirm": "Änderungen verwerfen",
       "keepEditing": "Weiter bearbeiten",
-      "editBreaksCue": "Zeile {{line}} würde ihren Untertitel teilen oder einen hinzufügen, etwa durch eine Zeitangabe darin. Ändere sie und speichere erneut."
+      "editBreaksCue": "Zeile {{line}} würde beim erneuten Lesen der Datei ihren Untertitel teilen oder einen hinzufügen. Ändere sie und speichere erneut.",
+      "editBlankLine": "Zeile {{line}} enthält eine Leerzeile, und die meisten Player beenden den Untertitel dort. Entferne die Leerzeile und speichere erneut.",
+      "editTimingLine": "Zeile {{line}} enthält eine Zeile, die Player als Zeitangabe lesen, sodass ein neuer Untertitel beginnen würde. Ändere sie und speichere erneut.",
+      "editVttArrow": "Zeile {{line}} enthält -->, was in WebVTT-Text nicht vorkommen darf. Ändere sie und speichere erneut."
     },
     "noJobsEmpty": "Noch keine Aufträge.",
     "noJobsHint": "Klicke auf <strong>Ordner scannen</strong>, um Untertiteldateien zu finden.",

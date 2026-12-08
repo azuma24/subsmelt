@@ -306,7 +306,10 @@
       "discardMessage": "Your edits to this subtitle are not saved yet. Closing the preview loses them.",
       "discardConfirm": "Discard edits",
       "keepEditing": "Keep editing",
-      "editBreaksCue": "Line {{line}} would split its cue or add one, for example with a timing line in it. Change it and save again."
+      "editBreaksCue": "Line {{line}} would split its cue or add one when the file is read again. Change it and save again.",
+      "editBlankLine": "Line {{line}} has a blank line inside it, and most players end the cue there. Remove the blank line and save again.",
+      "editTimingLine": "Line {{line}} has a line that players read as a timing line, which would start a new cue. Change it and save again.",
+      "editVttArrow": "Line {{line}} contains -->, which cannot appear in WebVTT text. Change it and save again."
     },
     "noJobsEmpty": "No jobs yet.",
     "noJobsHint": "Click <strong>Scan Folders</strong> to discover subtitle files.",

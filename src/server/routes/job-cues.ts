@@ -10,7 +10,7 @@ import { cuesOf, parseSubtitle, type SubtitleCue } from "../translator/convert.j
 import { alignShorterTranslation } from "../translator/cues.js";
 import { isSafeReplacement } from "../translator/review-pass.js";
 import { applyCueEdits, type CueEdit, readSubtitleFileText, writeSubtitleFile } from "../translator/utils.js";
-import { cueTextForEdit } from "../translator/cue-edits.js";
+import { type CueEditRefusal, cueTextForEdit } from "../translator/cue-edits.js";
 import { parsePositiveInteger } from "./validation.js";
 
 export function refuseOutputInUse(res: Response, job: JobRow): boolean {
@@ -19,6 +19,14 @@ export function refuseOutputInUse(res: Response, job: JobRow): boolean {
   res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });
   return true;
 }
+
+/** Why an edit is refused, after "Line N"; the code is `edit_` and the reason. */
+const REFUSALS: Record<CueEditRefusal, string> = {
+  blank_line: "has a blank line inside it, and most players end the cue there",
+  timing_line: "has a line that players read as a timing line, which would start a new cue",
+  vtt_arrow: "holds -->, which cannot appear in WebVTT text",
+  breaks_cue: "would split its cue or add one when the file is read again",
+};
 
 /** An edit whose line must still read `expected` when it is written, as Apply's must. */
 interface GuardedEdit extends CueEdit {
@@ -44,15 +52,15 @@ export function registerJobCueRoutes(app: Express): void {
       if (typeof candidate?.index !== "number" || !Number.isFinite(candidate.index)) continue;
       if (typeof candidate.text !== "string") continue;
       const index = Math.trunc(candidate.index);
-      const text = cueTextForEdit(candidate.text, ext);
-      if (text === null) {
+      const check = cueTextForEdit(candidate.text, ext);
+      if ("refusal" in check) {
         return res.status(400).json({
-          error: `Line ${index} would split its cue or add one when the file is read again`,
-          code: "edit_breaks_cue",
+          error: `Line ${index} ${REFUSALS[check.refusal]}`,
+          code: `edit_${check.refusal}`,
           line: index,
         });
       }
-      edits.push({ index, text });
+      edits.push({ index, text: check.text });
     }
     writeCueEdits(res, job, edits);
   });

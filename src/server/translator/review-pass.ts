@@ -390,9 +390,11 @@ export function settleSuggestions(
  * it, the same tags in the same order, and shown as written.
  */
 export function isSafeReplacement(original: string, text: string, ext: string): boolean {
+  const edit = cueTextForEdit(text, ext);
   return (
     lineBreaks(text) === lineBreaks(original) &&
-    cueTextForEdit(text, ext) === text &&
+    "text" in edit &&
+    edit.text === text &&
     markup(text) === markup(original) &&
     showsAsWritten(text, ext)
   );
