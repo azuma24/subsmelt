@@ -31,7 +31,7 @@ excluded.
 
 - [ ] **First-run flow is signposting, not a guided path.** Settings shows
       which steps are outstanding and the Library has a checklist, but no
-      wizard walks a new operator through the 46 settings.
+      wizard walks a new operator through the 33 settings.
 
 ## YouTube
 
@@ -120,6 +120,15 @@ Not scheduled for a release yet.
       still answers fails the job.** Only a probe that gets the proxy's page
       reads as an outage, so a gateway whose read timeout is shorter than a
       long reply looks like a failing server.
+
+- [ ] **Quality checks cover translated SRT and VTT outputs only.** Not built:
+      checks on raw transcripts before translation, on ASS and SSA outputs, and
+      on the Convert page, and limits the user can edit (they are constants per
+      script in `translator/quality.ts`).
+- [ ] **A timing fix ends the bilingual download for that file.** The export
+      pairs cues by matching start and end times, and the fix moves end times.
+      A translated file with fewer cues than its source also loses its row
+      alignment in the preview after a timing fix, for the same reason.
 
 ### Storage
 

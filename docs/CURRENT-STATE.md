@@ -218,6 +218,37 @@ finished. `<output>.part.json`
 the refine setting. A job resumes only from progress saved under a matching
 key.
 
+#### Quality checks
+
+With `quality_checks` on, a finished job also checks its output
+(`translator/quality.ts`). The check covers SRT and VTT outputs and flags four
+kinds of cue:
+
+- `cps`: more characters per second than the reading-speed limit.
+- `overlap`: still on screen when the next cue starts.
+- `short`: on screen for less than the minimum duration.
+- `long_line`: a line wider than the line limit.
+
+The limits depend on the script of the task's target language and come from
+the Netflix timed-text style guides: Latin script 42 characters per line and 20
+per second, Chinese 16 and 9, Japanese 13 and 4, Korean 16 and 12. The minimum
+duration is 833 ms (500 ms for Japanese).
+
+`settleJob` stores the number of flags in `jobs.quality_flags`. The flags
+themselves are not stored. The preview computes them from the output file each
+time and gives each line its flags. `POST /api/jobs/:id/quality-fix` fixes the
+kinds in its body and writes the output with the same owner check as a manual
+edit, so it refuses (409) a file that another job writes. The fixes change only
+end times and line breaks. An overlap ends at the next cue's start. A cue that
+is too fast or too short extends into the free time before the next cue, up to
+7 seconds long. An over-long line is wrapped again after punctuation or at the
+most balanced space. A dialogue line that starts with a dash stays on its own
+line. A second fix changes nothing, and a cue the rules cannot fix stays
+flagged.
+
+ASS and SSA outputs are not checked. Their layered and positioned events
+overlap on purpose, and the renderer wraps their lines.
+
 ### Transcription
 
 The Whisper backend is a separate HTTP service. SubSmelt talks to it only by
@@ -527,8 +558,8 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 46 settings with their kind (string,
-secret, flag, int, float, enum, or JSON) and bounds. The server validates a
+`src/shared/settings.ts` lists all 33 settings with their kind (string,
+secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.
 
@@ -602,6 +633,10 @@ folder.
    writable allow-list (`WRITABLE_SETTING_KEYS`) is built from
    `DEFAULT_SETTINGS`, so a key without a default cannot be saved, and
    `loadConfig` drops it.
+3. For a setting the UI shows, add it to `ClientSettings` in
+   `src/client/features/settings/settings-model.ts`, add its control to its
+   section in `src/client/features/settings/sections/`, and add its strings to
+   all 10 locales (`locale-coverage.test.ts` checks that they match).
 
 A list whose items other rows point at, as tasks and playlists are, belongs in
 a table with foreign keys, not in `config.json`.
