@@ -2,7 +2,7 @@ import { errorMessage } from "../errors.js";
 import { languageKey } from "../youtube/subtitle-routes.js";
 import { splitChecked } from "../../shared/corrections.js";
 import type { JobReview } from "../../shared/review.js";
-import { controlledAbortError } from "./ai-client.js";
+import { controlledAbortError, REQUEST_TIMEOUT_MS } from "./ai-client.js";
 import type { TranslationContext } from "./job-context.js";
 import { type AskLlm, createJsonAsk } from "./json-ask.js";
 import { isAutomaticSourceLanguage } from "./prompt.js";
@@ -41,7 +41,9 @@ export async function reviewTranslation(
     keptSource: subtitle.keepsSource(index),
   }));
   const key = reviewKey(mode, lines);
-  const deadline = AbortSignal.timeout(reviewTimeLimitMs(lines.length));
+  const deadline = AbortSignal.timeout(
+    reviewTimeLimitMs(lines.length, job.opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS),
+  );
   const ask = createJsonAsk(askLlm(job, AbortSignal.any([job.signal, deadline])), REVIEW_REQUEST);
   const onBatch = (done: ReviewProgress) => {
     subtitle.saveReview({ key, ...done });

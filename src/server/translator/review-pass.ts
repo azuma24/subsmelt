@@ -27,11 +27,12 @@ export const REVIEW_RETRIES = 2;
 const REVIEW_RETRY_TEMPERATURE_STEP = 0.2;
 /**
  * The time a review may take: this much a line, so a slow local model can
- * check a long file, between a floor for a short file and a ceiling that
- * bounds how long a hung server holds the file.
+ * check a long file, between a floor and a ceiling that bounds how long a hung
+ * server holds the file. The floor is one request timeout and a margin, since
+ * a single request may take the whole timeout; the ceiling is never below it.
  */
 export const REVIEW_TIME_PER_LINE_MS = 2_000;
-export const REVIEW_TIME_MIN_MS = 2 * 60_000;
+export const REVIEW_TIME_MARGIN_MS = 60_000;
 export const REVIEW_TIME_MAX_MS = 20 * 60_000;
 /** Parts in a row without a usable answer that end the review: a model that never answers costs this many. */
 export const REVIEW_FAILED_PARTS_LIMIT = 3;
@@ -120,8 +121,9 @@ const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() &
 const countReviewable = (lines: readonly ReviewLine[], start: number, end: number) =>
   lines.slice(start, end).filter(isReviewable).length;
 
-export function reviewTimeLimitMs(lines: number): number {
-  return Math.min(REVIEW_TIME_MAX_MS, Math.max(REVIEW_TIME_MIN_MS, lines * REVIEW_TIME_PER_LINE_MS));
+export function reviewTimeLimitMs(lines: number, requestTimeoutMs: number): number {
+  const floor = requestTimeoutMs + REVIEW_TIME_MARGIN_MS;
+  return Math.min(Math.max(REVIEW_TIME_MAX_MS, floor), Math.max(floor, lines * REVIEW_TIME_PER_LINE_MS));
 }
 
 /**
