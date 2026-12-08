@@ -160,6 +160,8 @@ export interface AskOptions {
   onUsage?: (u: TokenUsage) => void;
   /** The correction check's when unset. */
   system?: string;
+  /** 0 when unset. */
+  temperature?: number;
   maxOutputTokens?: number;
 }
 
@@ -172,7 +174,7 @@ export function askConnection(conn: CheckConnection, opts: AskOptions): (prompt:
         (abortSignal) =>
           generateText({
             model: ai(conn.model),
-            temperature: 0,
+            temperature: opts.temperature ?? 0,
             system: opts.system ?? CHECK_SYSTEM_PROMPT,
             prompt,
             maxRetries: 1,
