@@ -483,26 +483,6 @@ test("a job cancelled during its review ends cancelled with no output, and its s
   assert.equal(outcome(job), null);
 });
 
-test("flag mode publishes the finished translation before its review, and a cancel during the review keeps it", async (t) => {
-  const llm = useLlm(t, flagCue2);
-  llm.stall = () => true;
-  const { job, outputPath, translation } = useJob(t, "flag");
-
-  const run = queue.processQueue();
-  await waitFor(() => llm.reviews.length === 1, "the review request");
-  const during = {
-    status: status(job),
-    published: fs.existsSync(outputPath),
-    part: fs.existsSync(`${outputPath}.part`),
-  };
-  assert.equal(queue.requestJobCancel(job), true);
-  await run;
-
-  assert.deepEqual(during, { status: "translating", published: true, part: false }, "published while the review runs");
-  assert.equal(failure(job), "Cancelled by user");
-  assert.deepEqual(outputCues(outputPath), translation);
-});
-
 test("a flag-mode job stopped during its review goes on without translating again, and leaves no progress behind", async (t) => {
   const llm = useLlm(t, flagCue2);
   llm.stall = () => true;

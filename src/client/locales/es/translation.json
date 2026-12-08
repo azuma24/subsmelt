@@ -2310,7 +2310,8 @@
     "skipped": {
       "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está.",
       "unreachable": "Revisión omitida: no se pudo contactar con el LLM, así que la traducción queda como está.",
-      "too_long": "Revisión omitida: una petición de revisión no cabe en la ventana de contexto del modelo, así que la traducción queda como está. Carga el modelo con un contexto mayor para revisar este archivo."
+      "too_long": "Revisión omitida: una petición de revisión no cabe en la ventana de contexto del modelo, así que la traducción queda como está. Carga el modelo con un contexto mayor para revisar este archivo.",
+      "out_of_time": "Revisión omitida: se acabó el tiempo antes de revisar ninguna línea, así que la traducción queda como está."
     },
     "count": {
       "meaning_one": "{{count}} error de sentido",
@@ -2367,7 +2368,8 @@
     "gap": {
       "no_answer": "Líneas sin revisar: {{lines}} de {{total}}. El LLM no dio una respuesta útil para esa parte del archivo, así que esas líneas quedan como se tradujeron.",
       "unreachable": "Líneas sin revisar: {{lines}} de {{total}}. No se pudo contactar con el LLM antes de terminar la revisión, así que esas líneas quedan como se tradujeron.",
-      "too_long": "Líneas sin revisar: {{lines}} de {{total}}. Esa parte del archivo no cabe en la ventana de contexto del modelo; cargado con un contexto mayor, el modelo puede revisarla."
+      "too_long": "Líneas sin revisar: {{lines}} de {{total}}. Esa parte del archivo no cabe en la ventana de contexto del modelo; cargado con un contexto mayor, el modelo puede revisarla.",
+      "out_of_time": "Líneas sin revisar: {{lines}} de {{total}}. Se acabó el tiempo de la revisión antes de llegar a ellas, así que quedan como se tradujeron."
     }
   }
 }

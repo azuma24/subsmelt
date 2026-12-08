@@ -2227,7 +2227,8 @@
     "skipped": {
       "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist.",
       "unreachable": "Prüfung übersprungen: Das LLM war nicht erreichbar, die Übersetzung bleibt, wie sie ist.",
-      "too_long": "Prüfung übersprungen: Eine Prüfanfrage passt nicht in das Kontextfenster des Modells, die Übersetzung bleibt, wie sie ist. Lade das Modell mit einem größeren Kontext, um diese Datei zu prüfen."
+      "too_long": "Prüfung übersprungen: Eine Prüfanfrage passt nicht in das Kontextfenster des Modells, die Übersetzung bleibt, wie sie ist. Lade das Modell mit einem größeren Kontext, um diese Datei zu prüfen.",
+      "out_of_time": "Prüfung übersprungen: Die Zeit lief ab, bevor eine Zeile geprüft war, die Übersetzung bleibt, wie sie ist."
     },
     "count": {
       "meaning_one": "{{count}} Sinnfehler",
@@ -2273,7 +2274,8 @@
     "gap": {
       "no_answer": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Für diesen Teil der Datei gab das LLM keine brauchbare Antwort, diese Zeilen bleiben wie übersetzt.",
       "unreachable": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Das LLM war vor dem Ende der Prüfung nicht mehr erreichbar, diese Zeilen bleiben wie übersetzt.",
-      "too_long": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Dieser Teil der Datei passt nicht in das Kontextfenster des Modells; mit einem größeren Kontext geladen, kann das Modell ihn prüfen."
+      "too_long": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Dieser Teil der Datei passt nicht in das Kontextfenster des Modells; mit einem größeren Kontext geladen, kann das Modell ihn prüfen.",
+      "out_of_time": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Die Zeit für die Prüfung lief ab, bevor sie diese Zeilen erreichte, diese Zeilen bleiben wie übersetzt."
     }
   }
 }

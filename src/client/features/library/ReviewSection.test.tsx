@@ -77,6 +77,19 @@ test("a review that left part of the file unchecked says how many lines and why,
   );
 });
 
+test("a review that ran out of time says how many lines it did not reach", () => {
+  const partial = { ...fixed, gap: { lines: 260, of: 300, reason: "out_of_time" } } as const satisfies ReviewOutcome;
+  const page = render(partial, seeded({ outcome: partial, flags: [flag(1, "omission", true)] }));
+  assert.match(
+    page.text,
+    /Lines not reviewed: 260 of 300\. The review ran out of time before it reached them, so those lines stay as translated\.$/,
+  );
+  assert.match(
+    render({ status: "skipped", reason: "out_of_time" }).text,
+    /Review skipped: it ran out of time before it checked a line, so the translation stays as it is\.$/,
+  );
+});
+
 test("while the review loads, the section is busy and counts nothing yet", () => {
   const page = render(flagged);
   assert.match(page.html, /aria-busy="true"/);

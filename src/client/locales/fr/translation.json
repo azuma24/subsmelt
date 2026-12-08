@@ -2310,7 +2310,8 @@
     "skipped": {
       "no_answer": "Relecture ignorée : le LLM n'a donné aucune réponse exploitable, la traduction reste telle quelle.",
       "unreachable": "Relecture ignorée : le LLM était injoignable, la traduction reste telle quelle.",
-      "too_long": "Relecture ignorée : une requête de relecture ne tient pas dans la fenêtre de contexte du modèle, la traduction reste telle quelle. Chargez le modèle avec un contexte plus grand pour relire ce fichier."
+      "too_long": "Relecture ignorée : une requête de relecture ne tient pas dans la fenêtre de contexte du modèle, la traduction reste telle quelle. Chargez le modèle avec un contexte plus grand pour relire ce fichier.",
+      "out_of_time": "Relecture ignorée : le temps s'est écoulé avant qu'une ligne soit vérifiée, la traduction reste telle quelle."
     },
     "count": {
       "meaning_one": "{{count}} erreur de sens",
@@ -2367,7 +2368,8 @@
     "gap": {
       "no_answer": "Lignes non relues : {{lines}} sur {{total}}. Le LLM n'a donné aucune réponse exploitable pour cette partie du fichier, ces lignes restent telles que traduites.",
       "unreachable": "Lignes non relues : {{lines}} sur {{total}}. Le LLM est devenu injoignable avant la fin de la relecture, ces lignes restent telles que traduites.",
-      "too_long": "Lignes non relues : {{lines}} sur {{total}}. Cette partie du fichier ne tient pas dans la fenêtre de contexte du modèle ; chargé avec un contexte plus grand, le modèle peut la relire."
+      "too_long": "Lignes non relues : {{lines}} sur {{total}}. Cette partie du fichier ne tient pas dans la fenêtre de contexte du modèle ; chargé avec un contexte plus grand, le modèle peut la relire.",
+      "out_of_time": "Lignes non relues : {{lines}} sur {{total}}. Le temps de la relecture s'est écoulé avant de les atteindre, ces lignes restent telles que traduites."
     }
   }
 }

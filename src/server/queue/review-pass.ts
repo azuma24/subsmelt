@@ -7,6 +7,7 @@ const SKIP_REASONS: Record<ReviewSkip, string> = {
   no_answer: "the LLM gave no usable answer",
   unreachable: "the LLM could not be reached",
   too_long: "a request does not fit the model's context window",
+  out_of_time: "the review ran out of time",
 };
 
 export function recordJobReview(jobId: number, srtName: string, review: ReviewReport): void {

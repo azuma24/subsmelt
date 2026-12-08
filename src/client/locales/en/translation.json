@@ -2227,7 +2227,8 @@
     "skipped": {
       "no_answer": "Review skipped: the LLM gave no usable answer, so the translation stays as it is.",
       "unreachable": "Review skipped: the LLM could not be reached, so the translation stays as it is.",
-      "too_long": "Review skipped: a review request does not fit the model's context window, so the translation stays as it is. Load the model with a larger context to review this file."
+      "too_long": "Review skipped: a review request does not fit the model's context window, so the translation stays as it is. Load the model with a larger context to review this file.",
+      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is."
     },
     "count": {
       "meaning_one": "{{count}} meaning error",
@@ -2273,7 +2274,8 @@
     "gap": {
       "no_answer": "Lines not reviewed: {{lines}} of {{total}}. The LLM gave no usable answer for that part of the file, so those lines stay as translated.",
       "unreachable": "Lines not reviewed: {{lines}} of {{total}}. The LLM could not be reached before the review finished, so those lines stay as translated.",
-      "too_long": "Lines not reviewed: {{lines}} of {{total}}. That part of the file does not fit the model's context window; loaded with a larger context, the model can review it."
+      "too_long": "Lines not reviewed: {{lines}} of {{total}}. That part of the file does not fit the model's context window; loaded with a larger context, the model can review it.",
+      "out_of_time": "Lines not reviewed: {{lines}} of {{total}}. The review ran out of time before it reached them, so those lines stay as translated."
     }
   }
 }

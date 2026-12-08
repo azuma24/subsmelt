@@ -25,6 +25,14 @@ const REVIEW_CONTEXT_CUES = 2;
 const REVIEW_CONTEXT_MAX_CHARS = 200;
 export const REVIEW_RETRIES = 2;
 const REVIEW_RETRY_TEMPERATURE_STEP = 0.2;
+/**
+ * The time a review may take: this much a line, so a slow local model can
+ * check a long file, between a floor for a short file and a ceiling that
+ * bounds how long a hung server holds the file.
+ */
+export const REVIEW_TIME_PER_LINE_MS = 2_000;
+export const REVIEW_TIME_MIN_MS = 2 * 60_000;
+export const REVIEW_TIME_MAX_MS = 20 * 60_000;
 /** Parts in a row without a usable answer that end the review: a model that never answers costs this many. */
 export const REVIEW_FAILED_PARTS_LIMIT = 3;
 export const REVIEW_NOTE_MAX_CHARS = 300;
@@ -112,14 +120,18 @@ const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() &
 const countReviewable = (lines: readonly ReviewLine[], start: number, end: number) =>
   lines.slice(start, end).filter(isReviewable).length;
 
+export function reviewTimeLimitMs(lines: number): number {
+  return Math.min(REVIEW_TIME_MAX_MS, Math.max(REVIEW_TIME_MIN_MS, lines * REVIEW_TIME_PER_LINE_MS));
+}
+
 /**
  * Reviews the lines from `progress.done` on, a batch at a time, each sized to
  * the model's window. A batch without a usable answer is left out and the
  * review goes on; one the server finds too long is sent again with fewer
  * lines, and a single line that still does not fit is left out, after which
  * batches go back to the size they had before that line. The review ends
- * early when no connection can be reached, or after REVIEW_FAILED_PARTS_LIMIT
- * batches in a row left out.
+ * early when no connection can be reached, when `deadline` aborts (the request
+ * in flight with it), or after REVIEW_FAILED_PARTS_LIMIT batches in a row left out.
  */
 export async function proposeReview(
   lines: readonly ReviewLine[],
@@ -127,6 +139,7 @@ export async function proposeReview(
   ask: JsonAsk,
   progress: ReviewProgress,
   onBatch: (progress: ReviewProgress) => void,
+  deadline?: AbortSignal,
 ): Promise<ReviewProposal> {
   const flags = [...progress.flags];
   let { missed } = progress;
@@ -141,8 +154,12 @@ export async function proposeReview(
     if (count > 0) missed = { lines: (missed?.lines ?? 0) + count, reason };
   };
   for (let start = progress.done; start < lines.length; ) {
+    if (deadline?.aborted) {
+      leaveOut(start, lines.length, "out_of_time");
+      break;
+    }
     const end = batchEnd(lines, start, Math.min(start + cap, lines.length), context, budget);
-    let answer = await reviewBatch(lines, start, end, context, budget, ask);
+    let answer = await reviewBatch(lines, start, end, context, budget, ask, deadline);
     if (answer?.kind === "overflow") {
       const named = answer.contextTokens ? reviewBudget(answer.contextTokens) : null;
       if (named && (budget.promptTokens === null || (named.promptTokens ?? 0) < budget.promptTokens)) {
@@ -165,7 +182,8 @@ export async function proposeReview(
       failedInARow = 0;
     } else if (answer) {
       leaveOut(start, end, answer.reason);
-      if (answer.reason === "unreachable" || ++failedInARow >= REVIEW_FAILED_PARTS_LIMIT) {
+      const final = answer.reason === "unreachable" || answer.reason === "out_of_time";
+      if (final || ++failedInARow >= REVIEW_FAILED_PARTS_LIMIT) {
         leaveOut(end, lines.length, answer.reason);
         break;
       }
@@ -202,6 +220,7 @@ async function reviewBatch(
   context: ReviewContext,
   budget: ReviewBudget,
   ask: JsonAsk,
+  deadline: AbortSignal | undefined,
 ): Promise<BatchAnswer | undefined> {
   if (countReviewable(lines, start, end) === 0) return undefined;
   const prompt = buildReviewPrompt(lines, start, end, context, budget);
@@ -210,6 +229,7 @@ async function reviewBatch(
     try {
       reply = await ask(prompt, attempt * REVIEW_RETRY_TEMPERATURE_STEP, budget.outputTokens);
     } catch (error) {
+      if (deadline?.aborted) return { kind: "unanswered", reason: "out_of_time" };
       if (error instanceof ContextOverflowError) return { kind: "overflow", contextTokens: error.contextTokens };
       if (isAbort(error)) throw error;
       return { kind: "unanswered", reason: "unreachable" };

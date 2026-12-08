@@ -2310,7 +2310,8 @@
     "skipped": {
       "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está.",
       "unreachable": "Revisão ignorada: não foi possível contatar o LLM, então a tradução fica como está.",
-      "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo."
+      "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo.",
+      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está."
     },
     "count": {
       "meaning_one": "{{count}} erro de sentido",
@@ -2367,7 +2368,8 @@
     "gap": {
       "no_answer": "Linhas não revisadas: {{lines}} de {{total}}. O LLM não deu resposta útil para essa parte do arquivo, então essas linhas ficam como foram traduzidas.",
       "unreachable": "Linhas não revisadas: {{lines}} de {{total}}. Não foi possível contatar o LLM antes do fim da revisão, então essas linhas ficam como foram traduzidas.",
-      "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la."
+      "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la.",
+      "out_of_time": "Linhas não revisadas: {{lines}} de {{total}}. O tempo da revisão acabou antes de chegar a elas, então essas linhas ficam como traduzidas."
     }
   }
 }

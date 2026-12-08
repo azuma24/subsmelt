@@ -11,8 +11,10 @@ import {
   REVIEW_REQUEST,
   type ReviewContext,
   type ReviewLine,
+  type ReviewProgress,
   type ReviewProposal,
   reviewKey,
+  reviewTimeLimitMs,
   type SuggestionGuard,
   settleSuggestions,
 } from "./review-pass.js";
@@ -39,14 +41,17 @@ export async function reviewTranslation(
     keptSource: subtitle.keepsSource(index),
   }));
   const key = reviewKey(mode, lines);
-  const ask = createJsonAsk(askLlm(job), REVIEW_REQUEST);
+  const deadline = AbortSignal.timeout(reviewTimeLimitMs(lines.length));
+  const ask = createJsonAsk(askLlm(job, AbortSignal.any([job.signal, deadline])), REVIEW_REQUEST);
+  const onBatch = (done: ReviewProgress) => {
+    subtitle.saveReview({ key, ...done });
+    if (job.signal.aborted) throw controlledAbortError(job.signal);
+  };
   job.opts.onReviewPhase?.(true);
   let proposal: ReviewProposal;
   try {
-    proposal = await proposeReview(lines, reviewContext(job, context), ask, subtitle.reviewProgress(key), (done) => {
-      subtitle.saveReview({ key, ...done });
-      if (job.signal.aborted) throw controlledAbortError(job.signal);
-    });
+    const progress = subtitle.reviewProgress(key);
+    proposal = await proposeReview(lines, reviewContext(job, context), ask, progress, onBatch, deadline);
   } finally {
     job.opts.onReviewPhase?.(false);
   }
@@ -63,11 +68,11 @@ export async function reviewTranslation(
   return { outcome: { status: "reviewed", mode, ...(gap && { gap }) }, flags, rejected: proposal.rejected };
 }
 
-function askLlm(job: TranslationJob): AskLlm {
+function askLlm(job: TranslationJob, signal: AbortSignal): AskLlm {
   return {
     connections: job.connections,
     health: job.health,
-    signal: job.signal,
+    signal,
     requestTimeoutMs: job.opts.requestTimeoutMs,
     idleFirst: job.idleFirst,
     onUsage: (conn, usage) => job.usageFor("review", conn)?.(usage),

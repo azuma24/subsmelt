@@ -14,8 +14,11 @@ export interface ReviewFlag {
   applied: boolean;
 }
 
-/** Why lines went unreviewed: no usable answer, no connection reachable, or a request too long for the model's window. */
-export const REVIEW_SKIPS = ["no_answer", "unreachable", "too_long"] as const;
+/**
+ * Why lines went unreviewed: no usable answer, no connection reachable, a
+ * request too long for the model's window, or the review's time ran out.
+ */
+export const REVIEW_SKIPS = ["no_answer", "unreachable", "too_long", "out_of_time"] as const;
 export type ReviewSkip = (typeof REVIEW_SKIPS)[number];
 
 /** Lines the review could not check, of all the lines it should have, and why the last of them could not be. */
