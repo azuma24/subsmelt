@@ -19,6 +19,7 @@ import {
 import { streamable } from "./translator/streaming-chat-fixture.js";
 import { correctionOriginalPath } from "./corrections.js";
 import { markTranscribed } from "./transcript-marks.js";
+import { withSourceLock } from "./queue/transcript-cleanup.js";
 import { parseTranscriptCleanup } from "../shared/transcript-cleanup.js";
 
 type Edit = { index: number; text: string };
@@ -116,7 +117,7 @@ test("a transcript SubSmelt wrote is cleaned in the fixed lines only, kept as it
   assert.equal(source(srtPath), cleaned, "only the fixed line changed; numbers and timings are byte for byte the same");
   assert.equal(fs.readFileSync(correctionOriginalPath(srtPath), "utf8"), transcript);
   assert.deepEqual(outputCues(job), translation);
-  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1, failedBatches: 0 });
+  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
   assert.equal(llm.cleanups.length, 1);
   assert.ok(usageKinds(job).includes("cleanup"));
 });
@@ -132,7 +133,20 @@ test("a cleaned transcript is not cleaned again when the job runs again", async 
 
   assert.equal(llm.cleanups.length, 1);
   assert.equal(source(srtPath), cleaned);
-  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1, failedBatches: 0 });
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "already_cleaned" });
+});
+
+test("a job run again with the cleanup off shows no cleanup result", async (t) => {
+  useLlm(t, fixCue2);
+  const { job } = useJob(t);
+  await queue.processQueue();
+  config.setSetting("transcript_cleanup", "0");
+
+  assert.equal(queue.forceJobFromScratch(job), 1);
+  await queue.processQueue();
+
+  assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
+  assert.equal(outcome(job), null);
 });
 
 test("a subtitle SubSmelt did not transcribe is never sent for cleanup or rewritten", async (t) => {
@@ -156,7 +170,70 @@ test("a reply that is not an edit list keeps the transcript as Whisper wrote it"
 
   assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
   assert.equal(source(srtPath), transcript);
-  assert.deepEqual(outcome(job), { status: "cleaned", lines: 0, failedBatches: 1 });
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "no_answer" });
+});
+
+test("when every cleanup request fails, the transcript stays as transcribed and the next run cleans it", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  const answering = globalThis.fetch;
+  let failing = true;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (failing && String(init?.body ?? "").includes("speech-recognition errors")) {
+      return new Response('{"error":{"message":"overloaded"}}', { status: 500 });
+    }
+    return answering(input, init);
+  }) as typeof fetch;
+  const { job, srtPath, transcript, cleaned, translation } = useJob(t);
+
+  await queue.processQueue();
+
+  assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
+  assert.equal(source(srtPath), transcript);
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "no_answer" });
+
+  failing = false;
+  assert.equal(queue.forceJobFromScratch(job), 1);
+  await queue.processQueue();
+
+  assert.equal(llm.cleanups.length, 1);
+  assert.equal(source(srtPath), cleaned);
+  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
+  assert.deepEqual(outputCues(job), translation);
+});
+
+test("a transcript Whisper writes again with the same words is cleaned again, once", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  const { job, srtPath, transcript, cleaned } = useJob(t);
+  await queue.processQueue();
+  fs.writeFileSync(srtPath, transcript, "utf8");
+  markTranscribed(srtPath);
+
+  for (let run = 0; run < 2; run++) {
+    assert.equal(queue.forceJobFromScratch(job), 1);
+    await queue.processQueue();
+  }
+
+  assert.equal(llm.cleanups.length, 2, "once for each time Whisper wrote it");
+  assert.equal(source(srtPath), cleaned);
+});
+
+test("a cleaned transcript renamed into place just before the process dies is not cleaned again", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  const { job, srtPath, cleaned } = useJob(t);
+  const rename = fs.renameSync;
+  const dies = t.mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+    rename(from, to);
+    if (String(from).endsWith(".corrections.tmp")) throw new Error("the process died right after the rename");
+  });
+  await queue.processQueue();
+  dies.mock.restore();
+  assert.equal(source(srtPath), cleaned);
+
+  assert.equal(queue.forceJobFromScratch(job), 1);
+  await queue.processQueue();
+
+  assert.equal(llm.cleanups.length, 1);
+  assert.equal(source(srtPath), cleaned);
 });
 
 test("an edit that rewrites a line is refused and the line stays as transcribed", async (t) => {
@@ -169,7 +246,7 @@ test("an edit that rewrites a line is refused and the line stays as transcribed"
   await queue.processQueue();
 
   assert.equal(source(srtPath), cleaned);
-  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1, failedBatches: 0 });
+  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
 });
 
 test("two tasks on one transcript clean it once and both translate the cleaned text", async (t) => {
@@ -219,6 +296,59 @@ test("two tasks on one transcript clean it once and both translate the cleaned t
     [outcome(job), outcome(second)].map((o) => (o?.status === "skipped" ? o.reason : o?.status)).sort(),
     ["already_cleaned", "cleaned"],
   );
+});
+
+function holdSourceLock(t: TestContext, srtPath: string) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const done = withSourceLock(srtPath, () => held, new AbortController().signal);
+  t.after(() => release());
+  return { release, done };
+}
+
+test("a job waiting for another job to prepare its transcript can be cancelled while it waits", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  const { job, srtPath, transcript } = useJob(t);
+  const other = holdSourceLock(t, srtPath);
+
+  const run = queue.processQueue();
+  await waitFor(() => db.getJob(job)?.status === "translating", "the job started");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(queue.requestJobCancel(job), true);
+  await waitFor(() => db.getJob(job)?.status === "error", "the cancelled job ended", 2_000);
+  other.release();
+  await run;
+
+  assert.equal(db.getJob(job)?.error, "Cancelled by user");
+  assert.deepEqual(llm.cleanups, []);
+  assert.equal(source(srtPath), transcript);
+});
+
+test("a cancelled wait for a transcript does not let the next job in while the file is still being prepared", {
+  timeout: 5_000,
+}, async (t) => {
+  const srtPath = path.join(mediaDir, "Lock.srt");
+  const first = holdSourceLock(t, srtPath);
+  const cancel = new AbortController();
+  const cancelled = withSourceLock(srtPath, async () => "ran", cancel.signal);
+  let thirdRan = false;
+  const third = withSourceLock(
+    srtPath,
+    async () => {
+      thirdRan = true;
+    },
+    new AbortController().signal,
+  );
+
+  cancel.abort(new Error("JOB_CANCELLED"));
+  await assert.rejects(cancelled, /JOB_CANCELLED/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(thirdRan, false);
+  first.release();
+  await Promise.all([first.done, third]);
+  assert.equal(thirdRan, true);
 });
 
 test("a transcript replaced while the LLM reads it is kept as replaced and translated as it now is", async (t) => {

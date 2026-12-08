@@ -65,10 +65,10 @@ test("a correction rewrite keeps the mark on the new bytes, cleaned or not", () 
   assert.equal(markOf(transcript), "cleaned");
 });
 
-test("marking a transcript that was cleaned before leaves it cleaned", () => {
+test("bytes Whisper writes again are a transcript to clean, even if the same bytes were cleaned before", () => {
   const transcript = media("Again.eng.srt");
   fs.writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:02,000\nagain\n");
   markCleaned([contentSha(fs.readFileSync(transcript))]);
   markTranscribed(transcript);
-  assert.equal(markOf(transcript), "cleaned");
+  assert.equal(markOf(transcript), "transcribed");
 });

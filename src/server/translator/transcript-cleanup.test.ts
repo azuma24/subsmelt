@@ -33,7 +33,6 @@ test("a misheard name, a homophone and punctuation are fixed, and only the cues 
       { index: 4, text: "It's their new router\nand it works." },
     ],
     rejected: 0,
-    failedBatches: 0,
   });
 });
 
@@ -51,10 +50,17 @@ test("a rewritten or translated line is refused and the transcript keeps it", as
   assert.equal(result.rejected, 2);
 });
 
-test("a reply that is not an edit list, or a failed request, keeps that batch as transcribed", async () => {
-  for (const ask of [async () => "Sure! Here are the fixes.", async () => null]) {
-    const result = await proposeCleanup(TEXTS, OPTIONS, ask);
-    assert.deepEqual(result, { edits: [], rejected: 0, failedBatches: 1 });
+test("a batch with no usable answer gives up the whole cleanup, and the batches after it are not sent", async () => {
+  const texts = Array.from({ length: 3 * CLEANUP_BATCH_CUES }, (_, i) => `line number ${i + 1}`);
+  const fixFirst = JSON.stringify({ edits: [{ index: 1, text: "Line number 1." }] });
+  for (const second of ["Sure! Here are the fixes.", null]) {
+    const prompts: string[] = [];
+    const result = await proposeCleanup(texts, OPTIONS, async (prompt) => {
+      prompts.push(prompt);
+      return prompts.length === 1 ? fixFirst : second;
+    });
+    assert.equal(result, null);
+    assert.equal(prompts.length, 2);
   }
 });
 
@@ -107,4 +113,27 @@ test("the size of an allowed fix scales with the line, with a floor for short li
   assert.equal(isAllowedFix("ok", "Okay then."), false);
   assert.equal(isAllowedFix("we use sir any tea at work", "We use Sereniti at work."), true);
   assert.equal(isAllowedFix("we use sir any tea at work", "Our office relies on it."), false);
+});
+
+test("a short English line takes a typo or punctuation fix but is never replaced wholesale", () => {
+  assert.equal(isAllowedFix("teh", "the"), true);
+  assert.equal(isAllowedFix("no", "No."), true);
+  assert.equal(isAllowedFix("yes", "no"), false);
+  assert.equal(isAllowedFix("ok", "no"), false);
+});
+
+test("a short Chinese or Japanese line, where one character is a word or a syllable, may change only a character or two", () => {
+  assert.equal(isAllowedFix("他在来一次", "他再来一次"), true, "one homophone");
+  assert.equal(isAllowedFix("我们今天去", "你们明日来"), false, "four of five characters");
+  assert.equal(isAllowedFix("对", "错"), false, "a one-character line replaced");
+  assert.equal(isAllowedFix("はい", "はい。"), true);
+  assert.equal(isAllowedFix("はい", "いいえ"), false);
+  assert.equal(isAllowedFix("これわペンです", "これはペンです"), true);
+  assert.equal(isAllowedFix("これわペンです", "それは本でした"), false);
+});
+
+test("an ASS line break, hard or soft, counts as a line the edit must keep", () => {
+  assert.equal(isAllowedFix("line a\\Nline b", "Line a\\Nline b."), true);
+  assert.equal(isAllowedFix("line a\\Nline b", "Line a line b."), false);
+  assert.equal(isAllowedFix("line a\\nline b", "Line a line b."), false);
 });
