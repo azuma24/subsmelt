@@ -20,7 +20,7 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { findPlaylist, readPlaylists, removePlaylist } = await import("../playlists.js");
-const { moveFolder, planFolderMove, playlistWithPendingMove, resumeFolderMove } = await import("./index.js");
+const { moveFolder, planFolderMove, resumeFolderMove } = await import("./index.js");
 const { applySteps } = await import("./steps.js");
 const { buildMove, rootsOf } = await import("./plan.js");
 const { rewriteRecords } = await import("./records.js");
@@ -164,7 +164,7 @@ test("a record of a move that cannot be read keeps its playlist held and refuses
 
   const resumed = resumeFolderMove(deps);
   assert.equal(resumed?.kind, "unreadable");
-  assert.equal(playlistWithPendingMove(), SERENITY);
+  assert.equal(intent.playlistWithPendingMove(), SERENITY);
   assert.ok(intent.readIntent()?.error, "the record is kept and marked stopped");
   for (const playlist of [SERENITY, ANCHOR])
     assert.equal(planFolderMove(deps, playlist, "Elsewhere").refusal?.code, "move_pending", playlist);
@@ -175,5 +175,5 @@ test("a record whose JSON is not a folder move is unreadable too", () => {
   stopAfterRenames();
   db.prepare("UPDATE youtube_folder_moves SET move = ?").run(JSON.stringify({ playlistId: SERENITY, steps: "all" }));
   assert.equal(resumeFolderMove(deps)?.kind, "unreadable");
-  assert.equal(playlistWithPendingMove(), SERENITY);
+  assert.equal(intent.playlistWithPendingMove(), SERENITY);
 });

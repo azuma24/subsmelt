@@ -4,7 +4,7 @@ import { countOpenJobsForSubtitle } from "../db.js";
 import { gpuShared, setYoutubeBacklogSource, transcriptionMayStart, translationHoldsGpu } from "../gpu-gate.js";
 import { logger } from "../logger.js";
 import { playlistFolder, type PlaylistFolder } from "./playlist-folder.js";
-import { playlistWithPendingMove } from "./folder-move/index.js";
+import { playlistWithPendingMove } from "./folder-move/intent.js";
 import { runQueueSafely, startHeldQueue } from "../queue.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { broadcast } from "../sse.js";

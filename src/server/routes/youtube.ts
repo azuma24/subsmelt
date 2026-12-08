@@ -48,11 +48,11 @@ import {
   finishFolderMove,
   moveFolder,
   planFolderMove,
-  playlistWithPendingMove,
   stoppedMove,
   type FolderMoveDeps,
 } from "../youtube/folder-move/index.js";
 import { failureAnswer, refusalAnswer } from "../youtube/folder-move/answers.js";
+import { playlistWithPendingMove } from "../youtube/folder-move/intent.js";
 import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";

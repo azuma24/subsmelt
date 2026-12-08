@@ -43,6 +43,7 @@ const insert = db.prepare(
   "INSERT INTO youtube_folder_moves (id, playlist_id, move, phase, started_at) VALUES (1, ?, ?, 'moving', ?)",
 );
 const select = db.prepare("SELECT playlist_id, move, phase, error FROM youtube_folder_moves WHERE id = 1");
+const selectPlaylist = db.prepare("SELECT playlist_id FROM youtube_folder_moves WHERE id = 1").pluck();
 const remove = db.prepare("DELETE FROM youtube_folder_moves WHERE id = 1");
 const committed = db.prepare("UPDATE youtube_folder_moves SET phase = 'committed' WHERE id = 1");
 const stopped = db.prepare("UPDATE youtube_folder_moves SET error = ? WHERE id = 1");
@@ -69,6 +70,11 @@ export function readIntent(): Intent | null {
   if (typeof move === "string")
     return { kind: "unreadable", playlistId: row.playlist_id, error: `Its record cannot be read: ${move}` };
   return { kind: "readable", playlistId: row.playlist_id, move, phase: row.phase, error: row.error };
+}
+
+/** The playlist whose move did not finish, without reading the move itself. */
+export function playlistWithPendingMove(): string | null {
+  return (selectPlaylist.get() as string | undefined) ?? null;
 }
 
 export function markCommitted(): void {

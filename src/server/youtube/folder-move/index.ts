@@ -122,10 +122,6 @@ export function resumeFolderMove(deps: FolderMoveDeps): ResumeOutcome | null {
 
 const HELD = "Its downloads wait until Finish move on the playlist, or the next start, completes it.";
 
-export function playlistWithPendingMove(): string | null {
-  return readIntent()?.playlistId ?? null;
-}
-
 /** The stopped move of this playlist, with where its files are on disk now; null when none waits. */
 export function stoppedMove(deps: FolderMoveDeps, playlistId: string): StoppedFolderMove | null {
   const intent = readIntent();
