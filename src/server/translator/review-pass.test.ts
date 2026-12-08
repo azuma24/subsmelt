@@ -520,6 +520,41 @@ test("a line too long for the window even alone counts as unreviewed with that r
   assert.deepEqual(result.gap, { lines: 1, of: lines.length, reason: "too_long" });
 });
 
+test("after one line too long for an unstated window, the review goes back to full batches: one huge line costs a few requests, not one a line", async () => {
+  const lines = Array.from({ length: 300 }, (_, i) =>
+    i === 150
+      ? line("word ".repeat(20_000), "palabra ".repeat(20_000))
+      : line(`This is source line ${i + 1}, which says rather a lot.`, `Esta es la línea ${i + 1}, que dice bastante.`),
+  );
+  let requests = 0;
+  let overflows = 0;
+  const reviewed: number[] = [];
+  const result = await proposeReview(
+    lines,
+    CONTEXT,
+    async (prompt) => {
+      requests++;
+      if (ASCII_TOKENS(prompt) > 4000) {
+        overflows++;
+        throw overflow(null);
+      }
+      reviewed.push(...payloadOf(prompt).lines.map((entry: { index: number }) => entry.index));
+      return '{"flags": []}';
+    },
+    START,
+    noSave,
+  );
+  const batches = Math.ceil(lines.length / REVIEW_BATCH_CUES);
+  const narrowing = Math.ceil(Math.log2(REVIEW_BATCH_CUES)) + 1;
+  assert.deepEqual(result.gap, { lines: 1, of: lines.length, reason: "too_long" });
+  assert.deepEqual(
+    reviewed,
+    lines.flatMap((_, i) => (i === 150 ? [] : [i + 1])),
+  );
+  assert.ok(overflows <= narrowing, `${overflows} overflowed`);
+  assert.ok(requests <= batches + 2 * narrowing, `${requests} requests for ${batches} batches`);
+});
+
 test("when even one line at a time never fits, the review ends after three tries instead of asking line by line", async () => {
   let asked = 0;
   const result = await proposeReview(
