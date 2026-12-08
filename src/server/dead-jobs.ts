@@ -35,13 +35,15 @@ export function removeDeadJobs(
 
 /**
  * Whether a file is certainly not on disk, under any spelling: its folder was
- * listed and does not name it. A folder that is absent or cannot be read is a
- * disk that is missing or misbehaving, and says nothing about its files.
+ * listed, holds something, and does not name it. A folder that is absent,
+ * empty or cannot be read is a disk that is missing or misbehaving (an
+ * unmounted share is an empty folder), and says nothing about its files.
  */
 function certainlyAbsent(file: string): boolean {
   const wanted = path.basename(file).toLowerCase();
   try {
-    return !fs.readdirSync(path.dirname(file)).some((entry) => entry.toLowerCase() === wanted);
+    const entries = fs.readdirSync(path.dirname(file));
+    return entries.length > 0 && !entries.some((entry) => entry.toLowerCase() === wanted);
   } catch {
     return false;
   }

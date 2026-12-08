@@ -122,3 +122,14 @@ test("a dead job's translation still on disk stays the translation", async () =>
   });
   assert.equal(db.getJobOutputOwner(path.join(dir, "Talk.chi.srt"))?.id, owner);
 });
+
+test("an empty folder, which is what an unmounted share looks like, releases nothing", async () => {
+  const { removeDeadJobsFor } = await import("./dead-jobs.js");
+  const dir = await manualFolder("Unmounted", ["Talk.mp4", "Talk.kor.srt"]);
+  const owner = ranJob(dir, "Talk.kor.srt", "Talk.chi.srt", "error");
+  for (const file of fs.readdirSync(dir)) fs.rmSync(path.join(dir, file));
+
+  removeDeadJobsFor(path.join(dir, "Talk.chi.srt"));
+
+  assert.equal(db.getJob(owner)?.id, owner);
+});
