@@ -166,7 +166,7 @@ optional — only needed for the `.exe` installer).
   firewall port on the private and domain profiles only:
   `netsh advfirewall firewall add rule name="SubSmelt Whisper" dir=in action=allow protocol=TCP program="C:\Program Files\SubSmelt\WhisperBackend\run_server.exe" profile=private,domain`.
 - **From a terminal** you can pass flags: `build-local.bat -Run`,
-  `build-local.bat -Version 0.5.6`, `build-local.bat -Clean`,
+  `build-local.bat -Version 1.0.0`, `build-local.bat -Clean`,
   `build-local.bat -SkipInstaller`.
 
 The manual steps below are the same thing broken out, for when you want control.
@@ -320,7 +320,7 @@ Docker `v*` tags because the CUDA onedir is ~1–2 GB) and via manual
 6. upload the `Output\*.exe` installer as a build artifact, and — on a tag —
    attach it to a GitHub release.
 
-**To cut a release:** push a tag like `whisper-v0.5.6`. **To test the build
+**To cut a release:** push a tag like `whisper-v1.0.0`. **To test the build
 without a release:** run the workflow manually from the Actions tab.
 
 > Not yet in CI (future work): installing the service itself (the smoke tests run

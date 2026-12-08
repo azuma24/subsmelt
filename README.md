@@ -9,10 +9,6 @@ Nothing leaves your network unless you choose a cloud provider.
 Current release: **1.0.1** · [Changelog](CHANGELOG.md) ·
 [Downloads](https://github.com/azuma24/subsmelt/releases)
 
-Upgrading from 0.9? Read [Upgrading from 0.9](CHANGELOG.md#upgrading-from-09)
-first. The first start moves your languages and playlists into the database,
-keeps copies to go back with, and needs free disk space for them.
-
 ## Quick start
 
 ```yaml

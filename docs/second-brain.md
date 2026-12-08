@@ -86,8 +86,8 @@ also lists it.
 
 ## Mirroring notes with the change feed
 
-Since 0.7.1 a mirror no longer has to page through every note to learn what
-changed. SubSmelt keeps an append-only **journal of note changes** in its
+A mirror does not have to page through every note to learn what changed.
+SubSmelt keeps an append-only **journal of note changes** in its
 SQLite database and serves it as a cursor feed, together with a small
 sync-state endpoint that says which playlists are selected and where the
 feed stands.
@@ -103,7 +103,7 @@ feed stands.
 | Full listing for older clients, search, export health | `GET /api/youtube/notes` (unchanged) | Stats every candidate note |
 
 No other route was added. The list route stays the fallback for clients
-written against 0.7.0; its response did not change.
+that do not read the feed.
 
 ### Sync state
 
@@ -257,9 +257,8 @@ A cursor is never silently moved. The 410 body is
 
 ### Bootstrap and migration
 
-On the first start of 0.7.1 (and on every later start, at the cost of one
-query over the video table) SubSmelt gives every row that has no journal event yet its
-first event: an `upsert` for each note written before the journal existed
+On every start, at the cost of one query over the video table, SubSmelt
+gives every row that has no journal event yet its first event: an `upsert` for each note written before the journal existed
 whose path lies inside the notes folder, `unavailable` / `note_unreadable`
 for a saved path outside it, and `unavailable` with the matching reason for
 each export the notes folder blocks. Rows without a note and without a block
@@ -308,8 +307,8 @@ against the notes folder with one `stat` each, and journals what differs:
   once it has stayed gone for 24 hours;
 - a file that is back, or a note the journal does not know, becomes an
   `upsert`;
-- a row whose path changed without an event (for example after running
-  0.7.0 again for a while) becomes an `upsert` with `previousNotePath`.
+- a row whose path changed without an event becomes an `upsert` with
+  `previousNotePath`.
 
 Nothing is checked while the notes folder is missing or empty, so an
 unmounted or freshly mounted empty folder never reads as every note deleted.
@@ -321,7 +320,7 @@ disk and first writes any translation the video is missing.
 
 ### Retention and reset
 
-Nothing is pruned in 0.7.1. One event is about 200 bytes; a library of ten
+The journal is never pruned. One event is about 200 bytes; a library of ten
 thousand notes with a few re-exports each stays within a few megabytes, and
 every cursor ever handed out keeps replaying the same page. If pruning is
 added later it will keep the newest event of every video forever and delete
@@ -329,7 +328,7 @@ only older, superseded events behind a floor; a cursor below that floor will
 be refused with `410` and a new code `cursor_expired`, and a client that
 starts again from an empty `after` still receives the complete current state.
 The generation changes only if the journal is rebuilt, which no code path
-does in 0.7.1; clients must treat `cursor_generation` and `cursor_ahead` the
+does today; clients must treat `cursor_generation` and `cursor_ahead` the
 same way: start again.
 
 ### Security and privacy

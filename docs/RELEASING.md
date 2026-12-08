@@ -17,6 +17,10 @@ All three also accept `workflow_dispatch`.
 
 ## Cutting a release
 
+Release only when the batch of work the owner named is done. Fixes merge to
+`main` as they pass review and wait there for that release; a single small
+fix does not get its own version.
+
 **1. Bump the app and backend versions together.**
 
 - `package.json` → `"version"`
@@ -83,6 +87,11 @@ The backend's version files stay at its last release.
   will have succeeded while the tags failed — check `git ls-remote --tags
   origin` before assuming a release went out. Tagging from a local machine with
   your own credentials is the reliable path.
+- **The image package needs write access from this repo.** The repository
+  was recreated on 2026-12-08, which unlinks it from
+  `ghcr.io/azuma24/subsmelt`. If `docker-publish` fails with 403, open the
+  package's settings, then Manage Actions access, and add `azuma24/subsmelt`
+  with the Write role.
 - **The Windows installer is unsigned**, so SmartScreen warns on every download.
   Tracked in [TODO.md](TODO.md).
 - **A green build is not a working installer by itself.** The Windows workflow's

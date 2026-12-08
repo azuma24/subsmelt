@@ -71,14 +71,11 @@ excluded.
       Only `tests/browser/` covers interaction. `YoutubePage`, `NotesPage`,
       `TasksPage` and `JobDetailPage` have no render test.
 
-## After 1.0
+## Later
 
-Planned for after the 1.0 release.
+Not scheduled for a release yet.
 
 - [ ] **Two outages close together share one notice clock.** A new outage within 10 minutes of an answer carries the first outage's start (`dependency-wait.ts`), so the 30-minute notice can fire early after work ran normally in between. Reset the episode once work succeeds after the answer.
-- [x] **Decide on 14 tuning settings.** 11 are fixed at their defaults, 2
-      went with their feature (`show_subtitle_warnings`,
-      `transcription_merge_short_segments`), and `scan_exclude_folders` stays.
 - [ ] **Parallel transcription is off.** The concurrency limit is a constant
       of 1 in `transcription/runtime.ts` (there is one GPU backend), so
       `WorkRunner` and the shared slots run one transcription at a time. The
@@ -138,9 +135,6 @@ Planned for after the 1.0 release.
 
 ### Settings
 
-- [x] **A stale tab can overwrite newer values.** Whole-list settings carry a
-      revision; a stale save is refused, merged and retried. Scalar settings
-      stay last-write-wins by design.
 - [ ] **A failed Scanned-switch save is hidden behind the folder drawer.**
       The switch saves at once, but its save status shows only on the page
       behind the modal (`SourcesSection.tsx` `toggleScanned`).
