@@ -29,7 +29,15 @@ import { JobDetailsDrawer } from "./JobDetailsDrawer";
 import { useManualTranscription } from "./useManualTranscription";
 import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
 import { isScanned, parseFolders } from "../settings/media-sources/model";
-import { dashboardSearchParams, LIBRARY_VIEWS, parseDashboardParams, type DashboardParams } from "./dashboard-params";
+import {
+  DEFAULT_FILE_SORT,
+  dashboardSearchParams,
+  LIBRARY_VIEWS,
+  parseDashboardParams,
+  type DashboardParams,
+  type FileSort,
+} from "./dashboard-params";
+import { rememberedFolderSort, rememberFolderSort } from "./folder-sort-memory";
 import { FileList, FileListSkeleton } from "./FileList";
 import { FolderHeader } from "./FolderHeader";
 import { FolderTree } from "./FolderSidebar";
@@ -90,11 +98,24 @@ export function LibraryPage() {
   const params = parseDashboardParams(searchParams);
   const setParams = useCallback(
     (patch: Partial<DashboardParams>) =>
-      setSearchParams((current) => dashboardSearchParams({ ...parseDashboardParams(current), ...patch }), {
-        replace: true,
-      }),
+      setSearchParams(
+        (current) => {
+          const shown = parseDashboardParams(current);
+          // A sort in the link belongs to the folder it was picked in: another folder opens with its own.
+          const leavesFolder = patch.folder !== undefined && patch.folder !== shown.folder;
+          return dashboardSearchParams({ ...shown, ...(leavesFolder ? { sort: null } : {}), ...patch });
+        },
+        { replace: true },
+      ),
     [setSearchParams],
   );
+  // Read once per folder visit: a pick made in another tab must not reorder a list that is already open.
+  const remembered = useMemo(() => rememberedFolderSort(params.folder), [params.folder]);
+  const sort = params.sort ?? remembered ?? DEFAULT_FILE_SORT;
+  const pickSort = (picked: FileSort) => {
+    rememberFolderSort(params.folder, picked);
+    setParams({ sort: picked });
+  };
   const selectFolder = useCallback((folder: string) => setParams({ folder }), [setParams]);
 
   const jobs: Job[] = useMemo(() => jobsQuery.data?.jobs ?? [], [jobsQuery.data]);
@@ -114,6 +135,7 @@ export function LibraryPage() {
     batches: jobsQuery.data?.batches ?? NO_BATCHES,
     mediaDir,
     params,
+    sort,
     query,
     statusesUnavailable,
   });
@@ -301,8 +323,8 @@ export function LibraryPage() {
                   <LibraryToolbar
                     query={query}
                     onQueryChange={setQuery}
-                    sort={params.sort}
-                    onSortChange={(sort) => setParams({ sort })}
+                    sort={sort}
+                    onSortChange={pickSort}
                     status={status}
                     onStatusChange={(next) => setParams({ status: next })}
                     counts={picking ? counts : null}
