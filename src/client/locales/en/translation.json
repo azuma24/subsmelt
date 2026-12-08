@@ -224,6 +224,7 @@
     "scanPartialSummary": "Partial results: {{subtitles}} applicable subtitle files found; {{jobs}} new jobs would be created.",
     "toast": {
       "scanComplete": "Scan complete: {{total}} subtitles, {{newJobs}} new jobs",
+      "scanCompleteRemoved": "Scan complete: {{total}} subtitles, {{newJobs}} new jobs, {{removed}} jobs of deleted subtitles removed",
       "scanFailed": "Scan failed: {{message}}",
       "queueStarted": "Queue started",
       "queueJoined": "The rest of the queue runs after the chosen translations",

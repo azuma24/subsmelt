@@ -73,6 +73,7 @@
     "scanPartialSummary": "Resultados parciales: {{subtitles}} archivos de subtítulos aplicables encontrados; se crearían {{jobs}} trabajos nuevos.",
     "toast": {
       "scanComplete": "Escaneo completado: {{total}} subtítulos, {{newJobs}} trabajos nuevos",
+      "scanCompleteRemoved": "Escaneo completado: {{total}} subtítulos, {{newJobs}} trabajos nuevos, {{removed}} trabajos de subtítulos eliminados quitados",
       "scanFailed": "Error en el escaneo: {{message}}",
       "queueStarted": "Cola iniciada",
       "queueJoined": "El resto de la cola se ejecuta después de las traducciones elegidas",

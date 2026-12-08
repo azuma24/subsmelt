@@ -8,6 +8,18 @@ export function scanPartialMessage(t: TFunction, errors: unknown): string {
     : t("dashboard.scanPartial");
 }
 
+/** The toast after a scan: what it found and queued, and the jobs of deleted subtitles it removed, if any. */
+export function scanCompleteMessage(
+  t: TFunction,
+  result: Pick<ScanResult, "totalSubtitles" | "newJobs"> & { removedJobs?: number },
+): string {
+  const counts = { total: result.totalSubtitles, newJobs: result.newJobs };
+  const removed = result.removedJobs ?? 0;
+  return removed > 0
+    ? t("dashboard.toast.scanCompleteRemoved", { ...counts, removed })
+    : t("dashboard.toast.scanComplete", counts);
+}
+
 /** Render paths and OS errors as text, never HTML. */
 export function ScanWarning({ errors, t }: { errors: ScanResult["errors"]; t: TFunction }) {
   return (

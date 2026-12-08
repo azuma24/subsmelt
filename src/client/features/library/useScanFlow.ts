@@ -8,7 +8,7 @@ import { LIBRARY_QUERY_KEY, SCAN_HOLD_QUERY_KEY, useMutationWithInvalidation, us
 import { useToast } from "../../ui/Toast";
 import type { ScanResult } from "../../types";
 import { summarizeScanFolders, type ScanPlan } from "./ScanConfirmModal";
-import { scanPartialMessage } from "./ScanWarning";
+import { scanCompleteMessage, scanPartialMessage } from "./ScanWarning";
 
 /**
  * Scan = preview what would be queued, confirm, then run the scan that creates
@@ -49,7 +49,7 @@ export function useScanFlow() {
       if (result.complete === false) {
         addToast(scanPartialMessage(t, result.errors), "error", { persistent: true, key: "scan:partial" });
       } else if (!hold.folders.some((folder) => folder.notice === "shown")) {
-        addToast(t("dashboard.toast.scanComplete", { total: result.totalSubtitles, newJobs: result.newJobs }), "info");
+        addToast(scanCompleteMessage(t, result), "info");
       }
     } catch (e) {
       fail(e);

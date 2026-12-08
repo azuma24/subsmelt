@@ -84,7 +84,7 @@ function jobTask(job: Job, gone: (job: Job, path: string) => boolean): TaskStatu
  * Convert upload) joins its subtitle, else its video, else stands as a
  * subtitle file of its own, so no job is left without a row. Those rows are
  * dated by `jobRowMtimes`, and `missingJobPaths` keeps them true to the disk:
- * a finished job whose subtitle is gone has no row, in any folder.
+ * a finished or failed job whose subtitle is gone has no row, in any folder.
  * That evidence is as old as `scannedAt`, so it judges only a job unchanged
  * since: one re-translated after the scan has written its file again.
  */
@@ -97,11 +97,15 @@ export function libraryItems(
   scannedAt = "",
 ): LibraryItem[] {
   const missing = new Set(missingJobPaths);
-  const gone = (job: Job, path: string) => finished(job) && (job.updated_at ?? "") < scannedAt && missing.has(path);
+  const judged = (job: Job, path: string) => (job.updated_at ?? "") < scannedAt && missing.has(path);
+  const gone = (job: Job, path: string) => finished(job) && judged(job, path);
+  // As the scan removes it: a failed job too, unless it reads its subtitle from the video when retried.
+  const sourceGone = (job: Job) =>
+    (finished(job) || (job.status === "error" && (job.source_track ?? null) === null)) && judged(job, job.srt_path);
   const seen = new Set(files.flatMap((file) => file.subtitles.flatMap((sub) => sub.tasks.map((task) => task.jobId))));
   const unseen = new Map<string, Job[]>();
   for (const job of jobs) {
-    if (seen.has(job.id) || gone(job, job.srt_path)) continue;
+    if (seen.has(job.id) || sourceGone(job)) continue;
     unseen.set(job.srt_path, [...(unseen.get(job.srt_path) ?? []), job]);
   }
   if (unseen.size === 0) return toLibraryItems(files, mediaDir);
