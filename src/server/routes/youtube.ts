@@ -44,7 +44,15 @@ import type { YoutubePipeline, YoutubePlaylistSummary, YoutubeStatus } from "../
 import { CooldownError } from "../youtube/lanes.js";
 import { missingOutputs, type YoutubeWorker } from "../youtube/worker.js";
 import { playlistFolder } from "../youtube/playlist-folder.js";
-import { moveFolder, planFolderMove, refusalAnswer, type FolderMoveDeps } from "../youtube/folder-move/index.js";
+import {
+  finishFolderMove,
+  moveFolder,
+  planFolderMove,
+  playlistWithPendingMove,
+  stoppedMove,
+  type FolderMoveDeps,
+} from "../youtube/folder-move/index.js";
+import { failureAnswer, refusalAnswer } from "../youtube/folder-move/answers.js";
 import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
@@ -106,6 +114,7 @@ function playlistSummary(
   worker: YoutubeWorker,
   playlist: YoutubePlaylist,
 ): YoutubePlaylistSummary {
+  const folderMove = stoppedMove({ store, worker }, playlist.id);
   const { firstSyncAt: _firstSyncAt, undoBackfill: _undoBackfill, ...sync } = store.getSyncState(playlist.id);
   return {
     ...playlist,
@@ -117,6 +126,7 @@ function playlistSummary(
     },
     counts: store.counts(playlist.id),
     undo: pendingUndo(store, playlist.id, new Date().toISOString()),
+    folderMove,
   };
 }
 
@@ -126,6 +136,7 @@ const laneErrorStatus = (error: unknown, fallback: number) => (error instanceof 
 // One page of the list is 200 rows; a pick can span a few pages.
 const MAX_PICKED_VIDEOS = 1000;
 const FILTER_BUSY = "Another change to this playlist's filter is still being applied. Try again when it finishes.";
+const MOVE_BEFORE_UNFOLLOW = "A folder move of this playlist did not finish. Finish it before unfollowing.";
 const FOLDER_NOT_EDITABLE =
   "The folder changes only through PUT /api/youtube/playlists/:id/folder, which moves the files and notes with it";
 
@@ -373,22 +384,39 @@ export function registerYoutubeRoutes(
     broadcast("youtube:playlist", { playlistId: playlist.id });
     if (outcome.kind === "failed") {
       const { failure } = outcome;
-      const state =
-        failure.state === "unchanged" ? "Every file is back where it was." : "SubSmelt finishes it at its next start.";
-      return res.status(500).json({
-        error: `Moving the folder stopped at ${failure.path}: ${failure.cause}. ${state}`,
-        code: "move_failed",
-        failure,
-        plan: outcome.plan,
-      });
+      return res.status(500).json({ error: failureAnswer(failure), code: "move_failed", failure, plan: outcome.plan });
     }
     worker.kick();
     res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!), plan: outcome.plan });
   });
 
+  app.post("/api/youtube/playlists/:id/folder/finish", (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = finishFolderMove(moveDeps, playlist.id);
+    if (outcome.kind === "none")
+      return res.status(404).json({ error: "No folder move of this playlist is waiting to finish", code: "no_move" });
+    if (outcome.kind === "refused") {
+      const { status, error } = refusalAnswer(outcome.refusal);
+      return res.status(status).json({ error, code: outcome.refusal.code, refusal: outcome.refusal });
+    }
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    if (outcome.kind === "unreadable")
+      return res.status(409).json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable" });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
+    worker.kick();
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
+  });
+
   app.delete("/api/youtube/playlists/:id", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
+    // Its banner is the way to finish the move; unfollowed, the move would hold every other one.
+    if (playlistWithPendingMove() === playlist.id)
+      return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
     removePlaylist(playlist.id);
     store.deleteSyncState(playlist.id);
     logger.info("youtube", `Unfollowed playlist ${playlist.title} (${playlist.id}); files and video records kept`);

@@ -26,7 +26,8 @@ const { caseKey } = await import("../../media-paths.js");
 const { createJob, getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
 const { findPlaylist } = await import("../playlists.js");
 const { inFlightTranscriptions } = await import("../../transcription/in-flight.js");
-const { moveFolder, planFolderMove, refusalAnswer } = await import("./index.js");
+const { moveFolder, planFolderMove } = await import("./index.js");
+const { refusalAnswer } = await import("./answers.js");
 
 test("renaming the folder moves media, transcripts, translations and notes, and every stored path follows", () => {
   const [video] = follow(SERENITY, "Latest", ["serenity001"]);

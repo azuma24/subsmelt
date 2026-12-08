@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../../errors.js";
+import type { StoppedMoveTree } from "../../../shared/youtube-folders.js";
 
 export type Tree = "media" | "notes" | "originals";
 export type Roots = Record<Tree, string>;
@@ -167,3 +168,21 @@ const STATE_CAUSES: Record<Exclude<StepState, "in_the_way">, string> = {
   done: "could not be moved back",
   lost: "is missing",
 };
+
+/** Where a tree's files are: before the move, after it, in both places, or away; null when the move has none. */
+export function whereFiles(steps: readonly MoveStep[], roots: Roots, tree: Tree): StoppedMoveTree["files"] | null {
+  const disk = new Pass();
+  const states = steps
+    .filter((step) => step.tree === tree)
+    .flatMap((step) => {
+      const from = stepPath(roots, tree, step.from);
+      const to = stepPath(roots, tree, step.to);
+      const state = disk.stateOf(step, from, to);
+      return state === "lost" && disk.deletedFile(step, from, to) ? [] : [state];
+    });
+  if (states.length === 0) return null;
+  if (states.includes("lost")) return "away";
+  if (states.every((state) => state === "todo")) return "from";
+  if (states.every((state) => state === "done")) return "to";
+  return "both";
+}

@@ -276,7 +276,7 @@ function notesUnder(store: YoutubeStore, dir: string): boolean {
   return notes.some((note) => note.startsWith(dir + path.sep));
 }
 
-function busyRefusal(deps: FolderMoveDeps, move: StoredMove, roots: Roots): FolderMoveRefusal | null {
+export function busyRefusal(deps: FolderMoveDeps, move: StoredMove, roots: Roots): FolderMoveRefusal | null {
   const work = new Map<BusyWork["kind"], string[]>();
   const add = (kind: BusyWork["kind"], title: string) => work.set(kind, [...(work.get(kind) ?? []), title]);
   const media = (file: string) => movedPath(move, roots, "media", file) !== null;

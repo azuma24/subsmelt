@@ -1,3 +1,4 @@
+import type { StoppedFolderMove } from "./youtube-folders.js";
 export const VIDEO_STATUSES = [
   "new",
   "queued",
@@ -134,6 +135,7 @@ export interface YoutubePlaylistSummary extends YoutubePlaylist {
   };
   counts: PlaylistCounts;
   undo: BackfillUndo | null;
+  folderMove: StoppedFolderMove | null;
 }
 
 /**

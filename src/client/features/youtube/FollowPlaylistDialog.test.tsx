@@ -32,6 +32,7 @@ const playlist = (secondBrainExport: boolean): YoutubePlaylist => ({
   },
   counts: { total: 0, removed: 0, byStatus: {}, byKind: {} },
   undo: null,
+  folderMove: null,
 });
 
 const dialog = (edited?: YoutubePlaylist) =>
