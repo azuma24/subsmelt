@@ -29,6 +29,7 @@ import {
 import { MonthPicker, monthKey, type YearMonth } from "./MonthPicker";
 import { Icon } from "../../ui/Icon";
 import { folderTakenBy } from "../../../shared/youtube-folders";
+import { FolderMoveBanner } from "./FolderMoveBanner";
 import { FolderMoveStep, useFolderMove } from "./FolderMoveStep";
 import { PlaylistNameFields } from "./PlaylistNameFields";
 
@@ -334,6 +335,16 @@ export function FollowPlaylistDialog({
         hidden={move.plan !== null}
         className="flex-1 space-y-6 overflow-y-auto px-4 py-4"
       >
+        {playlist && (
+          <FolderMoveBanner
+            playlist={playlist}
+            onFinished={(to) => {
+              setMovedTo(to);
+              setFolder(lastSegment(to));
+              move.clearRefusal();
+            }}
+          />
+        )}
         <div>
           <label htmlFor={ids.url} className={FORM_LABEL_CLS}>
             {say("link")}

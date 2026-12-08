@@ -35,6 +35,7 @@ import type {
   YoutubeVideoAction,
   YoutubeFolderMoveFailure,
   YoutubeFolderMovePlan,
+  YoutubeFolderMoveRefusal,
 } from "./types";
 import { rebaseList } from "./lib/list-merge";
 
@@ -580,6 +581,17 @@ export async function moveYoutubeFolder(playlistId: string, folder: string): Pro
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ folder }),
+  });
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
+}
+export type YoutubeFolderFinishResult =
+  | { ok: true; playlist: YoutubePlaylist }
+  | { ok: false; error: string; failure?: YoutubeFolderMoveFailure; refusal?: YoutubeFolderMoveRefusal };
+
+export async function finishYoutubeFolderMove(playlistId: string): Promise<YoutubeFolderFinishResult> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder/finish`, {
+    method: "POST",
   });
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };

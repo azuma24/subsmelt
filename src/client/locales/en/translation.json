@@ -1529,7 +1529,7 @@
       "moving": "Moving files…",
       "back": "Back",
       "failedUnchanged": "Moving stopped at {{path}}: {{cause}}. Every file is back where it was; nothing changed.",
-      "failedPending": "Moving stopped at {{path}}: {{cause}}. Some files are already in the new folder. SubSmelt finishes the move when it starts again.",
+      "failedPending": "Moving stopped at {{path}}: {{cause}}. Some files are already in the new folder. Choose Finish move on the playlist, or SubSmelt finishes the move when it starts again.",
       "savedAfterMove": "The folder moved, but the other changes were not saved: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1558,7 +1558,29 @@
         "transcribe_queue": "{{titles}} waits on the Transcribe page"
       },
       "followLabel": "{{title}} ({{detail}})",
-      "andMore": "{{titles}} and {{more}} more"
+      "andMore": "{{titles}} and {{more}} more",
+      "stopped": {
+        "title": "Moving this playlist's folder did not finish.",
+        "media": {
+          "from": "Its downloads are still in {{from}}.",
+          "to": "Its downloads are in {{to}}.",
+          "both": "Both {{from}} and {{to}} hold its downloads.",
+          "away": "Neither {{from}} nor {{to}} is on disk; check that its volume is mounted."
+        },
+        "notes": {
+          "from": "Its notes are still in {{from}}.",
+          "to": "Its notes are in {{to}}.",
+          "both": "Both notes folders, {{from}} and {{to}}, hold its notes.",
+          "away": "Neither notes folder, {{from}} nor {{to}}, is on disk; check that the notes volume is mounted."
+        },
+        "held": "New downloads of this playlist wait until the move finishes.",
+        "unreadable": "SubSmelt cannot read the record of this move, so it cannot finish it. New downloads of this playlist stay on hold.",
+        "detail": "Details: {{error}}",
+        "finish": "Finish move",
+        "finishing": "Finishing…",
+        "finished": "The folder moved to {{folder}}.",
+        "unfollowFirst": "A folder move of {{title}} did not finish. Finish it from the playlist before unfollowing."
+      }
     }
   },
   "stt": {

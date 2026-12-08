@@ -1515,7 +1515,7 @@
       "moving": "正在移動檔案…",
       "back": "返回",
       "failedUnchanged": "移動在 {{path}} 停止：{{cause}}。所有檔案都已回到原處，沒有任何變更。",
-      "failedPending": "移動在 {{path}} 停止：{{cause}}。部分檔案已在新資料夾中。SubSmelt 下次啟動時會完成移動。",
+      "failedPending": "移動在 {{path}} 停止：{{cause}}。部分檔案已在新資料夾中。請在播放清單中選擇「完成移動」，否則 SubSmelt 會在下次啟動時完成移動。",
       "savedAfterMove": "資料夾已移動，但其他變更未儲存：{{error}}",
       "refusal": {
         "invalidName": {
@@ -1544,7 +1544,29 @@
         "transcribe_queue": "{{titles}} 正在「轉錄」頁面等待"
       },
       "followLabel": "{{title}}（{{detail}}）",
-      "andMore": "{{titles}}等，另有 {{more}} 項"
+      "andMore": "{{titles}}等，另有 {{more}} 項",
+      "stopped": {
+        "title": "此播放清單的資料夾移動尚未完成。",
+        "media": {
+          "from": "下載內容仍在 {{from}}。",
+          "to": "下載內容在 {{to}}。",
+          "both": "{{from}} 和 {{to}} 中都有下載內容。",
+          "away": "{{from}} 和 {{to}} 都不在磁碟上；請檢查其磁碟區是否已掛載。"
+        },
+        "notes": {
+          "from": "筆記仍在 {{from}}。",
+          "to": "筆記在 {{to}}。",
+          "both": "兩個筆記資料夾 {{from}} 和 {{to}} 中都有筆記。",
+          "away": "筆記資料夾 {{from}} 和 {{to}} 都不在磁碟上；請檢查筆記磁碟區是否已掛載。"
+        },
+        "held": "此播放清單的新下載會等到移動完成後再開始。",
+        "unreadable": "SubSmelt 無法讀取這次移動的記錄，因此無法完成移動。此播放清單的新下載將繼續暫停。",
+        "detail": "詳細資訊：{{error}}",
+        "finish": "完成移動",
+        "finishing": "正在完成…",
+        "finished": "資料夾已移到 {{folder}}。",
+        "unfollowFirst": "{{title}} 的資料夾移動尚未完成。請先在播放清單中完成移動，再取消追蹤。"
+      }
     }
   },
   "stt": {

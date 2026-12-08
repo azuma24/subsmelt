@@ -1515,7 +1515,7 @@
       "moving": "正在移动文件…",
       "back": "返回",
       "failedUnchanged": "移动在 {{path}} 停止：{{cause}}。所有文件都已回到原处，没有任何改动。",
-      "failedPending": "移动在 {{path}} 停止：{{cause}}。部分文件已在新文件夹中。SubSmelt 下次启动时会完成移动。",
+      "failedPending": "移动在 {{path}} 停止：{{cause}}。部分文件已在新文件夹中。请在播放列表中选择“完成移动”，否则 SubSmelt 会在下次启动时完成移动。",
       "savedAfterMove": "文件夹已移动，但其他更改未保存：{{error}}",
       "refusal": {
         "invalidName": {
@@ -1544,7 +1544,29 @@
         "transcribe_queue": "{{titles}} 正在“转录”页面等待"
       },
       "followLabel": "{{title}}（{{detail}}）",
-      "andMore": "{{titles}}等，另有 {{more}} 项"
+      "andMore": "{{titles}}等，另有 {{more}} 项",
+      "stopped": {
+        "title": "此播放列表的文件夹移动尚未完成。",
+        "media": {
+          "from": "下载内容仍在 {{from}}。",
+          "to": "下载内容在 {{to}}。",
+          "both": "{{from}} 和 {{to}} 中都有下载内容。",
+          "away": "{{from}} 和 {{to}} 都不在磁盘上；请检查其卷是否已挂载。"
+        },
+        "notes": {
+          "from": "笔记仍在 {{from}}。",
+          "to": "笔记在 {{to}}。",
+          "both": "两个笔记文件夹 {{from}} 和 {{to}} 中都有笔记。",
+          "away": "笔记文件夹 {{from}} 和 {{to}} 都不在磁盘上；请检查笔记卷是否已挂载。"
+        },
+        "held": "此播放列表的新下载会等到移动完成后再开始。",
+        "unreadable": "SubSmelt 无法读取此次移动的记录，因此无法完成移动。此播放列表的新下载将继续暂停。",
+        "detail": "详细信息：{{error}}",
+        "finish": "完成移动",
+        "finishing": "正在完成…",
+        "finished": "文件夹已移到 {{folder}}。",
+        "unfollowFirst": "{{title}} 的文件夹移动尚未完成。请先在播放列表中完成移动，再取消关注。"
+      }
     }
   },
   "stt": {

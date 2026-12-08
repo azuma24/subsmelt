@@ -1554,7 +1554,7 @@
       "moving": "Moviendo archivos…",
       "back": "Volver",
       "failedUnchanged": "El traslado se detuvo en {{path}}: {{cause}}. Todos los archivos volvieron a su sitio; no cambió nada.",
-      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. Algunos archivos ya están en la nueva carpeta. SubSmelt termina el traslado cuando vuelve a iniciarse.",
+      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. Algunos archivos ya están en la nueva carpeta. Elige Terminar traslado en la lista, o SubSmelt lo termina cuando vuelva a iniciarse.",
       "savedAfterMove": "La carpeta se movió, pero los demás cambios no se guardaron: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1583,7 +1583,29 @@
         "transcribe_queue": "{{titles}} espera en la página Transcribir"
       },
       "followLabel": "{{title}} ({{detail}})",
-      "andMore": "{{titles}} y {{more}} más"
+      "andMore": "{{titles}} y {{more}} más",
+      "stopped": {
+        "title": "El traslado de la carpeta de esta lista no terminó.",
+        "media": {
+          "from": "Sus descargas siguen en {{from}}.",
+          "to": "Sus descargas están en {{to}}.",
+          "both": "Tanto {{from}} como {{to}} tienen sus descargas.",
+          "away": "Ni {{from}} ni {{to}} están en el disco; comprueba que su volumen esté montado."
+        },
+        "notes": {
+          "from": "Sus notas siguen en {{from}}.",
+          "to": "Sus notas están en {{to}}.",
+          "both": "Las dos carpetas de notas, {{from}} y {{to}}, tienen sus notas.",
+          "away": "Ninguna carpeta de notas, ni {{from}} ni {{to}}, está en el disco; comprueba que el volumen de notas esté montado."
+        },
+        "held": "Las nuevas descargas de esta lista esperan hasta que termine el traslado.",
+        "unreadable": "SubSmelt no puede leer el registro de este traslado, así que no puede terminarlo. Las nuevas descargas de esta lista siguen en espera.",
+        "detail": "Detalles: {{error}}",
+        "finish": "Terminar traslado",
+        "finishing": "Terminando…",
+        "finished": "La carpeta se trasladó a {{folder}}.",
+        "unfollowFirst": "Un traslado de carpeta de {{title}} no terminó. Termínalo desde la lista antes de dejar de seguirla."
+      }
     }
   },
   "stt": {

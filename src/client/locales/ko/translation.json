@@ -1515,7 +1515,7 @@
       "moving": "파일 이동 중…",
       "back": "뒤로",
       "failedUnchanged": "{{path}}에서 이동이 멈췄습니다: {{cause}}. 모든 파일이 원래 위치로 돌아갔고, 바뀐 것은 없습니다.",
-      "failedPending": "{{path}}에서 이동이 멈췄습니다: {{cause}}. 일부 파일은 이미 새 폴더에 있습니다. SubSmelt가 다시 시작될 때 이동을 마칩니다.",
+      "failedPending": "{{path}}에서 이동이 멈췄습니다: {{cause}}. 일부 파일은 이미 새 폴더에 있습니다. 재생목록에서 '이동 마치기'를 선택하거나, SubSmelt가 다시 시작될 때 이동을 마칩니다.",
       "savedAfterMove": "폴더는 이동했지만 다른 변경 사항은 저장되지 않았습니다: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1544,7 +1544,29 @@
         "transcribe_queue": "{{titles}}이(가) 전사 페이지에서 대기 중"
       },
       "followLabel": "{{title}}({{detail}})",
-      "andMore": "{{titles}} 외 {{more}}개"
+      "andMore": "{{titles}} 외 {{more}}개",
+      "stopped": {
+        "title": "이 재생목록의 폴더 이동이 끝나지 않았습니다.",
+        "media": {
+          "from": "다운로드는 아직 {{from}}에 있습니다.",
+          "to": "다운로드는 {{to}}에 있습니다.",
+          "both": "다운로드가 {{from}}과 {{to}} 양쪽에 있습니다.",
+          "away": "{{from}}과 {{to}} 모두 디스크에 없습니다. 볼륨이 마운트되어 있는지 확인하세요."
+        },
+        "notes": {
+          "from": "노트는 아직 {{from}}에 있습니다.",
+          "to": "노트는 {{to}}에 있습니다.",
+          "both": "두 노트 폴더 {{from}}과 {{to}} 모두에 노트가 있습니다.",
+          "away": "노트 폴더 {{from}}과 {{to}} 모두 디스크에 없습니다. 노트 볼륨이 마운트되어 있는지 확인하세요."
+        },
+        "held": "이 재생목록의 새 다운로드는 이동이 끝날 때까지 기다립니다.",
+        "unreadable": "SubSmelt가 이 이동의 기록을 읽을 수 없어 이동을 마칠 수 없습니다. 이 재생목록의 새 다운로드는 계속 보류됩니다.",
+        "detail": "자세한 내용: {{error}}",
+        "finish": "이동 마치기",
+        "finishing": "마치는 중…",
+        "finished": "폴더를 {{folder}}(으)로 옮겼습니다.",
+        "unfollowFirst": "{{title}}의 폴더 이동이 끝나지 않았습니다. 팔로우를 취소하기 전에 재생목록에서 이동을 마치세요."
+      }
     }
   },
   "stt": {

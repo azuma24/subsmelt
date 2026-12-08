@@ -1554,7 +1554,7 @@
       "moving": "Déplacement des fichiers…",
       "back": "Retour",
       "failedUnchanged": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Chaque fichier est revenu à sa place ; rien n’a changé.",
-      "failedPending": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Certains fichiers sont déjà dans le nouveau dossier. SubSmelt termine le déplacement au prochain démarrage.",
+      "failedPending": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Certains fichiers sont déjà dans le nouveau dossier. Choisissez Terminer le déplacement sur la playlist, ou SubSmelt le termine au prochain démarrage.",
       "savedAfterMove": "Le dossier a été déplacé, mais les autres modifications n’ont pas été enregistrées : {{error}}",
       "refusal": {
         "invalidName": {
@@ -1583,7 +1583,29 @@
         "transcribe_queue": "{{titles}} attend dans la page Transcrire"
       },
       "followLabel": "{{title}} ({{detail}})",
-      "andMore": "{{titles}} et {{more}} autres"
+      "andMore": "{{titles}} et {{more}} autres",
+      "stopped": {
+        "title": "Le déplacement du dossier de cette playlist n’est pas terminé.",
+        "media": {
+          "from": "Ses téléchargements sont toujours dans {{from}}.",
+          "to": "Ses téléchargements sont dans {{to}}.",
+          "both": "{{from}} et {{to}} contiennent tous deux ses téléchargements.",
+          "away": "Ni {{from}} ni {{to}} ne sont sur le disque ; vérifiez que leur volume est monté."
+        },
+        "notes": {
+          "from": "Ses notes sont toujours dans {{from}}.",
+          "to": "Ses notes sont dans {{to}}.",
+          "both": "Les deux dossiers de notes, {{from}} et {{to}}, contiennent ses notes.",
+          "away": "Aucun dossier de notes, ni {{from}} ni {{to}}, n’est sur le disque ; vérifiez que le volume des notes est monté."
+        },
+        "held": "Les nouveaux téléchargements de cette playlist attendent la fin du déplacement.",
+        "unreadable": "SubSmelt ne peut pas lire l’enregistrement de ce déplacement et ne peut donc pas le terminer. Les nouveaux téléchargements de cette playlist restent en attente.",
+        "detail": "Détails : {{error}}",
+        "finish": "Terminer le déplacement",
+        "finishing": "Finalisation…",
+        "finished": "Le dossier a été déplacé vers {{folder}}.",
+        "unfollowFirst": "Un déplacement de dossier de {{title}} n’est pas terminé. Terminez-le depuis la playlist avant de ne plus la suivre."
+      }
     }
   },
   "stt": {

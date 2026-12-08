@@ -1529,7 +1529,7 @@
       "moving": "Dateien werden verschoben…",
       "back": "Zurück",
       "failedUnchanged": "Das Verschieben stoppte bei {{path}}: {{cause}}. Jede Datei liegt wieder an ihrem Platz; nichts wurde geändert.",
-      "failedPending": "Das Verschieben stoppte bei {{path}}: {{cause}}. Einige Dateien liegen schon im neuen Ordner. SubSmelt schließt das Verschieben beim nächsten Start ab.",
+      "failedPending": "Das Verschieben stoppte bei {{path}}: {{cause}}. Einige Dateien liegen schon im neuen Ordner. Wähle „Verschieben abschließen“ bei der Playlist, oder SubSmelt schließt das Verschieben beim nächsten Start ab.",
       "savedAfterMove": "Der Ordner wurde verschoben, aber die übrigen Änderungen wurden nicht gespeichert: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1546,7 +1546,7 @@
         "target_exists": "{{path}} existiert bereits und enthält Dateien. Wähle einen anderen Namen.",
         "target_has_records": "SubSmelt hat noch Einträge zu Dateien in {{path}}. Wähle einen anderen Namen.",
         "source_missing": "{{path}} ist nicht auf dem Datenträger. Prüfe, ob das zugehörige Volume eingebunden ist.",
-        "move_pending": "Ein Ordnerumzug von {{title}} wurde nicht abgeschlossen. Öffne diese Playlist und wähle zuerst „Umzug abschließen“.",
+        "move_pending": "Das Verschieben des Ordners von {{title}} wurde nicht abgeschlossen. Öffne diese Playlist und wähle zuerst „Verschieben abschließen“.",
         "busy": "Der Ordner kann nicht verschoben werden, solange SubSmelt damit beschäftigt ist: {{work}}. Versuche es erneut, wenn das erledigt ist.",
         "backup_in_the_way": "SubSmelt hat noch eine Korrektursicherung eines früheren Ordners mit diesem Namen, {{path}}, die dieses Verschieben ersetzen würde. Wähle einen anderen Namen."
       },
@@ -1558,7 +1558,29 @@
         "transcribe_queue": "{{titles}} wartet auf der Seite „Transkribieren“"
       },
       "followLabel": "{{title}} ({{detail}})",
-      "andMore": "{{titles}} und {{more}} weitere"
+      "andMore": "{{titles}} und {{more}} weitere",
+      "stopped": {
+        "title": "Das Verschieben des Ordners dieser Playlist wurde nicht abgeschlossen.",
+        "media": {
+          "from": "Ihre Downloads liegen noch in {{from}}.",
+          "to": "Ihre Downloads liegen in {{to}}.",
+          "both": "Sowohl {{from}} als auch {{to}} enthalten ihre Downloads.",
+          "away": "Weder {{from}} noch {{to}} ist auf dem Datenträger; prüfe, ob sein Laufwerk eingebunden ist."
+        },
+        "notes": {
+          "from": "Ihre Notizen liegen noch in {{from}}.",
+          "to": "Ihre Notizen liegen in {{to}}.",
+          "both": "Beide Notizordner, {{from}} und {{to}}, enthalten ihre Notizen.",
+          "away": "Keiner der Notizordner, weder {{from}} noch {{to}}, ist auf dem Datenträger; prüfe, ob das Notizlaufwerk eingebunden ist."
+        },
+        "held": "Neue Downloads dieser Playlist warten, bis das Verschieben abgeschlossen ist.",
+        "unreadable": "SubSmelt kann die Aufzeichnung dieses Verschiebens nicht lesen und es daher nicht abschließen. Neue Downloads dieser Playlist bleiben angehalten.",
+        "detail": "Details: {{error}}",
+        "finish": "Verschieben abschließen",
+        "finishing": "Wird abgeschlossen…",
+        "finished": "Der Ordner liegt jetzt in {{folder}}.",
+        "unfollowFirst": "Das Verschieben des Ordners von {{title}} wurde nicht abgeschlossen. Schließe es in der Playlist ab, bevor du ihr nicht mehr folgst."
+      }
     }
   },
   "stt": {

@@ -1554,7 +1554,7 @@
       "moving": "Movendo arquivos…",
       "back": "Voltar",
       "failedUnchanged": "A movimentação parou em {{path}}: {{cause}}. Todos os arquivos voltaram ao lugar; nada mudou.",
-      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Alguns arquivos já estão na nova pasta. O SubSmelt conclui a movimentação quando iniciar de novo.",
+      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Alguns arquivos já estão na nova pasta. Escolha Concluir movimentação na playlist, ou o SubSmelt a conclui quando iniciar de novo.",
       "savedAfterMove": "A pasta foi movida, mas as outras alterações não foram salvas: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1583,7 +1583,29 @@
         "transcribe_queue": "{{titles}} aguarda na página Transcrição"
       },
       "followLabel": "{{title}} ({{detail}})",
-      "andMore": "{{titles}} e mais {{more}}"
+      "andMore": "{{titles}} e mais {{more}}",
+      "stopped": {
+        "title": "A movimentação da pasta desta playlist não terminou.",
+        "media": {
+          "from": "Os downloads ainda estão em {{from}}.",
+          "to": "Os downloads estão em {{to}}.",
+          "both": "Tanto {{from}} quanto {{to}} têm os downloads.",
+          "away": "Nem {{from}} nem {{to}} estão no disco; verifique se o volume está montado."
+        },
+        "notes": {
+          "from": "As notas ainda estão em {{from}}.",
+          "to": "As notas estão em {{to}}.",
+          "both": "As duas pastas de notas, {{from}} e {{to}}, têm as notas.",
+          "away": "Nenhuma pasta de notas, nem {{from}} nem {{to}}, está no disco; verifique se o volume de notas está montado."
+        },
+        "held": "Os novos downloads desta playlist esperam até a movimentação terminar.",
+        "unreadable": "O SubSmelt não consegue ler o registro desta movimentação, então não pode concluí-la. Os novos downloads desta playlist continuam em espera.",
+        "detail": "Detalhes: {{error}}",
+        "finish": "Concluir movimentação",
+        "finishing": "Concluindo…",
+        "finished": "A pasta foi movida para {{folder}}.",
+        "unfollowFirst": "Uma movimentação de pasta de {{title}} não terminou. Conclua-a pela playlist antes de deixar de segui-la."
+      }
     }
   },
   "stt": {
