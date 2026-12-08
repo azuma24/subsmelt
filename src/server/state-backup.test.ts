@@ -487,6 +487,55 @@ test("a database holding the app's own restored-task triggers backs up and resto
   }
 });
 
+test("a job's review flags survive a backup and restore, and the restored database passes its checks", async () => {
+  const f = fixture();
+  try {
+    const migrated = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        "const { default: db } = await import('./src/server/db.ts'); db.close();",
+      ],
+      { env: environment(f.dirs), encoding: "utf8", timeout: 10000 },
+    );
+    assert.equal(migrated.status, 0, migrated.stderr);
+    const outcome = JSON.stringify({ status: "reviewed", mode: "fix" });
+    const flag = {
+      job_id: 1,
+      cue_index: 2,
+      issue: "meaning",
+      note: "The source says the opposite.",
+      suggestion: "I can't come.",
+      translation: "I can come.",
+      applied: 1,
+    };
+    f.db.prepare("UPDATE jobs SET review_pass = ? WHERE id = 1").run(outcome);
+    f.db
+      .prepare(
+        "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (@job_id, @cue_index, @issue, @note, @suggestion, @translation, @applied)",
+      )
+      .run(flag);
+
+    await backupState(f.dirs, f.bundle);
+    const target = destinations(f.root);
+    restoreState(f.bundle, target);
+
+    assert.equal(savedJob(target).review_pass, outcome);
+    const restored = new Database(path.join(target.data, "subsmelt.db"), { readonly: true });
+    try {
+      assert.deepEqual(restored.prepare("SELECT * FROM job_review_flags").all(), [flag]);
+    } finally {
+      restored.close();
+    }
+  } finally {
+    f.db.close();
+    fs.rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test("a database holding any other trigger is refused", async () => {
   const f = fixture();
   try {
