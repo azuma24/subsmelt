@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  ANCHOR,
   db,
   deps,
   follow,
@@ -19,7 +20,7 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { findPlaylist, readPlaylists, removePlaylist } = await import("../playlists.js");
-const { moveFolder, resumeFolderMove } = await import("./index.js");
+const { moveFolder, planFolderMove, playlistWithPendingMove, resumeFolderMove } = await import("./index.js");
 const { applySteps } = await import("./steps.js");
 const { buildMove, rootsOf } = await import("./plan.js");
 const { rewriteRecords } = await import("./records.js");
@@ -151,4 +152,26 @@ test("a stopped move whose folders are away at the next start waits for them ins
   assert.equal(resumeFolderMove(deps)?.kind, "moved");
   assert.ok(fs.existsSync(path.join(MEDIA, videoRow("serenity001").media_path)));
   assert.equal(intent.readIntent(), null);
+});
+
+test("a record of a move that cannot be read keeps its playlist held and refuses new moves, and does not stop the start", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  follow(ANCHOR, "Anchor", ["anchor00001"]);
+  stopAfterRenames();
+  db.prepare("UPDATE youtube_folder_moves SET move = '{not json'").run();
+
+  const resumed = resumeFolderMove(deps);
+  assert.equal(resumed?.kind, "unreadable");
+  assert.equal(playlistWithPendingMove(), SERENITY);
+  assert.ok(intent.readIntent()?.error, "the record is kept and marked stopped");
+  for (const playlist of [SERENITY, ANCHOR])
+    assert.equal(planFolderMove(deps, playlist, "Elsewhere").refusal?.code, "move_pending", playlist);
+});
+
+test("a record whose JSON is not a folder move is unreadable too", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  stopAfterRenames();
+  db.prepare("UPDATE youtube_folder_moves SET move = ?").run(JSON.stringify({ playlistId: SERENITY, steps: "all" }));
+  assert.equal(resumeFolderMove(deps)?.kind, "unreadable");
+  assert.equal(playlistWithPendingMove(), SERENITY);
 });
