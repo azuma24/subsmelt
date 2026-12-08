@@ -75,7 +75,7 @@ function checkedOutputPath(opts: OutputOptions): string {
 export class SubtitleTranslation {
   readonly cues: SubtitleCue[];
   private readonly indexes = new Map<SubtitleCue, number>();
-  private readonly outputExt: string;
+  readonly outputExt: string;
   /** Cues shown and counted so far. */
   private readonly shown = new Set<number>();
   /** The resume checkpoint: a cue enters it only once its whole chunk is finished. */

@@ -160,12 +160,10 @@ test("Apply of a flag with no suggestion, or of a line with no flag, is not foun
   assert.equal((await apply(id, 1)).status, 404);
 });
 
-test("a manual edit that would add a blank line or a timing line to a cue is refused with a code, and the file stays as it is", async () => {
+test("a manual edit that would split its cue or add one is refused with a code, and the file stays as it is", async () => {
   for (const text of [
-    "I can't\n\ncome.",
     "I can't come.\n00:00:09,000 --> 00:00:10,000\ninjected",
-    "I can't\n \ncome.",
-    "I can't come.\r\rnow",
+    "I can't\r\n\r\n3\r\n00:00:09,000 --> 00:00:10,000\r\ncome.",
   ]) {
     const { id, outputPath } = reviewedJob(`manual-${text.length}`);
 

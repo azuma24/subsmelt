@@ -99,6 +99,7 @@ function suggestionGuard(job: TranslationJob, sources: CueSources): SuggestionGu
   const oneLanguage = !isAutomaticSourceLanguage(sourceLang) && languageKey(sourceLang) === languageKey(lang);
   const untranslated = untranslatedLineCheck(lang, sources.flat);
   return {
+    ext: job.subtitle.outputExt,
     outputRules: splitChecked(outputCorrections).plain,
     isUntranslated: (source, text) => !oneLanguage && untranslated(source, text),
   };

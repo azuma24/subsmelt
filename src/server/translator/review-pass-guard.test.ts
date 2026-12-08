@@ -142,7 +142,11 @@ function assertWrittenSafely(lines: ReviewLine[], texts: Map<number, string>, as
 
 for (const ass of [false, true]) {
   test(`every suggestion the review keeps, in flag or fix mode, writes into ${ass ? "an ASS" : "an SRT"} file without changing a cue's structure`, async () => {
-    const guard = { outputRules: [], isUntranslated: (s: string, t: string) => s.trim() === t.trim() };
+    const guard = {
+      ext: ass ? "ass" : "srt",
+      outputRules: [],
+      isUntranslated: (s: string, t: string) => s.trim() === t.trim(),
+    };
     for (let run = 0; run < 200; run++) {
       const lines = makeLines(5 + Math.floor(rand() * 90), ass);
       const ask = async (prompt: string) => reply(lines, prompt);
@@ -163,7 +167,7 @@ for (const ass of [false, true]) {
           assert.equal(flag.applied, mode === "fix", "fix applies every suggestion it keeps, flag none");
           assert.equal(breaks(s), breaks(line.translation), `breaks ${JSON.stringify(s)}`);
           assert.equal(tags(s), tags(line.translation), `tags ${JSON.stringify(s)}`);
-          assert.ok(!s.split(LINE_BREAK).some((p) => !p.trim() || p.includes("-->")), `lines ${JSON.stringify(s)}`);
+          assert.ok(!s.split(LINE_BREAK).some((p) => !p.trim()), `blank line in ${JSON.stringify(s)}`);
           assert.ok(!FORBIDDEN.test(s), `control character in ${JSON.stringify(s)}`);
           assert.notEqual(s.trim(), line.translation.trim());
           kept.set(flag.index, s);

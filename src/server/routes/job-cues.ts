@@ -37,19 +37,22 @@ export function registerJobCueRoutes(app: Express): void {
       return res.status(400).json({ error: "edits must be an array" });
     }
     // Malformed entries are dropped here; out-of-range indices are skipped (and counted) inside applyCueEdits.
+    const ext = outputExt(job);
     const edits: CueEdit[] = [];
     for (const raw of rawEdits) {
       const candidate = raw as { index?: unknown; text?: unknown } | null;
       if (typeof candidate?.index !== "number" || !Number.isFinite(candidate.index)) continue;
       if (typeof candidate.text !== "string") continue;
-      const text = cueTextForEdit(candidate.text);
+      const index = Math.trunc(candidate.index);
+      const text = cueTextForEdit(candidate.text, ext);
       if (text === null) {
         return res.status(400).json({
-          error: `Line ${Math.trunc(candidate.index)} would hold a blank line or a timing (-->), which splits its cue`,
+          error: `Line ${index} would split its cue or add one when the file is read again`,
           code: "edit_breaks_cue",
+          line: index,
         });
       }
-      edits.push({ index: Math.trunc(candidate.index), text });
+      edits.push({ index, text });
     }
     writeCueEdits(res, job, edits);
   });
@@ -62,7 +65,7 @@ export function registerJobCueRoutes(app: Express): void {
     if (!job || index === null) return res.status(404).json({ error: "Job not found" });
     const flag = jobReviewFlag(job.id, index);
     if (flag?.suggestion === undefined) return res.status(404).json({ error: "This line has no suggestion to apply" });
-    if (!isSafeReplacement(flag.translation, flag.suggestion)) {
+    if (!isSafeReplacement(flag.translation, flag.suggestion, outputExt(job))) {
       return res.status(422).json({
         error: "This suggestion would change the line's breaks, tags or cues, so it is not applied",
         code: "review_suggestion_unsafe",
@@ -87,7 +90,7 @@ function writeCueEdits(res: Response, job: JobRow, edits: readonly GuardedEdit[]
   }
 
   try {
-    const ext = path.extname(job.output_path).slice(1).toLowerCase();
+    const ext = outputExt(job);
     const content = readSubtitleFileText(job.output_path);
     const cues = cuesOf(parseSubtitle(content, ext));
     const position = outputPositions(job, { ext, cues });
@@ -111,6 +114,8 @@ function writeCueEdits(res: Response, job: JobRow, edits: readonly GuardedEdit[]
     res.status(500).json({ error: `Failed to save edits: ${errorMessage(error) || String(error)}` });
   }
 }
+
+const outputExt = (job: JobRow) => path.extname(job.output_path).slice(1).toLowerCase();
 
 /**
  * Where a preview row's cue sits in the output: the same place, unless the

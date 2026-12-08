@@ -120,15 +120,9 @@ function readEdit(entry: unknown): CueEdit | null {
   return { index, text: text.replace(/\r\n?/g, "\n") };
 }
 
-export function keepsLineStructure(original: string, edited: string): boolean {
-  return (
-    lineBreaks(edited) === lineBreaks(original) &&
-    !edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))
-  );
-}
-
 export function isAllowedFix(original: string, edited: string): boolean {
-  if (!original.trim() || !keepsLineStructure(original, edited)) return false;
+  if (!original.trim() || lineBreaks(edited) !== lineBreaks(original)) return false;
+  if (edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))) return false;
   const allowance = editAllowance(original);
   return (
     Math.abs(edited.length - original.length) <= allowance &&
@@ -142,7 +136,7 @@ function editAllowance(line: string): number {
 }
 
 /** The line's breaks in order, so an edit can neither merge, split nor swap the kind of a line. */
-const lineBreaks = (text: string) => (text.match(LINE_BREAK) ?? []).join("");
+export const lineBreaks = (text: string): string => (text.match(LINE_BREAK) ?? []).join("");
 
 function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);

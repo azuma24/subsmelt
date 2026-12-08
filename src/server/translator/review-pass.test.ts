@@ -612,8 +612,8 @@ test("a suggestion that changes the line's breaks, adds a blank or timing line, 
 test("a suggestion is kept whenever the cue editor would save it: an arrow in the text, and in ASS a blank line the file already had", () => {
   const kept: [string, string, string, string][] = [
     ["srt", "Price: 5 --> 6", "Precio: 5 -> 6", "Precio: 5 --> 6"],
-    ["vtt", "A --> B", "A -> B", "A --> B"],
-    ["ass", "A --> B", "A -> B", "A --> B"],
+    ["vtt", "From A --> to B", "A -> B", "A --> B"],
+    ["ass", "From A --> to B", "A -> B", "A --> B"],
     ["ass", "Up\\N\\Nhere", "Arriba\\N\\Naquí", "Arriba\\N\\Nallí"],
     ["srt", "Up\n\nhere", "Arriba\n\naquí", "Arriba\n\nallí"],
   ];

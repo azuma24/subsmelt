@@ -13,9 +13,10 @@ import { estimateTokens } from "./benchmark-request.js";
 import { isAbort } from "./chunk-translator.js";
 import { ContextOverflowError } from "./context-overflow.js";
 import { type GlossaryEntry, scanForGlossaryTerms } from "./context.js";
+import { cueTextForEdit } from "./cue-edits.js";
 import type { JsonAsk, JsonRequest } from "./json-ask.js";
 import { extractJsonFromText } from "./text-coercion.js";
-import { keepsLineStructure } from "./transcript-cleanup.js";
+import { lineBreaks } from "./transcript-cleanup.js";
 
 /** The most lines one request reviews; fewer when the model's context window is small. */
 export const REVIEW_BATCH_CUES = 40;
@@ -322,6 +323,8 @@ function readSuggestion(raw: unknown): string | undefined {
 }
 
 export interface SuggestionGuard {
+  /** The output file's extension, which decides what a cue may hold. */
+  ext: string;
   outputRules: readonly CompiledCorrection[];
   isUntranslated(source: string, text: string): boolean;
 }
@@ -344,19 +347,24 @@ export function settleSuggestions(
     const suggestion = correctCueText(flag.suggestion, guard.outputRules).text;
     const usable =
       suggestion.trim() !== line.translation.trim() &&
-      isSafeReplacement(line.translation, suggestion) &&
+      isSafeReplacement(line.translation, suggestion, guard.ext) &&
       !guard.isUntranslated(line.source, suggestion);
     return usable ? { ...note, suggestion, applied: mode === "fix" } : note;
   });
 }
 
 /**
- * Whether `text` may stand in for the cue text `original` in the file: the same
- * line breaks (ASS `\N` included), no blank or timing line, the same tags in the
- * same order, and no control character.
+ * Whether `text` may stand in for the cue text `original` in an `ext` file: the
+ * same line breaks (ASS `\N` included), written as the cue editor would save
+ * it, the same tags in the same order, and no control character.
  */
-export function isSafeReplacement(original: string, text: string): boolean {
-  return keepsLineStructure(original, text) && markup(text) === markup(original) && !CONTROL_CHARACTER.test(text);
+export function isSafeReplacement(original: string, text: string, ext: string): boolean {
+  return (
+    lineBreaks(text) === lineBreaks(original) &&
+    cueTextForEdit(text, ext) === text &&
+    markup(text) === markup(original) &&
+    !CONTROL_CHARACTER.test(text)
+  );
 }
 
 /** SRT and HTML tags and ASS override blocks, in order. */
