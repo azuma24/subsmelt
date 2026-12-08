@@ -186,7 +186,7 @@ test("a fixing review says what it corrected, and Apply on a file another job ow
   expect(fs.readFileSync(output, "utf8")).toBe(before);
 });
 
-test("a line changed since the review keeps its suggestion without Apply, and an edit that would split a cue is refused", async ({
+test("a line changed since the review keeps its suggestion without Apply and says so once, and an edit that would split a cue is refused", async ({
   page,
   app,
 }) => {
@@ -196,7 +196,6 @@ test("a line changed since the review keeps its suggestion without Apply, and an
     flags: FLAGS,
     output: changed,
   });
-  const before = fs.readFileSync(output, "utf8");
 
   await openFile(page, app, /Serenity changed\.srt/);
   const details = await openDetails(page);
@@ -213,12 +212,27 @@ test("a line changed since the review keeps its suggestion without Apply, and an
   await expect(line(page, 2).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
   await expect(line(page, 1).getByRole("button", { name: "Apply to line 1" })).toBeVisible();
 
-  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous devrons partir.");
+  const editedElsewhere = srt([["Cap sur Serenity, vite."], ...changed.slice(1)]);
+  fs.writeFileSync(output, editedElsewhere);
+  await line(page, 1).getByRole("button", { name: "Apply to line 1" }).click();
+  await expect(line(page, 1).getByRole("alert")).toHaveText("This line changed since the review.");
+  await expect(line(page, 1).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 1).getByText("This line changed since the review.")).toHaveCount(1);
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n00:00:09,000 --> 00:00:10,000");
   await page.getByRole("button", { name: "Save changes (1)" }).click();
   await expect(
-    page.getByText("A line would hold a blank line or a timing (-->), which splits its cue. Remove it and save again."),
+    page.getByText("Line 3 would split its cue or add one, as a timing line in it does. Change it and save again."),
   ).toBeVisible();
-  expect(fs.readFileSync(output, "utf8")).toBe(before);
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous --> partir.");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(page.getByText("Saved 1 line(s)")).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toContain(
+    "00:00:04,000 --> 00:00:05,500\nGardez les moteurs chauds,\n\nnous --> partir.\n\n4\n",
+  );
 });
 
 test("Translation review starts off, and choosing Flag saves at once and stays chosen after a reload", async ({

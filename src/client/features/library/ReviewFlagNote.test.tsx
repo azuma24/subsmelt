@@ -63,6 +63,17 @@ test("a line changed since the review keeps the suggestion to read and says so i
   assert.deepEqual(page.buttons, []);
 });
 
+test("Apply refused because the line changed since the review says so once, in place of Apply", () => {
+  const page = render(
+    flag,
+    { status: "failed", message: "This line changed since the review." },
+    "Cap sur Anchor, vite.",
+  );
+  assert.equal(page.text.split("This line changed since the review.").length, 2, page.text);
+  assert.match(page.html, /role="alert"/);
+  assert.deepEqual(page.buttons, []);
+});
+
 test("a flag without a suggestion shows the note alone", () => {
   const { suggestion: _, ...bare } = flag;
   const page = render(bare);
