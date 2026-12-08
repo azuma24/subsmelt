@@ -90,6 +90,8 @@ function rig(
   savePlaylist({
     id: PL,
     title: "AI",
+    youtubeTitle: "AI",
+    name: null,
     folder: "AI",
     enabled: true,
     mode: "auto",

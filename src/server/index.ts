@@ -32,6 +32,7 @@ import { registerUsageRoutes } from "./routes/usage.js";
 import { dateDownloadedMediaAtBoot } from "./youtube/media-dates.js";
 import { NOTES_ROOT, YoutubeStore } from "./youtube/store.js";
 import { YoutubeWorker } from "./youtube/worker.js";
+import { resumeFolderMove } from "./youtube/folder-move/index.js";
 import { registerTranscriptionRoutes } from "./routes/transcription.js";
 import { errorMessage } from "./errors.js";
 
@@ -147,7 +148,12 @@ registerTranscriptionRoutes(app);
 
 const youtubeStore = new YoutubeStore(db, { notesRoot: NOTES_ROOT });
 const youtubeWorker = new YoutubeWorker(youtubeStore);
-registerYoutubeRoutes(app, youtubeStore, youtubeWorker);
+const transcribeInputs = () =>
+  transcriptionWork.store
+    .list()
+    .filter((item) => item.status === "queued" || item.status === "running")
+    .map((item) => item.input);
+registerYoutubeRoutes(app, youtubeStore, youtubeWorker, { transcribeInputs });
 
 // ======== Health ========
 app.get("/api/health", (_req, res) => {
@@ -170,6 +176,7 @@ app.get("/{*splat}", (_req, res) => {
 
 // ======== Start ========
 resetInterruptedJobs();
+resumeFolderMove({ store: youtubeStore, worker: youtubeWorker, transcribeInputs });
 app.listen(PORT, HOST, async () => {
   // Reconcile any transcription attempts left "running" by a previous process
   // (e.g. crash/restart mid-transcription) so they no longer hang in history.

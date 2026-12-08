@@ -33,7 +33,13 @@ const { lastInsertRowid: chineseTask } = createTask({
   output_pattern: "{{name}}.{{lang_code}}.srt",
   lang_code: "zh-TW",
 });
-savePlaylist({ id: PL, title: "AI | Talks", ...defaultPlaylistFields(FOLDER), subtitleTaskIds: [chineseTask] });
+savePlaylist({
+  id: PL,
+  title: "AI | Talks",
+  youtubeTitle: "AI | Talks",
+  ...defaultPlaylistFields(FOLDER),
+  subtitleTaskIds: [chineseTask],
+});
 
 const ENGLISH = `1
 00:00:00,000 --> 00:00:04,000
@@ -285,11 +291,18 @@ test("an ASS translation is read by its format and gets its own section", async 
   savePlaylist({
     id: PL,
     title: "AI | Talks",
+    youtubeTitle: "AI | Talks",
     ...defaultPlaylistFields(FOLDER),
     subtitleTaskIds: [chineseTask, japaneseTask],
   });
   t.after(() =>
-    savePlaylist({ id: PL, title: "AI | Talks", ...defaultPlaylistFields(FOLDER), subtitleTaskIds: [chineseTask] }),
+    savePlaylist({
+      id: PL,
+      title: "AI | Talks",
+      youtubeTitle: "AI | Talks",
+      ...defaultPlaylistFields(FOLDER),
+      subtitleTaskIds: [chineseTask],
+    }),
   );
   fs.writeFileSync(path.join(MEDIA_FOLDER, `${BASE}.ja.ass`), JAPANESE_ASS);
 
@@ -316,13 +329,25 @@ function planRoutesTo(t: { after: (fn: () => void) => void }, taskIds: number[])
   });
   t.after(() => {
     store.setStatus(VIDEO, "transcribing", { now, subtitlePlan: null });
-    savePlaylist({ id: PL, title: "AI | Talks", ...defaultPlaylistFields(FOLDER), subtitleTaskIds: [chineseTask] });
+    savePlaylist({
+      id: PL,
+      title: "AI | Talks",
+      youtubeTitle: "AI | Talks",
+      ...defaultPlaylistFields(FOLDER),
+      subtitleTaskIds: [chineseTask],
+    });
   });
 }
 
 test("a task taken off the playlist mid-run still gets its section from the video's plan", async (t) => {
   planRoutesTo(t, [Number(chineseTask)]);
-  savePlaylist({ id: PL, title: "AI | Talks", ...defaultPlaylistFields(FOLDER), subtitleTaskIds: [] });
+  savePlaylist({
+    id: PL,
+    title: "AI | Talks",
+    youtubeTitle: "AI | Talks",
+    ...defaultPlaylistFields(FOLDER),
+    subtitleTaskIds: [],
+  });
 
   const result = await exportNoteForVideo(deps, VIDEO);
 

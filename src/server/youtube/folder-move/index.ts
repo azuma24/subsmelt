@@ -1,0 +1,145 @@
+import { retargetCorrectionFolders } from "../../corrections.js";
+import { errorMessage } from "../../errors.js";
+import { logger } from "../../logger.js";
+import type {
+  BusyWork,
+  FolderMoveFailure,
+  FolderMovePlan,
+  FolderMoveRefusal,
+} from "../../../shared/youtube-folders.js";
+import { FOLDER_NAME_ERRORS, findPlaylist } from "../playlists.js";
+import { clearIntent, markStopped, readIntent, writeIntent } from "./intent.js";
+import { buildMove, rootsOf, type FolderMoveDeps, type StoredMove } from "./plan.js";
+import { rewriteRecords } from "./records.js";
+import { applySteps, undoSteps, type StepFailure } from "./steps.js";
+
+export type { FolderMoveDeps } from "./plan.js";
+
+export type FolderMoveOutcome =
+  | { kind: "moved"; plan: FolderMovePlan }
+  | { kind: "refused"; plan: FolderMovePlan }
+  | { kind: "failed"; plan: FolderMovePlan; failure: FolderMoveFailure };
+
+export function planFolderMove(deps: FolderMoveDeps, playlistId: string, folder: unknown): FolderMovePlan {
+  const playlist = findPlaylist(playlistId);
+  if (!playlist) throw new Error(`Playlist ${playlistId} is not followed`);
+  return buildMove(deps, playlist, folder).plan;
+}
+
+const planOf = (move: StoredMove): FolderMovePlan => ({
+  playlistId: move.playlistId,
+  mode: move.mode,
+  folder: move.folder,
+  media: { ...move.media, files: move.steps.filter((step) => step.tree === "media").length },
+  notes: move.notes && { ...move.notes, files: move.steps.filter((step) => step.tree === "notes").length },
+  sharedWith: [],
+  refusal: null,
+});
+
+function finish(move: StoredMove): void {
+  try {
+    retargetCorrectionFolders(move.media.from, move.media.to, move.split.media);
+  } catch (error) {
+    logger.error(
+      "youtube",
+      `The correction scopes of ${move.media.from} were not moved to ${move.media.to}: ${errorMessage(error)}`,
+    );
+  }
+  clearIntent();
+}
+
+function giveUp(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan, failure: StepFailure): FolderMoveOutcome {
+  const undone = undoSteps(move.steps, rootsOf(deps.store));
+  if (undone) clearIntent();
+  else markStopped(`${failure.path}: ${failure.cause}`);
+  return { kind: "failed", plan, failure: { state: undone ? "unchanged" : "pending", ...failure } };
+}
+
+function carryOut(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): FolderMoveOutcome {
+  const roots = rootsOf(deps.store);
+  const failed = applySteps(move.steps, roots);
+  if (failed) return giveUp(deps, move, plan, failed);
+  try {
+    rewriteRecords(deps.store, move, roots, new Date().toISOString());
+  } catch (error) {
+    return giveUp(deps, move, plan, { path: move.media.to, cause: errorMessage(error) });
+  }
+  finish(move);
+  return { kind: "moved", plan };
+}
+
+export function moveFolder(deps: FolderMoveDeps, playlistId: string, folder: unknown): FolderMoveOutcome {
+  const playlist = findPlaylist(playlistId);
+  if (!playlist) throw new Error(`Playlist ${playlistId} is not followed`);
+  const { plan, move } = buildMove(deps, playlist, folder);
+  if (!move) return { kind: "refused", plan };
+  writeIntent(move);
+  const outcome = carryOut(deps, move, plan);
+  const { from, to } = move.folder;
+  if (outcome.kind === "moved")
+    logger.info("youtube", `Moved the folder of ${playlist.title} from ${from} to ${to}: ${plan.media.files} files`);
+  return outcome;
+}
+
+export function resumeFolderMove(deps: FolderMoveDeps): FolderMoveOutcome | null {
+  const intent = readIntent();
+  if (!intent) return null;
+  const { move } = intent;
+  const plan = planOf(move);
+  if (intent.phase === "committed") {
+    finish(move);
+    return { kind: "moved", plan };
+  }
+  const outcome = carryOut(deps, move, plan);
+  const { from, to } = move.folder;
+  if (outcome.kind === "moved") logger.info("youtube", `Finished moving the folder ${from} to ${to}`);
+  else if (outcome.kind === "failed")
+    logger.error(
+      "youtube",
+      `Moving the folder ${from} to ${to} stopped at ${outcome.failure.path}: ${outcome.failure.cause}. ` +
+        (outcome.failure.state === "unchanged"
+          ? "Its files are back in place."
+          : "SubSmelt tries again at its next start."),
+    );
+  return outcome;
+}
+
+export function playlistWithPendingMove(): string | null {
+  return readIntent()?.move.playlistId ?? null;
+}
+
+const BUSY_WORDS: Record<BusyWork["kind"], string> = {
+  download: "downloading",
+  subtitles: "making subtitles for",
+  transcription: "transcribing",
+  translation: "translating",
+  transcribe_queue: "waiting on the Transcribe page with",
+};
+
+export function refusalAnswer(refusal: FolderMoveRefusal): { status: number; error: string } {
+  switch (refusal.code) {
+    case "invalid_name":
+      return { status: 400, error: FOLDER_NAME_ERRORS[refusal.rule] };
+    case "same_folder":
+      return { status: 400, error: "That is the folder the playlist already uses" };
+    case "download_root":
+      return { status: 400, error: "The YouTube download folder must be a folder inside the media folder" };
+    case "folder_in_use":
+      return { status: 409, error: `${refusal.by.title} already saves into that folder` };
+    case "target_exists":
+      return { status: 409, error: `${refusal.path} already exists and is not empty` };
+    case "target_has_records":
+      return { status: 409, error: `SubSmelt still has records of files in ${refusal.path}` };
+    case "source_missing":
+      return { status: 409, error: `${refusal.path} is not on disk; is its volume mounted?` };
+    case "move_pending":
+      return {
+        status: 409,
+        error: `Moving ${refusal.from} to ${refusal.to} is not finished; restart SubSmelt to finish it`,
+      };
+    case "busy": {
+      const running = refusal.work.map((work) => `${BUSY_WORDS[work.kind]} ${work.titles.join(", ")}`).join("; ");
+      return { status: 409, error: `The folder cannot move while SubSmelt is ${running}. Try again when it finishes.` };
+    }
+  }
+}

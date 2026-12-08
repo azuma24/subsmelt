@@ -278,7 +278,10 @@ for (const schema of ["schema-v0.9.17.sql", "schema-v1.0.0.sql"]) {
       ],
     );
     const [talks, lessons] = seen.playlists;
-    assert.deepEqual({ ...talks, subtitleTaskIds: undefined }, { ...LEGACY_PLAYLISTS[0], subtitleTaskIds: undefined });
+    assert.deepEqual(
+      { ...talks, subtitleTaskIds: undefined },
+      { ...LEGACY_PLAYLISTS[0], youtubeTitle: "Talks", name: null, subtitleTaskIds: undefined },
+    );
     assert.deepEqual(lessons.media, LEGACY_PLAYLISTS[1].media);
     assert.deepEqual(
       [lessons.enabled, lessons.mode, lessons.captions, lessons.checkEveryMinutes, lessons.folder],
@@ -703,7 +706,12 @@ test("a task can be added again once the unreadable config.json is replaced from
 });
 
 test("a config.json fixed by hand never overwrites a follow saved while it was unreadable", () => {
-  const mine = { ...LEGACY_PLAYLISTS[0], title: "Talks I follow now", subtitleTaskIds: [] };
+  const mine = {
+    ...LEGACY_PLAYLISTS[0],
+    title: "Talks I follow now",
+    youtubeTitle: "Talks I follow now",
+    subtitleTaskIds: [],
+  };
   const { install } = unreadableInstall("broken-then-fixed", { ADD_FOLLOW: JSON.stringify(mine) });
   fs.writeFileSync(install.configFile, LEGACY_CONFIG);
 

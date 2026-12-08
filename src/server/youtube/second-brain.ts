@@ -1,10 +1,7 @@
 import type { YoutubeSecondBrain } from "../../shared/youtube.js";
+import { folderKey, folderWithin as within } from "../../shared/youtube-folders.js";
 import { noteFolderSegments } from "./note.js";
 import type { YoutubePlaylist } from "./playlists.js";
-
-// Compared the way a case-insensitive filesystem (macOS, Windows) would, so "AI" and "ai" are one folder.
-const folderKey = (folder: string) => folder.normalize("NFC").toLowerCase();
-const within = (inner: string, outer: string) => inner === outer || inner.startsWith(`${outer}/`);
 
 /**
  * The note folders a second-brain mirror may copy: those of playlists with

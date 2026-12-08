@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 import db from "../db.js";
 import { normalizeMediaSubfolder } from "../media-paths.js";
 import type { Parsed } from "../parsed.js";
+import type { FolderNameRule } from "../../shared/youtube-folders.js";
+import { safeNoteName } from "./note.js";
 import { isPlaylistId } from "./urls.js";
 import {
   AUDIO_FORMATS,
@@ -23,6 +25,7 @@ export const MIN_CHECK_MINUTES = 15;
 const DEFAULT_CHECK_MINUTES = 60;
 const MAX_CHECK_MINUTES = 7 * 24 * 60;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const FOLDER_NAME_MAX = 80;
 
 type Obj = Record<string, unknown>;
 
@@ -69,6 +72,18 @@ function parseMedia(value: unknown): Parsed<MediaProfile> {
   return { ok: false, error: "media.type must be audio or video" };
 }
 
+const NAME_MAX = 200;
+const CONTROL_RE = /\p{Cc}/u;
+
+function parseName(value: unknown): Parsed<string | null> {
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== "string") return { ok: false, error: "name must be text or null" };
+  const name = value.trim();
+  if (CONTROL_RE.test(name)) return { ok: false, error: "name cannot contain control characters" };
+  if ([...name].length > NAME_MAX) return { ok: false, error: `name can be at most ${NAME_MAX} characters` };
+  return { ok: true, value: name || null };
+}
+
 function parseTaskIds(value: unknown): number[] | null {
   if (!Array.isArray(value) || !value.every((id) => Number.isSafeInteger(id) && id > 0)) return null;
   return [...new Set(value as number[])];
@@ -86,6 +101,11 @@ export function parsePlaylistFields(body: unknown, base: PlaylistFields, today: 
     const folder = typeof body.folder === "string" ? normalizeMediaSubfolder(body.folder) : null;
     if (!folder) return { ok: false, error: "folder must be a relative folder name" };
     out.folder = folder;
+  }
+  if (body.name !== undefined) {
+    const name = parseName(body.name);
+    if (!name.ok) return name;
+    out.name = name.value;
   }
   if (body.enabled !== undefined) {
     if (typeof body.enabled !== "boolean") return { ok: false, error: "enabled must be true or false" };
@@ -147,6 +167,7 @@ export function parsePlaylistFields(body: unknown, base: PlaylistFields, today: 
 
 export function defaultPlaylistFields(folder: string): PlaylistFields {
   return {
+    name: null,
     folder,
     enabled: true,
     mode: "auto",
@@ -167,7 +188,62 @@ export function folderFromTitle(title: string, id: string): string {
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/^[.\s]+|[.\s]+$/g, "");
-  return normalizeMediaSubfolder(cleaned.slice(0, 80)) ?? id;
+  return normalizeMediaSubfolder(cleaned.slice(0, FOLDER_NAME_MAX)) ?? id;
+}
+
+// Titles that name a feed rather than what is in it: yt-dlp's titles for a channel's
+// own lists (videos, popular, Shorts, live, members-only) and "Latest", a playlist
+// many channels make. Followed under these, every channel would read the same.
+const GENERIC_FEED_TITLES: ReadonlySet<string> = new Set([
+  "latest",
+  "videos",
+  "popular videos",
+  "short videos",
+  "live streams",
+  "members-only videos",
+]);
+const UPLOADS_FROM_RE = /^uploads from /i;
+
+export function suggestedFollowName(
+  { title, channel }: { title: string; channel: string | null },
+  folderTaken: (folder: string) => boolean,
+): string {
+  const owner = channel?.trim();
+  const trimmed = title.trim();
+  if (!owner) return title;
+  if (UPLOADS_FROM_RE.test(trimmed)) return owner;
+  if (!GENERIC_FEED_TITLES.has(trimmed.toLowerCase())) return title;
+  return folderTaken(folderFromTitle(owner, owner)) ? `${owner} - ${trimmed}` : owner;
+}
+
+const FOLDER_NAME_REFUSED_RE = /[\\/:*?"<>|\p{Cc}]/u;
+const WINDOWS_DEVICE_RE = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\..*)?$/i;
+
+export const FOLDER_NAME_ERRORS: Record<FolderNameRule, string> = {
+  empty: "Type a folder name",
+  reserved_character: 'A folder name cannot contain / \\ : * ? " < > | or control characters',
+  dot_edge: "A folder name cannot start or end with a dot",
+  device_name: "That name is kept by Windows for a device",
+  too_long: `A folder name can be at most ${FOLDER_NAME_MAX} characters`,
+  no_note_name: "A folder name needs a letter or digit the notes folder can use",
+};
+
+function folderNameRule(name: string): FolderNameRule | null {
+  if (!name) return "empty";
+  if (FOLDER_NAME_REFUSED_RE.test(name)) return "reserved_character";
+  if (name.startsWith(".") || name.endsWith(".")) return "dot_edge";
+  if (WINDOWS_DEVICE_RE.test(name)) return "device_name";
+  if ([...name].length > FOLDER_NAME_MAX) return "too_long";
+  if (!safeNoteName(name)) return "no_note_name";
+  return null;
+}
+
+export function parseFolderName(
+  raw: unknown,
+): { ok: true; value: string } | { ok: false; rule: FolderNameRule; error: string } {
+  const name = typeof raw === "string" ? raw.trim() : "";
+  const rule = folderNameRule(name);
+  return rule ? { ok: false, rule, error: FOLDER_NAME_ERRORS[rule] } : { ok: true, value: name };
 }
 
 /** Parses the youtube_playlists setting config.json held before follows moved to the database, dropping entries that no longer validate. */
@@ -193,7 +269,7 @@ export function parseStoredPlaylists(raw: string): YoutubePlaylist[] {
   return playlists;
 }
 
-function readPlaylist(id: string, title: string, follow: Obj, subtitleTaskIds: unknown): YoutubePlaylist | null {
+function readPlaylist(id: string, youtubeTitle: string, follow: Obj, subtitleTaskIds: unknown): YoutubePlaylist | null {
   // A second-brain choice that is not true or false reads as off, rather than dropping the follow.
   const { secondBrainExport, ...rest } = follow;
   const current = typeof secondBrainExport === "boolean" ? follow : rest;
@@ -202,10 +278,10 @@ function readPlaylist(id: string, title: string, follow: Obj, subtitleTaskIds: u
     : current;
   const fields = parsePlaylistFields(
     { ...stored, subtitleTaskIds },
-    defaultPlaylistFields(folderFromTitle(title, id)),
+    defaultPlaylistFields(folderFromTitle(youtubeTitle, id)),
     "9999-12-31",
   );
-  return fields.ok ? { id, title, ...fields.value } : null;
+  return fields.ok ? { id, title: fields.value.name ?? youtubeTitle, youtubeTitle, ...fields.value } : null;
 }
 
 interface PlaylistRow {
@@ -247,13 +323,14 @@ export function findPlaylist(id: string): YoutubePlaylist | undefined {
  * A task id with no task is left out, as deleting a task takes it off.
  */
 export function insertPlaylistRow(database: Database.Database, playlist: YoutubePlaylist, position: number): void {
-  const { id, title, subtitleTaskIds, ...follow } = playlist;
+  const { id, title: _shown, youtubeTitle, subtitleTaskIds, ...fields } = playlist;
+  const follow = { ...fields, name: fields.name === youtubeTitle ? null : fields.name };
   database
     .prepare(
       `INSERT INTO youtube_playlists (id, title, position, follow) VALUES (?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET title = excluded.title, position = excluded.position, follow = excluded.follow`,
     )
-    .run(id, title, position, JSON.stringify(follow));
+    .run(id, youtubeTitle, position, JSON.stringify(follow));
   database.prepare("DELETE FROM youtube_playlist_tasks WHERE playlist_id = ?").run(id);
   const link = database.prepare(
     "INSERT INTO youtube_playlist_tasks (playlist_id, task_id, position) SELECT ?, id, ? FROM tasks WHERE id = ?",
@@ -264,11 +341,17 @@ export function insertPlaylistRow(database: Database.Database, playlist: Youtube
 const selectPosition = db.prepare("SELECT position FROM youtube_playlists WHERE id = ? AND follow IS NOT NULL").pluck();
 const selectNextPosition = db.prepare("SELECT IFNULL(MAX(position), -1) + 1 FROM youtube_playlists").pluck();
 
-/** Saves a follow in its place, or after the others when it is new. */
-export const savePlaylist = db.transaction((playlist: YoutubePlaylist): void => {
+export const savePlaylist = db.transaction((playlist: YoutubePlaylist): YoutubePlaylist => {
   const position = (selectPosition.get(playlist.id) ?? selectNextPosition.get()) as number;
   insertPlaylistRow(db, playlist, position);
+  return findPlaylist(playlist.id)!;
 });
+
+const updateYoutubeTitle = db.prepare("UPDATE youtube_playlists SET title = ? WHERE id = ?");
+
+export function setYoutubeTitle(id: string, youtubeTitle: string): void {
+  updateYoutubeTitle.run(youtubeTitle, id);
+}
 
 const unfollow = db.prepare("UPDATE youtube_playlists SET follow = NULL WHERE id = ? AND follow IS NOT NULL");
 const forgetTasks = db.prepare("DELETE FROM youtube_playlist_tasks WHERE playlist_id = ?");

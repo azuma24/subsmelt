@@ -39,7 +39,7 @@ function addTask(target: string, code: string): number {
 }
 
 function follow(id: string, title: string, subtitleTaskIds: number[]): void {
-  savePlaylist({ id, title, ...defaultPlaylistFields(title), subtitleTaskIds });
+  savePlaylist({ id, title, youtubeTitle: title, ...defaultPlaylistFields(title), subtitleTaskIds });
 }
 
 const taskIdsByTitle = () => Object.fromEntries(readPlaylists().map((p) => [p.title, p.subtitleTaskIds]));

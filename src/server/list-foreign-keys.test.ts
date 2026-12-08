@@ -80,6 +80,7 @@ test("deleting a task removes its jobs, batches, partial files and every choice 
   savePlaylist({
     id: "PLspanish0001",
     title: "Lessons",
+    youtubeTitle: "Lessons",
     ...defaultPlaylistFields("Lessons"),
     subtitleTaskIds: [spanish, italian],
   });
@@ -132,7 +133,7 @@ test("a deleted task's id is never handed out again", async () => {
 
 test("unfollowing keeps the playlist row its videos point at, which cannot be deleted or named wrong", () => {
   const store = new YoutubeStore(sql);
-  savePlaylist({ id: "PLkept000001", title: "Kept", ...defaultPlaylistFields("Kept") });
+  savePlaylist({ id: "PLkept000001", title: "Kept", youtubeTitle: "Kept", ...defaultPlaylistFields("Kept") });
   store.applyListing(
     "PLkept000001",
     [
@@ -165,11 +166,12 @@ test("unfollowing keeps the playlist row its videos point at, which cannot be de
 });
 
 test("following again puts the playlist after the others with its new choices", () => {
-  savePlaylist({ id: "PLfirst00001", title: "First", ...defaultPlaylistFields("First") });
+  savePlaylist({ id: "PLfirst00001", title: "First", youtubeTitle: "First", ...defaultPlaylistFields("First") });
   const slovak = addTask("Slovak", "slo");
   savePlaylist({
     id: "PLkept000001",
     title: "Kept again",
+    youtubeTitle: "Kept again",
     ...defaultPlaylistFields("Kept"),
     subtitleTaskIds: [slovak],
   });

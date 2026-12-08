@@ -43,6 +43,8 @@ function playlist(overrides: Partial<YoutubePlaylist> = {}): YoutubePlaylist {
   return {
     id: PL,
     title: "AI",
+    youtubeTitle: "AI",
+    name: null,
     folder: "AI",
     enabled: true,
     mode: "auto",

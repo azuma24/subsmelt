@@ -9,7 +9,7 @@ import {
   type CompiledCorrection,
   type CorrectionCounts,
 } from "../shared/corrections.js";
-import { getSetting } from "./config.js";
+import { getSetting, setSetting } from "./config.js";
 import { MEDIA_DIR } from "./scanner.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
 import type { CueEdit } from "./translator/cue-edits.js";
@@ -216,7 +216,11 @@ const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 export function correctionOriginalPath(filePath: string): string {
   const relative = mediaRelativePath(filePath);
   const key = relative ?? path.join("_outside", path.resolve(filePath).replace(/^([A-Za-z]:)?[\\/]+/, ""));
-  return path.join(process.env.DATA_DIR || "./data", "corrections-originals", key);
+  return path.join(correctionOriginalsRoot(), key);
+}
+
+export function correctionOriginalsRoot(): string {
+  return path.join(process.env.DATA_DIR || "./data", "corrections-originals");
 }
 
 /** Saves the original once. A later rewrite finds it and leaves it. */
@@ -342,4 +346,20 @@ export function correctionsForFile(
   const relative = mediaRelativePath(filePath);
   if (relative === null) return [];
   return compileCorrectionsFor(parseCorrectionRuleSets(raw), relative, stage, langCodes);
+}
+
+export function retargetCorrectionFolders(from: string, to: string, keepFrom: boolean): void {
+  const raw = getSetting("correction_rule_sets") || "[]";
+  const moved = (folder: string) =>
+    folder === from || folder.startsWith(`${from}/`) ? to + folder.slice(from.length) : null;
+  const sets = parseCorrectionRuleSets(raw).map((set) => {
+    const paths = set.paths.flatMap((folder) => {
+      const target = moved(folder);
+      if (target === null) return [folder];
+      return keepFrom ? [folder, target] : [target];
+    });
+    return { ...set, paths: [...new Set(paths)] };
+  });
+  const next = JSON.stringify(sets);
+  if (next !== JSON.stringify(parseCorrectionRuleSets(raw))) setSetting("correction_rule_sets", next);
 }

@@ -83,6 +83,7 @@ test("preview parses a pasted share link and summarises the listing", async () =
     count: 3,
     unavailable: 1,
     followed: false,
+    name: "AI",
     folder: "AI",
     entries: [
       { posted: "2026-09-30", durationS: 148, kind: null },
@@ -294,6 +295,77 @@ test("editing changes settings but never the backfill", async () => {
   );
   const bad = await call("PUT", `/api/youtube/playlists/${PL}`, { media: { type: "audio", format: "mp3" } });
   assert.deepEqual(bad, { status: 400, body: { error: "media.format must be m4a or opus" } });
+});
+
+test("a name the user gives survives every check, and clearing it shows YouTube's title again", async () => {
+  const named = await call("PUT", `/api/youtube/playlists/${PL}`, { name: "  Serenity - Talks  " });
+  assert.equal(named.status, 200);
+  assert.deepEqual(
+    [named.body.title, named.body.youtubeTitle, named.body.name],
+    ["Serenity - Talks", "AI", "Serenity - Talks"],
+  );
+
+  const listing = process.env.FAKE_YTDLP_STDOUT!;
+  process.env.FAKE_YTDLP_STDOUT = JSON.stringify({ ...JSON.parse(listing), title: "AI, renamed on YouTube" });
+  try {
+    assert.equal((await call("POST", `/api/youtube/playlists/${PL}/sync`)).status, 200);
+  } finally {
+    process.env.FAKE_YTDLP_STDOUT = listing;
+  }
+  const checked = (await call("GET", "/api/youtube/playlists")).body.playlists.find((p: { id: string }) => p.id === PL);
+  assert.deepEqual([checked.title, checked.youtubeTitle], ["Serenity - Talks", "AI, renamed on YouTube"]);
+
+  const cleared = await call("PUT", `/api/youtube/playlists/${PL}`, { name: null });
+  assert.deepEqual([cleared.body.title, cleared.body.name], ["AI, renamed on YouTube", null]);
+  const same = await call("PUT", `/api/youtube/playlists/${PL}`, { name: "AI, renamed on YouTube" });
+  assert.equal(same.body.name, null);
+  const bad = await call("PUT", `/api/youtube/playlists/${PL}`, { name: "tab\there" });
+  assert.equal(bad.status, 400);
+  await call("POST", `/api/youtube/playlists/${PL}/sync`);
+});
+
+test("editing never changes the folder: only the folder move does, because it moves the files", async () => {
+  const before = (await call("GET", "/api/youtube/playlists")).body.playlists.find((p: { id: string }) => p.id === PL);
+  const edit = await call("PUT", `/api/youtube/playlists/${PL}`, { folder: "Elsewhere", mode: before.mode });
+  assert.equal(edit.status, 400);
+  assert.match(edit.body.error, /folder/i);
+  const same = await call("PUT", `/api/youtube/playlists/${PL}`, { folder: before.folder });
+  assert.equal(same.status, 200);
+  assert.equal(same.body.folder, before.folder);
+});
+
+test("the folder moves through its own route, which says what it would do and why it refuses", async () => {
+  const preview = await call("POST", `/api/youtube/playlists/${PL}/folder/preview`, { folder: "AI talks" });
+  assert.equal(preview.status, 200);
+  assert.deepEqual(
+    [preview.body.mode, preview.body.folder, preview.body.media.to.endsWith("/AI talks"), preview.body.refusal],
+    ["whole", { from: "AI", to: "AI talks" }, true, null],
+  );
+  const invalid = await call("PUT", `/api/youtube/playlists/${PL}/folder`, { folder: "a/b" });
+  assert.deepEqual([invalid.status, invalid.body.code], [400, "invalid_name"]);
+  const moved = await call("PUT", `/api/youtube/playlists/${PL}/folder`, { folder: "AI talks" });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.playlist.folder, "AI talks");
+  const back = await call("PUT", `/api/youtube/playlists/${PL}/folder`, { folder: "AI" });
+  assert.equal(back.body.playlist.folder, "AI");
+});
+
+test("a generic title is followed under its channel's name, and a folder another follow uses is refused", async () => {
+  const listing = process.env.FAKE_YTDLP_STDOUT!;
+  process.env.FAKE_YTDLP_STDOUT = JSON.stringify({
+    ...JSON.parse(listing),
+    id: "PLlatest0000001",
+    title: "Latest",
+    channel: "Serenity",
+  });
+  try {
+    const preview = await call("POST", "/api/youtube/playlists/preview", { url: "PLlatest0000001" });
+    assert.deepEqual([preview.body.title, preview.body.name, preview.body.folder], ["Latest", "Serenity", "Serenity"]);
+  } finally {
+    process.env.FAKE_YTDLP_STDOUT = listing;
+  }
+  const taken = await call("POST", "/api/youtube/playlists", { url: "PLlatest0000001", title: "Latest", folder: "ai" });
+  assert.deepEqual([taken.status, taken.body.code], [409, "folder_in_use"]);
 });
 
 test("selecting a playlist for the second brain lists only its relative note folder", async () => {
