@@ -2080,7 +2080,17 @@
     "checking": "正在检查字幕质量…",
     "loadFailed": "无法读取此文件的质量检查结果。",
     "notApplicable": "质量检查适用于 SRT 和 VTT 文件。",
+    "missingOutput": "找不到翻译后的文件，因此没有可检查的内容。",
     "none": "没有质量问题",
+    "fixableAll": "修复可以按规则全部解决。",
+    "fixableSome": "修复可以按规则解决 {{total}} 处中的 {{fixable}} 处。",
+    "noneFixable": "修复无法按规则解决其中任何一处。",
+    "manual": {
+      "cps_other": "{{count}} 行在下一行开始前无法停留到足以读完。请在预览中缩短译文。",
+      "overlap_other": "{{count}} 行与另一行同时开始。预览只能编辑文字，请在字幕编辑器中调整时间。",
+      "long_line_other": "{{count}} 行两行放不下。请在预览中缩短译文，或在字幕编辑器中拆分。",
+      "short_other": "{{count}} 行在下一行开始前无法停留足够久。预览只能编辑文字，请在字幕编辑器中调整时间。"
+    },
     "count": {
       "cps_other": "{{count}} 行过快来不及阅读",
       "overlap_other": "{{count}} 行与下一行重叠",
@@ -2092,7 +2102,7 @@
     "confirmTitle": "修复字幕质量？",
     "confirmMessage": "{{file}} 中只会更改字幕的结束时间和换行。文字和原始字幕保持不变。",
     "fixed_other": "已修复 {{count}} 行。",
-    "remaining_other": "还有 {{count}} 行需要在预览中手动编辑。",
+    "nothingFixed": "此文件中没有可以按规则修复的内容。",
     "fixFailed": "无法修复此文件。请检查与 SubSmelt 的连接后重试。",
     "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中修复。",
     "flagsLabel": "质量问题",

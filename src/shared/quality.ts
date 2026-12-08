@@ -16,6 +16,18 @@ export interface QualityFlag {
   limit: number;
 }
 
+/** How many cues carry a kind's flag, and how many of those a Fix of every kind clears. */
+export interface QualityKindCount {
+  kind: QualityKind;
+  count: number;
+  fixable: number;
+}
+
+export type QualityReport =
+  | { status: "checked"; counts: QualityKindCount[] }
+  | { status: "missing_output" }
+  | { status: "unsupported_format" };
+
 export interface QualityFixRequest {
   kinds: QualityKind[];
 }
@@ -23,5 +35,5 @@ export interface QualityFixRequest {
 export interface QualityFixResult {
   ok: true;
   fixed: number;
-  remaining: number;
+  remaining: QualityKindCount[];
 }

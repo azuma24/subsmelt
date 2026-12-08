@@ -1,4 +1,4 @@
-import { QUALITY_KINDS, type QualityFlag, type QualityKind } from "../../shared/quality.js";
+import { QUALITY_KINDS, type QualityFlag, type QualityKind, type QualityKindCount } from "../../shared/quality.js";
 import { isBlankCueText } from "./cues.js";
 import { limitsFor, lineWidths, MAX_DURATION_MS, SRT_OR_VTT, type ScriptLimits } from "./quality-profile.js";
 import { rewrapLongLines } from "./quality-wrap.js";
@@ -116,4 +116,21 @@ export function fixCues(cues: readonly TimedCue[], kinds: readonly QualityKind[]
     },
     [...cues],
   );
+}
+
+const flagKey = (flag: QualityFlag) => `${flag.index}:${flag.kind}`;
+
+/** The flags, and per kind how many a Fix of every kind would clear: found by running that fix and checking again. */
+export function assessCues(
+  cues: readonly TimedCue[],
+  language: string,
+): { flags: QualityFlag[]; counts: QualityKindCount[] } {
+  const flags = checkCues(cues, language);
+  const left = new Set(checkCues(fixCues(cues, QUALITY_KINDS, language), language).map(flagKey));
+  const counts = QUALITY_KINDS.flatMap((kind) => {
+    const ofKind = flags.filter((flag) => flag.kind === kind);
+    const fixable = ofKind.filter((flag) => !left.has(flagKey(flag))).length;
+    return ofKind.length > 0 ? [{ kind, count: ofKind.length, fixable }] : [];
+  });
+  return { flags, counts };
 }

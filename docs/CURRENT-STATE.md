@@ -238,8 +238,13 @@ duration is 833 ms (500 ms for Japanese).
 
 Nothing about the flags is stored. The preview computes them from the output
 file each time, so a manual edit or a Fix shows at once, and gives each line
-its flags. `POST /api/jobs/:id/quality-fix` fixes the
-kinds in its body and writes the output with the same owner check as a manual
+its flags. Its `quality` field reports `missing_output`, `unsupported_format`,
+or `checked` with each kind's count and how many of those a Fix would clear
+(`assessCues` runs the fix of every kind and checks again). The job details
+show that number, say what the other flags need instead (a shorter
+translation, or new timing in a subtitle editor, since the preview edits text
+only), and offer Fix only when it would clear something.
+`POST /api/jobs/:id/quality-fix` fixes the kinds in its body and writes the output with the same owner check as a manual
 edit, so it refuses (409) a file that another job writes. The fixes change only
 end times and line breaks. An overlap ends at the next cue's start. A cue that
 is too fast or too short extends into the free time before the next cue, up to

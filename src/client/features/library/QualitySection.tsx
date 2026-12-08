@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { QUALITY_KINDS, type QualityFixResult, type QualityKind } from "../../../shared/quality";
+import type { QualityFixResult, QualityKind, QualityKindCount } from "../../../shared/quality";
 import { ApiError, fixJobQuality } from "../../api";
 import { useFinishedJobPreview, useSettingsQuery } from "../../hooks";
 import { type TFunction, useTranslation } from "../../i18n";
 import { str } from "../../lib/settings-value";
-import type { Job, PreviewLine } from "../../types";
+import type { Job } from "../../types";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ActionButton } from "../../ui/primitives";
 import { InlineError } from "../../ui/QueryState";
@@ -16,20 +16,14 @@ const HEADING = "mb-1 text-xs font-semibold uppercase tracking-wide text-faint";
 const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.warning}`;
 const SKELETON = "bg-surface-highlight motion-safe:animate-pulse";
 
-interface KindCount {
-  kind: QualityKind;
-  count: number;
-}
+const total = (counts: readonly QualityKindCount[], pick: (entry: QualityKindCount) => number) =>
+  counts.reduce((sum, entry) => sum + pick(entry), 0);
 
-function countFlags(lines: readonly PreviewLine[]): KindCount[] | null {
-  if (!lines.some((line) => line.flags !== undefined)) return null;
-  const counts = new Map<QualityKind, number>();
-  for (const flag of lines.flatMap((line) => line.flags ?? [])) counts.set(flag.kind, (counts.get(flag.kind) ?? 0) + 1);
-  return QUALITY_KINDS.flatMap((kind) => {
-    const count = counts.get(kind);
-    return count ? [{ kind, count }] : [];
-  });
-}
+/** What each kind's flags that no rule clears need instead, one sentence per kind. */
+const manualSteps = (t: TFunction, counts: readonly QualityKindCount[]) =>
+  counts.flatMap(({ kind, count, fixable }) =>
+    count > fixable ? [{ kind, text: t(`qualityChecks.manual.${kind}`, { count: count - fixable }) }] : [],
+  );
 
 export function QualitySection({ job }: { job: Job }) {
   const settings = useSettingsQuery().data;
@@ -40,29 +34,33 @@ export function QualitySection({ job }: { job: Job }) {
 function QualityCheck({ job }: { job: Job }) {
   const { t } = useTranslation();
   const preview = useFinishedJobPreview(job.id);
-  const counts = preview.data ? countFlags(preview.data.lines) : null;
+  const report = preview.data?.quality;
   const region = useRef<HTMLElement>(null);
   // The Fix button goes away once nothing is left to fix; focus on it would drop to the page and out of the drawer.
   const keepFocus = () => {
     if (region.current?.contains(document.activeElement)) region.current.focus({ preventScroll: true });
   };
+  const loading = preview.isPending || (!report && preview.isFetching);
+  if (preview.data && !report && !loading) return null;
   return (
-    <section ref={region} tabIndex={-1} aria-busy={preview.isPending} className="outline-none">
+    <section ref={region} tabIndex={-1} aria-busy={loading} className="outline-none">
       <div className={HEADING}>{t("qualityChecks.title")}</div>
-      {preview.isPending ? (
+      {loading ? (
         <QualitySkeleton />
-      ) : !preview.data ? (
+      ) : !report ? (
         <InlineError
           message={t("qualityChecks.loadFailed")}
           onRetry={() => void preview.refetch()}
           retrying={preview.isFetching}
         />
-      ) : !counts ? (
+      ) : report.status === "missing_output" ? (
+        <p className="text-sm text-muted">{t("qualityChecks.missingOutput")}</p>
+      ) : report.status === "unsupported_format" ? (
         <p className="text-sm text-muted">{t("qualityChecks.notApplicable")}</p>
-      ) : counts.length === 0 ? (
+      ) : report.counts.length === 0 ? (
         <p className="text-sm text-text">{t("qualityChecks.none")}</p>
       ) : (
-        <QualityFlags job={job} counts={counts} onFixed={keepFocus} />
+        <QualityFlags job={job} counts={report.counts} onFixed={keepFocus} />
       )}
     </section>
   );
@@ -82,10 +80,18 @@ function QualitySkeleton() {
   );
 }
 
-function QualityFlags({ job, counts, onFixed }: { job: Job; counts: KindCount[]; onFixed: () => void }) {
+function QualityFlags({ job, counts, onFixed }: { job: Job; counts: QualityKindCount[]; onFixed: () => void }) {
   const { t } = useTranslation();
   const fix = useQualityFix(job, onFixed);
-  const kinds = counts.map((entry) => entry.kind);
+  const flagged = total(counts, (entry) => entry.count);
+  const fixable = total(counts, (entry) => entry.fixable);
+  const summary =
+    fixable === 0
+      ? t("qualityChecks.noneFixable")
+      : fixable === flagged
+        ? t("qualityChecks.fixableAll")
+        : t("qualityChecks.fixableSome", { fixable, total: flagged });
+  const steps = manualSteps(t, counts);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -96,10 +102,25 @@ function QualityFlags({ job, counts, onFixed }: { job: Job; counts: KindCount[];
             </li>
           ))}
         </ul>
-        <ActionButton variant="ghost" size="sm" busy={fix.isPending} onClick={() => void fix.run(kinds)}>
-          {t(fix.isPending ? "qualityChecks.fixing" : "qualityChecks.fix")}
-        </ActionButton>
+        {fixable > 0 && (
+          <ActionButton
+            variant="ghost"
+            size="sm"
+            busy={fix.isPending}
+            onClick={() => void fix.run(counts.map((entry) => entry.kind))}
+          >
+            {t(fix.isPending ? "qualityChecks.fixing" : "qualityChecks.fix")}
+          </ActionButton>
+        )}
       </div>
+      <p className="text-sm text-text">{summary}</p>
+      {steps.length > 0 && (
+        <ul className="space-y-1 text-xs text-muted">
+          {steps.map(({ kind, text }) => (
+            <li key={kind}>{text}</li>
+          ))}
+        </ul>
+      )}
       {fix.error && <InlineError message={fix.error} />}
     </div>
   );
@@ -114,9 +135,9 @@ function useQualityFix(job: Job, onFixed: () => void) {
     mutationFn: (kinds: QualityKind[]) => fixJobQuality(job.id, kinds),
     onSuccess: (result) => {
       onFixed();
-      addToast(fixedMessage(t, result), result.remaining > 0 ? "info" : "success");
+      const steps = manualSteps(t, result.remaining);
+      addToast(fixedMessage(t, result), steps.length > 0 ? "info" : "success", { persistent: steps.length > 0 });
       void queryClient.invalidateQueries({ queryKey: ["job-preview", job.id] });
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
   });
   const run = async (kinds: QualityKind[]) => {
@@ -131,9 +152,10 @@ function useQualityFix(job: Job, onFixed: () => void) {
   return { run, isPending: mutation.isPending, error: mutation.error ? fixError(t, mutation.error) : null };
 }
 
-function fixedMessage(t: TFunction, { fixed, remaining }: QualityFixResult): string {
-  const fixedText = t("qualityChecks.fixed", { count: fixed });
-  return remaining > 0 ? `${fixedText} ${t("qualityChecks.remaining", { count: remaining })}` : fixedText;
+/** The toast after a Fix: what changed, then what each kind still flagged needs instead. */
+export function fixedMessage(t: TFunction, result: QualityFixResult): string {
+  const lead = result.fixed > 0 ? t("qualityChecks.fixed", { count: result.fixed }) : t("qualityChecks.nothingFixed");
+  return [lead, ...manualSteps(t, result.remaining).map((step) => step.text)].join(" ");
 }
 
 function fixError(t: TFunction, error: Error): string {

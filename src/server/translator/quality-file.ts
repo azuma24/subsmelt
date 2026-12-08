@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { QualityFlag, QualityKind } from "../../shared/quality.js";
+import type { QualityFlag, QualityKind, QualityKindCount, QualityReport } from "../../shared/quality.js";
 import { taskTargetLanguage } from "../language-codes.js";
-import { checkCues, fixCues, type TimedCue } from "./quality.js";
+import { assessCues, fixCues, type TimedCue } from "./quality.js";
 import { parseSrtVtt, stringifySubtitle, type SubtitleFormat, type SubtitleNode } from "./srt-vtt.js";
 
 /**
@@ -28,8 +28,12 @@ const timedCues = (nodes: SubtitleNode[]): TimedCue[] =>
     node.type === "cue" ? [{ start: node.data.start, end: node.data.end, text: node.data.text }] : [],
   );
 
-export function checkDocument(content: string, format: SubtitleFormat, language: string): QualityFlag[] {
-  return checkCues(timedCues(parseSrtVtt(content, format)), language);
+export function assessDocument(
+  content: string,
+  format: SubtitleFormat,
+  language: string,
+): { flags: QualityFlag[]; counts: QualityKindCount[] } {
+  return assessCues(timedCues(parseSrtVtt(content, format)), language);
 }
 
 export function fixDocument(
@@ -47,4 +51,22 @@ export function fixDocument(
   );
   const fixed = fixedCues.filter((cue, i) => cue.end !== cues[i].end || cue.text !== cues[i].text).length;
   return { output: stringifySubtitle(rebuilt, format), fixed };
+}
+
+/** A finished output's report for the preview, and each source row's flags. */
+export function previewQuality(
+  outputPath: string,
+  content: string,
+  language: string,
+  sourceRowOfCue: number[] | undefined,
+): { quality: QualityReport; flagsByRow?: Map<number, QualityFlag[]> } {
+  const format = qualityFormat(outputPath);
+  if (!format) return { quality: { status: "unsupported_format" } };
+  const { flags, counts } = assessDocument(content, format, language);
+  const flagsByRow = new Map<number, QualityFlag[]>();
+  for (const flag of flags) {
+    const row = sourceRowOfCue ? sourceRowOfCue[flag.index - 1] : flag.index - 1;
+    flagsByRow.set(row, [...(flagsByRow.get(row) ?? []), flag]);
+  }
+  return { quality: { status: "checked", counts }, flagsByRow };
 }

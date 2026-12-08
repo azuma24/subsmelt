@@ -82,6 +82,8 @@ const fix = (id: number | string, body: unknown) =>
     body: JSON.stringify(body),
   });
 const ALL_KINDS = ["cps", "overlap", "long_line", "short"];
+// Ending the first cue where the second starts leaves its 59 characters 2.5 s: too fast, with no free time to extend into.
+const TRIMMED_TOO_FAST = { kind: "cps", count: 1, fixable: 0 };
 
 test("the preview carries each line's quality flags only while quality checks are on", async (t) => {
   const { id } = fixture("flags");
@@ -104,6 +106,43 @@ test("the preview carries each line's quality flags only while quality checks ar
       [{ index: 3, kind: "short", value: 400, limit: 833 }],
     ],
   );
+});
+
+test("the preview counts each kind's flags and how many of them Fix can clear by rule", async (t) => {
+  useQualityChecks(t);
+  const words = "Every word in this line stays on one row because it is a single unbroken run";
+  const output = srt(
+    ["00:00:01,000", "00:00:04,000", LONG],
+    ["00:00:03,500", "00:00:05,000", "How are you?"],
+    ["00:00:05,000", "00:00:05,400", words.replaceAll(" ", "_")],
+    ["00:00:05,500", "00:00:07,500", "Fine."],
+  );
+  const { id } = fixture("counts", { output });
+  assert.deepEqual((await preview(id)).quality, {
+    status: "checked",
+    counts: [
+      { kind: "cps", count: 1, fixable: 0 },
+      { kind: "overlap", count: 1, fixable: 1 },
+      { kind: "long_line", count: 2, fixable: 1 },
+      { kind: "short", count: 1, fixable: 0 },
+    ],
+  });
+});
+
+test("the preview says when a finished job's output is missing or not SRT or VTT", async (t) => {
+  useQualityChecks(t);
+  const gone = fixture("gone-preview");
+  fs.rmSync(gone.outputPath);
+  assert.deepEqual((await preview(gone.id)).quality, { status: "missing_output" });
+  const ass = fixture("styled-preview", {
+    ext: "ass",
+    output: "[Events]\nFormat: Layer, Start, End, Text\nDialogue: 0,0:00:01.00,0:00:01.10,Hi\n",
+  });
+  assert.deepEqual((await preview(ass.id)).quality, { status: "unsupported_format" });
+  const checked = fixture("checked-preview");
+  assert.equal((await preview(checked.id)).quality?.status, "checked");
+  setSetting("quality_checks", "0");
+  assert.equal("quality" in (await preview(checked.id)), false);
 });
 
 test("a preview of a translation missing a cue shows each flag on its source row", async (t) => {
@@ -133,13 +172,14 @@ test("a preview has no flags for an unfinished job or an ASS output", async (t) 
       false,
     );
   }
+  assert.equal("quality" in (await preview(translating.id)), false);
 });
 
 test("a quality fix rewrites the output by the rules, whatever the setting, and a second run changes nothing", async (t) => {
   const { id, outputPath } = fixture("fix");
   const response = await fix(id, { kinds: ALL_KINDS });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, fixed: 2, remaining: 1 });
+  assert.deepEqual(await response.json(), { ok: true, fixed: 2, remaining: [TRIMMED_TOO_FAST] });
   assert.equal(
     fs.readFileSync(outputPath, "utf8"),
     srt(
@@ -151,7 +191,7 @@ test("a quality fix rewrites the output by the rules, whatever the setting, and 
 
   const bytes = fs.readFileSync(outputPath);
   const again = await fix(id, { kinds: ALL_KINDS });
-  assert.deepEqual(await again.json(), { ok: true, fixed: 0, remaining: 1 });
+  assert.deepEqual(await again.json(), { ok: true, fixed: 0, remaining: [TRIMMED_TOO_FAST] });
   assert.ok(fs.readFileSync(outputPath).equals(bytes), "a fix with nothing to do leaves the file as it was");
 
   useQualityChecks(t);
@@ -175,7 +215,7 @@ test("after a timing fix, a translation missing a cue keeps its rows, and an edi
     ["00:00:09,000", "00:00:11,000", "Quatre"],
   );
   const { id, outputPath } = fixture("dropped-cue", { source, output });
-  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 0 });
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: [] });
 
   const rows = (await preview(id)).lines;
   assert.deepEqual(
@@ -210,7 +250,7 @@ test("after a timing fix the bilingual download is still offered and keeps the f
   assert.deepEqual(await (await fix(id, { kinds: ["overlap", "short"] })).json(), {
     ok: true,
     fixed: 2,
-    remaining: 2,
+    remaining: [TRIMMED_TOO_FAST, { kind: "long_line", count: 1, fixable: 1 }],
   });
 
   assert.equal((await preview(id)).canDownloadBilingual, true);
@@ -228,7 +268,14 @@ test("after a timing fix the bilingual download is still offered and keeps the f
 
 test("a quality fix touches only the kinds it is asked for", async () => {
   const { id, outputPath } = fixture("only-short");
-  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 2 });
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), {
+    ok: true,
+    fixed: 1,
+    remaining: [
+      { kind: "overlap", count: 1, fixable: 1 },
+      { kind: "long_line", count: 1, fixable: 1 },
+    ],
+  });
   assert.equal(fs.readFileSync(outputPath, "utf8"), TRANSLATED.replace("00:00:05,400", "00:00:05,833"));
 });
 
@@ -236,7 +283,7 @@ test("a quality fix of a WebVTT output keeps its header and cue settings", async
   const output =
     "WEBVTT - Serenity\n\n00:00:01.000 --> 00:00:01.400 align:start position:10%\nHi\n\n00:00:05.000 --> 00:00:07.000 line:0\nThere\n";
   const { id, outputPath } = fixture("captions", { ext: "vtt", output });
-  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 0 });
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: [] });
   assert.equal(
     fs.readFileSync(outputPath, "utf8"),
     "WEBVTT - Serenity\n\n1\n00:00:01.000 --> 00:00:01.833 align:start position:10%\nHi\n\n2\n00:00:05.000 --> 00:00:07.000 line:0\nThere\n",

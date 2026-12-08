@@ -48,26 +48,36 @@ function readCues(file: string): Cue[] {
   });
 }
 
-async function flaggedJob(app: AppFixture, name: string): Promise<{ source: string; output: string }> {
+async function flaggedJob(
+  app: AppFixture,
+  name: string,
+  outputText = OUTPUT_TEXT,
+): Promise<{ source: string; output: string }> {
   const id = await app.enqueue(name);
   expect((await fetch(`${app.url}/api/queue/stop`, { method: "POST" })).ok).toBe(true);
   await expect.poll(async () => (await app.jobs()).find((job) => job.id === id)?.status).toBe("pending");
   const source = path.join(app.directories.media, name);
   const output = (await app.jobs()).find((job) => job.id === id)?.output_path as string;
   fs.writeFileSync(source, SOURCE);
-  fs.writeFileSync(output, srt(OUTPUT_TEXT));
+  fs.writeFileSync(output, srt(outputText));
   await app.stop();
   app.completeWhileStopped(id);
   await app.start();
   return { source, output };
 }
 
-async function openFile(page: Page, app: AppFixture) {
+async function openFile(page: Page, app: AppFixture, name = /Quality example\.srt/) {
   await page.goto(`${app.url}/?status=all`);
-  await page
-    .getByRole("button", { name: /Quality example\.srt/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name }).first().click();
+}
+
+async function turnOnQualityChecks(app: AppFixture) {
+  const saved = await fetch(`${app.url}/api/settings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ quality_checks: "1" }),
+  });
+  expect(saved.ok).toBe(true);
 }
 
 async function openDetails(page: Page) {
@@ -82,12 +92,7 @@ test("quality checks count flagged lines, mark them in the preview, and Fix chan
   app,
 }) => {
   const { source, output } = await flaggedJob(app, "Quality example.srt");
-  const saved = await fetch(`${app.url}/api/settings`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ quality_checks: "1" }),
-  });
-  expect(saved.ok).toBe(true);
+  await turnOnQualityChecks(app);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await openFile(page, app);
@@ -96,6 +101,7 @@ test("quality checks count flagged lines, mark them in the preview, and Fix chan
     await expect(details.getByText(chip, { exact: true })).toBeVisible();
   }
   await expect(details.getByText(/too short/)).toHaveCount(0);
+  await expect(details.getByText("Fix can correct all of them by rule.")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Preview", exact: true }).first().click();
@@ -129,4 +135,35 @@ test("quality checks count flagged lines, mark them in the preview, and Fix chan
   await expect(page.locator("#preview-line-1")).toBeVisible();
   await expect(page.getByRole("list", { name: "Quality issues" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download bilingual SRT" })).toBeVisible();
+});
+
+test("flags no rule can clear are counted apart, and the toast and drawer say what they need instead", async ({
+  page,
+  app,
+}) => {
+  const tooLong = [
+    "Il faut partir maintenant, la tempête arrive déjà sur les collines au loin et la nuit tombe sur la vallée.",
+  ];
+  const { output } = await flaggedJob(app, "Quality leftover.srt", [tooLong, ...OUTPUT_TEXT.slice(1)]);
+  await turnOnQualityChecks(app);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await openFile(page, app, /Quality leftover\.srt/);
+  const details = await openDetails(page);
+  await expect(details.getByText("2 lines too long", { exact: true })).toBeVisible();
+  await expect(details.getByText("Fix can correct 3 of 4 by rule.")).toBeVisible();
+  const needsMore =
+    "1 line needs more than two rows. Shorten its translation in the preview, or split it in a subtitle editor.";
+  await expect(details.getByText(needsMore)).toBeVisible();
+
+  await details.getByRole("button", { name: "Fix", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Fix subtitle quality?" })
+    .getByRole("button", { name: "Fix", exact: true })
+    .click();
+  await expect(page.getByText(`Fixed 3 lines. ${needsMore}`, { exact: true })).toBeVisible();
+  await expect(details.getByText("1 line too long", { exact: true })).toBeVisible();
+  await expect(details.getByText("Fix cannot correct any of them by rule.")).toBeVisible();
+  await expect(details.getByRole("button", { name: "Fix", exact: true })).toHaveCount(0);
+  expect(readCues(output)[0].text, "the cue that fits in no two lines keeps its text").toEqual(tooLong);
 });

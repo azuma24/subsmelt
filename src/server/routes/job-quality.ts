@@ -7,7 +7,7 @@ import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
-import { checkDocument, fixDocument, jobQualityLanguage, qualityFormat } from "../translator/quality-file.js";
+import { assessDocument, fixDocument, jobQualityLanguage, qualityFormat } from "../translator/quality-file.js";
 import { readSubtitleFileText, writeSubtitleFile } from "../translator/utils.js";
 import { refuseOutputInUse } from "./jobs.js";
 
@@ -41,12 +41,9 @@ export function registerJobQualityRoutes(app: Express): void {
       const content = readSubtitleFileText(job.output_path);
       const { output, fixed } = fixDocument(content, format, kinds, language);
       if (fixed > 0) writeSubtitleFile(job.output_path, output, MEDIA_DIR);
-      const remaining = checkDocument(fixed > 0 ? output : content, format, language).length;
-      logger.info(
-        "translate",
-        `Quality fix (${kinds.join(", ")}): ${fixed} cue(s) fixed, ${remaining} flag(s) left`,
-        id,
-      );
+      const remaining = assessDocument(fixed > 0 ? output : content, format, language).counts;
+      const left = remaining.reduce((total, entry) => total + entry.count, 0);
+      logger.info("translate", `Quality fix (${kinds.join(", ")}): ${fixed} cue(s) fixed, ${left} flag(s) left`, id);
       const result: QualityFixResult = { ok: true, fixed, remaining };
       res.json(result);
     } catch (error) {
