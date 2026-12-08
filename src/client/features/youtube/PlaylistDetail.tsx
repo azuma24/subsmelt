@@ -139,7 +139,7 @@ export function PlaylistDetail({
       {playlist.sync.lastError && (
         <Banner tone="bad" title={t("youtube.toast.checkFailed", { error: playlist.sync.lastError })} />
       )}
-      <FolderMoveBanner playlist={playlist} onFinished={() => headingRef.current?.focus()} />
+      <FolderMoveBanner playlist={playlist} onSettled={() => headingRef.current?.focus()} />
       <UndoFilterBanner playlist={playlist} onClosed={() => headingRef.current?.focus()} />
 
       {blockedCount > 0 && (

@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { useTranslation } from "../../i18n";
+import type { YoutubeNamedFiles } from "../../types";
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
@@ -99,6 +101,28 @@ export function Segmented<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Files of a folder move by name: the names the server sent, then how many more it only counts. */
+export function NamedFileList({ label, files }: { label: string; files: YoutubeNamedFiles }) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const more = files.count - files.names.length;
+  return (
+    <div className="space-y-1">
+      <p id={labelId} className="text-sm leading-6 text-text">
+        {label}
+      </p>
+      <ul aria-labelledby={labelId} className="space-y-1 font-mono text-xs leading-5 text-muted">
+        {files.names.map((name) => (
+          <li key={name} className="[overflow-wrap:anywhere]">
+            {name}
+          </li>
+        ))}
+        {more > 0 && <li className="font-sans">{t("youtube.folderMove.moreFiles", { count: more })}</li>}
+      </ul>
     </div>
   );
 }

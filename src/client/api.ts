@@ -598,30 +598,41 @@ export async function moveYoutubeFolder(playlistId: string, folder: string): Pro
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
 }
-export type YoutubeFolderFinishResult =
+/** What a request that ends a stopped folder move answered: the playlist, or why the move is still there. */
+export type YoutubeFolderMoveOutcome =
   | { ok: true; playlist: YoutubePlaylist }
-  | { ok: false; error: string; failure?: YoutubeFolderMoveFailure; refusal?: YoutubeFolderMoveRefusal };
+  | {
+      ok: false;
+      error: string;
+      code?: string;
+      failure?: YoutubeFolderMoveFailure;
+      refusal?: YoutubeFolderMoveRefusal;
+      /** The move read from the disk again, when the answer depends on where its files are. */
+      report?: YoutubeFolderMoveReport;
+    };
 
-export async function finishYoutubeFolderMove(playlistId: string): Promise<YoutubeFolderFinishResult> {
-  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder/finish`, {
-    method: "POST",
-  });
+async function endYoutubeFolderMove(
+  playlistId: string,
+  route: string,
+  init: RequestInit,
+): Promise<YoutubeFolderMoveOutcome> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/${route}`, init);
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
 }
+export const finishYoutubeFolderMove = (playlistId: string) =>
+  endYoutubeFolderMove(playlistId, "folder/finish", { method: "POST" });
+/** Finish with what is there; the token names the reading of the disk the person confirmed. */
+export const finishYoutubeFolderMoveAsFound = (playlistId: string, token: string) =>
+  endYoutubeFolderMove(playlistId, "folder/finish-as-found", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+export const forgetYoutubeFolderMove = (playlistId: string) =>
+  endYoutubeFolderMove(playlistId, "folder/move", { method: "DELETE" });
 export const getYoutubeFolderMove = (playlistId: string, opts?: FetchOpts) =>
   fetchJSON<YoutubeFolderMoveReport>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, opts);
-export type YoutubeFolderForgetResult =
-  | { ok: true; playlist: YoutubePlaylist }
-  | { ok: false; error: string; report?: YoutubeFolderMoveReport };
-
-export async function forgetYoutubeFolderMove(playlistId: string): Promise<YoutubeFolderForgetResult> {
-  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, {
-    method: "DELETE",
-  });
-  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
-}
 export const updateYoutubePlaylist = (playlistId: string, payload: Partial<YoutubePlaylistFields>) =>
   fetchJSON<YoutubePlaylist>(`/youtube/playlists/${encodeURIComponent(playlistId)}`, {
     method: "PUT",

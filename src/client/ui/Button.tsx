@@ -10,6 +10,8 @@ interface ActionButtonProps {
   disabled?: boolean;
   busy?: boolean;
   autoFocus?: boolean;
+  /** The id of text that says what the button does, or why it cannot. */
+  describedBy?: string;
 }
 
 // A held Enter repeats its keydown, and a button that keeps focus would take
@@ -27,6 +29,7 @@ export function ActionButton({
   disabled = false,
   busy = false,
   autoFocus,
+  describedBy,
 }: ActionButtonProps) {
   const cls = {
     primary: "bg-accent hover:brightness-110 text-accent-text",
@@ -48,6 +51,7 @@ export function ActionButton({
       autoFocus={autoFocus}
       disabled={disabled}
       aria-disabled={busy || undefined}
+      aria-describedby={describedBy}
       className={`inline-flex min-h-touch items-center justify-center gap-2 rounded-sm text-center font-medium leading-6 transition-colors disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${sizeCls} ${cls} ${className}`}
     >
       {children}

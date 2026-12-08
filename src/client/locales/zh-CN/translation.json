@@ -1581,7 +1581,13 @@
         "source_missing": "磁盘上找不到 {{path}}。请确认其所在的卷已挂载。",
         "move_pending": "{{title}} 的文件夹移动尚未完成。请先打开该播放列表并选择“完成移动”。",
         "busy": "SubSmelt 正在处理这个文件夹，因此无法移动：{{work}}。完成后再试一次。",
-        "backup_in_the_way": "SubSmelt 还保留着先前同名文件夹的校正备份 {{path}}，此次移动会覆盖它。请换一个名称。"
+        "backup_in_the_way": "SubSmelt 还保留着先前同名文件夹的校正备份 {{path}}，此次移动会覆盖它。请换一个名称。",
+        "folder_reserved": "{{title}} 未完成的文件夹移动正在使用该文件夹。请先完成那次移动，或选择其他名称。",
+        "symlink": "{{path}} 是链接，或需要经由链接访问。SubSmelt 不会通过链接移动文件；请先将其替换为真实的文件夹或文件。",
+        "volumeAway": {
+          "media": "下载文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。",
+          "notes": "笔记文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。"
+        }
       },
       "busy": {
         "download": "正在下载 {{titles}}",
@@ -1592,29 +1598,54 @@
       },
       "followLabel": "{{title}}（{{detail}}）",
       "andMore": "{{titles}}等，另有 {{more}} 项",
+      "moreFiles_other": "另有 {{count}} 个文件",
       "stopped": {
         "title": "此播放列表的文件夹移动尚未完成。",
         "checking": "正在读取磁盘…",
+        "loadFailed": "SubSmelt 无法读取文件所在位置：{{error}}",
         "where": "位于 {{to}} 的文件：{{moved}}/{{total}}。仍在 {{from}} 的文件：{{waiting}}。",
-        "missing": "两个文件夹中都没有的文件：{{count}}。",
-        "changed": "移动开始后发生变化、无法证明是同一文件的文件：{{count}}。",
-        "duplicate": "两个文件夹中都有，或被另一个同名文件挡住的文件：{{count}}。",
-        "either": "{{from}} 或 {{to}}",
-        "expected": "这些文件应位于 {{folders}}。",
-        "restore": "在每个文件都只位于两个文件夹之一之前，不会再移动任何内容。请把文件放回原处，然后选择“完成移动”。",
-        "held": "此播放列表的新下载会等到移动完成后再开始。",
-        "unreadable": "SubSmelt 无法读取此次移动的记录，因此无法完成移动。此播放列表的新下载将继续暂停。",
+        "held": "此播放列表的新下载会等到移动结束后再开始。",
+        "stuck": "由于以下文件，“完成移动”无法完成此次移动：",
+        "state": {
+          "missing_other": "{{from}} 和 {{to}} 中都没有的文件：{{count}} 个。",
+          "changed_old_other": "移动开始后在 {{from}} 中发生变化的文件：{{count}} 个。",
+          "changed_new_other": "移动开始后在 {{to}} 中发生变化的文件：{{count}} 个。",
+          "both_other": "同时位于 {{from}} 和 {{to}} 的文件：{{count}} 个。",
+          "blocked_other": "仍在 {{from}}，而 {{to}} 中已有同名其他文件的文件：{{count}} 个。",
+          "shadowed_other": "已在 {{to}}，而 {{from}} 中已有同名其他文件的文件：{{count}} 个。",
+          "conflict_other": "不在移动所记录的位置，且 {{from}} 和 {{to}} 中都有同名其他文件的文件：{{count}} 个。"
+        },
+        "unreadable": "SubSmelt 无法读取此次移动的记录，因此无法完成移动。",
         "detail": "详细信息：{{error}}",
         "finish": "完成移动",
         "finishing": "正在完成…",
         "finished": "文件夹已移到 {{folder}}。",
         "checkAgain": "重新检查",
+        "choice": {
+          "finish_other": "把仍在 {{from}} 的 {{count}} 个文件移到 {{to}}，并结束此次移动。",
+          "finishMoved": "所有文件都已在 {{to}} 中。此操作将结束此次移动。",
+          "asFound": "按文件当前的状态结束移动：仍在 {{from}} 的文件移到 {{to}}，已变化的文件保留不动，文件已丢失的视频显示“{{label}}”。在做出任何更改之前，你会先看到清单。",
+          "asFoundCompeting_other": "有 {{count}} 个文件在另一个文件夹中有不同的同名文件，因此无法执行：{{files}}。请手动移动或重命名每对文件中的一个，然后选择“重新检查”。",
+          "forget": "结束此次移动，不移动任何文件。播放列表继续使用文件夹 {{folder}}。",
+          "forgetElsewhere_other": "此次移动有 {{count}} 个文件位于播放列表未使用的文件夹中，因此无法执行：{{files}}。",
+          "forgetGone_other": "播放列表记录中的 {{count}} 个文件不在磁盘上，因此无法执行：{{files}}。请把它们放回原处，然后选择“重新检查”。",
+          "forgetVolume": "下载文件夹或笔记文件夹不存在或为空，因此无法执行。请确认其所在的卷已挂载。",
+          "checkAgain": "在你手动移动文件后，重新读取磁盘。"
+        },
+        "asFound": {
+          "action": "按现状完成",
+          "title": "按现状完成？",
+          "intro": "移动将按文件当前的状态结束，之后播放列表使用文件夹 {{to}}。",
+          "move_other": "将移到 {{to}} 的文件：{{count}} 个。",
+          "changed_other": "移动开始后发生变化的文件：{{count}} 个。它们按当前状态保留在 {{to}} 中。",
+          "missing_other": "两个文件夹中都没有的文件：{{count}} 个。对应的视频会显示“{{label}}”。",
+          "changedNotice": "读取此清单后，磁盘上的文件发生了变化。请查看新清单，然后再次确认。",
+          "done": "已按现有文件结束移动。播放列表使用文件夹 {{folder}}。"
+        },
         "forget": {
           "action": "放弃此移动",
-          "offer": "“完成移动”无法证明这些文件，但记录所指的每个文件都在记录所述的位置。放弃此移动后，文件和记录都保持原样。",
           "title": "放弃此移动？",
-          "message": "记录所指的文件中，在磁盘上位于记录所述位置的有：{{count}}。这是全部文件。放弃后移动到此为止：不会移动或删除任何文件，也不会更改任何记录。播放列表继续使用文件夹 {{folder}}。",
-          "unresolved": "暂时无法放弃此移动。记录所指但不在 {{folder}} 中的文件：{{count}}。请把它们放回该文件夹。",
+          "message": "放弃后，移动结束，不会移动或删除任何文件，也不会更改任何记录。播放列表继续使用文件夹 {{folder}}。",
           "done": "已放弃此移动。没有移动任何文件。"
         },
         "unfollowFirst": "{{title}} 的文件夹移动尚未完成。请先在播放列表中完成移动，再取消关注。"

@@ -1581,7 +1581,13 @@
         "source_missing": "磁碟上找不到 {{path}}。請確認它所在的磁碟區已掛載。",
         "move_pending": "{{title}} 的資料夾移動尚未完成。請先開啟該播放清單並選擇「完成移動」。",
         "busy": "SubSmelt 正在處理這個資料夾，因此無法移動：{{work}}。完成後再試一次。",
-        "backup_in_the_way": "SubSmelt 仍保留先前同名資料夾的校正備份 {{path}}，這次移動會覆寫它。請換一個名稱。"
+        "backup_in_the_way": "SubSmelt 仍保留先前同名資料夾的校正備份 {{path}}，這次移動會覆寫它。請換一個名稱。",
+        "folder_reserved": "{{title}} 尚未完成的資料夾移動正在使用該資料夾。請先完成那次移動，或選擇其他名稱。",
+        "symlink": "{{path}} 是連結，或需要經由連結存取。SubSmelt 不會透過連結移動檔案；請先把它換成真正的資料夾或檔案。",
+        "volumeAway": {
+          "media": "下載資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。",
+          "notes": "筆記資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。"
+        }
       },
       "busy": {
         "download": "正在下載 {{titles}}",
@@ -1592,29 +1598,54 @@
       },
       "followLabel": "{{title}}（{{detail}}）",
       "andMore": "{{titles}}等，另有 {{more}} 項",
+      "moreFiles_other": "另有 {{count}} 個檔案",
       "stopped": {
         "title": "此播放清單的資料夾移動尚未完成。",
         "checking": "正在讀取磁碟…",
+        "loadFailed": "SubSmelt 無法讀取檔案所在位置：{{error}}",
         "where": "位於 {{to}} 的檔案：{{moved}}/{{total}}。仍在 {{from}} 的檔案：{{waiting}}。",
-        "missing": "兩個資料夾中都沒有的檔案：{{count}}。",
-        "changed": "移動開始後有變動、無法證明是同一檔案的檔案：{{count}}。",
-        "duplicate": "兩個資料夾中都有，或被另一個同名檔案擋住的檔案：{{count}}。",
-        "either": "{{from}} 或 {{to}}",
-        "expected": "這些檔案應位於 {{folders}}。",
-        "restore": "在每個檔案都只位於兩個資料夾之一以前，不會再移動任何內容。請把檔案放回原處，然後選擇「完成移動」。",
-        "held": "此播放清單的新下載會等到移動完成後再開始。",
-        "unreadable": "SubSmelt 無法讀取這次移動的記錄，因此無法完成移動。此播放清單的新下載將繼續暫停。",
+        "held": "此播放清單的新下載會等到移動結束後再開始。",
+        "stuck": "由於下列檔案，「完成移動」無法完成這次移動：",
+        "state": {
+          "missing_other": "{{from}} 和 {{to}} 中都沒有的檔案：{{count}} 個。",
+          "changed_old_other": "移動開始後在 {{from}} 中有變動的檔案：{{count}} 個。",
+          "changed_new_other": "移動開始後在 {{to}} 中有變動的檔案：{{count}} 個。",
+          "both_other": "同時位於 {{from}} 和 {{to}} 的檔案：{{count}} 個。",
+          "blocked_other": "仍在 {{from}}，而 {{to}} 中已有同名其他檔案的檔案：{{count}} 個。",
+          "shadowed_other": "已在 {{to}}，而 {{from}} 中已有同名其他檔案的檔案：{{count}} 個。",
+          "conflict_other": "不在移動所記錄的位置，且 {{from}} 和 {{to}} 中都有同名其他檔案的檔案：{{count}} 個。"
+        },
+        "unreadable": "SubSmelt 無法讀取這次移動的記錄，因此無法完成移動。",
         "detail": "詳細資訊：{{error}}",
         "finish": "完成移動",
         "finishing": "正在完成…",
         "finished": "資料夾已移到 {{folder}}。",
         "checkAgain": "重新檢查",
+        "choice": {
+          "finish_other": "把仍在 {{from}} 的 {{count}} 個檔案移到 {{to}}，並結束這次移動。",
+          "finishMoved": "所有檔案都已在 {{to}} 中。此操作會結束這次移動。",
+          "asFound": "依檔案目前的狀態結束移動：仍在 {{from}} 的檔案移到 {{to}}，有變動的檔案保留不動，檔案已遺失的影片會顯示「{{label}}」。在做出任何變更之前，你會先看到清單。",
+          "asFoundCompeting_other": "有 {{count}} 個檔案在另一個資料夾中有不同的同名檔案，因此無法執行：{{files}}。請手動移動或重新命名每對檔案中的一個，然後選擇「重新檢查」。",
+          "forget": "結束這次移動，不移動任何檔案。播放清單繼續使用資料夾 {{folder}}。",
+          "forgetElsewhere_other": "這次移動有 {{count}} 個檔案位於播放清單未使用的資料夾中，因此無法執行：{{files}}。",
+          "forgetGone_other": "播放清單記錄中的 {{count}} 個檔案不在磁碟上，因此無法執行：{{files}}。請把它們放回原處，然後選擇「重新檢查」。",
+          "forgetVolume": "下載資料夾或筆記資料夾不存在或是空的，因此無法執行。請確認它所在的磁碟區已掛載。",
+          "checkAgain": "在你手動移動檔案後，重新讀取磁碟。"
+        },
+        "asFound": {
+          "action": "依現狀完成",
+          "title": "要依現狀完成嗎？",
+          "intro": "移動會依檔案目前的狀態結束，之後播放清單使用資料夾 {{to}}。",
+          "move_other": "將移到 {{to}} 的檔案：{{count}} 個。",
+          "changed_other": "移動開始後有變動的檔案：{{count}} 個。它們會依目前狀態保留在 {{to}} 中。",
+          "missing_other": "兩個資料夾中都沒有的檔案：{{count}} 個。對應的影片會顯示「{{label}}」。",
+          "changedNotice": "讀取此清單後，磁碟上的檔案有了變動。請查看新清單，然後再次確認。",
+          "done": "已依現有檔案結束移動。播放清單使用資料夾 {{folder}}。"
+        },
         "forget": {
           "action": "放棄這次移動",
-          "offer": "「完成移動」無法證明這些檔案，但記錄所指的每個檔案都在記錄所述的位置。放棄這次移動後，檔案和記錄都維持原狀。",
           "title": "要放棄這次移動嗎？",
-          "message": "記錄所指的檔案中，在磁碟上位於記錄所述位置的有：{{count}}。這是全部檔案。放棄後移動到此為止：不會移動或刪除任何檔案，也不會變更任何記錄。播放清單繼續使用資料夾 {{folder}}。",
-          "unresolved": "目前還無法放棄這次移動。記錄所指但不在 {{folder}} 中的檔案：{{count}}。請把它們放回該資料夾。",
+          "message": "放棄後，移動會結束，不會移動或刪除任何檔案，也不會變更任何記錄。播放清單繼續使用資料夾 {{folder}}。",
           "done": "已放棄這次移動。沒有移動任何檔案。"
         },
         "unfollowFirst": "{{title}} 的資料夾移動尚未完成。請先在播放清單中完成移動，再取消追蹤。"

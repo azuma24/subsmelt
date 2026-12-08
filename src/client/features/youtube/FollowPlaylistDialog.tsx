@@ -348,10 +348,11 @@ export function FollowPlaylistDialog({
         {playlist && (
           <FolderMoveBanner
             playlist={playlist}
-            onFinished={(to) => {
+            onSettled={(to) => {
               setMovedTo(to);
               setFolder(lastSegment(to));
               move.clearRefusal();
+              folderRef.current?.focus();
             }}
           />
         )}
