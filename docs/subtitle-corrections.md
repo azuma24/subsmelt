@@ -11,13 +11,11 @@ are not a general quality check and do not fix mistranslations, timing or gramma
 | **Before translation** | Right after Whisper writes a transcript, and again when a translation job starts | The source subtitle on disk (any source in the set's folders, not only transcripts), and the text sent to the LLM. A replacement that looks like a name (capitals, digits, or a script without case, such as `Sereniti`, `A7 Pro` or `賽瑞尼`) is also added to the per-chunk glossary as a term to keep as written (`Sereniti -> Sereniti`). A plain lowercase fix such as `teh → the` is not, so the translator still translates it. |
 | **After translation** | Just before the translated file is saved | The translated cues only. A rule can be limited to some target languages (`chi`, `jpn`). It applies by the folder the **translation** is saved in, which an output pattern such as `Subs/{{name}}.chi.srt` can make different from the source's folder. |
 | **Before and after** | Both | Both. |
-| **Transcript cleanup** (not a rule: Settings → Translation Engine → Advanced, off by default) | When a translation job starts, after the before-translation rules, on a transcript SubSmelt's Whisper wrote | The transcript on disk: the LLM fixes misheard words, names, homophones and punctuation, a small change per line, never the cues or their timings. The rules' name-like replacements go with each request as spellings to keep, and each edit gets the rules again, so the cleanup never undoes a correction. A subtitle SubSmelt did not transcribe is never changed. A transcript is cleaned once, or again when Whisper writes it again. When the LLM gives no usable answer for part of it, the transcript is left as it is and the next job tries again. |
 
 Fixing a speech-recognition mistake **before** translation is usually better:
 the translator then reads "Sereniti" instead of guessing at "Serenity", and
 every target language benefits. Use **after translation** for slips in the
-translation itself. The transcript cleanup catches what no rule names yet; a
-rule is still the sure fix for a term that keeps coming out wrong.
+translation itself.
 
 ## Lists and folders
 

@@ -75,8 +75,9 @@ See [caption-first scans](docs/library-subtitle-intake.md) and
 Also built in: **Corrections** for terms that keep coming out wrong, such as a
 brand Whisper mishears, fixed before and after translation in the folders you
 choose ([docs/subtitle-corrections.md](docs/subtitle-corrections.md)), the **Convert** page for single files (`.srt`, `.vtt`, `.ass`,
-`.ssa`), **YouTube** playlists saved as Markdown notes
-([second-brain mirror](docs/second-brain.md)), token usage and cost in
+`.ssa`), **YouTube** playlists saved as Markdown notes that you can share with
+a knowledge base such as an Obsidian vault or an MCP server
+([how other tools read them](docs/second-brain.md)), token usage and cost in
 **Settings → Usage**, and 10 interface languages. Why an LLM instead of a
 translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).
 

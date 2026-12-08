@@ -89,34 +89,19 @@ Not scheduled for a release yet.
       take a `PreferredChinese` argument that every caller passes as
       `preferredChinese()` (always `zh-TW`). Drop the argument once tasks live
       in SQLite, so that move does not conflict with this one.
-- [ ] **The folder's Corrections terms reach a transcript only after
-      recognition.** The transcript cleanup (Settings → Translation Engine →
-      Transcript Cleanup) corrects the transcript after recognition: the LLM
-      gets the terms as spellings to keep, and the rules run again on its
-      edits. Sending the terms to Whisper as hints is still not built, because
-      the backend ignores `advanced_options.hotwords` (see
+- [ ] **Send the folder's Corrections terms to Whisper as hints.** Not built,
+      because the backend ignores `advanced_options.hotwords` (see
       `backend-whisper/README.md`, "Prompt and spelling hints"). On
       faster-whisper `small` (CPU, int8), hotwords within 80 tokens lost a
       30-second window of 220 and 300 wpm English, and the same terms in a
       60-token initial prompt still lost one or two windows of 300 wpm English
       in 5 of 16 runs, against 2 of 12 runs without hints. Mandarin and
       whisper.cpp (large-v3-turbo) lost nothing, and Japanese lost a window
-      about as often without hints. Revisit only with a way to apply terms
-      that matches the no-hints baseline. The user's own initial prompt is
-      passed through unchanged; a token cut and whisper.cpp's
-      `--carry-initial-prompt` were tried only with hints and never measured
-      alone.
-- [ ] **The transcript cleanup runs only inside a translation job.** A
-      transcript nobody translates is never cleaned: a `same`-language task
-      that copies the transcript, and a YouTube note exported without a
-      translation job. Transcripts written before the cleanup existed carry no
-      mark, so they are never cleaned either.
-- [ ] **A transcript the LLM keeps failing on is asked again by every job.**
-      The cleanup is all or nothing, so a batch that never gets a usable
-      answer (a reply that always runs past `CLEANUP_MAX_OUTPUT_TOKENS`, for
-      example) leaves the transcript uncleaned, and each job on it pays for
-      the requests up to that batch again. The job details say `no_answer`
-      each time.
+      about as often without hints. Revisit with a way to apply terms that
+      matches the no-hints baseline, such as correcting the transcript after
+      recognition. The user's own initial prompt is passed through unchanged;
+      a token cut and whisper.cpp's `--carry-initial-prompt` were tried only
+      with hints and never measured alone.
 - [ ] **The 30-minute notice comes at the first ask after 30 minutes**, so
       between 30 and 40 minutes into an outage.
 - [ ] **The YouTube loss count lives in memory**, so a restart lets a video
