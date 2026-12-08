@@ -9,6 +9,7 @@ import {
   buildReviewPrompt,
   proposeReview,
   REVIEW_BATCH_CUES,
+  REVIEW_FAILED_PARTS_LIMIT,
   REVIEW_MAX_GLOSSARY_TERMS,
   REVIEW_NOTE_MAX_CHARS,
   REVIEW_REQUEST,
@@ -517,6 +518,22 @@ test("a line too long for the window even alone counts as unreviewed with that r
     noSave,
   );
   assert.deepEqual(result.gap, { lines: 1, of: lines.length, reason: "too_long" });
+});
+
+test("when even one line at a time never fits, the review ends after three tries instead of asking line by line", async () => {
+  let asked = 0;
+  const result = await proposeReview(
+    LONG,
+    CONTEXT,
+    async () => {
+      asked++;
+      throw overflow(null);
+    },
+    START,
+    noSave,
+  );
+  assert.deepEqual(result.gap, { lines: LONG.length, of: LONG.length, reason: "too_long" });
+  assert.ok(asked <= 6 + REVIEW_FAILED_PARTS_LIMIT, `${asked} requests`);
 });
 
 const RULES: CorrectionRuleSet = {

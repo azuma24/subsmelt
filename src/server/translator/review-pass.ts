@@ -116,7 +116,7 @@ const countReviewable = (lines: readonly ReviewLine[], start: number, end: numbe
  * review goes on; one the server finds too long is sent again with fewer
  * lines, and a single line that still does not fit is left out. The review
  * ends early when no connection can be reached, or after
- * REVIEW_FAILED_PARTS_LIMIT batches in a row without an answer.
+ * REVIEW_FAILED_PARTS_LIMIT batches in a row left out.
  */
 export async function proposeReview(
   lines: readonly ReviewLine[],
@@ -137,13 +137,18 @@ export async function proposeReview(
   };
   for (let start = progress.done; start < lines.length; ) {
     const end = batchEnd(lines, start, Math.min(start + cap, lines.length), context, budget);
-    const answer = await reviewBatch(lines, start, end, context, budget, ask);
+    let answer = await reviewBatch(lines, start, end, context, budget, ask);
     if (answer?.kind === "overflow") {
       const named = answer.contextTokens ? reviewBudget(answer.contextTokens) : null;
-      if (named && (budget.promptTokens === null || (named.promptTokens ?? 0) < budget.promptTokens)) budget = named;
-      else if (end - start > 1) cap = Math.ceil((end - start) / 2);
-      else leaveOut(start, ++start, "too_long");
-      continue;
+      if (named && (budget.promptTokens === null || (named.promptTokens ?? 0) < budget.promptTokens)) {
+        budget = named;
+        continue;
+      }
+      if (end - start > 1) {
+        cap = Math.ceil((end - start) / 2);
+        continue;
+      }
+      answer = { kind: "unanswered", reason: "too_long" };
     }
     if (answer?.kind === "answered") {
       flags.push(...answer.flags);
