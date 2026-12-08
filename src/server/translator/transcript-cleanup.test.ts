@@ -135,3 +135,13 @@ test("an ASS line break, hard or soft, counts as a line the edit must keep", () 
   assert.equal(isAllowedFix("line a\\Nline b", "Line a line b."), false);
   assert.equal(isAllowedFix("line a\\nline b", "Line a line b."), false);
 });
+
+test("an ASS edit that leaves a line empty is refused, wherever the break moves", () => {
+  assert.equal(isAllowedFix("{\\an8}line a\\Nline b", "\\N{\\an8}line aline b"), false, "a break moved to the start");
+  assert.equal(isAllowedFix("{\\fnNoto Sans}okay\\Nyes then", "{\\fnNoto Sans}okay\\N   "), false, "a line blanked");
+  assert.equal(
+    isAllowedFix("we set up the new router\\nyes", "we set up the new router\\n"),
+    false,
+    "a soft break left empty",
+  );
+});

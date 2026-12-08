@@ -13,6 +13,7 @@ import {
   queue,
   splitSrt,
   srtCueTexts,
+  taskId,
   useConnections,
   waitFor,
 } from "./queue-split-harness.js";
@@ -246,6 +247,43 @@ test("an edit that rewrites a line is refused and the line stays as transcribed"
   await queue.processQueue();
 
   assert.equal(source(srtPath), cleaned);
+  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
+});
+
+const ASS_HEAD =
+  "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname\nStyle: Default,Arial\n\n[Events]\n" +
+  "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+
+test("an ASS edit that moves a line break or leaves a line empty is refused, and the other lines are still cleaned", async (t) => {
+  useLlm(t, () => [
+    { index: 1, text: "\\N{\\an8}line aline b" },
+    { index: 2, text: "{\\fnNoto Sans}okay\\N   " },
+    { index: 3, text: "Cue 3." },
+  ]);
+  config.setSetting("transcript_cleanup", "1");
+  useConnections("single", [
+    { id: "a", label: "Serenity", provider: "local", model: "m", endpoint: "http://serenity.test/v1", order: 0 },
+  ]);
+  const srtPath = path.join(mediaDir, "ass-cleanup.ass");
+  const dialogue = (text: string, second: number) =>
+    `Dialogue: 0,0:00:0${second}.00,0:00:0${second}.50,Default,,0,0,0,,${text}\n`;
+  const lines = ["{\\an8}line a\\Nline b", "{\\fnNoto Sans}okay\\Nyes then", "cue 3"];
+  const transcript = ASS_HEAD + lines.map((text, i) => dialogue(text, i + 1)).join("");
+  fs.writeFileSync(srtPath, transcript, "utf8");
+  markTranscribed(srtPath);
+  const output = path.join(mediaDir, "ass-cleanup.spa.ass");
+  const job = Number(
+    db.createJob({ task_id: taskId, srt_path: srtPath, output_path: output, video_path: null }).lastInsertRowid,
+  );
+  t.after(() => {
+    config.setSetting("transcript_cleanup", "0");
+    db.deleteJob(job);
+  });
+
+  await queue.processQueue();
+
+  assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
+  assert.equal(source(srtPath), transcript.replace("cue 3", "Cue 3."));
   assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
 });
 
