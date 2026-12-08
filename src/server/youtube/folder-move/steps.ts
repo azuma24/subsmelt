@@ -61,6 +61,12 @@ const folderOnDisk = (file: string) => listed(path.dirname(file));
 const deletedFile = (step: MoveStep, from: string, to: string) =>
   step.kind === "file" && (folderOnDisk(from) || folderOnDisk(to));
 
+// Both ends hold files: which are the moved ones is for a person to say, so the move stops here.
+const inTheWay = (step: MoveStep): StepFailure =>
+  step.kind === "dir"
+    ? { path: step.from, cause: `holds files, and so does ${step.to}` }
+    : { path: step.to, cause: "already exists" };
+
 export function applySteps(steps: readonly MoveStep[], roots: Roots): StepFailure | null {
   for (const step of steps) {
     const from = stepPath(roots, step.tree, step.from);
@@ -68,7 +74,7 @@ export function applySteps(steps: readonly MoveStep[], roots: Roots): StepFailur
     const state = stateOf(step, from, to);
     if (state === "done" || (state === "lost" && deletedFile(step, from, to))) continue;
     if (state === "lost") return { path: step.from, cause: "is missing" };
-    if (state === "in_the_way") return { path: step.to, cause: "already exists" };
+    if (state === "in_the_way") return inTheWay(step);
     try {
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.renameSync(from, to);
@@ -103,14 +109,14 @@ export function stepAwayFrom(steps: readonly MoveStep[], roots: Roots, end: "fro
     const state = stateOf(step, from, to);
     if (state === (end === "from" ? "todo" : "done")) continue;
     if (state === "lost" && deletedFile(step, from, to)) continue;
+    if (state === "in_the_way") return inTheWay(step);
     return { path: end === "from" ? step.to : step.from, cause: STATE_CAUSES[state] };
   }
   return null;
 }
 
-const STATE_CAUSES: Record<StepState, string> = {
+const STATE_CAUSES: Record<Exclude<StepState, "in_the_way">, string> = {
   todo: "has not moved",
   done: "could not be moved back",
   lost: "is missing",
-  in_the_way: "holds files in both folders",
 };
