@@ -124,7 +124,7 @@ function readEdit(entry: unknown): CueEdit | null {
 
 export function isAllowedFix(original: string, edited: string): boolean {
   if (!original.trim() || lineBreaks(edited) !== lineBreaks(original)) return false;
-  if (edited.split("\n").some((line) => !line.trim() || line.includes("-->"))) return false;
+  if (edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))) return false;
   const allowance = editAllowance(original);
   return (
     Math.abs(edited.length - original.length) <= allowance &&
