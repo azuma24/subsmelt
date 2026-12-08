@@ -111,6 +111,12 @@ Not scheduled for a release yet.
       that copies the transcript, and a YouTube note exported without a
       translation job. Transcripts written before the cleanup existed carry no
       mark, so they are never cleaned either.
+- [ ] **A transcript the LLM keeps failing on is asked again by every job.**
+      The cleanup is all or nothing, so a batch that never gets a usable
+      answer (a reply that always runs past `CLEANUP_MAX_OUTPUT_TOKENS`, for
+      example) leaves the transcript uncleaned, and each job on it pays for
+      the requests up to that batch again. The job details say `no_answer`
+      each time.
 - [ ] **The 30-minute notice comes at the first ask after 30 minutes**, so
       between 30 and 40 minutes into an outage.
 - [ ] **The YouTube loss count lives in memory**, so a restart lets a video

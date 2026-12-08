@@ -225,21 +225,47 @@ errors in the job's source before the work key is taken, so the key names the
 cleaned bytes (`queue/transcript-cleanup.ts`). It runs only on bytes that
 `transcript_marks` records as a transcript SubSmelt's Whisper wrote, and only
 once: the bytes it read and the bytes it wrote are both marked `cleaned`, so a
-second task for the transcript and a resumed job leave it alone.
+second task for the transcript and a resumed job leave it alone. The bytes it
+wrote are marked before the rename and the bytes it read after it, so a crash
+in between leaves the old file to clean again and never leaves cleaned bytes
+marked `transcribed`. When Whisper writes a transcript, its bytes are marked
+`transcribed` even if the same bytes were cleaned before.
 `translator/transcript-cleanup.ts` sends 50 cues per request, 3 cues on each
 side as context to read only, and the source rules' replacements and the
 series glossary as spellings to keep. The reply is a sparse list of
 `{ index, text }` edits. An edit counts only for a non-empty cue of the batch,
-with the same line count, no timing line, and an edit distance of at most
-`MAX_EDIT_SHARE` (0.4) of the cue's length, with a floor of
-`MIN_EDIT_ALLOWANCE` (4 characters). The plain source rules then run on each
-edit again, so the cleaned file needs no correction on the next run. A request
-no connection answers keeps its batch as transcribed; when every connection is
-down, the job waits like a translation does (`throwWhenEveryConnectionIsDown`).
-`withSourceLock` lets one job at a time prepare a source file, and the write
-goes through `rewriteSubtitleFile`, which refuses a file that changed while the
-LLM read it. The job row's `transcript_cleanup` keeps the outcome as JSON
-(`shared/transcript-cleanup.ts`) for the job details.
+with the same line breaks in the same order (a newline, or ASS `\N` and `\n`),
+no timing line, and an edit distance, ignoring case, of at most
+`MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The floor is
+`MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese, Japanese
+and Korean text, and the distance is always less than the cue's length, so a
+short line is never replaced whole. The guard limits how much of a line may
+change, not what the change means: "I can" may still become "I can't". The
+plain source rules then run on each edit again, so the cleaned file needs no
+correction on the next run.
+
+A transcript is cleaned whole or not at all. When a batch gets no usable
+answer (no connection answers it, or the reply is not an edit list), the
+cleanup stops there, writes and marks nothing, and the job translates the
+transcript as it is; the outcome is `no_answer`, and the next job on the
+transcript tries again. Applying the batches that did answer would mean either
+marking the transcript cleaned with lines nobody read, or cleaning those lines
+again on every later run. When every connection is down, the job waits like a
+translation does (`throwWhenEveryConnectionIsDown`).
+
+The work key hashes the source bytes, not the setting. Turning
+`transcript_cleanup` on for a job stopped before its transcript was cleaned
+rewrites the source when the cleanup fixes a line, which gives the job a new
+work key, so it translates its chunks again. A job that was stopped after a
+`no_answer` run starts again the same way when its next run cleans the
+transcript. Turning the setting off keeps a stopped job's chunks.
+
+`withSourceLock` lets one job at a time prepare a source file, and a Cancel or
+a Stop ends a job's wait for it. The write goes through `rewriteSubtitleFile`,
+which refuses a file that changed while the LLM read it. The job row's
+`transcript_cleanup` keeps the outcome of the last run as JSON
+(`shared/transcript-cleanup.ts`) for the job details; every reset that clears
+`kept_source_lines`, the claim of a pending job included, clears it too.
 
 ### Transcription
 
@@ -393,7 +419,7 @@ preview and the server agree.
   mtime to tell a source from its translation. The transcript cleanup writes
   through the same `rewriteSubtitleFile`. A rewrite of a transcript gives the
   new bytes the old bytes' `transcript_marks` mark, so a corrected transcript is
-  still SubSmelt's own.
+  still SubSmelt's own; the cleanup's rewrite marks them `cleaned` instead.
 - The first rewrite of a file keeps the file as it was in
   `DATA_DIR/corrections-originals/`, at the file's path inside the media
   folder (`correctionOriginalPath`). A file outside the media folder goes under
