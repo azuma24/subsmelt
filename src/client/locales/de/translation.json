@@ -393,7 +393,9 @@
       "titleSidecar": "Übersetzter Titel (Sidecar-Datei)",
       "titleSidecarHint": "Speichert nach jeder Übersetzung den in die Zielsprache übersetzten Medientitel in einer .subsmelt_titles.json-Datei neben der Ausgabe. Bereits erfasste Titel werden übersprungen. Dateinamen auf der Festplatte werden nie geändert. Standardmäßig aus.",
       "resetPromptTitle": "System-Prompt zurücksetzen?",
-      "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt."
+      "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt.",
+      "qualityChecks": "Untertitel-Qualitätsprüfung",
+      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus."
     },
     "sources": {
       "title": "Quellen & Überwachung",

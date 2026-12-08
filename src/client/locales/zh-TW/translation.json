@@ -389,7 +389,9 @@
       "titleSidecar": "翻譯標題附屬檔案",
       "titleSidecarHint": "每次翻譯後，將翻譯成目標語言的媒體標題儲存到輸出旁的 .subsmelt_titles.json 檔案中。已記錄的標題將被跳過。磁碟上的檔案名稱永遠不會變更。預設關閉。",
       "resetPromptTitle": "要重設系統提示詞嗎？",
-      "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。"
+      "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。",
+      "qualityChecks": "字幕品質檢查",
+      "qualityChecksHint": "每次翻譯後，標記播放過快來不及閱讀、與下一行重疊、顯示時間過短或單行過長的字幕行。在工作詳細資料中按「修正」只會變更時間和換行，絕不更動文字。適用於 SRT 和 VTT 輸出。預設關閉。"
     },
     "sources": {
       "title": "來源與監控",

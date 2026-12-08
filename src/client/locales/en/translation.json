@@ -546,7 +546,9 @@
       "titleSidecar": "Translated Title Sidecar",
       "titleSidecarHint": "After each translation, stores the media title translated into the target language in a .subsmelt_titles.json file next to the output. Titles already recorded are skipped. Filenames on disk are never changed. Default off.",
       "resetPromptTitle": "Reset the system prompt?",
-      "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept."
+      "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept.",
+      "qualityChecks": "Subtitle quality checks",
+      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off."
     },
     "sources": {
       "title": "Sources & Monitoring",

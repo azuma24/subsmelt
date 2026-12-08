@@ -107,6 +107,12 @@ export function EngineSection({ settings, updateAndSave, updateAndSaveDebounced 
             checked={settings.title_sidecar === "1"}
             onChange={(checked) => updateAndSave("title_sidecar", checked ? "1" : "0")}
           />
+          <ToggleRow
+            title={t("settings.translationEngine.qualityChecks")}
+            description={t("settings.translationEngine.qualityChecksHint")}
+            checked={settings.quality_checks === "1"}
+            onChange={(checked) => updateAndSave("quality_checks", checked ? "1" : "0")}
+          />
         </div>
       </Accordion>
     </div>

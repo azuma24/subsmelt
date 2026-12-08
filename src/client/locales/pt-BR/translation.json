@@ -399,7 +399,9 @@
       "titleSidecar": "Arquivo auxiliar do título traduzido",
       "titleSidecarHint": "Após cada tradução, salva o título da mídia traduzido para o idioma de destino em um arquivo .subsmelt_titles.json ao lado da saída. Títulos já registrados são ignorados. Os nomes dos arquivos no disco nunca são alterados. Desativado por padrão.",
       "resetPromptTitle": "Redefinir o prompt do sistema?",
-      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido."
+      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido.",
+      "qualityChecks": "Verificações de qualidade das legendas",
+      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão."
     },
     "sources": {
       "title": "Fontes e monitoramento",

@@ -389,7 +389,9 @@
       "titleSidecar": "翻译标题附属文件",
       "titleSidecarHint": "每次翻译后，将翻译成目标语言的媒体标题保存到输出文件旁的 .subsmelt_titles.json 文件中。已记录的标题将被跳过。磁盘上的文件名永远不会更改。默认关闭。",
       "resetPromptTitle": "要重置系统提示词吗？",
-      "resetPromptMessage": "这会用默认值替换你的自定义提示词，当前的提示词不会保留。"
+      "resetPromptMessage": "这会用默认值替换你的自定义提示词，当前的提示词不会保留。",
+      "qualityChecks": "字幕质量检查",
+      "qualityChecksHint": "每次翻译后，标记播放过快来不及阅读、与下一行重叠、显示时间过短或单行过长的字幕行。在任务详情中点击“修复”只会更改时间和换行，绝不改动文字。适用于 SRT 和 VTT 输出。默认关闭。"
     },
     "sources": {
       "title": "来源与监控",
