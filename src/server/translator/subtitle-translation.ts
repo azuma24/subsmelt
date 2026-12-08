@@ -219,7 +219,9 @@ export class SubtitleTranslation {
   }
 
   reviewProgress(key: string): ReviewProgress {
-    return this.review?.key === key ? { done: this.review.done, flags: this.review.flags } : { done: 0, flags: [] };
+    if (this.review?.key !== key) return { done: 0, flags: [] };
+    const { done, flags, missed } = this.review;
+    return { done, flags, ...(missed && { missed }) };
   }
 
   saveReview(review: SavedReview): void {
