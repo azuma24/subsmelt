@@ -365,16 +365,21 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
   assert.equal(fs.readFileSync(done.outputPath, "utf8"), TRANSLATED);
 });
 
-test("the editor and Fix refuse a translation that an unfinished folder move covers, by the playlist's name", async (t) => {
+test("the editor, a review suggestion and Fix refuse a translation that an unfinished folder move covers, by the playlist's name", async (t) => {
   const { setRecordedHolds } = await import("../folder-move-lock.js");
   const job = fixture("held-by-a-move");
   const hold = { playlistId: "PLserenity000001", title: "Serenity", covers: (file: string) => file === job.outputPath };
   setRecordedHolds(() => [hold]);
   t.after(() => setRecordedHolds(() => []));
   const before = fs.readFileSync(job.outputPath, "utf8");
+  const db = (await import("../db.js")).default;
+  db.prepare(
+    "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation) VALUES (?, 3, 'meaning', 'n', 'Bye', 'Goodbye')",
+  ).run(job.id);
 
   for (const [method, url, body] of [
     ["PUT", `${base}/${job.id}/cues`, { edits: [{ index: 1, text: "edited" }] }],
+    ["POST", `${base}/${job.id}/review-flags/3/apply`, {}],
     ["POST", `${base}/${job.id}/quality-fix`, { kinds: ["long_line"] }],
   ] as const) {
     const res = await fetch(url, {

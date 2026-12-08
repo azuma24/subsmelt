@@ -768,8 +768,8 @@ questions, and every writer asks one of them:
 | Writer | Where | What happens |
 | --- | --- | --- |
 | A translation claim | `claimPendingJob` in `db.ts`, from `queue.ts` | The job stays waiting; the next job that is not held is claimed |
-| A translation output, the editor, quality Fix, transcript cleanup | `writeSubtitleFile` in `translator/cue-edits.ts` | Throws `HeldByFolderMove` |
-| The editor and quality Fix routes | `refuseOutputInUse` in `routes/jobs.ts` | 409 `folder_move_pending`, naming the playlist |
+| A translation output, the fixes a review writes, the editor, quality Fix | `writeSubtitleFile` in `translator/cue-edits.ts` | Throws `HeldByFolderMove` |
+| The editor, a review suggestion applied, and quality Fix | `refuseOutputInUse` in `routes/job-cues.ts` | 409 `folder_move_pending`, naming the playlist |
 | Corrections, applied or put back | `rewriteSubtitleFile` in `corrections.ts` | The file's result carries the message |
 | A transcription | `withTranscriptionRun` in `transcription/runtime.ts` | Throws `HeldByFolderMove` |
 | A note | `exportNoteForVideo` in `youtube/note-export.ts` | `NoteExportError` `folder_move`, 409 |
