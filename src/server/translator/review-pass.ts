@@ -364,22 +364,39 @@ export function settleSuggestions(
 /**
  * Whether `text` may stand in for the cue text `original` in an `ext` file: the
  * same line breaks (ASS `\N` included), written as the cue editor would save
- * it, the same tags in the same order, and no control character.
+ * it, the same tags in the same order, and shown as written.
  */
 export function isSafeReplacement(original: string, text: string, ext: string): boolean {
   return (
     lineBreaks(text) === lineBreaks(original) &&
     cueTextForEdit(text, ext) === text &&
     markup(text) === markup(original) &&
-    !CONTROL_CHARACTER.test(text)
+    showsAsWritten(text, ext)
   );
 }
 
 /** SRT and HTML tags and ASS override blocks, in order. */
 const MARKUP = /<[^>]*>|\{[^}]*\}/g;
 const markup = (text: string) => JSON.stringify(text.match(MARKUP) ?? []);
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what a suggestion must not hold
-const CONTROL_CHARACTER = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\ufeff\u2028\u2029]/;
+/**
+ * Characters that change how a line shows and do not show themselves: controls,
+ * bidi embeddings and overrides, annotation marks, tag characters and a lone
+ * surrogate. Marks and joiners that right-to-left text needs are not among them.
+ */
+const GARBLING =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what a suggestion must not hold
+  /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2028\u2029\ufeff\ufff9-\ufffb\ud800-\udfff\u{e0000}-\u{e007f}]/u;
+
+/** No garbling character, every bidi isolate closed in order, and in ASS no brace outside an override block. */
+function showsAsWritten(text: string, ext: string): boolean {
+  if (GARBLING.test(text)) return false;
+  let isolates = 0;
+  for (const char of text) {
+    if (char >= "\u2066" && char <= "\u2068") isolates++;
+    else if (char === "\u2069" && --isolates < 0) return false;
+  }
+  return isolates === 0 && !(["ass", "ssa"].includes(ext) && /[{}]/.test(text.replace(MARKUP, "")));
+}
 
 export function reviewKey(mode: ActiveReviewMode, lines: readonly ReviewLine[]): string {
   const hash = createHash("sha256").update(mode);
