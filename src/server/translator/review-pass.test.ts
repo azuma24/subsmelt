@@ -510,7 +510,7 @@ test("a line too long for the window even alone counts as unreviewed with that r
     lines,
     CONTEXT,
     async (prompt) => {
-      if (prompt.includes("word word")) throw overflow(null);
+      if (ASCII_TOKENS(prompt) > 2000) throw overflow(null);
       return '{"flags": []}';
     },
     START,

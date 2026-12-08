@@ -31,6 +31,7 @@ import {
   requestStop,
   requestJobCancel,
   getJobAnalyzingSince,
+  getJobReviewingSince,
   getJobConnection,
   getActiveJobConnections,
   forceJobFromScratch,
@@ -91,6 +92,7 @@ function enrichJobs(jobs: JobRow[]): Job[] {
       // Which machine (LLM connection) a translating job runs on; null otherwise.
       connection: job.status === "translating" ? getJobConnection(job.id) : null,
       analyzing_since: job.status === "translating" ? getJobAnalyzingSince(job.id) : null,
+      reviewing_since: job.status === "translating" ? getJobReviewingSince(job.id) : null,
     };
   });
 }

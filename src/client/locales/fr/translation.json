@@ -269,7 +269,8 @@
       "done": "Rien n'a encore été traduit",
       "all": "Rien ici pour l'instant",
       "queue": "Rien en attente ni en cours de traduction"
-    }
+    },
+    "reviewing": "Relecture de la traduction…"
   },
   "translation_languages": {
     "title": "Langues",
@@ -2307,7 +2308,9 @@
     "loadFailed": "Impossible de lire la relecture de ce fichier.",
     "none": "La relecture n'a trouvé aucune erreur de sens",
     "skipped": {
-      "no_answer": "Relecture ignorée : le LLM n'a donné aucune réponse exploitable, la traduction reste telle quelle."
+      "no_answer": "Relecture ignorée : le LLM n'a donné aucune réponse exploitable, la traduction reste telle quelle.",
+      "unreachable": "Relecture ignorée : le LLM était injoignable, la traduction reste telle quelle.",
+      "too_long": "Relecture ignorée : une requête de relecture ne tient pas dans la fenêtre de contexte du modèle, la traduction reste telle quelle. Chargez le modèle avec un contexte plus grand pour relire ce fichier."
     },
     "count": {
       "meaning_one": "{{count}} erreur de sens",
@@ -2360,6 +2363,11 @@
     "before": "Avant :",
     "applyFailed": "Impossible d'appliquer la suggestion. Vérifiez la connexion à SubSmelt et réessayez.",
     "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Modifiez cette ligne depuis cette tâche une fois qu'elle est terminée.",
-    "lineChanged": "Cette ligne a changé depuis la relecture."
+    "lineChanged": "Cette ligne a changé depuis la relecture.",
+    "gap": {
+      "no_answer": "Lignes non relues : {{lines}} sur {{total}}. Le LLM n'a donné aucune réponse exploitable pour cette partie du fichier, ces lignes restent telles que traduites.",
+      "unreachable": "Lignes non relues : {{lines}} sur {{total}}. Le LLM est devenu injoignable avant la fin de la relecture, ces lignes restent telles que traduites.",
+      "too_long": "Lignes non relues : {{lines}} sur {{total}}. Cette partie du fichier ne tient pas dans la fenêtre de contexte du modèle ; chargé avec un contexte plus grand, le modèle peut la relire."
+    }
   }
 }

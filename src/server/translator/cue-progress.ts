@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { logger } from "../logger.js";
 import { errorMessage } from "../errors.js";
 import { writeFileAtomically } from "../shared-files.js";
-import { isReviewIssue, type ReviewFlag } from "../../shared/review.js";
+import { isReviewIssue, REVIEW_SKIPS, type ReviewFlag } from "../../shared/review.js";
 import type { ReviewProgress } from "./review-pass.js";
 
 /**
@@ -73,11 +73,19 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
 
 function readReview(raw: unknown): { review?: SavedReview } {
   if (!raw || typeof raw !== "object") return {};
-  const { key, done, flags } = raw as Record<string, unknown>;
+  const { key, done, flags, missed } = raw as Record<string, unknown>;
   if (typeof key !== "string" || !isCount(done) || !Array.isArray(flags)) return {};
   const read = flags.map(readFlag);
   if (!read.every((flag) => flag !== null)) return {};
-  return { review: { key, done, flags: read } };
+  const left = readMissed(missed);
+  return { review: { key, done, flags: read, ...(left && { missed: left }) } };
+}
+
+function readMissed(raw: unknown): ReviewProgress["missed"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { lines, reason } = raw as Record<string, unknown>;
+  const skip = REVIEW_SKIPS.find((known) => known === reason);
+  return isCount(lines) && skip ? { lines, reason: skip } : undefined;
 }
 
 function readFlag(raw: unknown): ReviewFlag | null {

@@ -25,6 +25,7 @@ const cancelledJobIds = new Set<number>();
 const jobConnections = new Map<number, JobConnection>();
 // When each job's analysis pass started, while it runs.
 const analyzingSince = new Map<number, number>();
+const reviewingSince = new Map<number, number>();
 // Every connection a split job is using; a split job has no single connection.
 const splitJobConnections = new Map<number, JobConnection[]>();
 // Connections this run found unreachable and stopped using.
@@ -73,6 +74,7 @@ export function releaseJob(jobId: number, controller: AbortController): void {
     abortControllers.delete(jobId);
     jobConnections.delete(jobId);
     analyzingSince.delete(jobId);
+    reviewingSince.delete(jobId);
     splitJobConnections.delete(jobId);
     activeJobIds.delete(jobId);
     currentJobId = activeJobIds.size > 0 ? Array.from(activeJobIds)[activeJobIds.size - 1] : null;
@@ -112,6 +114,18 @@ export function setJobAnalyzing(jobId: number, running: boolean): void {
 /** When a translating job's analysis pass started, or null when it is not in one. */
 export function getJobAnalyzingSince(jobId: number): number | null {
   return analyzingSince.get(jobId) ?? null;
+}
+
+export function setJobReviewing(jobId: number, running: boolean): void {
+  const since = running ? Date.now() : null;
+  if (since === null) reviewingSince.delete(jobId);
+  else reviewingSince.set(jobId, since);
+  broadcast("job:reviewing", { jobId, since });
+}
+
+/** When a translating job's review started, or null when it is not reviewing. */
+export function getJobReviewingSince(jobId: number): number | null {
+  return reviewingSince.get(jobId) ?? null;
 }
 
 export function setJobConnection(jobId: number, connection: JobConnection): void {
@@ -165,6 +179,7 @@ export function resetRunState(): void {
   cancelledJobIds.clear();
   jobConnections.clear();
   analyzingSince.clear();
+  reviewingSince.clear();
   splitJobConnections.clear();
   offlineConnectionIds.clear();
 }

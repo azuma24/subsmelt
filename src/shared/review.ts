@@ -14,10 +14,20 @@ export interface ReviewFlag {
   applied: boolean;
 }
 
-export const REVIEW_SKIPS = ["no_answer"] as const;
+/** Why lines went unreviewed: no usable answer, no connection reachable, or a request too long for the model's window. */
+export const REVIEW_SKIPS = ["no_answer", "unreachable", "too_long"] as const;
 export type ReviewSkip = (typeof REVIEW_SKIPS)[number];
 
-export type ReviewOutcome = { status: "reviewed"; mode: ActiveReviewMode } | { status: "skipped"; reason: ReviewSkip };
+/** Lines the review could not check, of all the lines it should have, and why the last of them could not be. */
+export interface ReviewGap {
+  lines: number;
+  of: number;
+  reason: ReviewSkip;
+}
+
+export type ReviewOutcome =
+  | { status: "reviewed"; mode: ActiveReviewMode; gap?: ReviewGap }
+  | { status: "skipped"; reason: ReviewSkip };
 
 export interface JobReview {
   outcome: ReviewOutcome;
@@ -31,12 +41,25 @@ export function parseReviewOutcome(raw: string | null | undefined): ReviewOutcom
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as Partial<Record<string, unknown>>;
-    if (value.status === "reviewed" && (value.mode === "flag" || value.mode === "fix"))
-      return { status: "reviewed", mode: value.mode };
-    const reason = REVIEW_SKIPS.find((skip) => skip === value.reason);
+    if (value.status === "reviewed" && (value.mode === "flag" || value.mode === "fix")) {
+      const gap = parseGap(value.gap);
+      return { status: "reviewed", mode: value.mode, ...(gap && { gap }) };
+    }
+    const reason = parseSkip(value.reason);
     if (value.status === "skipped" && reason) return { status: "skipped", reason };
   } catch {}
   return null;
+}
+
+const parseSkip = (value: unknown): ReviewSkip | undefined => REVIEW_SKIPS.find((skip) => skip === value);
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+function parseGap(raw: unknown): ReviewGap | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { lines, of, reason } = raw as Partial<Record<string, unknown>>;
+  const skip = parseSkip(reason);
+  return isCount(lines) && isCount(of) && skip && lines > 0 ? { lines, of, reason: skip } : undefined;
 }
 
 export interface ReviewIssueCount {

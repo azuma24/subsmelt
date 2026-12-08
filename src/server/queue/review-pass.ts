@@ -1,6 +1,13 @@
 import { logger } from "../logger.js";
 import { saveJobReview } from "../review-flags.js";
+import type { ReviewSkip } from "../../shared/review.js";
 import type { ReviewReport } from "../translator/review-job.js";
+
+const SKIP_REASONS: Record<ReviewSkip, string> = {
+  no_answer: "the LLM gave no usable answer",
+  unreachable: "the LLM could not be reached",
+  too_long: "a request does not fit the model's context window",
+};
 
 export function recordJobReview(jobId: number, srtName: string, review: ReviewReport): void {
   saveJobReview(jobId, review);
@@ -8,11 +15,13 @@ export function recordJobReview(jobId: number, srtName: string, review: ReviewRe
   const corrected = flags.filter((flag) => flag.applied).length;
   let message: string;
   if (outcome.status === "skipped") {
-    message = `Review skipped for ${srtName}: the LLM gave no usable answer, so the translation stays as it is`;
+    message = `Review skipped for ${srtName}: ${SKIP_REASONS[outcome.reason]}, so the translation stays as it is`;
   } else {
     message = `Review flagged ${flags.length} line(s) in ${srtName}`;
     if (outcome.mode === "fix") message += `, ${corrected} corrected`;
     if (rejected > 0) message += ` (${rejected} reply entr${rejected === 1 ? "y" : "ies"} dropped)`;
+    const { gap } = outcome;
+    if (gap) message += `; ${gap.lines} of ${gap.of} lines could not be reviewed: ${SKIP_REASONS[gap.reason]}`;
   }
   logger.info("translate", message, jobId, { stage: "review", ...outcome, flagged: flags.length, corrected });
 }

@@ -1,5 +1,5 @@
 import { addJobUsage, getJob, updateJob, type JobRow } from "../db.js";
-import { getAllSettings, getTask } from "../config.js";
+import { defaultSetting, getAllSettings, getTask } from "../config.js";
 import { readSettings, type TypedSettings } from "../settings-schema.js";
 import type { TranslationTask } from "../../shared/tasks.js";
 import {
@@ -27,6 +27,7 @@ import {
   registerAbort,
   releaseJob,
   setJobAnalyzing,
+  setJobReviewing,
   setJobConnection,
   setSplitJobConnections,
   dropSplitJobConnection,
@@ -247,6 +248,12 @@ async function planJob(ctx: JobContext): Promise<JobPlan> {
   return { primary, prompt: task.prompt_override || settings.prompt || "", translation };
 }
 
+/** The smallest context window the probe found among the job's connections. */
+function smallestWindow({ contexts }: TranslationPlan): number | undefined {
+  const windows = [...contexts.values()].flatMap((info) => info.maxContextTokens ?? []);
+  return windows.length > 0 ? Math.min(...windows) : undefined;
+}
+
 /** Asks the GPU gate before each chunk, logging when a connection's machine turns busy or free. */
 function busyWithTranscription(jobId: number, conns: ResolvedConnection[]): (conn: ResolvedConnection) => boolean {
   const wasBusy = new Map<string, boolean>();
@@ -335,6 +342,9 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
     sourceLang: ctx.task?.source_lang || "Automatic",
     seriesMemory: typed.series_memory,
     reviewPass: typed.review_pass,
+    reviewInstructions: plan.prompt === defaultSetting("prompt") ? undefined : plan.prompt,
+    reviewContextTokens: smallestWindow(plan.translation),
+    onReviewPhase: (running) => setJobReviewing(job.id, running),
     abortSignal: ctx.abort.signal,
     onProgress: (completed, total) => recordProgress(ctx, completed, total),
     onUsage: (u) => recordJobUsage(ctx, u),

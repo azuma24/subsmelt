@@ -100,6 +100,22 @@ test("a job still analysing shows an indeterminate bar", () => {
   assert.doesNotMatch(band.html.match(/<progress\b[^>]*>/)?.[0] ?? "", /value=/);
 });
 
+test("a job whose review runs says so instead of sitting at 100%", () => {
+  const job = makeJob({
+    id: 1,
+    status: "translating",
+    srt_path: "/media/A.en.srt",
+    lang_code: "zh-TW",
+    total_cues: 300,
+    completed_cues: 300,
+    reviewing_since: Date.now(),
+  });
+  const band = renderBand([job]);
+  assert.match(band.text, /A\.en\.srt → zh-TW Reviewing translation…/);
+  assert.doesNotMatch(band.text, /100%/);
+  assert.doesNotMatch(band.html.match(/<progress\b[^>]*>/)?.[0] ?? "", /value=/);
+});
+
 const scheduled: QuerySeed = [
   [
     ["watcher-status"],

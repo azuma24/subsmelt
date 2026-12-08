@@ -169,7 +169,7 @@ function FileRowItem({
 
 function progressOf(jobId: number | null, jobsById: Map<number, Job>): number | undefined {
   const job = jobId === null ? undefined : jobsById.get(jobId);
-  if (job?.status !== "translating" || job.total_cues === 0) return undefined;
+  if (job?.status !== "translating" || job.total_cues === 0 || job.reviewing_since !== null) return undefined;
   return Math.round((job.completed_cues / job.total_cues) * 100);
 }
 

@@ -8,6 +8,7 @@ import { logger } from "../logger.js";
 import { contentSha, markTranscript, transcriptMark } from "../transcript-marks.js";
 import { controlledAbortError } from "../translator/ai-client.js";
 import { isAbort } from "../translator/chunk-translator.js";
+import { ContextOverflowError } from "../translator/context-overflow.js";
 import { cuesOf, parseSubtitle } from "../translator/convert.js";
 import type { CueEdit } from "../translator/cue-edits.js";
 import { type AskLlm, createJsonAsk } from "../translator/json-ask.js";
@@ -59,6 +60,7 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
     return { status: "cleaned", lines: edits.length };
   } catch (error) {
     if (isAbort(error) || error instanceof DependencyUnavailableError) throw error;
+    if (error instanceof ContextOverflowError) return { status: "skipped", reason: "no_answer" };
     logger.warn("translate", `Transcript cleanup not saved to ${srtName}: ${errorMessage(error)}`, job.id, {
       stage: "transcript_cleanup",
     });

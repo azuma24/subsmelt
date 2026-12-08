@@ -263,7 +263,8 @@
       "done": "Noch nichts übersetzt",
       "all": "Hier ist noch nichts",
       "queue": "Nichts wartet oder wird übersetzt"
-    }
+    },
+    "reviewing": "Übersetzung wird geprüft…"
   },
   "translation_languages": {
     "title": "Sprachen",
@@ -2224,7 +2225,9 @@
     "loadFailed": "Die Übersetzungsprüfung für diese Datei konnte nicht gelesen werden.",
     "none": "Die Prüfung fand keine Sinnfehler",
     "skipped": {
-      "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist."
+      "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist.",
+      "unreachable": "Prüfung übersprungen: Das LLM war nicht erreichbar, die Übersetzung bleibt, wie sie ist.",
+      "too_long": "Prüfung übersprungen: Eine Prüfanfrage passt nicht in das Kontextfenster des Modells, die Übersetzung bleibt, wie sie ist. Lade das Modell mit einem größeren Kontext, um diese Datei zu prüfen."
     },
     "count": {
       "meaning_one": "{{count}} Sinnfehler",
@@ -2266,6 +2269,11 @@
     "before": "Vorher:",
     "applyFailed": "Der Vorschlag konnte nicht übernommen werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
     "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Bearbeite diese Zeile in jenem Auftrag, sobald er fertig ist.",
-    "lineChanged": "Diese Zeile wurde seit der Prüfung geändert."
+    "lineChanged": "Diese Zeile wurde seit der Prüfung geändert.",
+    "gap": {
+      "no_answer": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Für diesen Teil der Datei gab das LLM keine brauchbare Antwort, diese Zeilen bleiben wie übersetzt.",
+      "unreachable": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Das LLM war vor dem Ende der Prüfung nicht mehr erreichbar, diese Zeilen bleiben wie übersetzt.",
+      "too_long": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Dieser Teil der Datei passt nicht in das Kontextfenster des Modells; mit einem größeren Kontext geladen, kann das Modell ihn prüfen."
+    }
   }
 }

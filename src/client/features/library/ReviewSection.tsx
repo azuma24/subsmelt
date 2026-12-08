@@ -3,6 +3,7 @@ import {
   countReviewFlags,
   parseReviewOutcome,
   type ReviewFlag,
+  type ReviewGap,
   type ReviewSkip,
 } from "../../../shared/review";
 import { useFinishedJobPreview } from "../../hooks";
@@ -26,7 +27,7 @@ export function ReviewSection({ job }: { job: Job }) {
   return outcome.status === "skipped" ? (
     <ReviewSkipped reason={outcome.reason} />
   ) : (
-    <ReviewFindings jobId={job.id} mode={outcome.mode} />
+    <ReviewFindings jobId={job.id} mode={outcome.mode} gap={outcome.gap} />
   );
 }
 
@@ -40,7 +41,7 @@ function ReviewSkipped({ reason }: { reason: ReviewSkip }) {
   );
 }
 
-function ReviewFindings({ jobId, mode }: { jobId: number; mode: ActiveReviewMode }) {
+function ReviewFindings({ jobId, mode, gap }: { jobId: number; mode: ActiveReviewMode; gap?: ReviewGap }) {
   const { t } = useTranslation();
   const preview = useFinishedJobPreview(jobId);
   const review = preview.data?.review;
@@ -61,6 +62,9 @@ function ReviewFindings({ jobId, mode }: { jobId: number; mode: ActiveReviewMode
         <p className="text-sm text-text">{t("review.none")}</p>
       ) : (
         <ReviewCounts mode={mode} flags={review.flags} />
+      )}
+      {gap && !loading && (
+        <p className="mt-2 text-sm text-muted">{t(`review.gap.${gap.reason}`, { lines: gap.lines, total: gap.of })}</p>
       )}
     </section>
   );

@@ -65,6 +65,8 @@ export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_ke
   connection: JobConnection | null;
   /** When the running analysis pass started (ms since epoch), or null. It runs before any cue can finish. */
   analyzing_since: number | null;
+  /** When the running review started (ms since epoch), or null. It runs once every cue is translated. */
+  reviewing_since: number | null;
 }
 
 export interface JobsResponse {

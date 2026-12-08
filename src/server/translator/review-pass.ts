@@ -5,24 +5,42 @@ import {
   isReviewIssue,
   REVIEW_ISSUES,
   type ReviewFlag,
+  type ReviewGap,
   type ReviewIssue,
+  type ReviewSkip,
 } from "../../shared/review.js";
+import { estimateTokens } from "./benchmark-request.js";
+import { isAbort } from "./chunk-translator.js";
+import { ContextOverflowError } from "./context-overflow.js";
 import { type GlossaryEntry, scanForGlossaryTerms } from "./context.js";
 import type { JsonAsk, JsonRequest } from "./json-ask.js";
 import { extractJsonFromText } from "./text-coercion.js";
 import { keepsLineStructure } from "./transcript-cleanup.js";
 
+/** The most lines one request reviews; fewer when the model's context window is small. */
 export const REVIEW_BATCH_CUES = 40;
 const REVIEW_CONTEXT_CUES = 2;
+/** A neighbour sent to read only is cut to this, so one overlong cue cannot crowd out the batches beside it. */
+const REVIEW_CONTEXT_MAX_CHARS = 200;
 export const REVIEW_RETRIES = 2;
 const REVIEW_RETRY_TEMPERATURE_STEP = 0.2;
+/** Parts in a row without a usable answer that end the review: a model that never answers costs this many. */
+export const REVIEW_FAILED_PARTS_LIMIT = 3;
 export const REVIEW_NOTE_MAX_CHARS = 300;
 export const REVIEW_SUGGESTION_MAX_CHARS = 500;
-export const REVIEW_NOTES_MAX_CHARS = 4000;
 export const REVIEW_MAX_GLOSSARY_TERMS = 50;
+/** Room for the reply: a sparse flag list, and a thinking model's reasoning before it. */
+const REVIEW_MAX_OUTPUT_TOKENS = 4000;
+/** The share of a known window the reply may take, so a 4k window keeps 3k for the request. */
+const REVIEW_OUTPUT_SHARE = 0.25;
+/** The share of the request the file's notes may fill, and their cap when the window is unknown. */
+const REVIEW_NOTES_SHARE = 0.3;
+const REVIEW_NOTES_MAX_TOKENS = 1500;
+/** The estimate counts four Latin characters a token; a tokenizer may count more. */
+const REVIEW_ESTIMATE_MARGIN = 0.9;
 export const REVIEW_REQUEST: JsonRequest = {
   system: "You check subtitle translations for meaning errors. You answer with JSON only.",
-  maxOutputTokens: 4000,
+  maxOutputTokens: REVIEW_MAX_OUTPUT_TOKENS,
 };
 
 const ISSUE_GUIDE: Record<ReviewIssue, string> = {
@@ -46,57 +64,146 @@ export interface ReviewContext {
   targetLang: string;
   notes: string;
   glossary: GlossaryEntry[];
+  /** The translation prompt the user wrote, when they wrote one, so the review knows the style asked for. */
+  instructions?: string;
+  /** The smallest context window among the job's connections, in tokens, when a probe found one. */
+  contextTokens?: number | null;
 }
 
 export interface ReviewProgress {
+  /** Cues the review has gone past, whether it could check them or not. */
   done: number;
   flags: ReviewFlag[];
+  /** Lines it went past without a usable answer, and why the last of them got none. */
+  missed?: { lines: number; reason: ReviewSkip };
 }
 
 export interface ReviewProposal {
   flags: ReviewFlag[];
   rejected: number;
+  gap?: ReviewGap;
 }
 
-const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() && line.translation.trim());
+/** What one request may hold: its prompt, the file's notes inside it, and the reply. */
+interface ReviewBudget {
+  promptTokens: number | null;
+  notesTokens: number;
+  outputTokens: number;
+}
 
+function reviewBudget(contextTokens: number | null | undefined): ReviewBudget {
+  if (!contextTokens) {
+    return { promptTokens: null, notesTokens: REVIEW_NOTES_MAX_TOKENS, outputTokens: REVIEW_MAX_OUTPUT_TOKENS };
+  }
+  const outputTokens = Math.min(REVIEW_MAX_OUTPUT_TOKENS, Math.floor(contextTokens * REVIEW_OUTPUT_SHARE));
+  const promptTokens = Math.floor((contextTokens - outputTokens) * REVIEW_ESTIMATE_MARGIN);
+  const notesTokens = Math.min(REVIEW_NOTES_MAX_TOKENS, Math.floor(promptTokens * REVIEW_NOTES_SHARE));
+  return { promptTokens, notesTokens, outputTokens };
+}
+
+type BatchAnswer =
+  | { kind: "answered"; flags: ReviewFlag[]; rejected: number }
+  | { kind: "unanswered"; reason: ReviewSkip }
+  | { kind: "overflow"; contextTokens: number | null };
+
+const isReviewable = (line: ReviewLine): boolean => Boolean(line.source.trim() && line.translation.trim());
+const countReviewable = (lines: readonly ReviewLine[], start: number, end: number) =>
+  lines.slice(start, end).filter(isReviewable).length;
+
+/**
+ * Reviews the lines from `progress.done` on, a batch at a time, each sized to
+ * the model's window. A batch without a usable answer is left out and the
+ * review goes on; one the server finds too long is sent again with fewer
+ * lines, and a single line that still does not fit is left out. The review
+ * ends early when no connection can be reached, or after
+ * REVIEW_FAILED_PARTS_LIMIT batches in a row without an answer.
+ */
 export async function proposeReview(
   lines: readonly ReviewLine[],
   context: ReviewContext,
   ask: JsonAsk,
   progress: ReviewProgress,
   onBatch: (progress: ReviewProgress) => void,
-): Promise<ReviewProposal | null> {
+): Promise<ReviewProposal> {
   const flags = [...progress.flags];
+  let { missed } = progress;
   let rejected = 0;
-  for (let batch = progress.done; batch * REVIEW_BATCH_CUES < lines.length; batch++) {
-    const start = batch * REVIEW_BATCH_CUES;
-    const end = Math.min(start + REVIEW_BATCH_CUES, lines.length);
-    if (lines.slice(start, end).some(isReviewable)) {
-      const accepted = await askBatch(buildReviewPrompt(lines, start, end, context), lines, start, end, ask);
-      if (!accepted) return null;
-      flags.push(...accepted.flags);
-      rejected += accepted.rejected;
+  let budget = reviewBudget(context.contextTokens);
+  let cap = REVIEW_BATCH_CUES;
+  let failedInARow = 0;
+  const leaveOut = (start: number, end: number, reason: ReviewSkip) => {
+    const count = countReviewable(lines, start, end);
+    if (count > 0) missed = { lines: (missed?.lines ?? 0) + count, reason };
+  };
+  for (let start = progress.done; start < lines.length; ) {
+    const end = batchEnd(lines, start, Math.min(start + cap, lines.length), context, budget);
+    const answer = await reviewBatch(lines, start, end, context, budget, ask);
+    if (answer?.kind === "overflow") {
+      const named = answer.contextTokens ? reviewBudget(answer.contextTokens) : null;
+      if (named && (budget.promptTokens === null || (named.promptTokens ?? 0) < budget.promptTokens)) budget = named;
+      else if (end - start > 1) cap = Math.ceil((end - start) / 2);
+      else leaveOut(start, ++start, "too_long");
+      continue;
     }
-    onBatch({ done: batch + 1, flags: [...flags] });
+    if (answer?.kind === "answered") {
+      flags.push(...answer.flags);
+      rejected += answer.rejected;
+      failedInARow = 0;
+    } else if (answer) {
+      leaveOut(start, end, answer.reason);
+      if (answer.reason === "unreachable" || ++failedInARow >= REVIEW_FAILED_PARTS_LIMIT) {
+        leaveOut(end, lines.length, answer.reason);
+        break;
+      }
+    }
+    start = end;
+    onBatch({ done: end, flags: [...flags], ...(missed && { missed }) });
   }
-  return { flags, rejected };
+  const of = countReviewable(lines, 0, lines.length);
+  return { flags, rejected, ...(missed && { gap: { ...missed, of } }) };
 }
 
-async function askBatch(
-  prompt: string,
+/** The end of the batch from `start`: at most `limit`, and short enough to fit the budget, one line at least. */
+function batchEnd(
+  lines: readonly ReviewLine[],
+  start: number,
+  limit: number,
+  context: ReviewContext,
+  budget: ReviewBudget,
+): number {
+  let end = limit;
+  if (budget.promptTokens === null) return end;
+  const tokens = (to: number) =>
+    estimateTokens(REVIEW_REQUEST.system) + estimateTokens(buildReviewPrompt(lines, start, to, context, budget));
+  while (end - start > 1 && tokens(end) > budget.promptTokens) end--;
+  return end;
+}
+
+/** Asks for one batch's flags; undefined when the batch has no line to review. */
+async function reviewBatch(
   lines: readonly ReviewLine[],
   start: number,
   end: number,
+  context: ReviewContext,
+  budget: ReviewBudget,
   ask: JsonAsk,
-): Promise<ReviewProposal | null> {
+): Promise<BatchAnswer | undefined> {
+  if (countReviewable(lines, start, end) === 0) return undefined;
+  const prompt = buildReviewPrompt(lines, start, end, context, budget);
   for (let attempt = 0; attempt <= REVIEW_RETRIES; attempt++) {
-    const reply = await ask(prompt, attempt * REVIEW_RETRY_TEMPERATURE_STEP);
-    if (reply === null) return null;
+    let reply: string | null;
+    try {
+      reply = await ask(prompt, attempt * REVIEW_RETRY_TEMPERATURE_STEP, budget.outputTokens);
+    } catch (error) {
+      if (error instanceof ContextOverflowError) return { kind: "overflow", contextTokens: error.contextTokens };
+      if (isAbort(error)) throw error;
+      return { kind: "unanswered", reason: "unreachable" };
+    }
+    if (reply === null) return { kind: "unanswered", reason: "no_answer" };
     const accepted = acceptFlags(reply, lines, start, end);
-    if (accepted) return accepted;
+    if (accepted) return { kind: "answered", ...accepted };
   }
-  return null;
+  return { kind: "unanswered", reason: "no_answer" };
 }
 
 export function buildReviewPrompt(
@@ -104,19 +211,21 @@ export function buildReviewPrompt(
   start: number,
   end: number,
   context: ReviewContext,
+  budget: Pick<ReviewBudget, "notesTokens"> = reviewBudget(context.contextTokens),
 ): string {
   const reviewed = [];
   for (let i = start; i < end; i++) {
     if (isReviewable(lines[i]))
       reviewed.push({ index: i + 1, source: lines[i].source, translation: lines[i].translation });
   }
-  const pair = ({ source, translation }: ReviewLine) => ({ source, translation });
+  const cut = (text: string) => Array.from(text).slice(0, REVIEW_CONTEXT_MAX_CHARS).join("");
+  const pair = ({ source, translation }: ReviewLine) => ({ source: cut(source), translation: cut(translation) });
   const payload = {
     before: lines.slice(Math.max(0, start - REVIEW_CONTEXT_CUES), start).map(pair),
     lines: reviewed,
     after: lines.slice(end, end + REVIEW_CONTEXT_CUES).map(pair),
   };
-  const notes = cutNotes(context.notes);
+  const notes = cutNotes(context.notes, budget.notesTokens);
   const terms = scanForGlossaryTerms(reviewed.map((line) => line.source).join("\n"), context.glossary).slice(
     0,
     REVIEW_MAX_GLOSSARY_TERMS,
@@ -124,25 +233,44 @@ export function buildReviewPrompt(
   const target = context.targetLang;
   return [
     `These subtitle lines were translated ${context.sourceLang ? `from ${context.sourceLang} ` : ""}into ${target}. Check each translation against its source and flag only errors of meaning.`,
+    context.instructions && `The translator was told:\n${context.instructions}`,
     notes && `Notes on this file:\n${notes}`,
     terms.length > 0 &&
       `Agreed translations of names and terms:\n${terms.map((entry) => `- ${entry.term} -> ${entry.translation}`).join("\n")}`,
     `Give each flagged line one of these issues:\n${REVIEW_ISSUES.map((issue) => `- "${issue}": ${ISSUE_GUIDE[issue]}.`).join("\n")}`,
-    "Do not flag style, wording, word order or punctuation that keeps the meaning.",
+    "Do not flag style, wording, word order or punctuation that keeps the meaning. A line condensed for reading, with fillers, repetitions or honorifics dropped, is not an omission. A subject or object the source leaves implied and the translation names is not an addition. Words moved to the next or previous line, when a sentence runs over two lines, are neither. When unsure, do not flag.",
     '"before" and "after" are there to read only. Check only "lines".',
     'Answer with JSON only. List only the lines with an error, in this form: {"flags": [{"index": 12, "issue": "meaning", "note": "...", "suggestion": "..."}]}. Answer {"flags": []} when nothing is wrong.',
-    `"note" says what is wrong in one short sentence in ${target}. "suggestion" is the whole corrected translation of the line, with its line breaks kept.`,
+    `"note" says what is wrong in one short sentence in ${target}. "suggestion" is the whole corrected translation of the line. Keep its line breaks and tags such as <i>, {\\an8} and \\N exactly as they are.`,
     JSON.stringify(payload, null, 1),
   ]
     .filter(Boolean)
     .join("\n\n");
 }
 
-function cutNotes(notes: string): string {
+/** A glossary entry of the analysis or the series glossary, and the headings over them. */
+const GLOSSARY_LINE = /^\s*-.*\bterm\s*:|^\s*(\[Series Glossary\]|#+.*Glossary)\s*$/i;
+
+/**
+ * The notes cut to `maxTokens`: glossary entries go first, since each request
+ * carries the terms its lines use, so the summary and the characters stay;
+ * then whole lines from the end.
+ */
+function cutNotes(notes: string, maxTokens: number): string {
   const text = notes.trim();
-  if (text.length <= REVIEW_NOTES_MAX_CHARS) return text;
-  const lineEnd = text.lastIndexOf("\n", REVIEW_NOTES_MAX_CHARS);
-  return text.slice(0, lineEnd > 0 ? lineEnd : REVIEW_NOTES_MAX_CHARS).trimEnd();
+  if (estimateTokens(text) <= maxTokens) return text;
+  const kept: string[] = [];
+  let used = 0;
+  for (const line of text.split("\n")) {
+    if (GLOSSARY_LINE.test(line)) continue;
+    used += estimateTokens(line) + 1;
+    if (used > maxTokens) break;
+    kept.push(line);
+  }
+  return kept
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function acceptFlags(reply: string, lines: readonly ReviewLine[], start: number, end: number): ReviewProposal | null {
@@ -233,7 +361,7 @@ const markup = (text: string) => JSON.stringify(text.match(MARKUP) ?? []);
 const CONTROL_CHARACTER = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\ufeff\u2028\u2029]/;
 
 export function reviewKey(mode: ActiveReviewMode, lines: readonly ReviewLine[]): string {
-  const hash = createHash("sha256").update(`${mode}\u0000${REVIEW_BATCH_CUES}`);
+  const hash = createHash("sha256").update(mode);
   lines.forEach((line, i) => {
     if (isReviewable(line)) hash.update(JSON.stringify([i + 1, line.source, line.translation, line.keptSource]));
   });

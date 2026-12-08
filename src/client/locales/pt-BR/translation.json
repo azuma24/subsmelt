@@ -269,7 +269,8 @@
       "done": "Nada traduzido ainda",
       "all": "Nada aqui ainda",
       "queue": "Nada aguardando ou sendo traduzido"
-    }
+    },
+    "reviewing": "Revisando a tradução…"
   },
   "translation_languages": {
     "title": "Idiomas",
@@ -2307,7 +2308,9 @@
     "loadFailed": "Não foi possível ler a revisão deste arquivo.",
     "none": "A revisão não encontrou erros de sentido",
     "skipped": {
-      "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está."
+      "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está.",
+      "unreachable": "Revisão ignorada: não foi possível contatar o LLM, então a tradução fica como está.",
+      "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo."
     },
     "count": {
       "meaning_one": "{{count}} erro de sentido",
@@ -2360,6 +2363,11 @@
     "before": "Antes:",
     "applyFailed": "Não foi possível aplicar a sugestão. Verifique a conexão com o SubSmelt e tente novamente.",
     "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Edite esta linha a partir desse trabalho quando ele terminar.",
-    "lineChanged": "Esta linha mudou desde a revisão."
+    "lineChanged": "Esta linha mudou desde a revisão.",
+    "gap": {
+      "no_answer": "Linhas não revisadas: {{lines}} de {{total}}. O LLM não deu resposta útil para essa parte do arquivo, então essas linhas ficam como foram traduzidas.",
+      "unreachable": "Linhas não revisadas: {{lines}} de {{total}}. Não foi possível contatar o LLM antes do fim da revisão, então essas linhas ficam como foram traduzidas.",
+      "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la."
+    }
   }
 }

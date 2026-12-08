@@ -269,7 +269,8 @@
       "done": "Aún no hay nada traducido",
       "all": "Aún no hay nada aquí",
       "queue": "Nada en espera ni traduciéndose"
-    }
+    },
+    "reviewing": "Revisando la traducción…"
   },
   "translation_languages": {
     "title": "Idiomas",
@@ -2307,7 +2308,9 @@
     "loadFailed": "No se pudo leer la revisión de este archivo.",
     "none": "La revisión no encontró errores de sentido",
     "skipped": {
-      "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está."
+      "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está.",
+      "unreachable": "Revisión omitida: no se pudo contactar con el LLM, así que la traducción queda como está.",
+      "too_long": "Revisión omitida: una petición de revisión no cabe en la ventana de contexto del modelo, así que la traducción queda como está. Carga el modelo con un contexto mayor para revisar este archivo."
     },
     "count": {
       "meaning_one": "{{count}} error de sentido",
@@ -2360,6 +2363,11 @@
     "before": "Antes:",
     "applyFailed": "No se pudo aplicar la sugerencia. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
     "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Edita esta línea desde ese trabajo cuando termine.",
-    "lineChanged": "Esta línea cambió desde la revisión."
+    "lineChanged": "Esta línea cambió desde la revisión.",
+    "gap": {
+      "no_answer": "Líneas sin revisar: {{lines}} de {{total}}. El LLM no dio una respuesta útil para esa parte del archivo, así que esas líneas quedan como se tradujeron.",
+      "unreachable": "Líneas sin revisar: {{lines}} de {{total}}. No se pudo contactar con el LLM antes de terminar la revisión, así que esas líneas quedan como se tradujeron.",
+      "too_long": "Líneas sin revisar: {{lines}} de {{total}}. Esa parte del archivo no cabe en la ventana de contexto del modelo; cargado con un contexto mayor, el modelo puede revisarla."
+    }
   }
 }

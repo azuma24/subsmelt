@@ -399,8 +399,11 @@ test("with LM Studio's window known, every review request fits it and none is re
   await queue.processQueue();
 
   assert.equal(status(job), "done", failure(job));
-  assert.equal(llm.overflows, 0);
-  assert.ok(llm.reviews.length > 3, `${llm.reviews.length} review requests`);
+  assert.equal(llm.overflows, 0, "4000 tokens kept for the reply would not fit");
+  assert.ok(
+    llm.reviewTokens.every((tokens) => tokens <= 2500),
+    llm.reviewTokens.join(", "),
+  );
   assert.deepEqual(outcome(job), { status: "reviewed", mode: "flag" });
   assert.deepEqual(
     (await preview(job)).review?.flags.map((flag) => flag.index),

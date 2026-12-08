@@ -68,6 +68,12 @@ export interface TranslateFileOptions {
    */
   refinePass?: boolean;
   reviewPass?: ReviewMode;
+  /** The translation prompt when the user wrote it (a task's override or an edited default), for the review to know the style asked for. */
+  reviewInstructions?: string;
+  /** The smallest context window a probe found among the job's connections, which sizes the review's requests. */
+  reviewContextTokens?: number;
+  /** Fired when the review starts and ends, however it ends. */
+  onReviewPhase?: (running: boolean) => void;
   /**
    * Series-Wide Memory (§2). When true, a `.subsmelt_glossary.json` file in the
    * translated file's own folder is loaded before analysis (seeding the context

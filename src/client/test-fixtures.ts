@@ -34,6 +34,7 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     source_lang: "",
     connection: null,
     analyzing_since: null,
+    reviewing_since: null,
     ...partial,
   };
 }

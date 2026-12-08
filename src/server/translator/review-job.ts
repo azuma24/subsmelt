@@ -11,6 +11,7 @@ import {
   REVIEW_REQUEST,
   type ReviewContext,
   type ReviewLine,
+  type ReviewProposal,
   reviewKey,
   type SuggestionGuard,
   settleSuggestions,
@@ -39,17 +40,18 @@ export async function reviewTranslation(
   }));
   const key = reviewKey(mode, lines);
   const ask = createJsonAsk(askLlm(job), REVIEW_REQUEST);
-  const proposal = await proposeReview(
-    lines,
-    reviewContext(job, context),
-    ask,
-    subtitle.reviewProgress(key),
-    (done) => {
+  job.opts.onReviewPhase?.(true);
+  let proposal: ReviewProposal;
+  try {
+    proposal = await proposeReview(lines, reviewContext(job, context), ask, subtitle.reviewProgress(key), (done) => {
       subtitle.saveReview({ key, ...done });
       if (job.signal.aborted) throw controlledAbortError(job.signal);
-    },
-  );
-  if (!proposal) return { outcome: { status: "skipped", reason: "no_answer" }, flags: [], rejected: 0 };
+    });
+  } finally {
+    job.opts.onReviewPhase?.(false);
+  }
+  const { gap } = proposal;
+  if (gap && gap.lines >= gap.of) return { outcome: { status: "skipped", reason: gap.reason }, flags: [], rejected: 0 };
   const flags = settleSuggestions(proposal.flags, lines, mode, suggestionGuard(job, sources));
   await subtitle.applyReviewFixes(
     new Map(
@@ -58,7 +60,7 @@ export async function reviewTranslation(
       ),
     ),
   );
-  return { outcome: { status: "reviewed", mode }, flags, rejected: proposal.rejected };
+  return { outcome: { status: "reviewed", mode, ...(gap && { gap }) }, flags, rejected: proposal.rejected };
 }
 
 function askLlm(job: TranslationJob): AskLlm {
@@ -75,12 +77,20 @@ function askLlm(job: TranslationJob): AskLlm {
 }
 
 function reviewContext(job: TranslationJob, context: TranslationContext): ReviewContext {
-  const { sourceLang, lang } = job.opts;
+  const { sourceLang, lang, reviewInstructions, reviewContextTokens } = job.opts;
+  const named = isAutomaticSourceLanguage(sourceLang) ? undefined : sourceLang;
+  const instructions = reviewInstructions
+    ?.replaceAll("{{source_lang}}", named ?? "automatically detected")
+    .replaceAll("{{lang}}", lang)
+    .replaceAll("{{additional}}", "")
+    .trim();
   return {
-    sourceLang: isAutomaticSourceLanguage(sourceLang) ? undefined : sourceLang,
+    sourceLang: named,
     targetLang: lang,
     notes: context.additional,
     glossary: context.glossary,
+    ...(instructions && { instructions }),
+    contextTokens: reviewContextTokens,
   };
 }
 

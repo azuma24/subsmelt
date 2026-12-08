@@ -57,6 +57,26 @@ test("a skipped review says why, and that the translation stays as it is", () =>
   );
 });
 
+test("a review skipped because the LLM was unreachable or the window too small says which", () => {
+  assert.match(
+    render({ status: "skipped", reason: "unreachable" }).text,
+    /Review skipped: the LLM could not be reached, so the translation stays as it is\.$/,
+  );
+  assert.match(
+    render({ status: "skipped", reason: "too_long" }).text,
+    /does not fit the model's context window, so the translation stays as it is\. Load the model with a larger context/,
+  );
+});
+
+test("a review that left part of the file unchecked says how many lines and why, after what it found", () => {
+  const partial = { ...fixed, gap: { lines: 40, of: 300, reason: "no_answer" } } as const satisfies ReviewOutcome;
+  const page = render(partial, seeded({ outcome: partial, flags: [flag(1, "omission", true)] }));
+  assert.match(
+    page.text,
+    /1 was corrected\. Lines not reviewed: 40 of 300\. The LLM gave no usable answer for that part of the file, so those lines stay as translated\.$/,
+  );
+});
+
 test("while the review loads, the section is busy and counts nothing yet", () => {
   const page = render(flagged);
   assert.match(page.html, /aria-busy="true"/);
