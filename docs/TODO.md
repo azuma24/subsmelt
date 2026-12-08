@@ -46,12 +46,23 @@ excluded.
       opening a note in Obsidian.
 - [ ] The rate-limit check exists twice (`sync.ts` and `isCooldownCause` in
       `worker.ts`).
+- [ ] **Before a folder move may run unattended over the whole library.**
+      The move has only run against local disks in tests. Not yet tried: the
+      media volume the library is on, where a rename may be slow and a
+      modification time may be rounded; and a move interrupted by that volume
+      going away between two renames. One move runs at a time, each with its
+      own record, so a library-wide run needs a driver that queues them, runs
+      at start before the pass that dates downloaded files, and stops at the
+      first move that does not finish. A move also has no answer yet for a
+      listed file that was deleted for good while the move was stopped:
+      Finish move and Forget this move both wait for it, and the only way on
+      is to put a file of that name back.
 - [ ] **Folder move leftovers.** While a move is stopped, only its playlist's
       downloads wait: a video already waiting for subtitles, or a translation
       job of a moved file, can fail on the old path until Finish move, and is
-      retried by hand. A record of a move that cannot be read holds its
-      playlist until someone deletes the `youtube_folder_moves` row; the app
-      offers no way to discard it. Notes keep the old playlist name in their
+      retried by hand. A note written again, or a subtitle corrected, while a
+      move runs or is stopped reads as changed and stops the move.
+      Notes keep the old playlist name in their
       front matter until written again. The browser keeps its Library sort,
       open and pinned folders under the old path. Files a playlist left in
       older folders, through folder edits before moves existed, stay there.

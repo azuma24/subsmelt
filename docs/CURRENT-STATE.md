@@ -57,9 +57,9 @@ from `dist/client`, mounts every `/api` route, and at boot starts the workers in
 this order:
 
 1. Reset jobs left `translating` to `pending`, and mark interrupted
-   transcription attempts as failed. Then finish a YouTube folder move a
-   stopped process left (`youtube/folder-move/`), before the server listens
-   and before anything reads a stored path.
+   transcription attempts as failed. Then take a YouTube folder move a
+   stopped process left as far as the disk can prove (`youtube/folder-move/`),
+   before the server listens and before anything reads a stored path.
 2. Date downloaded YouTube files, for up to 30 seconds
    (`youtube/media-dates.ts`), newest downloads first. If time runs out, work
    starts once the file being dated is done, or after 5 more seconds
@@ -496,53 +496,111 @@ that folder. A follow into a folder another follow uses is refused with 409
 `folder_in_use`, compared without regard to case.
 
 `PUT /api/youtube/playlists/:id` refuses a changed `folder`: only a folder move
-changes it (`youtube/folder-move/`, `PUT /api/youtube/playlists/:id/folder`,
-with `POST …/folder/preview` for the confirm step). A move keeps the folder's
-parent and renames its last part. It runs in one synchronous section, so no
-download, claim or row write can start between its busy check and its commit:
+changes it (`youtube/folder-move/`, `PUT /api/youtube/playlists/:id/folder`).
+A move keeps the folder's parent and renames its last part.
 
-1. `buildMove` plans it. A follow that has the folder to itself moves whole:
-   one rename each for the download folder, the notes folder and the
-   originals under `DATA_DIR/corrections-originals/`. When another follow
-   uses the folder (or one inside it), the move is a split: only this
-   playlist's files, those whose names carry `[<videoId>].` (`(<videoId>).md`
-   for notes), move into the new folder; a file in a subfolder stays. One
-   predicate, `movedPath`, decides what moves for the disk, the records and
-   the busy check. Correction backups already at the new name stay, and this
-   folder's move in beside them one by one.
-2. It refuses an invalid name, a folder another follow uses, a target that
-   holds files or records, a correction backup the move would replace, a
-   source missing from disk with records pointing into it, another move that
-   did not finish, and any work holding one of the files: a download of the
-   playlist, the worker's subtitle step or note export, a Whisper run, a
-   translating job, or an item on the Transcribe page.
-3. The intent is written to `youtube_folder_moves` (one row, with the
-   playlist in its own column) before the first rename.
-4. The renames run, each judged by the exact names in its parent folder, so a
-   second run skips what is done and a case-only rename works on a
-   case-insensitive disk. A pass lists each folder once and keeps the listing
-   true as it renames. A folder step whose old end is empty and whose new end
-   holds files is done: Docker or a sync tool may make the old folder again.
-   When both ends hold files, the move stops for a person to decide.
-5. One transaction rewrites `youtube_videos` media, subtitle and note paths
-   (notes through `setNotePath`, which journals an `upsert` with
-   `previousNotePath`), `jobs` paths with `output_claim`, `llm_usage.src`,
-   Library folder settings and folder translations (whole moves only), the
-   follow's folder, and marks the intent committed.
+**The manifest.** A move lists every file it relocates before it renames one:
+media, subtitles, translations, notes and correction backups, each with its
+path at the old end, its path at the new end, its size and its modification
+time (`manifest.ts`, built in `plan.ts`). A follow that has the folder to
+itself lists every file below it. When another follow uses the folder (or one
+inside it), the move is a split: it lists only this playlist's files, those
+whose names carry `[<videoId>].` (`(<videoId>).md` for notes), and a file in a
+subfolder stays. Size and time are what a rename within one disk leaves
+unchanged and what one `lstat` returns, so thousands of files on a network
+disk cost one call each and no file is read. Times compare within two
+seconds, because some disks round them when mounted again.
+
+**The classifier.** `classify.ts` is a pure function over the manifest and a
+listing of the disk. Each file is in one of six states: `old` (only where it
+was), `new` (only where it goes), `both`, `blocked` (not moved, and another
+file has its name where it goes), `changed` (a file of its name is there, but
+not the one listed) and `missing` (at neither end). A move is `done` only
+when every file is `new`, `not_started` only when every file is `old`,
+`partial` when each is one or the other, and `stopped` otherwise. A file the
+manifest does not list never counts: another follow's files in the new
+folder, a stray file, a download that arrived. The disk is read by exact
+names (`disk.ts`), so a change of case alone works on a disk that ignores
+case.
+
+**The steps.** `carry` in `index.ts` runs every move, new or resumed:
+
+1. `buildMove` plans it and gives every refusal: an invalid name, a folder
+   another follow uses, a target that holds files or records, a correction
+   backup the move would replace, a source missing from disk with records
+   pointing into it, another move that did not finish, and any work holding
+   one of the files (a download of the playlist, the worker's subtitle step
+   or note export, a Whisper run, a translating job, an item on the
+   Transcribe page). `POST …/folder/preview` returns the same plan as a dry
+   run: file counts, bytes and `refusals`, with nothing changed. The Edit
+   dialog's confirm step shows its counts.
+2. The intent, with the manifest, is written to `youtube_folder_moves` (one
+   row; the playlist and both folders also have their own columns) before the
+   first rename.
+3. The disk is classified. A `stopped` standing ends the run there: no file
+   is touched, the record stays, and its error names the first file and how
+   many more are in its state.
+4. Every `old` file is renamed, eight at a time with the event loop turning
+   between them. A folder that holds only the move's files, with nothing
+   where it goes, moves in one rename. Folders left empty are removed; no
+   file ever is.
+5. The disk is classified again. Only a standing in which every file is
+   `new` is a `MovedProof`, and `rewriteRecords` and `clearIntent` take that
+   proof as an argument. One transaction then rewrites `youtube_videos`
+   media, subtitle and note paths (notes through `setNotePath`, which
+   journals an `upsert` with `previousNotePath`), `jobs` paths with
+   `output_claim`, `llm_usage.src`, Library folder settings and folder
+   translations (whole moves only), the follow's folder, and marks the intent
+   committed. A stored path whose file stayed in the old folder because the
+   manifest never listed it keeps naming the old folder.
 6. The correction scopes in `config.json` follow, and the intent is deleted.
 
-A rename or commit that fails puts the files back. The intent is deleted only
-when the disk shows every file back where the records say; otherwise it stays,
-with its error. At start, `resumeFolderMove` replays an uncommitted intent
-forward, and puts the files back if that fails. A committed intent only goes
-forward, and stays while any file is not where the records say. A stopped
-intent holds its playlist's downloads. The playlist summary carries it as
-`folderMove`, read from the disk: where the downloads and notes are, and the
-error. The playlist page and Edit show it with Finish move,
-`POST /api/youtube/playlists/:id/folder/finish`, which runs the same recovery
-unless work on the files runs; unfollowing the playlist is refused meanwhile.
+A rename or commit that fails puts every moved file back. The intent is then
+deleted only on a `BackProof`, a standing in which every file is `old`;
+otherwise it stays with its error. A committed intent only goes forward.
+"Finished moving" is logged only after step 5's proof.
+
+**The lock.** The move waits on the disk, so `folder-move-lock.ts` holds what
+could start work on its files meanwhile: a translation claim (`queue.ts`), a
+transcription (`transcription/runtime.ts`), a scan that adds jobs
+(`scanner.ts`, `library-scan.ts`, which plan again after a move), the YouTube
+download and subtitle steps, and the pass that dates downloaded files, which
+the move in turn waits for. Work already running is caught by the busy
+refusal, read after the lock is taken and with no wait before the intent is
+written. Progress goes out as the `youtube:folder-move` event, and the
+confirm step and the banner show it as "Moving files: N of M".
+
+**A move that did not finish.** At start, `resumeFolderMove` runs the same
+`carry`, before the server listens. A move that stays stopped holds its
+playlist's downloads, refuses every other move, refuses a new follow into its
+old or new folder with 409 `folder_reserved` naming the playlist, and refuses
+unfollowing its playlist. The playlist summary carries `folderMove` (both
+folder names, the progress while it runs, the error), read without the disk.
+`GET /api/youtube/playlists/:id/folder/move` reads the disk: the count of
+files in each state, the folders in which unprovable files were expected,
+and what forgetting would find. The playlist page and Edit show that in a
+banner with up to three actions:
+
+- **Finish move** (`POST …/folder/finish`), offered when every file is
+  provably at one end. It runs `carry` again unless work on the files runs.
+- **Forget this move** (`DELETE …/folder/move`), offered when the move cannot
+  be proven. It moves no file and rewrites no record. It deletes the intent
+  only when every file the records name is on disk where they name it,
+  checked by name (`forget.ts`): the manifest's old paths before the commit,
+  its new paths after it, or the playlist's own rows when the record cannot
+  be read. Otherwise it answers 409 `move_unresolved` with each folder and
+  the count of files to put back there.
+- **Check again**, which reads the disk again.
+
 An intent whose JSON cannot be read is marked stopped at start instead of
-stopping the start; it keeps its playlist held and refuses every new move.
+stopping the start. Its columns still hold its playlist and reserve its
+folders.
+
+`scripts/folder-move-crash/matrix.mjs` kills a built server with SIGKILL at
+each point of a whole-folder and a shared-folder move, changes the disk in
+eight ways before the next start, and checks the result; `--perf` times
+moves of thousands of files. `mutate-classifier.mjs` breaks each guard of
+the classifier and checks that its tests notice.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
 
