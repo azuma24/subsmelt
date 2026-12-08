@@ -333,56 +333,94 @@ With `review_pass` set to `flag` or `fix`, a translation job reviews its
 translation once, after the output corrections and before it publishes the file
 (`translator/review-job.ts`, `translator/review-pass.ts`). It reads the text
 that will be published, so it also runs after the Refinement Pass. Each request
-holds 40 cues (`REVIEW_BATCH_CUES`), each as its number, its source and its
-translation, with 2 cues on each side to read only, the job's notes (its
-additional instructions, the series glossary and the context analysis, at most
-4000 characters) and up to 50 glossary terms that occur in the batch. The
-reply is a sparse list of `{ index, issue, note, suggestion }` flags. The issues
-are `meaning` (a wrong speaker, gender or tense included), `omission`,
+holds up to 40 cues (`REVIEW_BATCH_CUES`), each as its number, its source and
+its translation, with 2 cues on each side to read only (each cut to 200
+characters), the job's notes (its additional instructions, the series glossary
+and the context analysis), up to 50 glossary terms that occur in the batch,
+and, when the user wrote their own translation prompt (a task's override, or a
+global prompt that differs from the default), that prompt under "The
+translator was told". The prompt says that a line condensed for reading, a
+subject or object the source leaves implied and the translation names, and
+words moved across a line break are not errors, that a suggestion keeps
+`<i>`, `{\an8}` and `\N` exactly, and not to flag when unsure.
+
+The reply is a sparse list of `{ index, issue, note, suggestion }` flags. The
+issues are `meaning` (a wrong speaker, gender or tense included), `omission`,
 `addition`, `name_or_number`, `untranslated` and `other` (`shared/review.ts`).
 A flag counts only for a line of the batch whose source and translation both
 have text, once per line, with a known issue and a note. The note is cut to 300
-characters. A suggestion that is blank or longer than 500 characters is
-dropped, and its flag stays. A line every connection declined, which kept its
-source text, keeps only an `untranslated` flag.
+characters. A line every connection declined, which kept its source text,
+keeps only an `untranslated` flag.
 
-The plain output rules run on every suggestion, so a suggestion that Apply
-writes later follows them too. `flag` records the flags and publishes the
-translation byte for byte as it would be without the review. `fix` also writes
-a flag's suggestion into its line when the suggestion differs from the line, keeps its line breaks (`keepsLineStructure`, the guard the transcript
-cleanup uses), keeps its `<...>` and `{...}` tags in the same order, and does
-not read as the source sent back (`untranslatedLineCheck`) unless source and
-target are the same language. A corrected line no longer counts as kept source
-or untranslated. Timings and the number of cues never change.
+The plain output rules run on every suggestion. One guard then decides whether
+a suggestion is kept at all (`isSafeReplacement` and `settleSuggestions`): it
+must differ from the line, keep its line breaks (ASS `\N` included) with no
+blank or timing line (`keepsLineStructure`, the transcript cleanup's guard),
+keep its `<...>` and `{...}` tags in the same order, hold no control character
+(C0 and C1 other than the newline, the BOM, U+2028 and U+2029), and not read
+as the source sent back (`untranslatedLineCheck`) unless source and target are
+the same language. Any other suggestion is dropped, and its flag keeps the note
+alone. `flag` records the flags, offers each kept suggestion to Apply, and
+publishes the translation byte for byte as it would be without the review.
+`fix` writes every kept suggestion into its line. A corrected line no longer
+counts as kept source or untranslated. Timings and the number of cues never
+change.
 
-The review is all or nothing, with the cleanup's retry rule. A reply that is
-not a flag list is asked again up to `REVIEW_RETRIES` (2) times, each at a
-temperature 0.2 higher, and a request no connection answers ends the review at
-once. Either way the translation is published as it is, no flag is recorded,
-the outcome is `skipped` with reason `no_answer`, and the job still ends done.
-When every connection is down, the job waits like a translation does
-(`throwWhenEveryConnectionIsDown`). Usage counts the requests as `review`.
+The review sizes its requests to the smallest context window the probe found
+among the job's connections (`reviewContextTokens`, LM Studio only): a quarter
+of the window for the reply, at most 4000 tokens; the notes at most 30% of the
+rest, and at most 1500 tokens when the window is unknown; and as many of the 40
+cues as the rest holds by `estimateTokens`, with a 10% margin. Notes too long
+lose their glossary entries and headings first, since each request carries
+the terms its own lines use, so the summary and the characters stay; then whole
+lines from the end. A request the server refuses as too long for its window
+(`ContextOverflowError`) does not count against the connection: when the error
+names the window, every later request is sized to it, and otherwise the batch
+is halved for the rest of the file. A single cue that still does not fit is
+left out with reason `too_long`.
+
+Once every cue is translated, the translation is the deliverable, and the
+review never fails the job. A reply that is not a flag list is asked again up
+to `REVIEW_RETRIES` (2) times, each at a temperature 0.2 higher; a request no
+connection answers is not asked again. Either way that batch is left out with
+reason `no_answer`, and the review goes on. Three batches left out in a row
+(`REVIEW_FAILED_PARTS_LIMIT`) end the review. When no connection can be
+reached, the review stops at once and the rest is left out with reason
+`unreachable`; it never throws the outage, so the job neither waits nor counts
+a connection loss. The outcome is `reviewed`, with a `gap` of
+`{ lines, of, reason }` when lines were left out, or `skipped` with the reason
+when no line was reviewed. Usage counts the requests as `review`.
 
 The review saves its progress in `<output>.part.json` under the job's work key,
-with a key of its own that hashes the mode, the batch size and every reviewed
-line. A job
-stopped during the review asks only the batches it had not finished, and keeps
-the flags of the others. When the review key no longer matches, the review
+with a key of its own that hashes the mode and every reviewed line: the cue it
+reached, the flags so far and the lines left out. A job stopped during the
+review goes on from that cue. When the review key no longer matches, the review
 starts over. A fix is applied once, at the end, onto the text the checkpoint
-holds, so a stop never applies one twice.
+holds, so a stop never applies one twice. While the review runs, the job row
+in `GET /api/jobs` carries `reviewing_since` (SSE `job:reviewing`), and the
+queue band and the job details say "Reviewing translation…".
 
 Before it marks the job done, `settleJob` writes the outcome to the job row's
 `review_pass` (JSON) and the flags to `job_review_flags`, one row per flagged
 cue (`queue/review-pass.ts`, `saveJobReview` in `review-flags.ts`), and logs
-one line with stage `review`. The claim of a run deletes the job's rows, and every reset
-that clears `transcript_cleanup` clears `review_pass`. The preview reads the
-rows only while `review_pass` says the last run reviewed, so an earlier run's
-flags never show, and returns them as `review` with one query by job id. A
-manual edit through `PUT /api/jobs/:id/cues`, Apply in the preview included,
-marks a flag applied exactly when its line then holds the suggestion, under the
-same owner check (409) as any edit. Turning the setting on does not run
-finished jobs again; Re-translate reviews them. Convert has no job row and is
-never reviewed.
+one line with stage `review`. The claim of a run deletes the job's rows, and
+every reset that clears `transcript_cleanup` clears `review_pass`. The preview
+reads the rows only while `review_pass` says the last run reviewed, so an
+earlier run's flags never show, and returns them as `review` with one query by
+job id.
+
+Apply is `POST /api/jobs/:id/review-flags/:index/apply` (`routes/job-cues.ts`).
+The request carries no text: the server writes the flag's stored suggestion,
+after the same guard (422 `review_suggestion_unsafe`), and only while the line
+still holds the text the review read (409 `review_line_changed`); the preview
+hides Apply on a line that changed and says so. Apply and every manual edit,
+`PUT /api/jobs/:id/cues`, share the owner check (409 `output_in_use`) and the
+write. A manual edit makes CR line ends plain and drops blank lines at either
+end of the text, and is refused (400 `edit_breaks_cue`) when a line inside is
+blank or holds `-->`, which would split the cue for a player. Either marks a
+flag applied exactly when its line then holds the suggestion. Turning the
+setting on does not run finished jobs again; Re-translate reviews them. Convert
+has no job row and is never reviewed.
 
 ### Transcription
 

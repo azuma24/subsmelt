@@ -153,16 +153,23 @@ Not scheduled for a release yet.
       built: the Convert page, whose batches have no job row to keep flags on;
       a per-folder or per-task choice (`review_pass` is global); and a review
       of files translated before the option was on, short of Re-translate.
-- [ ] **A review the LLM keeps failing on is paid for again by every
-      Re-translate.** The review is all or nothing, so one part of the file
-      that never gets a usable answer skips the whole review, and the parts
-      that did answer are paid for again next time.
-- [ ] **A job shows 100% while its review runs.** The review reports no
-      progress and the job has no "reviewing" state, so a long review looks
-      like a stalled finish. The transcript cleanup has the same gap at 0%.
-- [ ] **An ASS correction that moves an override tag stays a suggestion.**
-      Fix mode writes a correction only when it keeps the line's `{...}` and
-      `<...>` tags in the same order; Apply in the preview writes it anyway.
+- [ ] **Lines the review left out are reviewed again only by
+      Re-translate.** A part of the file without a usable answer, too long
+      for the model's window, or cut off by an outage is left as translated
+      and counted in the job details, and nothing asks for that part again
+      later; Re-translate pays for the whole translation and review again.
+- [ ] **The review shows no progress of its own.** The job says "Reviewing
+      translation…" with an indeterminate bar, not how many lines are done.
+      The transcript cleanup shows nothing at all while it runs at 0%.
+- [ ] **A correction that moves or changes a tag is dropped, not offered.**
+      The review keeps a correction only when it keeps the line's breaks and
+      its `{...}` and `<...>` tags in the same order, so a correction that
+      would need a tag moved (an ASS `{\an8}` on another part of the line)
+      leaves only the note, for a manual edit.
+- [ ] **The review's window is the probe's, and only LM Studio has a
+      probe.** Other servers start with 40-line requests and 4000 tokens for
+      the reply, and get smaller requests only after one is refused as too
+      long.
 
 ### Storage
 
