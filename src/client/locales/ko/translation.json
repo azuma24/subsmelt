@@ -228,7 +228,14 @@
       "costLocal": "로컬",
       "costApprox": "대략적인 값 — 공개된 모델 가격 기준이며 실제 비용과 다를 수 있습니다.",
       "keptSource_other": "{{count}}줄은 원문을 그대로 유지했습니다",
-      "untranslated_other": "{{count}}줄은 번역되지 않은 채 남았습니다"
+      "untranslated_other": "{{count}}줄은 번역되지 않은 채 남았습니다",
+      "cleanupFixed_other": "전사 자막 교정으로 {{count}}줄을 고쳤습니다",
+      "cleanupFailed_other": "교정 배치 {{count}}개가 쓸 만한 응답을 받지 못해 전사된 그대로 남았습니다",
+      "cleanupSkipped": {
+        "not_transcript": "전사 자막 교정 건너뜀: SubSmelt가 만든 전사 자막이 아니거나 이후 편집됨",
+        "already_cleaned": "전사 자막 교정 건너뜀: 이미 교정됨",
+        "not_saved": "전사 자막 교정이 저장되지 않았습니다. 이유는 로그에 있습니다"
+      }
     },
     "analysing": "컨텍스트 분석 중…",
     "etaLeft": "약 {{time}} 남음",
@@ -388,6 +395,8 @@
       "refinePassHint": "두 번째 LLM 편집을 실행해 번역이 더 자연스럽게 읽히도록 합니다. 품질은 좋아지지만 토큰 비용이 약 2배이고 더 느립니다. 편집에 실패하면 1차 번역으로 되돌립니다. 기본값은 꺼짐.",
       "titleSidecar": "번역된 제목 사이드카",
       "titleSidecarHint": "각 번역 후, 대상 언어로 번역된 미디어 제목을 출력 옆의 .subsmelt_titles.json 파일에 저장합니다. 이미 기록된 제목은 건너뜁니다. 디스크의 파일 이름은 절대 변경되지 않습니다. 기본값은 꺼짐.",
+      "transcriptCleanup": "전사 자막 교정",
+      "transcriptCleanupHint": "SubSmelt가 Whisper로 만든 전사 자막을 번역하기 전에, LLM이 파일에서 음성 인식 오류(잘못 들은 단어, 이름, 동음이의어, 문장 부호)를 고칩니다. 자막 수와 타이밍은 바뀌지 않으며, 한 줄을 너무 많이 바꾸는 수정은 거부됩니다. 첫 원본은 데이터 폴더에 보관됩니다. SubSmelt가 전사하지 않은 자막은 절대 바뀌지 않습니다. 50줄마다 LLM 요청이 1회 늘어납니다. 기본값은 꺼짐.",
       "resetPromptTitle": "시스템 프롬프트를 재설정할까요?",
       "resetPromptMessage": "사용자 지정 프롬프트가 기본값으로 바뀝니다. 현재 프롬프트는 보관되지 않습니다."
     },
@@ -1912,7 +1921,8 @@
       "refine": "다듬기",
       "title": "제목",
       "convert": "변환",
-      "check": "교정 확인"
+      "check": "교정 확인",
+      "cleanup": "전사 자막 교정"
     },
     "topFiles": {
       "title": "상위 파일"

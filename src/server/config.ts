@@ -79,6 +79,10 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   // the output file. Titles already recorded for a language are skipped.
   // Default off — filenames on disk are never changed.
   title_sidecar: "0",
+  // Transcript cleanup: when "1", a translation job whose source is a transcript
+  // SubSmelt's Whisper wrote first has the LLM fix its recognition errors in place
+  // (text only, small changes per cue). Default off.
+  transcript_cleanup: "0",
   // Subtitle corrections: JSON array of CorrectionRuleSet (src/shared/corrections.ts).
   // Each set fixes recurring terms ("Serenity" → "Sereniti") in the folders it names,
   // in the source subtitle before translation and/or in the translated output.

@@ -73,6 +73,7 @@ export function jobsTableSql(name: string): string {
     source_track INTEGER,
     kept_source_lines INTEGER,
     untranslated_lines INTEGER,
+    transcript_cleanup TEXT,
     UNIQUE(srt_path, task_id)
   )`;
 }
@@ -154,6 +155,10 @@ if (!jobColumns.some((c) => c.name === "kept_source_lines")) {
 }
 if (!jobColumns.some((c) => c.name === "untranslated_lines")) {
   db.exec("ALTER TABLE jobs ADD COLUMN untranslated_lines INTEGER");
+}
+// What the job's transcript cleanup did (shared/transcript-cleanup.ts), as JSON.
+if (!jobColumns.some((c) => c.name === "transcript_cleanup")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN transcript_cleanup TEXT");
 }
 db.exec("CREATE INDEX IF NOT EXISTS idx_jobs_batch ON jobs (batch_id, status) WHERE batch_id IS NOT NULL");
 
@@ -293,6 +298,7 @@ export function updateJob(
     used_connections: string | null;
     kept_source_lines: number;
     untranslated_lines: number;
+    transcript_cleanup: string;
     duration_seconds: number;
     force: number;
     input_tokens: number;
@@ -339,7 +345,7 @@ export function getJobs(status?: string): JobRow[] {
  *  KB-scale blob only the preview endpoint reads. Shipping it for every row
  *  of every poll inflated the payload for nothing. */
 const JOB_LIST_COLUMNS =
-  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, batch_id";
+  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, batch_id";
 
 export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];

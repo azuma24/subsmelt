@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
-import { useTranslation } from "../../i18n";
+import { type TFunction, useTranslation } from "../../i18n";
+import { parseTranscriptCleanup, type TranscriptCleanup } from "../../../shared/transcript-cleanup";
 import { classifyError, errorHintKeys } from "../../lib/errorTaxonomy";
 import type { Job } from "../../types";
 import { Drawer } from "../../ui/primitives";
@@ -91,6 +92,11 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
               {t("dashboard.details.untranslated", { count: job.untranslated_lines })}
             </p>
           ) : null}
+          {cleanupNotes(parseTranscriptCleanup(job.transcript_cleanup), t).map((note) => (
+            <p key={note} className="mt-1 text-xs text-muted">
+              {note}
+            </p>
+          ))}
         </section>
 
         {/* Tokens + estimated cost */}
@@ -189,4 +195,14 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
       </div>
     </Drawer>
   );
+}
+
+/** What the transcript cleanup did before the translation, if it ran for this job. */
+function cleanupNotes(cleanup: TranscriptCleanup | null, t: TFunction): string[] {
+  if (!cleanup) return [];
+  if (cleanup.status === "skipped") return [t(`dashboard.details.cleanupSkipped.${cleanup.reason}`)];
+  const fixed = t("dashboard.details.cleanupFixed", { count: cleanup.lines });
+  return cleanup.failedBatches
+    ? [fixed, t("dashboard.details.cleanupFailed", { count: cleanup.failedBatches })]
+    : [fixed];
 }
