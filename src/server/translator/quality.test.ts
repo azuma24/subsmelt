@@ -28,6 +28,26 @@ test("an overlap is flagged when a cue ends after the next one starts", () => {
   ]);
 });
 
+test("in a file out of time order, an overlap is measured against the next cue in time", () => {
+  const outOfOrder = [cue(0, 500, "Hello"), cue(5000, 6000, "Later"), cue(600, 1500, "Sign")];
+  assert.deepEqual(
+    checkCues(outOfOrder, "en").map((flag) => [flag.index, flag.kind]),
+    [[1, "short"]],
+  );
+  const hidden = [cue(0, 2000, "First"), cue(5000, 6000, "Later"), cue(1500, 3000, "Between")];
+  assert.deepEqual(checkCues(hidden, "en"), [{ index: 1, kind: "overlap", value: 500, limit: 0 }]);
+  assert.deepEqual(fixCues(hidden, ["overlap"], "en")[0], cue(0, 1500, "First"));
+});
+
+test("in a file out of time order, a fix extends a cue only up to the next cue in time", () => {
+  const outOfOrder = [cue(0, 500, "Hello"), cue(5000, 6000, "Later"), cue(600, 1500, "Sign")];
+  assert.deepEqual(fixCues(outOfOrder, ["short", "overlap"], "en"), [
+    cue(0, 600, "Hello"),
+    cue(5000, 6000, "Later"),
+    cue(600, 1500, "Sign"),
+  ]);
+});
+
 test("a cue shorter than the minimum duration is flagged", () => {
   assert.deepEqual(checkCues([cue(1000, 1833, "Hi")], "en"), []);
   assert.deepEqual(checkCues([cue(1000, 1832, "Hi")], "en"), [{ index: 1, kind: "short", value: 832, limit: 833 }]);
@@ -197,6 +217,15 @@ const FIXTURES: Record<string, TimedCue[]> = {
     cue(1700, 1800, `<i>This italic line is long enough to need a second row</i>`),
     cue(20000, 20000, "{\\an8}Zero length but readable text that runs past one row"),
   ],
+  outOfOrder: [
+    cue(0, 500, "Hello"),
+    cue(5000, 6000, "Later"),
+    cue(600, 1500, "Sign"),
+    cue(400, 4000, "Started before the sign"),
+    cue(5000, 5200, "Same start as later"),
+    cue(9000, 8000, "Ends before it starts"),
+    cue(2000, 2100, "Short and between"),
+  ],
   cjk: [
     cue(0, 400, "我们今天晚上一起去看电影吧好不好呀\n朋友们"),
     cue(300, 900, "我们今天晚上，一起去看电影吧好不好呀朋友"),
@@ -209,13 +238,22 @@ const FIXTURES: Record<string, TimedCue[]> = {
   ],
 };
 
+function overlapCount(cues: TimedCue[]): number {
+  const byStart = [...cues].sort((a, b) => a.start - b.start);
+  let pairs = 0;
+  byStart.forEach((first, i) => {
+    for (const later of byStart.slice(i + 1)) if (later.start < first.end) pairs++;
+  });
+  return pairs;
+}
+
 function* kindSubsets(): Generator<QualityKind[]> {
   for (let mask = 1; mask < 1 << ALL_KINDS.length; mask++) {
     yield ALL_KINDS.filter((_, bit) => mask & (1 << bit));
   }
 }
 
-test("every fix keeps starts, cue count and words, and running it again changes nothing", () => {
+test("every fix keeps starts, cue count and words, never adds an overlap, and running it again changes nothing", () => {
   for (const [name, cues] of Object.entries(FIXTURES)) {
     for (const language of ["en", "zh-Hant", "ja", "ko"]) {
       for (const kinds of kindSubsets()) {
@@ -228,6 +266,7 @@ test("every fix keeps starts, cue count and words, and running it again changes 
           if (language === "en")
             assert.equal(after.text.replace(/\s+/g, " "), cues[i].text.replace(/\s+/g, " "), label);
         });
+        assert.ok(overlapCount(fixed) <= overlapCount(cues), `${label} adds no overlap`);
         assert.deepEqual(fixCues(fixed, kinds, language), fixed, `${label} is idempotent`);
       }
     }

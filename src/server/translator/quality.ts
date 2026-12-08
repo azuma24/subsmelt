@@ -40,12 +40,26 @@ const CHECKS: Record<QualityKind, (cue: MeasuredCue, limits: ScriptLimits) => Br
 
 const BLANK_CUE_KINDS: ReadonlySet<QualityKind> = new Set(["overlap"]);
 
+/**
+ * Each cue's next cue in time: by start, file order breaking a tie. A file
+ * need not list its cues in time order, and no fix moves a start.
+ */
+function nextInTime(cues: readonly TimedCue[]): (TimedCue | undefined)[] {
+  const order = cues.map((_, position) => position).sort((a, b) => cues[a].start - cues[b].start || a - b);
+  const next: (TimedCue | undefined)[] = [];
+  order.forEach((position, rank) => {
+    next[position] = rank + 1 < order.length ? cues[order[rank + 1]] : undefined;
+  });
+  return next;
+}
+
 export function checkCues(cues: readonly TimedCue[], language: string): QualityFlag[] {
   const limits = limitsFor(language);
+  const next = nextInTime(cues);
   return cues.flatMap((cue, position) => {
     const measured = {
       cue,
-      next: cues[position + 1],
+      next: next[position],
       duration: cue.end - cue.start,
       lines: lineWidths(cue.text, limits),
     };
@@ -82,8 +96,8 @@ const extendIntoFreeTime: Fix = (cue, next, kinds, limits) => {
   if (isBlank(cue)) return cue;
   const needed = [...kinds].map((kind) => NEEDED_MS[kind]?.(cue, limits) ?? 0);
   const target = Math.min(Math.max(...needed), MAX_DURATION_MS);
-  const end = Math.max(cue.end, Math.min(cue.start + target, next?.start ?? Number.POSITIVE_INFINITY));
-  return end === cue.end ? cue : { ...cue, end };
+  const end = Math.min(cue.start + target, next?.start ?? Number.POSITIVE_INFINITY);
+  return end > Math.max(cue.end, cue.start) ? { ...cue, end } : cue;
 };
 
 const FIXES: ReadonlyArray<{ kinds: readonly QualityKind[]; fix: Fix }> = [
@@ -96,7 +110,10 @@ export function fixCues(cues: readonly TimedCue[], kinds: readonly QualityKind[]
   const selected: ReadonlySet<QualityKind> = new Set(kinds);
   const limits = limitsFor(language);
   return FIXES.filter((entry) => entry.kinds.some((kind) => selected.has(kind))).reduce<TimedCue[]>(
-    (current, { fix }) => current.map((cue, position) => fix(cue, current[position + 1], selected, limits)),
+    (current, { fix }) => {
+      const next = nextInTime(current);
+      return current.map((cue, position) => fix(cue, next[position], selected, limits));
+    },
     [...cues],
   );
 }

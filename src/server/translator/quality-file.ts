@@ -48,4 +48,3 @@ export function fixDocument(
   const fixed = fixedCues.filter((cue, i) => cue.end !== cues[i].end || cue.text !== cues[i].text).length;
   return { output: stringifySubtitle(rebuilt, format), fixed };
 }
-

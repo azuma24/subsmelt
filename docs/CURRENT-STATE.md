@@ -225,7 +225,9 @@ With `quality_checks` on, a finished job also checks its output
 kinds of cue:
 
 - `cps`: more characters per second than the reading-speed limit.
-- `overlap`: still on screen when the next cue starts.
+- `overlap`: still on screen when the next cue in time starts. A file need not
+  list its cues in time order, so every check and fix looks at the next cue by
+  start time, not the next one in the file.
 - `short`: on screen for less than the minimum duration.
 - `long_line`: a line wider than the line limit.
 
