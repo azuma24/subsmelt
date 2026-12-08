@@ -279,10 +279,10 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
         max={100}
         value={phase ? undefined : pct}
         aria-labelledby={nameId}
-        className="meter w-16 shrink-0 sm:w-40"
+        className="meter w-16 shrink-0 sm:w-28"
       />
       <span
-        className="shrink-0 whitespace-nowrap font-mono text-xs text-muted tabular-nums sm:w-32 sm:whitespace-normal"
+        className={`shrink-0 whitespace-nowrap text-xs text-muted tabular-nums sm:w-44 sm:whitespace-normal ${phase ? "font-sans" : "font-mono"}`}
         title={eta ? t("dashboard.cuesPerMinute", { rate: Math.round(eta.cuesPerMinute) }) : undefined}
       >
         {phase ?? `${pct}%`}
