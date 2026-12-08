@@ -16,11 +16,6 @@ interface FlagRow {
   applied: number;
 }
 
-/**
- * Records what a finished run's review did: the outcome on the job row and its
- * flags in job_review_flags, replacing any earlier run's. The claim of a run
- * clears both; a reset clears the outcome, which hides the rows until the claim.
- */
 export function saveJobReview(jobId: number, review: JobReview): void {
   const insert = db.prepare(
     "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -42,7 +37,6 @@ export function saveJobReview(jobId: number, review: JobReview): void {
   })();
 }
 
-/** The job's review for the preview, from its row and one query; undefined when its last run did not review. */
 export function jobReview(job: Pick<JobRow, "id" | "review_pass">): JobReview | undefined {
   const outcome: ReviewOutcome | null = parseReviewOutcome(job.review_pass);
   if (!outcome) return undefined;
@@ -69,10 +63,6 @@ function toFlag(row: FlagRow): ReviewFlag[] {
   ];
 }
 
-/**
- * After a manual edit of the output: a flag is applied exactly when its line
- * now holds its suggestion. `edits` use the preview's 1-based cue numbers.
- */
 export function markReviewEdits(jobId: number, edits: readonly { index: number; text: string }[]): void {
   const mark = db.prepare(
     "UPDATE job_review_flags SET applied = (suggestion IS NOT NULL AND suggestion = ?) WHERE job_id = ? AND cue_index = ?",

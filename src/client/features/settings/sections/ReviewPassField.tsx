@@ -4,7 +4,6 @@ import { useTranslation } from "../../../i18n";
 
 const modeOf = (value: unknown): ReviewMode => REVIEW_MODES.find((mode) => mode === value) ?? "off";
 
-/** Translation review: off, flag or flag and fix, saved the moment one is chosen. */
 export function ReviewPassField({
   settings,
   updateAndSave,

@@ -34,9 +34,7 @@ export interface AppFixture {
   jobs: () => Promise<BrowserJob[]>;
   settings: () => Promise<Record<string, string>>;
   completeWhileStopped: (jobId: number) => void;
-  /** Records a review of the job's last run, its outcome and flags, as the review pass saves them. */
   reviewWhileStopped: (jobId: number, review: JobReview) => void;
-  /** Makes the job the owner of `outputPath`, as a run that claimed that output would. */
   claimOutputWhileStopped: (jobId: number, outputPath: string) => void;
   /** What the fake yt-dlp lists for any playlist from now on. */
   youtubeListing: (listing: object) => void;

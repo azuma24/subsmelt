@@ -19,17 +19,10 @@ import type { CueSources } from "./subtitle-translation.js";
 import type { TranslationJob } from "./translation-job.js";
 import { untranslatedLineCheck } from "./untranslated-line.js";
 
-/** A review's result, and how many reply entries it dropped, for the job's log. */
 export interface ReviewReport extends JobReview {
   rejected: number;
 }
 
-/**
- * The review pass, run on the text about to be published: the LLM reads each
- * source line beside its translation and flags meaning errors, and fix mode
- * writes the corrections that pass the guard. Undefined when the option is off.
- * A review left without a usable answer changes nothing.
- */
 export async function reviewTranslation(
   job: TranslationJob,
   context: TranslationContext,
@@ -58,8 +51,6 @@ export async function reviewTranslation(
   );
   if (!proposal) return { outcome: { status: "skipped", reason: "no_answer" }, flags: [], rejected: 0 };
   const flags = settleSuggestions(proposal.flags, lines, mode, suggestionGuard(job, sources));
-  // A save still queued would record the untranslated cues after a correction
-  // while the checkpoint keeps the pass-1 text, so every save lands first.
   await subtitle.flush();
   for (const flag of flags) {
     if (flag.applied && flag.suggestion !== undefined) subtitle.applyReviewFix(flag.index - 1, flag.suggestion);
@@ -90,7 +81,6 @@ function reviewContext(job: TranslationJob, context: TranslationContext): Review
   };
 }
 
-/** A job into the language it is from keeps its lines in that language, so none reads as untranslated. */
 function suggestionGuard(job: TranslationJob, sources: CueSources): SuggestionGuard {
   const { sourceLang = "", lang, outputCorrections = [] } = job.opts;
   const oneLanguage = !isAutomaticSourceLanguage(sourceLang) && languageKey(sourceLang) === languageKey(lang);

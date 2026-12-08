@@ -15,13 +15,11 @@ const HEADING = "mb-1 text-xs font-semibold uppercase tracking-wide text-faint";
 const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.warning}`;
 const SKELETON = "bg-surface-highlight motion-safe:animate-pulse";
 
-/** The summary's words for the flagged lines that hold their suggestion, and for the rest. */
 const OUTCOME_KEYS: Record<ActiveReviewMode, { applied: string; open: string }> = {
   flag: { applied: "review.holdsSuggestion", open: "review.offerApply" },
   fix: { applied: "review.correctedCount", open: "review.needsLook" },
 };
 
-/** What the job's last run reviewed, for the job details: nothing when the review did not run. */
 export function ReviewSection({ job }: { job: Job }) {
   const outcome = parseReviewOutcome(job.review_pass);
   if (!outcome) return null;
@@ -99,7 +97,6 @@ function ReviewCounts({ mode, flags }: { mode: ActiveReviewMode; flags: ReviewFl
   );
 }
 
-/** How many lines the review flagged, then how many hold their suggestion and what the rest need, in the mode's words. */
 export function reviewSummary(t: TFunction, mode: ActiveReviewMode, flags: readonly ReviewFlag[]): string {
   const { applied } = countReviewFlags(flags);
   const open = flags.length - applied;

@@ -120,7 +120,6 @@ function readEdit(entry: unknown): CueEdit | null {
   return { index, text: text.replace(/\r\n?/g, "\n") };
 }
 
-/** The same line breaks in the same order, no empty line between them, and no timing line. */
 export function keepsLineStructure(original: string, edited: string): boolean {
   return (
     lineBreaks(edited) === lineBreaks(original) &&

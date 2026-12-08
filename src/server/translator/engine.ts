@@ -67,12 +67,6 @@ export interface TranslateFileOptions {
    * otherwise the original pass-1 translation is kept. Default false.
    */
   refinePass?: boolean;
-  /**
-   * Review pass. "flag" has the LLM read each source line beside its finished
-   * translation, after the Refinement Pass and the output corrections, and flag
-   * meaning errors; "fix" also writes the corrections that pass its guard. Never
-   * changes timings or the cue count. Default "off".
-   */
   reviewPass?: ReviewMode;
   /**
    * Series-Wide Memory (§2). When true, a `.subsmelt_glossary.json` file in the

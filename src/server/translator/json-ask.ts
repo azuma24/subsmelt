@@ -5,7 +5,6 @@ import type { ConnectionHealth } from "./connection-health.js";
 import { askConnection } from "./correction-check.js";
 import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
-/** The connections a pass that asks for JSON may use, and where their usage and failures go. */
 export interface AskLlm {
   readonly connections: ResolvedConnection[];
   readonly health: ConnectionHealth;
@@ -16,7 +15,6 @@ export interface AskLlm {
   onConnectionError(conn: ResolvedConnection, error: unknown): void;
 }
 
-/** Sends one prompt; resolves null when no connection could answer it, and throws to end the pass. */
 export type JsonAsk = (prompt: string, temperature: number) => Promise<string | null>;
 
 export interface JsonRequest {
@@ -24,11 +22,6 @@ export interface JsonRequest {
   maxOutputTokens: number;
 }
 
-/**
- * Asks each usable connection in turn until one answers. A stop or a cancel
- * ends the pass at once, and so does an outage of every connection, which
- * makes the job wait for one as a translation does.
- */
 export function createJsonAsk(llm: AskLlm, request: JsonRequest): JsonAsk {
   let failure: unknown;
   return async (prompt, temperature) => {

@@ -56,7 +56,6 @@ const FLAGS: ReviewFlag[] = [
   },
 ];
 
-/** A finished job whose run reviewed its output, seeded while the server is stopped. */
 async function reviewedJob(
   app: AppFixture,
   name: string,

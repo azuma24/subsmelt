@@ -16,8 +16,7 @@ interface EngineSectionProps {
 }
 
 /**
- * Translation Engine. The prompt saves once its typing pauses, each number when
- * it is committed, each toggle and choice at once.
+ * Translation Engine.
  *
  * The "Prompt" accordion is the section's primary content and stays open by
  * default; "Advanced" is collapsed, matching Sources and Speech-to-Text.

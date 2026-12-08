@@ -163,7 +163,6 @@ if (!jobColumns.some((c) => c.name === "transcript_cleanup")) {
 if (!jobColumns.some((c) => c.name === "review_pass")) {
   db.exec("ALTER TABLE jobs ADD COLUMN review_pass TEXT");
 }
-// The review pass's flags for the job's last run; shown only while review_pass says it reviewed (review-flags.ts).
 db.exec(`CREATE TABLE IF NOT EXISTS job_review_flags (
   job_id INTEGER NOT NULL REFERENCES jobs (id) ON DELETE CASCADE, cue_index INTEGER NOT NULL,
   issue TEXT NOT NULL, note TEXT NOT NULL, suggestion TEXT, translation TEXT NOT NULL,

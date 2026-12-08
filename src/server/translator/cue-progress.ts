@@ -23,7 +23,6 @@ interface StoredProgress {
   review?: SavedReview;
 }
 
-/** How far the review got, under the key of the review and the lines it read (review-pass.ts). */
 export interface SavedReview extends ReviewProgress {
   key: string;
 }
@@ -72,7 +71,6 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
   };
 }
 
-/** The saved review, or nothing when any part of it is malformed. */
 function readReview(raw: unknown): { review?: SavedReview } {
   if (!raw || typeof raw !== "object") return {};
   const { key, done, flags } = raw as Record<string, unknown>;

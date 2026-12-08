@@ -2,7 +2,6 @@ import { logger } from "../logger.js";
 import { saveJobReview } from "../review-flags.js";
 import type { ReviewReport } from "../translator/review-job.js";
 
-/** Keeps what the finished run's review did for the job details, and logs it in one line. */
 export function recordJobReview(jobId: number, srtName: string, review: ReviewReport): void {
   saveJobReview(jobId, review);
   const { outcome, flags, rejected } = review;

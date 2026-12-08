@@ -5,16 +5,10 @@ import { ActionButton } from "../../ui/primitives";
 import { InlineError } from "../../ui/QueryState";
 import { TONE } from "./LanguageChip";
 
-/** Where a line's Apply stands while it runs, or why it failed; no state means it is idle. */
 export type ApplyState = { status: "applying" } | { status: "failed"; message: string };
 
 const CHIP = "mr-2 inline-flex min-h-5 items-center rounded-full border px-2";
 
-/**
- * A flagged line's review under its editor: the issue and the model's note,
- * then its suggestion with Apply, or, once the line holds the suggestion, the
- * text it replaced. `id` names the part the line's editor is described by.
- */
 export function ReviewFlagNote({
   id,
   flag,

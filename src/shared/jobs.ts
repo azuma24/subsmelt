@@ -28,7 +28,6 @@ export interface JobRow {
   untranslated_lines: number | null;
   /** What the transcript cleanup did, as JSON (see transcript-cleanup.ts); null when it never ran for this job. */
   transcript_cleanup: string | null;
-  /** What the review pass did, as JSON (see review.ts); null when it did not run for the job's last run. */
   review_pass: string | null;
   duration_seconds: number | null;
   input_tokens: number | null;
@@ -118,7 +117,6 @@ export interface JobPreview {
   canDownloadBilingual?: boolean;
   /** Present for a finished job while quality checks are on. */
   quality?: QualityReport;
-  /** Present for a finished job whose last run reviewed its output. */
   review?: JobReview;
 }
 

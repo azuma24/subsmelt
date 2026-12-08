@@ -44,7 +44,6 @@ export const SETTINGS = {
   title_sidecar: flag,
   transcript_cleanup: flag,
   quality_checks: flag,
-  // After translation, the LLM reads each source line beside its translation and flags (or fixes) meaning errors.
   review_pass: oneOf(REVIEW_MODES),
   // Find → replace rules run on cue text after speech-to-text and after translation (see corrections.ts).
   correction_rule_sets: json,

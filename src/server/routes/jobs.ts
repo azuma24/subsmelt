@@ -398,7 +398,6 @@ export function registerJobsRoutes(app: Express): void {
       return res.status(404).json({ error: "Output file not found" });
     }
 
-    // The review flags count cues as the preview rows do, before the rows are matched to output cues.
     const rowEdits = edits;
     try {
       const ext = path.extname(job.output_path).slice(1).toLowerCase();

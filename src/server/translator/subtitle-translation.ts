@@ -51,7 +51,6 @@ export interface TranslationReport {
   keptSource: number;
   /** Lines the model sent back untranslated, retried or not, which kept its answer. */
   untranslated: number;
-  /** What the review pass did, when it is on. */
   review?: ReviewReport;
 }
 
@@ -87,7 +86,6 @@ export class SubtitleTranslation {
   private readonly untranslated = new Set<number>();
   /** Leftover cues that kept their source text. */
   private readonly keptSource = new Set<number>();
-  /** How far the review got, saved with the checkpoint so a later run of the same work goes on from it. */
   private review?: SavedReview;
   private completed = 0;
   // Promise-chain mutex: each save is serialized by chaining onto the previous one.
@@ -220,23 +218,19 @@ export class SubtitleTranslation {
     });
   }
 
-  /** The progress an earlier run saved for this same review, or none. */
   reviewProgress(key: string): ReviewProgress {
     return this.review?.key === key ? { done: this.review.done, flags: this.review.flags } : { done: 0, flags: [] };
   }
 
-  /** Saves how far the review got; every later save of the checkpoint keeps it. */
   saveReview(review: SavedReview): void {
     this.review = review;
     this.chainSave((outputPath) => this.saveCheckpoint(outputPath));
   }
 
-  /** Whether a leftover cue kept its source text because every connection declined it. */
   keepsSource(index: number): boolean {
     return this.keptSource.has(index);
   }
 
-  /** Writes a correction of the review's fix mode; the line no longer counts as kept or untranslated. */
   applyReviewFix(index: number, text: string): void {
     const data = this.cues[index]?.data;
     if (data) data.translatedText = text;

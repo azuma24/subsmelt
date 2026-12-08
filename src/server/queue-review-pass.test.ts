@@ -35,7 +35,6 @@ after(() => {
   server.close();
 });
 
-/** Calls the jobs API as the preview does; the tests replace fetch with a fake LLM. */
 async function api<T>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> {
   const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
     const headers = { "content-type": "application/json" };
@@ -128,7 +127,6 @@ function useJob(t: TestContext, mode: ReviewMode, cues = 3) {
 const status = (job: number) => db.getJob(job)?.status;
 const failure = (job: number) => db.getJob(job)?.error ?? "";
 const outputCues = (outputPath: string) => srtCueTexts(fs.readFileSync(outputPath, "utf8"));
-/** Each cue's number and timing line. */
 const timings = (srt: string) =>
   srt
     .trim()
