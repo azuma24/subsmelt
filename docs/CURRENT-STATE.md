@@ -235,23 +235,25 @@ side as context to read only, and the source rules' replacements and the
 series glossary as spellings to keep. The reply is a sparse list of
 `{ index, text }` edits. An edit counts only for a non-empty cue of the batch,
 with the same line breaks in the same order (a newline, or ASS `\N` and `\n`),
-no timing line, and an edit distance, ignoring case, of at most
-`MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The floor is
-`MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese, Japanese
-and Korean text, and the distance is always less than the cue's length, so a
-short line is never replaced whole. The guard limits how much of a line may
-change, not what the change means: "I can" may still become "I can't". The
-plain source rules then run on each edit again, so the cleaned file needs no
-correction on the next run.
+no empty line between them, no timing line, and an edit distance, ignoring
+case, of at most `MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The
+floor is `MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese,
+Japanese and Korean text, and the distance is always less than the cue's
+length, so a short line is never replaced whole. The guard limits how much of
+a line may change, not what the change means: "I can" may still become "I
+can't". The plain source rules then run on each edit again, so the cleaned
+file needs no correction on the next run.
 
 A transcript is cleaned whole or not at all. When a batch gets no usable
-answer (no connection answers it, or the reply is not an edit list), the
+answer (no connection answers it, or the reply is not an edit list), it is
+asked again up to `CLEANUP_RETRIES` (2) times. When it still has none, the
 cleanup stops there, writes and marks nothing, and the job translates the
 transcript as it is; the outcome is `no_answer`, and the next job on the
 transcript tries again. Applying the batches that did answer would mean either
 marking the transcript cleaned with lines nobody read, or cleaning those lines
 again on every later run. When every connection is down, the job waits like a
-translation does (`throwWhenEveryConnectionIsDown`).
+translation does (`throwWhenEveryConnectionIsDown`), during a retry as well, so
+an outage never uses up the retries.
 
 The work key hashes the source bytes, not the setting. Turning
 `transcript_cleanup` on for a job stopped before its transcript was cleaned

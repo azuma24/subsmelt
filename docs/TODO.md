@@ -115,8 +115,10 @@ Not scheduled for a release yet.
       The cleanup is all or nothing, so a batch that never gets a usable
       answer (a reply that always runs past `CLEANUP_MAX_OUTPUT_TOKENS`, for
       example) leaves the transcript uncleaned, and each job on it pays for
-      the requests up to that batch again. The job details say `no_answer`
-      each time.
+      the requests up to that batch again, and for `CLEANUP_RETRIES` (2) more
+      on that batch. The retries send the same prompt at temperature 0, so
+      they help a failed request or a stray reply, not a batch the model
+      always answers the same way. The job details say `no_answer` each time.
 - [ ] **The 30-minute notice comes at the first ask after 30 minutes**, so
       between 30 and 40 minutes into an outage.
 - [ ] **The YouTube loss count lives in memory**, so a restart lets a video
