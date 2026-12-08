@@ -4,6 +4,12 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [Unreleased]
+
+### Fixed
+
+- **Library: a deleted subtitle no longer leaves a translation behind that blocks the new one.** After you deleted a wrong transcript and its translation and transcribed again under another language (`Show.kor.srt` replaced by `Show.jpn.srt`), the Library still listed the deleted subtitle with its language Done, the new subtitle read Skipped, and Translate answered that another job owned the file. A scan now removes the finished or failed job of a subtitle that is gone from disk, so the new subtitle is translated under the folder's rule, or offers Translate in a folder that waits for you. Refresh already shows this before the scan. A translation that is still on disk stays as a file and counts as the new subtitle's translation. Nothing is removed while a folder is empty, which is what an unmounted share looks like, or when the scan could not read every folder. Jobs in the YouTube download folder and in excluded folders are not removed.
+
 ## [1.0.1] — 2026-12-08
 
 App only: keep using the Whisper backend **whisper-v1.0.0**.

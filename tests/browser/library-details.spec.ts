@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { test, expect, type AppFixture } from "./fixtures";
 
 async function post(app: AppFixture, route: string, body: object): Promise<void> {
@@ -121,4 +122,31 @@ test("the scan dialog counts same-named folders of different shows apart, and na
   await expect(dialog).toContainText("Show A/Season 1 (2 subtitles)");
   await expect(dialog).toContainText("Show B/Season 1 (1 subtitle)");
   await expect(dialog).toContainText("Media folder (1 subtitle)");
+});
+
+test("a subtitle deleted from disk leaves the file panel after a scan, and its replacement is translated", async ({
+  page,
+  app,
+}) => {
+  const media = app.directories.media;
+  fs.writeFileSync(path.join(media, "Anchor talk.mp4"), "");
+  const stale = await finishedJob(app, "Anchor talk.ko.srt");
+  const output = (await app.jobs()).find((job) => job.id === stale)?.output_path as string;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=all`);
+  await page.getByRole("button", { name: /Anchor talk\.mp4/ }).click();
+  const panel = page.locator('aside[aria-labelledby="library-panel-title"]');
+  await expect(panel.getByText("Anchor talk.ko.srt", { exact: true })).toBeVisible();
+
+  fs.rmSync(path.join(media, "Anchor talk.ko.srt"));
+  fs.rmSync(output);
+  app.addSubtitle("Anchor talk.ja.srt");
+  await page.getByRole("button", { name: "Scan", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Proceed", exact: true }).click();
+
+  await expect(panel.getByText("Anchor talk.ja.srt", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Anchor talk.ko.srt", { exact: true })).toHaveCount(0);
+  const jobs = await app.jobs();
+  expect(jobs.find((job) => job.id === stale)).toBeUndefined();
+  expect(jobs.map((job) => path.basename(job.output_path))).toEqual([path.basename(output)]);
 });

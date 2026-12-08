@@ -82,9 +82,9 @@ function jobTask(job: Job, gone: (job: Job, path: string) => boolean): TaskStatu
  * The scan's files with every job on them, as the Library lists them. A job
  * the scan has not seen (queued since, a batch reading a video's own track, a
  * Convert upload) joins its subtitle, else its video, else stands as a
- * subtitle file of its own, so no job is left without a row. In a folder the
- * scan skips, rows are dated by `jobRowMtimes`, and `missingJobPaths` keeps
- * them true to the disk: a finished job whose subtitle is gone has no row.
+ * subtitle file of its own, so no job is left without a row. Those rows are
+ * dated by `jobRowMtimes`, and `missingJobPaths` keeps them true to the disk:
+ * a finished job whose subtitle is gone has no row, in any folder.
  * That evidence is as old as `scannedAt`, so it judges only a job unchanged
  * since: one re-translated after the scan has written its file again.
  */

@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { TranslationTask } from "../config.js";
-import { createJob, listJobTaskStatuses, resetJob } from "../db.js";
+import { clearFinishedJobs, createJob, type JobTaskStatus, listJobTaskStatuses, resetJob } from "../db.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
@@ -9,7 +9,7 @@ import type { ScanTaskState } from "../../shared/scan.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { SourcePlan } from "./source-plans.js";
 
-type JobRow = ReturnType<typeof listJobTaskStatuses>[number];
+type JobRow = JobTaskStatus;
 export type OutputOwner = { srtPath: string; taskId: number };
 
 /** Where one task's output for one subtitle is, and what the scan shows for it. */
@@ -39,11 +39,21 @@ export class ScanJobs {
   private readonly byTask: Map<string, JobRow>;
   private readonly tasksBySource = new Map<string, TranslationTask[]>();
   private readonly outputOwners = new Map<string, OutputOwner>();
+  /** The jobs whose subtitle was deleted. They own nothing in this plan, and a commit removes them. */
+  readonly gone: JobRow[] = [];
 
-  constructor(tasksById: ReadonlyMap<number, TranslationTask>, sources: ReadonlyMap<string, SourcePlan>) {
+  constructor(
+    tasksById: ReadonlyMap<number, TranslationTask>,
+    sources: ReadonlyMap<string, SourcePlan>,
+    disk: GoneSources,
+  ) {
     // Read jobs after the filesystem awaits. A concurrent scan or one-off
     // translation may have queued a job since the walk began.
-    const rows = listJobTaskStatuses();
+    const rows = listJobTaskStatuses().filter((job) => {
+      if (!sourceDeleted(job, disk)) return true;
+      this.gone.push(job);
+      return false;
+    });
     this.byTask = new Map(rows.map((job) => [jobKey(job.srt_path, job.task_id), job]));
     for (const job of rows) {
       const task = tasksById.get(job.task_id);
@@ -104,6 +114,37 @@ export class ScanJobs {
     const exists = existingPath !== null && (!existingOwner || existingOwner.taskId === task.id);
     return { path: exists ? existingPath : writtenPath, exists, owner, owned };
   }
+}
+
+/** What the walk found about deleted subtitles, and when it read the jobs. */
+export interface GoneSources {
+  goneSources: ReadonlySet<string>;
+  scannedAt: string;
+}
+
+/**
+ * A job that will not run again whose subtitle was deleted stands for nothing:
+ * it must not show as a translation or keep its output from a new subtitle of
+ * the same video. A waiting or running job stays for the queue to answer, and
+ * so does a failed folder translation, which extracts its subtitle again when
+ * retried. A job changed since the walk read the disk is not judged by it.
+ */
+function sourceDeleted(job: JobRow, { goneSources, scannedAt }: GoneSources): boolean {
+  const over =
+    job.status === "done" || job.status === "skipped" || (job.status === "error" && job.source_track === null);
+  return over && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt;
+}
+
+/** Removes the jobs of deleted subtitles. Their translations, where still on disk, stay as files. */
+export function removeGoneJobs(jobs: readonly JobRow[]): void {
+  if (jobs.length === 0) return;
+  const removed = clearFinishedJobs(jobs.map((job) => job.id));
+  for (const job of jobs) removeJobPartialOutput(job.output_path);
+  const names = jobs.slice(0, 5).map((job) => path.basename(job.srt_path));
+  logger.info(
+    "scan",
+    `Removed ${removed} ${removed === 1 ? "job" : "jobs"} whose subtitle was deleted: ${names.join(", ")}${jobs.length > names.length ? ", …" : ""}`,
+  );
 }
 
 /**

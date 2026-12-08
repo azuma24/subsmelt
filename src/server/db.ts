@@ -345,26 +345,36 @@ export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
 }
 
-/** One row per (source subtitle, task) with its job state, for the scanner to
- *  match against in memory instead of one query per subtitle per task. */
-export function listJobTaskStatuses(): Array<{
+export interface JobTaskStatus {
   id: number;
   srt_path: string;
   output_path: string;
   task_id: number;
   status: string;
   owns_output: number;
-}> {
+  updated_at: string | null;
+  source_track: number | null;
+}
+
+export interface JobTaskStatus {
+  id: number;
+  srt_path: string;
+  output_path: string;
+  task_id: number;
+  status: string;
+  owns_output: number;
+  updated_at: string | null;
+  source_track: number | null;
+}
+
+/** One row per (source subtitle, task) with its job state, for the scanner to
+ *  match against in memory instead of one query per subtitle per task. */
+export function listJobTaskStatuses(): JobTaskStatus[] {
   return db
-    .prepare("SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output FROM jobs")
-    .all() as Array<{
-    id: number;
-    srt_path: string;
-    output_path: string;
-    task_id: number;
-    status: string;
-    owns_output: number;
-  }>;
+    .prepare(
+      "SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output, updated_at, source_track FROM jobs",
+    )
+    .all() as JobTaskStatus[];
 }
 
 export function getJobOutputOwner(outputPath: string): { id: number; status: string } | undefined {

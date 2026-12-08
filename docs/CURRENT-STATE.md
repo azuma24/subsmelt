@@ -276,6 +276,24 @@ at once. One scan does this:
    pass `scan_hold_limit`. The Library lists held folders with **Start**.
 5. `walk.commit` writes the new jobs and starts the queue.
 
+A job stands for its source subtitle. `scanner/job-rows.ts` checks the disk for
+every job whose subtitle the walk did not list. In a folder the walk read, a
+subtitle that is gone takes its job with it at the commit, when the job is
+done, skipped or failed (`sourceDeleted` in `scanner/task-state.ts`). Such a
+job owns no output in the plan, so a new subtitle of the same video gets the
+job. A translation still on disk stays as a file. A preview removes nothing but
+plans the same way and names the missing files in `missingJobPaths`, which
+hides their rows in the Library. Three guards keep a job:
+
+- The scan could not read every folder.
+- The nearest folder above the subtitle that the walk read is empty. An
+  unmounted share looks like that.
+- The job changed after the scan read the jobs, or it is waiting, running, or a
+  failed folder translation that extracts its subtitle from the video on retry.
+
+In the folders the walk skips (the YouTube folder and excluded folders) no job
+is removed. `missingJobPaths` only hides their rows.
+
 The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
 scan every `auto_scan_interval` minutes unless `watcher_paused` is on.
 

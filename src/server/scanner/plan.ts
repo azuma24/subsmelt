@@ -7,7 +7,7 @@ import type { SubtitleIntakeDecision } from "../../shared/subtitle-intake.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
 import type { SourcePlan } from "./source-plans.js";
-import { ScanJobs, startJob } from "./task-state.js";
+import { removeGoneJobs, ScanJobs, startJob } from "./task-state.js";
 import { ScanTitles } from "./title-sidecars.js";
 import { topFolderOf, type WalkedFiles } from "./walk.js";
 
@@ -22,6 +22,7 @@ export interface WalkedLibrary {
   orphanMtimes: ReadonlyMap<string, number | null>;
   jobRowMtimes: ReadonlyMap<string, number | null>;
   missingJobPaths: string[];
+  goneSources: ReadonlySet<string>;
   scannedAt: string;
   signal?: AbortSignal;
 }
@@ -47,7 +48,8 @@ class ScanPlan {
       setSetting("media_scanned", "1");
     }
     for (const video of index.videoFiles) this.grouped.set(video, this.videoEntry(video));
-    this.jobs = new ScanJobs(scope.tasksById, library.sources);
+    this.jobs = new ScanJobs(scope.tasksById, library.sources, library);
+    if (createJobs) removeGoneJobs(this.jobs.gone);
     this.titles = new ScanTitles(scope.mediaRoot, library.walked, [...index.videoFiles, ...index.srtFiles]);
   }
 
