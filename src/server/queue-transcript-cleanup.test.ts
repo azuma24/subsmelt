@@ -108,6 +108,10 @@ const outputCues = (job: number) => srtCueTexts(fs.readFileSync(db.getJob(job)!.
 const outcome = (job: number) => parseTranscriptCleanup(db.getJob(job)?.transcript_cleanup);
 const usageKinds = (job: number) =>
   (db.default.prepare("SELECT kind FROM llm_usage WHERE job_id = ?").all(job) as { kind: string }[]).map((r) => r.kind);
+const logMessages = (job: number) =>
+  (db.default.prepare("SELECT message FROM logs WHERE job_id = ?").all(job) as { message: string }[]).map(
+    (r) => r.message,
+  );
 
 test("a transcript SubSmelt wrote is cleaned in the fixed lines only, kept as it was, and translated as cleaned", async (t) => {
   const llm = useLlm(t, fixCue2);
@@ -232,7 +236,7 @@ test("when every cleanup request fails, the transcript stays as transcribed and 
   assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
   assert.equal(source(srtPath), transcript);
   assert.deepEqual(outcome(job), { status: "skipped", reason: "no_answer" });
-  assert.equal(failed, 2 * (1 + CLEANUP_RETRIES), "each request is sent twice: the SDK retries a 500 once");
+  assert.equal(failed, 2, "the SDK sends the request again once, and the cleanup does not ask again");
 
   failing = false;
   assert.equal(queue.forceJobFromScratch(job), 1);
@@ -242,6 +246,39 @@ test("when every cleanup request fails, the transcript stays as transcribed and 
   assert.equal(source(srtPath), cleaned);
   assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
   assert.deepEqual(outputCues(job), translation);
+});
+
+test("a cleanup request that times out is not sent again: the transcript is translated as transcribed and the connection stays in use", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  useLlm(t, fixCue2);
+  const answering = globalThis.fetch;
+  let cleanups = 0;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (!String(init?.body ?? "").includes("speech-recognition errors")) return answering(input, init);
+    cleanups++;
+    return stall(init);
+  }) as typeof fetch;
+  const timeout = config.getSetting("request_timeout_s");
+  config.setSetting("request_timeout_s", "10");
+  t.after(() => config.setSetting("request_timeout_s", timeout));
+  const { job, srtPath, transcript, uniqueLine } = useJob(t);
+
+  const run = queue.processQueue();
+  let settled = false;
+  void run.finally(() => {
+    settled = true;
+  });
+  await advance(t, 5 * MINUTE_MS, () => settled);
+
+  assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
+  assert.equal(cleanups, 1);
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "no_answer" });
+  assert.equal(source(srtPath), transcript);
+  assert.deepEqual(outputCues(job), ["Z-cue 1", "Z-cue 2", `Z-${uniqueLine}`]);
+  assert.deepEqual(
+    logMessages(job).filter((message) => message.includes("dropped")),
+    [],
+  );
 });
 
 test("a transcript Whisper writes again with the same words is cleaned again, once", async (t) => {

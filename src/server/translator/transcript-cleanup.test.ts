@@ -53,32 +53,39 @@ test("a rewritten or translated line is refused and the transcript keeps it", as
 const THREE_BATCHES = Array.from({ length: 3 * CLEANUP_BATCH_CUES }, (_, i) => `line number ${i + 1}`);
 const fix = (index: number) => JSON.stringify({ edits: [{ index, text: `Line number ${index}.` }] });
 
-test("a batch without a usable answer is asked again, and its answer joins the other batches' edits", async () => {
-  for (const once of ["Sure! Here are the fixes.", null]) {
-    const prompts: string[] = [];
-    const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
-      prompts.push(prompt);
-      return [fix(1), once, fix(CLEANUP_BATCH_CUES + 1), fix(2 * CLEANUP_BATCH_CUES + 1)][prompts.length - 1];
-    });
-    assert.deepEqual(
-      result?.edits.map((edit) => edit.index),
-      [1, CLEANUP_BATCH_CUES + 1, 2 * CLEANUP_BATCH_CUES + 1],
-    );
-    assert.equal(prompts.length, 4);
-    assert.equal(prompts[2], prompts[1], "the same batch is asked again");
-  }
+test("a batch answered with prose is asked again, and its answer joins the other batches' edits", async () => {
+  const prompts: string[] = [];
+  const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
+    prompts.push(prompt);
+    return [fix(1), "Sure! Here are the fixes.", fix(CLEANUP_BATCH_CUES + 1), fix(2 * CLEANUP_BATCH_CUES + 1)][
+      prompts.length - 1
+    ];
+  });
+  assert.deepEqual(
+    result?.edits.map((edit) => edit.index),
+    [1, CLEANUP_BATCH_CUES + 1, 2 * CLEANUP_BATCH_CUES + 1],
+  );
+  assert.equal(prompts.length, 4);
 });
 
-test("a batch that never gives a usable answer gives up the whole cleanup after its retries, and the batches after it are not sent", async () => {
-  for (const always of ["Sure! Here are the fixes.", null]) {
-    const prompts: string[] = [];
-    const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
-      prompts.push(prompt);
-      return prompts.length === 1 ? fix(1) : always;
-    });
-    assert.equal(result, null);
-    assert.equal(prompts.length, 1 + 1 + CLEANUP_RETRIES);
-  }
+test("a batch that is never answered with an edit list gives up the whole cleanup after its retries, and the batches after it are not sent", async () => {
+  const prompts: string[] = [];
+  const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? fix(1) : "Sure! Here are the fixes.";
+  });
+  assert.equal(result, null);
+  assert.equal(prompts.length, 1 + 1 + CLEANUP_RETRIES);
+});
+
+test("a batch no connection answered gives up the whole cleanup at once, without asking again", async () => {
+  const prompts: string[] = [];
+  const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? fix(1) : null;
+  });
+  assert.equal(result, null);
+  assert.equal(prompts.length, 2);
 });
 
 test("an ask that throws ends the cleanup at once and is not asked again", async () => {
