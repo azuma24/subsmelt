@@ -9,10 +9,17 @@ import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
 export const CLEANUP_BATCH_CUES = 50;
 export const CLEANUP_CONTEXT_CUES = 3;
-// An edit may change this share of a cue's characters, so the model cannot rewrite
-// or translate a line, and at least MIN_EDIT_ALLOWANCE, so "yeah" can become "Yeah."
+// An edit may change this share of a cue's characters, rounded down, so the model
+// cannot rewrite or translate a line, and at least MIN_EDIT_ALLOWANCE, so "teh" can
+// become "the". A Chinese, Japanese or Korean character is a word or a syllable, so
+// the floor there is MIN_EDIT_ALLOWANCE_CJK. An edit always changes fewer characters
+// than the line has, so a short line is never replaced whole, and case is free.
 export const MAX_EDIT_SHARE = 0.4;
-export const MIN_EDIT_ALLOWANCE = 4;
+export const MIN_EDIT_ALLOWANCE = 2;
+export const MIN_EDIT_ALLOWANCE_CJK = 1;
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+// A newline in SRT and WebVTT; \N (hard) and \n (soft) in ASS.
+const LINE_BREAK = /\n|\\[Nn]/g;
 export const MAX_HINT_TERMS = 100;
 const CLEANUP_MAX_OUTPUT_TOKENS = 4000;
 const CLEANUP_SYSTEM_PROMPT = "You correct speech-recognition errors in subtitles. You answer with JSON only.";
@@ -116,13 +123,22 @@ function readEdit(entry: unknown): CueEdit | null {
 }
 
 export function isAllowedFix(original: string, edited: string): boolean {
-  if (!original.trim()) return false;
-  const lines = edited.split("\n");
-  if (lines.length !== original.split("\n").length) return false;
-  if (lines.some((line) => !line.trim() || line.includes("-->"))) return false;
-  const allowance = Math.max(MIN_EDIT_ALLOWANCE, Math.ceil(original.length * MAX_EDIT_SHARE));
-  return Math.abs(edited.length - original.length) <= allowance && editDistance(original, edited) <= allowance;
+  if (!original.trim() || lineBreaks(edited) !== lineBreaks(original)) return false;
+  if (edited.split("\n").some((line) => !line.trim() || line.includes("-->"))) return false;
+  const allowance = editAllowance(original);
+  return (
+    Math.abs(edited.length - original.length) <= allowance &&
+    editDistance(original.toLowerCase(), edited.toLowerCase()) <= allowance
+  );
 }
+
+function editAllowance(line: string): number {
+  const floor = CJK.test(line) ? MIN_EDIT_ALLOWANCE_CJK : MIN_EDIT_ALLOWANCE;
+  return Math.min(line.length - 1, Math.max(floor, Math.floor(line.length * MAX_EDIT_SHARE)));
+}
+
+/** The line's breaks in order, so an edit can neither merge, split nor swap the kind of a line. */
+const lineBreaks = (text: string) => (text.match(LINE_BREAK) ?? []).join("");
 
 function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
