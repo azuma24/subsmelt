@@ -2120,7 +2120,6 @@
     "fixing": "Wird korrigiert…",
     "confirmTitle": "Untertitelqualität korrigieren?",
     "confirmMessage": "In {{file}} ändern sich nur Endzeiten und Zeilenumbrüche. Der Text und der Originaluntertitel bleiben, wie sie sind.",
-    "confirmBilingual": "Danach wird für diese Datei kein zweisprachiger Download mehr angeboten.",
     "fixed_one": "{{count}} Zeile korrigiert.",
     "fixed_other": "{{count}} Zeilen korrigiert.",
     "remaining_one": "{{count}} muss noch in der Vorschau von Hand bearbeitet werden.",

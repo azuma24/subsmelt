@@ -2192,7 +2192,6 @@
     "fixing": "Correction…",
     "confirmTitle": "Corriger la qualité des sous-titres ?",
     "confirmMessage": "Seuls les temps de fin et les retours à la ligne de {{file}} changent. Les mots et le sous-titre d'origine restent tels quels.",
-    "confirmBilingual": "Ensuite, le téléchargement bilingue n'est plus proposé pour ce fichier.",
     "fixed_one": "{{count}} ligne corrigée.",
     "fixed_many": "{{count}} lignes corrigées.",
     "fixed_other": "{{count}} lignes corrigées.",

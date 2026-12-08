@@ -2192,7 +2192,6 @@
     "fixing": "Corrigindo…",
     "confirmTitle": "Corrigir a qualidade das legendas?",
     "confirmMessage": "Em {{file}} mudam apenas os tempos finais e as quebras de linha. As palavras e a legenda original ficam como estão.",
-    "confirmBilingual": "Depois disso, o download bilíngue não é mais oferecido para este arquivo.",
     "fixed_one": "{{count}} linha corrigida.",
     "fixed_many": "{{count}} linhas corrigidas.",
     "fixed_other": "{{count}} linhas corrigidas.",

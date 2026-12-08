@@ -15,7 +15,6 @@ import { TONE } from "./LanguageChip";
 const HEADING = "mb-1 text-xs font-semibold uppercase tracking-wide text-faint";
 const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.warning}`;
 const SKELETON = "bg-surface-highlight motion-safe:animate-pulse";
-const TIMING_KINDS: ReadonlySet<QualityKind> = new Set(["cps", "overlap", "short"]);
 
 interface KindCount {
   kind: QualityKind;
@@ -122,11 +121,9 @@ function useQualityFix(job: Job, onFixed: () => void) {
   });
   const run = async (kinds: QualityKind[]) => {
     const file = job.output_path.split("/").pop() || job.output_path;
-    const message = [t("qualityChecks.confirmMessage", { file })];
-    if (kinds.some((kind) => TIMING_KINDS.has(kind))) message.push(t("qualityChecks.confirmBilingual"));
     const confirmed = await confirm({
       title: t("qualityChecks.confirmTitle"),
-      message: message.join("\n\n"),
+      message: t("qualityChecks.confirmMessage", { file }),
       confirmLabel: t("qualityChecks.fix"),
     });
     if (confirmed) mutation.mutate(kinds);

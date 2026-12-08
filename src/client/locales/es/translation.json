@@ -2192,7 +2192,6 @@
     "fixing": "Corrigiendo…",
     "confirmTitle": "¿Corregir la calidad de los subtítulos?",
     "confirmMessage": "En {{file}} solo cambian los tiempos de fin y los saltos de línea. Las palabras y el subtítulo original quedan como están.",
-    "confirmBilingual": "Después, la descarga bilingüe ya no se ofrece para este archivo.",
     "fixed_one": "{{count}} línea corregida.",
     "fixed_many": "{{count}} líneas corregidas.",
     "fixed_other": "{{count}} líneas corregidas.",

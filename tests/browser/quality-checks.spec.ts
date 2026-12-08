@@ -111,7 +111,6 @@ test("quality checks count flagged lines, mark them in the preview, and Fix chan
   await details.getByRole("button", { name: "Fix", exact: true }).click();
   const ask = page.getByRole("dialog", { name: "Fix subtitle quality?" });
   await expect(ask).toContainText(path.basename(output));
-  await expect(ask).toContainText("the bilingual download is no longer offered for this file");
   await ask.getByRole("button", { name: "Fix", exact: true }).click();
   await expect(page.getByText("Fixed 3 lines.", { exact: true })).toBeVisible();
   await expect(details.getByText("No quality issues")).toBeVisible();
@@ -129,5 +128,5 @@ test("quality checks count flagged lines, mark them in the preview, and Fix chan
   await page.getByRole("button", { name: "Preview", exact: true }).first().click();
   await expect(page.locator("#preview-line-1")).toBeVisible();
   await expect(page.getByRole("list", { name: "Quality issues" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Download bilingual SRT" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download bilingual SRT" })).toBeVisible();
 });

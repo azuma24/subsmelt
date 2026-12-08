@@ -2091,7 +2091,6 @@
     "fixing": "修正中…",
     "confirmTitle": "字幕の品質を修正しますか？",
     "confirmMessage": "{{file}} で変わるのは字幕の終了時刻と改行だけです。言葉と元の字幕はそのまま残ります。",
-    "confirmBilingual": "修正後、このファイルでは二言語ダウンロードを利用できなくなります。",
     "fixed_other": "{{count}} 行を修正しました。",
     "remaining_other": "{{count}} 行はプレビューで手動の編集が必要です。",
     "fixFailed": "このファイルを修正できませんでした。SubSmelt への接続を確認して、もう一度お試しください。",

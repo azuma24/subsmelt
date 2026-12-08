@@ -8,7 +8,7 @@ under `whisper-v<version>` with the same version number.
 
 ### Added
 
-- **Subtitle quality checks, off by default.** Turn on Settings → Translation Engine → Advanced → Subtitle quality checks, and a finished translation counts the cues that go by too fast to read, overlap the next cue, stay on screen too briefly, or hold a line too long for one row. The job details show the count by kind, and the preview marks each flagged line with its reason. Fix corrects them by rule, with no LLM: it moves end times into the free time before the next cue and wraps long lines again. It never changes the words or the source subtitle, and a second Fix changes nothing. The limits follow the Netflix timed-text style guides for Latin, Chinese, Japanese and Korean script. The checks cover SRT and VTT outputs. After a timing fix the bilingual download is no longer offered for that file, because its cue times no longer match the source.
+- **Subtitle quality checks, off by default.** Turn on Settings → Translation Engine → Advanced → Subtitle quality checks, and a finished translation counts the cues that go by too fast to read, overlap the next cue, stay on screen too briefly, or hold a line too long for one row. The job details show the count by kind, and the preview marks each flagged line with its reason. Fix corrects them by rule, with no LLM: it moves end times into the free time before the next cue and wraps long lines again. It never changes the words or the source subtitle, and a second Fix changes nothing. The limits follow the Netflix timed-text style guides for Latin, Chinese, Japanese and Korean script. The checks cover SRT and VTT outputs.
 
 ## [1.0.1] — 2026-12-08
 

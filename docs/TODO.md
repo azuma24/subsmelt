@@ -125,10 +125,6 @@ Not scheduled for a release yet.
       checks on raw transcripts before translation, on ASS and SSA outputs, and
       on the Convert page, and limits the user can edit (they are constants per
       script in `translator/quality.ts`).
-- [ ] **A timing fix ends the bilingual download for that file.** The export
-      pairs cues by matching start and end times, and the fix moves end times.
-      A translated file with fewer cues than its source also loses its row
-      alignment in the preview after a timing fix, for the same reason.
 
 ### Storage
 

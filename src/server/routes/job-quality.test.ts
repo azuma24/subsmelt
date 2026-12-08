@@ -54,10 +54,10 @@ const TRANSLATED = srt(
   ["00:00:05,000", "00:00:05,400", "Goodbye"],
 );
 
-function fixture(name: string, options: { status?: string; output?: string; ext?: string } = {}) {
+function fixture(name: string, options: { status?: string; source?: string; output?: string; ext?: string } = {}) {
   const sourcePath = path.join(media, `${name}.srt`);
   const outputPath = path.join(media, `${name}.eng.${options.ext ?? "srt"}`);
-  fs.writeFileSync(sourcePath, SOURCE);
+  fs.writeFileSync(sourcePath, options.source ?? SOURCE);
   fs.writeFileSync(outputPath, options.output ?? TRANSLATED);
   const { lastInsertRowid } = createJob({
     task_id: english,
@@ -158,6 +158,71 @@ test("a quality fix rewrites the output by the rules, whatever the setting, and 
   assert.deepEqual(
     (await preview(id)).lines.map((line) => line.flags?.map((flag) => flag.kind)),
     [["cps"], [], []],
+  );
+});
+
+test("after a timing fix, a translation missing a cue keeps its rows, and an edit lands on the cue it shows", async (t) => {
+  useQualityChecks(t);
+  const source = srt(
+    ["00:00:01,000", "00:00:03,000", "One"],
+    ["00:00:04,000", "00:00:06,000", "Two"],
+    ["00:00:07,000", "00:00:07,400", "Three"],
+    ["00:00:09,000", "00:00:11,000", "Four"],
+  );
+  const output = srt(
+    ["00:00:01,000", "00:00:03,000", "Un"],
+    ["00:00:07,000", "00:00:07,400", "Trois"],
+    ["00:00:09,000", "00:00:11,000", "Quatre"],
+  );
+  const { id, outputPath } = fixture("dropped-cue", { source, output });
+  assert.deepEqual(await (await fix(id, { kinds: ["short"] })).json(), { ok: true, fixed: 1, remaining: 0 });
+
+  const rows = (await preview(id)).lines;
+  assert.deepEqual(
+    rows.map((line) => [line.original, line.translated, line.flags?.length]),
+    [
+      ["One", "Un", 0],
+      ["Two", "", 0],
+      ["Three", "Trois", 0],
+      ["Four", "Quatre", 0],
+    ],
+  );
+
+  const save = await fetch(`${base}/${id}/cues`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ edits: [{ index: 3, text: "Trois, revu" }] }),
+  });
+  assert.deepEqual(await save.json(), { ok: true, updated: 1 });
+  assert.equal(
+    fs.readFileSync(outputPath, "utf8"),
+    srt(
+      ["00:00:01,000", "00:00:03,000", "Un"],
+      ["00:00:07,000", "00:00:07,833", "Trois, revu"],
+      ["00:00:09,000", "00:00:11,000", "Quatre"],
+    ),
+  );
+});
+
+test("after a timing fix the bilingual download is still offered and keeps the fixed end times", async () => {
+  const { id } = fixture("bilingual-fixed");
+  assert.equal((await preview(id)).canDownloadBilingual, true);
+  assert.deepEqual(await (await fix(id, { kinds: ["overlap", "short"] })).json(), {
+    ok: true,
+    fixed: 2,
+    remaining: 2,
+  });
+
+  assert.equal((await preview(id)).canDownloadBilingual, true);
+  const download = await fetch(`${base}/${id}/download?format=bilingual`);
+  assert.equal(download.status, 200);
+  assert.equal(
+    await download.text(),
+    srt(
+      ["00:00:01,000", "00:00:03,500", `Hello there\n${LONG}`],
+      ["00:00:03,500", "00:00:05,000", "How are you?\nHow are you?"],
+      ["00:00:05,000", "00:00:05,833", "Bye\nGoodbye"],
+    ),
   );
 });
 

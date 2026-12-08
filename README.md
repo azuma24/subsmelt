@@ -67,7 +67,7 @@ out its stop timeout, 10 seconds by default, and then kills the process.
 
 Use **Find embedded tracks** in a Library video's panel to import a text
 subtitle from MKV or MP4 as a sidecar. A finished translation's preview offers
-a bilingual SRT download when its cues match the source.
+a bilingual SRT download when its cues start where the source cues do.
 Publishing an imported sidecar requires hard-link support on the media filesystem.
 See [caption-first scans](docs/library-subtitle-intake.md) and
 [processing workflows and JSON automation](docs/processing-workflows.md).

@@ -2120,7 +2120,6 @@
     "fixing": "Fixing…",
     "confirmTitle": "Fix subtitle quality?",
     "confirmMessage": "Only cue end times and line breaks in {{file}} change. The words and the original subtitle stay as they are.",
-    "confirmBilingual": "Afterwards the bilingual download is no longer offered for this file.",
     "fixed_one": "Fixed {{count}} line.",
     "fixed_other": "Fixed {{count}} lines.",
     "remaining_one": "{{count}} still needs a manual edit in the preview.",

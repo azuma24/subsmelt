@@ -244,7 +244,9 @@ is too fast or too short extends into the free time before the next cue, up to
 7 seconds long. An over-long line is wrapped again after punctuation or at the
 most balanced space. A dialogue line that starts with a dash stays on its own
 line. A second fix changes nothing, and a cue the rules cannot fix stays
-flagged.
+flagged. Because a fix never moves a start time, the preview rows, a manual
+edit and the bilingual download pair output cues with source cues by start
+time alone. The bilingual file ends each cue where the translation ends it.
 
 ASS and SSA outputs are not checked. Their layered and positioned events
 overlap on purpose, and the renderer wraps their lines.

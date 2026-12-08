@@ -38,22 +38,18 @@ function clockPrecision(source: CueTrack, target: CueTrack): number {
   return !isAssFormat(source.ext) && isAssFormat(target.ext) ? 10 : 1;
 }
 
-function matchingClocks(source: SubtitleCue | undefined, target: SubtitleCue, precision: number): boolean {
+// Start times alone identify a cue: a quality fix moves end times, never starts.
+function matchingStart(source: SubtitleCue | undefined, target: SubtitleCue, precision: number): boolean {
   const start = strictCueTime(source?.data?.start);
-  const end = strictCueTime(source?.data?.end);
   const targetStart = strictCueTime(target.data?.start);
-  const targetEnd = strictCueTime(target.data?.end);
   return (
     start !== null &&
-    end !== null &&
     targetStart !== null &&
-    targetEnd !== null &&
-    (start === targetStart || Math.floor(start / precision) * precision === targetStart) &&
-    (end === targetEnd || Math.floor(end / precision) * precision === targetEnd)
+    (start === targetStart || Math.floor(start / precision) * precision === targetStart)
   );
 }
 
-/** Source row for each cue in a shorter output whose clocks identify it as a subsequence. */
+/** Source row for each cue in a shorter output whose start times identify it as a subsequence. */
 export function alignShorterTranslation(source: CueTrack, target: CueTrack): number[] | undefined {
   if (target.cues.length >= source.cues.length) return undefined;
 
@@ -61,7 +57,7 @@ export function alignShorterTranslation(source: CueTrack, target: CueTrack): num
   const rows: number[] = [];
   let row = 0;
   for (const cue of target.cues) {
-    while (row < source.cues.length && !matchingClocks(source.cues[row], cue, precision)) row++;
+    while (row < source.cues.length && !matchingStart(source.cues[row], cue, precision)) row++;
     if (row === source.cues.length) return undefined;
     rows.push(row++);
   }

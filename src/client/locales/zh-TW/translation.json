@@ -2091,7 +2091,6 @@
     "fixing": "正在修正…",
     "confirmTitle": "修正字幕品質？",
     "confirmMessage": "{{file}} 中只會變更字幕的結束時間和換行。文字和原始字幕保持不變。",
-    "confirmBilingual": "修正後，此檔案將不再提供雙語下載。",
     "fixed_other": "已修正 {{count}} 行。",
     "remaining_other": "還有 {{count}} 行需要在預覽中手動編輯。",
     "fixFailed": "無法修正此檔案。請檢查與 SubSmelt 的連線後再試一次。",

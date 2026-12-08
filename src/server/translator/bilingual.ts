@@ -34,12 +34,12 @@ export function matchBilingualClocks(source: TimedTrack, target: TimedTrack) {
       targetStart === null ||
       targetEnd === null ||
       targetEnd <= targetStart ||
-      Math.abs(start - targetStart) > tolerance ||
-      Math.abs(end - targetEnd) > tolerance
+      Math.abs(start - targetStart) > tolerance
     ) {
       return null;
     }
-    clocks.push({ start, end });
+    // Cues pair by start time. A quality fix may have moved the translation's end, and its timing wins.
+    clocks.push({ start, end: Math.abs(end - targetEnd) > tolerance ? targetEnd : end });
   }
   return clocks;
 }

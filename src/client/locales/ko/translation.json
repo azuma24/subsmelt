@@ -2091,7 +2091,6 @@
     "fixing": "수정 중…",
     "confirmTitle": "자막 품질을 수정할까요?",
     "confirmMessage": "{{file}}에서는 자막 종료 시간과 줄바꿈만 바뀝니다. 단어와 원본 자막은 그대로 유지됩니다.",
-    "confirmBilingual": "수정 후에는 이 파일의 이중 언어 다운로드가 더 이상 제공되지 않습니다.",
     "fixed_other": "{{count}}줄을 수정했습니다.",
     "remaining_other": "{{count}}줄은 아직 미리보기에서 직접 편집해야 합니다.",
     "fixFailed": "이 파일을 수정할 수 없습니다. SubSmelt 연결을 확인하고 다시 시도하세요.",
