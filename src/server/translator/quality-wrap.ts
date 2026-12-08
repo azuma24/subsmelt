@@ -15,26 +15,21 @@ const NO_LINE_END = /^[「『（【〈《]$/;
 const WHITESPACE = /^\s+$/;
 const TOKEN = /<[^>\n]*>|\{[^}\n]*\}|\s+|[\s\S]/gu;
 
+/**
+ * Breaks a cue with a line too wide into at most `maxLines` lines. A cue that
+ * fits in no such split keeps its text exactly, and stays flagged.
+ */
 export function rewrapLongLines(text: string, limits: ScriptLimits): string {
   const fits = (line: string) => lineWidth(line, limits) <= limits.lineWidth;
-  return dialogueBlocks(text.split("\n"))
-    .flatMap((block) => {
-      if (block.every(fits)) return block;
-      const units = breakUnits(joinLines(block, limits.cjk), limits.cjk);
-      const lines = twoLineSplit(units, limits) ?? fillGreedily(units, limits);
-      return lines.every(fits) ? lines : block;
-    })
-    .join("\n");
+  const lines = text.split("\n");
+  // Each speaker's line starts a line of its own, so a cue with two speakers has no line to spare.
+  if (lines.every(fits) || speakers(lines) > 1) return text;
+  const split = twoLineSplit(breakUnits(joinLines(lines, limits.cjk), limits), limits);
+  return split && split.length <= limits.maxLines ? split.join("\n") : text;
 }
 
-function dialogueBlocks(lines: string[]): string[][] {
-  const blocks: string[][] = [];
-  for (const line of lines) {
-    if (blocks.length === 0 || DIALOGUE_DASH.test(visibleText(line).trimStart())) blocks.push([line]);
-    else blocks[blocks.length - 1].push(line);
-  }
-  return blocks;
-}
+const speakers = (lines: string[]) =>
+  1 + lines.slice(1).filter((line) => DIALOGUE_DASH.test(visibleText(line).trimStart())).length;
 
 const lastChar = (text: string) => [...visibleText(text).trimEnd()].at(-1) ?? "";
 const firstChar = (text: string) => [...visibleText(text).trimStart()][0] ?? "";
@@ -52,19 +47,26 @@ function joinLines(lines: string[], cjk: boolean): string {
 const cjkBreak = (before: string, after: string) =>
   CJK_CHAR.test(before) && CJK_CHAR.test(after) && !NO_LINE_END.test(before) && !NO_LINE_START.test(after);
 
-function breakUnits(text: string, cjk: boolean): Unit[] {
+const wordStarts = (text: string, words: Intl.Segmenter | null) =>
+  words ? new Set(Array.from(words.segment(text), (segment) => segment.index)) : null;
+
+function breakUnits(text: string, limits: ScriptLimits): Unit[] {
+  const starts = limits.cjk ? wordStarts(text, limits.words) : null;
   const units: Unit[] = [];
   let current = "";
   let previous = "";
+  let offset = 0;
   for (const token of text.match(TOKEN) ?? []) {
     const space = WHITESPACE.test(token);
-    if (space || (cjk && cjkBreak(previous, token))) {
+    const between = limits.cjk && cjkBreak(previous, token) && (starts?.has(offset) ?? true);
+    if (space || between) {
       units.push({ text: current, separator: space ? token : "" });
       current = space ? "" : token;
     } else {
       current += token;
     }
     previous = token;
+    offset += token.length;
   }
   units.push({ text: current, separator: "" });
   return keepTogether(units);
@@ -100,20 +102,4 @@ function twoLineSplit(units: Unit[], limits: ScriptLimits): string[] | null {
   const punctuated = splits.filter((split) => split.punctuated);
   const pool = punctuated.length > 0 ? punctuated : splits;
   return pool.sort((a, b) => a.imbalance - b.imbalance || a.top - b.top)[0]?.lines ?? null;
-}
-
-function fillGreedily(units: Unit[], limits: ScriptLimits): string[] {
-  const lines: string[] = [];
-  let line = units[0].text;
-  for (let i = 1; i < units.length; i++) {
-    const longer = line + units[i - 1].separator + units[i].text;
-    if (lineWidth(longer, limits) <= limits.lineWidth) {
-      line = longer;
-    } else {
-      lines.push(line);
-      line = units[i].text;
-    }
-  }
-  lines.push(line);
-  return lines;
 }

@@ -158,10 +158,26 @@ test("a long line prefers a break right after punctuation when both lines fit", 
   assert.equal(fixed.text, "Well,\nI think we should leave before the storm");
 });
 
-test("lines that fit in no two-line split fill greedily", () => {
-  const text = `${chars(30, "a")} ${chars(30, "b")} ${chars(30, "c")}`;
-  const [fixed] = fixCues([cue(0, 7000, text)], ["long_line"], "en");
-  assert.equal(fixed.text, `${chars(30, "a")}\n${chars(30, "b")}\n${chars(30, "c")}`);
+test("a cue that fits in no two-line split keeps its text exactly and stays flagged", () => {
+  const text = `${chars(30, "a")} ${chars(30, "b")}  ${chars(30, "c")}`;
+  const fixed = fixCues([cue(0, 7000, text)], ["long_line"], "en");
+  assert.equal(fixed[0].text, text);
+  assert.deepEqual(kindsOf(fixed), ["long_line"]);
+
+  const chinese = "查看威脅、被封鎖的流量或本地流量，所有內容都呈現於簡潔優雅的介面中。";
+  const [kept] = fixCues([cue(0, 7000, chinese)], ["long_line"], "zh-Hant");
+  assert.equal(kept.text, chinese, "35 characters fit in no two lines of 16");
+});
+
+test("a three-line cue with a long line joins into two lines when they fit, and never into more", () => {
+  const [fixed] = fixCues(
+    [cue(0, 7000, "We will leave\ntomorrow morning before the rain falls on the\ntown.")],
+    ["long_line"],
+    "en",
+  );
+  assert.equal(fixed.text, "We will leave tomorrow morning\nbefore the rain falls on the town.");
+  const crowded = `${chars(41)}\n${chars(41)}\n${chars(43)}`;
+  assert.equal(fixCues([cue(0, 7000, crowded)], ["long_line"], "en")[0].text, crowded);
 });
 
 test("a block with a word wider than a row is left as it is and stays flagged", () => {
@@ -171,10 +187,16 @@ test("a block with a word wider than a row is left as it is and stays flagged", 
   assert.deepEqual(kindsOf(fixed), ["long_line"]);
 });
 
-test("each speaker's dialogue line wraps on its own, and the dash stays with its words", () => {
+test("a cue with two speakers keeps one line each, so a long one stays as it is", () => {
   const text = "- Are you coming with us tonight to the party?\n- No.";
-  const [fixed] = fixCues([cue(0, 7000, text)], ["long_line"], "en");
-  assert.equal(fixed.text, "- Are you coming with\nus tonight to the party?\n- No.");
+  const fixed = fixCues([cue(0, 7000, text)], ["long_line"], "en");
+  assert.equal(fixed[0].text, text);
+  assert.deepEqual(kindsOf(fixed), ["long_line"]);
+});
+
+test("a single speaker's long line breaks with the dash kept on its words", () => {
+  const [fixed] = fixCues([cue(0, 7000, "- Are you coming with us tonight to the party?")], ["long_line"], "en");
+  assert.equal(fixed.text, "- Are you coming with\nus tonight to the party?");
 });
 
 test("a rewrap never breaks inside markup", () => {
@@ -192,8 +214,13 @@ test("Chinese lines join without a break between two CJK characters and split be
   assert.equal(joined.text, "我们今天晚上一起去看\n电影吧好不好呀朋友们");
   const [punctuated] = fixCues([cue(0, 7000, "我们今天晚上，一起去看电影吧好不好呀朋友")], ["long_line"], "zh-Hans");
   assert.equal(punctuated.text, "我们今天晚上，\n一起去看电影吧好不好呀朋友");
+});
+
+test("a Chinese line never breaks inside a word the segmenter knows", () => {
   const [mixed] = fixCues([cue(0, 7000, "我们今天晚上一起去看电影吧好不好呀\nOK 朋友们")], ["long_line"], "zh");
-  assert.equal(mixed.text, "我们今天晚上一起去看电\n影吧好不好呀 OK 朋友们");
+  assert.equal(mixed.text, "我们今天晚上一起去看\n电影吧好不好呀 OK 朋友们", "电影 stays whole");
+  const [traditional] = fixCues([cue(0, 7000, "請先查看威脅與被封鎖的流量，再到本地介面")], ["long_line"], "zh-Hant");
+  assert.equal(traditional.text, "請先查看威脅與被封鎖的流量，\n再到本地介面");
 });
 
 test("a Japanese line never starts with a mark that may not begin one", () => {
@@ -253,7 +280,7 @@ function* kindSubsets(): Generator<QualityKind[]> {
   }
 }
 
-test("every fix keeps starts, cue count and words, never adds an overlap, and running it again changes nothing", () => {
+test("every fix keeps starts, cue count and words, writes at most two lines, never adds an overlap, and running it again changes nothing", () => {
   for (const [name, cues] of Object.entries(FIXTURES)) {
     for (const language of ["en", "zh-Hant", "ja", "ko"]) {
       for (const kinds of kindSubsets()) {
@@ -265,6 +292,8 @@ test("every fix keeps starts, cue count and words, never adds an overlap, and ru
           assert.equal(after.text.replace(/\s+/g, ""), cues[i].text.replace(/\s+/g, ""), label);
           if (language === "en")
             assert.equal(after.text.replace(/\s+/g, " "), cues[i].text.replace(/\s+/g, " "), label);
+          if (after.text !== cues[i].text)
+            assert.ok(after.text.split("\n").length <= 2, `${label} writes at most two lines`);
         });
         assert.ok(overlapCount(fixed) <= overlapCount(cues), `${label} adds no overlap`);
         assert.deepEqual(fixCues(fixed, kinds, language), fixed, `${label} is idempotent`);

@@ -243,9 +243,13 @@ kinds in its body and writes the output with the same owner check as a manual
 edit, so it refuses (409) a file that another job writes. The fixes change only
 end times and line breaks. An overlap ends at the next cue's start. A cue that
 is too fast or too short extends into the free time before the next cue, up to
-7 seconds long. An over-long line is wrapped again after punctuation or at the
-most balanced space. A dialogue line that starts with a dash stays on its own
-line. A second fix changes nothing, and a cue the rules cannot fix stays
+7 seconds long. A cue with an over-long line is broken into at most two lines
+(`maxLines` in `translator/quality-profile.ts`): after punctuation when both
+lines fit, else at the most balanced break. Chinese and Japanese break between
+two characters only where `Intl.Segmenter` ends a word, and never before a mark
+that may not start a line. A cue that fits in no two-line split keeps its text
+exactly, and so does a cue with two speakers, whose dash lines already fill both
+lines. A second fix changes nothing, and a cue the rules cannot fix stays
 flagged. Because a fix never moves a start time, the preview rows, a manual
 edit and the bilingual download pair output cues with source cues by start
 time alone. The bilingual file ends each cue where the translation ends it.

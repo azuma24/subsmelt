@@ -9,28 +9,47 @@ export const SRT_OR_VTT = "srt";
 
 export interface ScriptLimits {
   lineWidth: number;
+  maxLines: number;
   cps: number;
   minDurationMs: number;
   halfWidth: number;
   cjk: boolean;
+  /** Where a CJK line may break between two characters: only where a word ends. Null where the runtime has no segmenter for the language. */
+  words: Intl.Segmenter | null;
 }
 
 // General Requirements (215758617): at least 5/6 of a second and at most 7 seconds on screen.
 const MIN_DURATION_MS = 833;
 export const MAX_DURATION_MS = 7000;
+// Every guide allows two lines per cue.
+const MAX_LINES = 2;
 const FULL = 1;
 const HALF = 0.5;
 
+const wordSegmenter = (locale: string): Intl.Segmenter | null =>
+  Intl.Segmenter.supportedLocalesOf(locale).length > 0 ? new Intl.Segmenter(locale, { granularity: "word" }) : null;
+
+// English (USA) guide (217350977).
+const LATIN: ScriptLimits = {
+  lineWidth: 42,
+  maxLines: MAX_LINES,
+  cps: 20,
+  minDurationMs: MIN_DURATION_MS,
+  halfWidth: FULL,
+  cjk: false,
+  words: null,
+};
+const CJK = { ...LATIN, halfWidth: HALF, cjk: true };
+
 const LIMITS = {
-  // English (USA) guide (217350977).
-  latin: { lineWidth: 42, cps: 20, minDurationMs: MIN_DURATION_MS, halfWidth: FULL, cjk: false },
+  latin: LATIN,
   // Simplified Chinese (215986007) and Traditional Chinese (215994807) guides, which agree.
   // They do not say how half-width characters count; this counts them as half, as the Japanese and Korean guides do.
-  chinese: { lineWidth: 16, cps: 9, minDurationMs: MIN_DURATION_MS, halfWidth: HALF, cjk: true },
+  chinese: { ...CJK, lineWidth: 16, cps: 9, words: wordSegmenter("zh") },
   // Japanese guide (215767517): 13 full-width characters on a horizontal line.
-  japanese: { lineWidth: 13, cps: 4, minDurationMs: 500, halfWidth: HALF, cjk: true },
+  japanese: { ...CJK, lineWidth: 13, cps: 4, minDurationMs: 500, words: wordSegmenter("ja") },
   // Korean guide (216001127): Latin characters, spaces and punctuation count as half.
-  korean: { lineWidth: 16, cps: 12, minDurationMs: MIN_DURATION_MS, halfWidth: HALF, cjk: true },
+  korean: { ...CJK, lineWidth: 16, cps: 12, words: wordSegmenter("ko") },
 } satisfies Record<string, ScriptLimits>;
 
 const SCRIPT_BY_LANGUAGE: Record<string, keyof typeof LIMITS> = { ja: "japanese", ko: "korean", zh: "chinese" };
