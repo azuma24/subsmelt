@@ -122,7 +122,8 @@ export async function withSourceLock<T>(srtPath: string, fn: () => Promise<T>, s
   });
   const tail = previous.then(() => held);
   lockTails.set(key, tail);
-  // When every holder up to this one is done, so a cancelled wait does not let the next job in early.
+  // Dropped once every holder up to this one is done, not when this wait ends: a
+  // cancelled wait must not let the next job in while the file is still being prepared.
   void tail.then(() => {
     if (lockTails.get(key) === tail) lockTails.delete(key);
   });
