@@ -22,6 +22,73 @@ const { findPlaylist, readPlaylists, removePlaylist } = await import("../playlis
 const { moveFolder, resumeFolderMove } = await import("./index.js");
 const { applySteps } = await import("./steps.js");
 const { buildMove, rootsOf } = await import("./plan.js");
+const { rewriteRecords } = await import("./records.js");
+
+const resolves = (videoId: string) => {
+  const row = videoRow(videoId);
+  return fs.existsSync(path.join(MEDIA, row.media_path)) && fs.existsSync(row.note_path);
+};
+
+/** Starts a move of Latest to Serenity and stops it, as a killed process would, after every rename and before the records. */
+function stopAfterRenames() {
+  const { move } = buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
+  assert.ok(move);
+  intent.writeIntent(move);
+  assert.equal(applySteps(move.steps, rootsOf(store)), null);
+}
+
+test("a move stopped after its renames is finished when Docker or a sync tool has made the old folders again", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  stopAfterRenames();
+  fs.mkdirSync(path.join(MEDIA, "YouTube", "Latest"));
+  fs.mkdirSync(path.join(NOTES, "Latest"));
+
+  assert.equal(resumeFolderMove(deps)?.kind, "moved");
+  assert.equal(findPlaylist(SERENITY)?.folder, "Serenity");
+  assert.equal(videoRow("serenity001").media_path, "YouTube/Serenity/Talk serenity001 [serenity001].m4a");
+  assert.ok(resolves("serenity001"));
+  assert.equal(intent.readIntent(), null);
+});
+
+test("a stopped move whose old folder came back holding files stays stopped, then finishes once that folder is cleared", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  stopAfterRenames();
+  const stray = path.join(MEDIA, "YouTube", "Latest", "stray.txt");
+  fs.mkdirSync(path.dirname(stray));
+  fs.writeFileSync(stray, "someone else's");
+
+  const stopped = resumeFolderMove(deps);
+  assert.equal(stopped?.kind === "failed" && stopped.failure.state, "pending");
+  assert.ok(intent.readIntent(), "the record of the move is kept");
+  assert.ok(fs.existsSync(path.join(MEDIA, "YouTube", "Serenity", "Talk serenity001 [serenity001].m4a")));
+  assert.ok(fs.existsSync(stray));
+
+  fs.rmSync(stray);
+  assert.equal(resumeFolderMove(deps)?.kind, "moved");
+  assert.equal(findPlaylist(SERENITY)?.folder, "Serenity");
+  assert.ok(resolves("serenity001"));
+  assert.equal(intent.readIntent(), null);
+});
+
+test("a move stopped after its records were rewritten keeps its record until its files are where the records say", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  const { move } = buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
+  assert.ok(move);
+  intent.writeIntent(move);
+  applySteps(move.steps, rootsOf(store));
+  rewriteRecords(store, move, rootsOf(store), "2026-12-08T11:00:00.000Z");
+  // The notes volume is away at the next start.
+  fs.renameSync(path.join(NOTES, "Serenity"), path.join(tmp, "notes-away"));
+
+  const away = resumeFolderMove(deps);
+  assert.equal(away?.kind === "failed" && away.failure.state, "pending");
+  assert.equal(intent.readIntent()?.phase, "committed");
+
+  fs.renameSync(path.join(tmp, "notes-away"), path.join(NOTES, "Serenity"));
+  assert.equal(resumeFolderMove(deps)?.kind, "moved");
+  assert.ok(resolves("serenity001"));
+  assert.equal(intent.readIntent(), null);
+});
 
 test("a move cut short after any rename is finished by the next start, and finishing twice changes nothing", () => {
   for (const renamesBeforeCrash of [0, 1, 2, 3]) {
