@@ -1533,7 +1533,8 @@
         "target_has_records": "SubSmeltには{{path}}内のファイルの記録がまだあります。別の名前を選んでください。",
         "source_missing": "{{path}}がディスク上にありません。そのボリュームがマウントされているか確認してください。",
         "move_pending": "{{title}}のフォルダー移動が完了していません。先にそのプレイリストを開き、「移動を完了」を選んでください。",
-        "busy": "SubSmeltがこのフォルダを処理中のため、移動できません: {{work}}。処理が終わってから、もう一度お試しください。"
+        "busy": "SubSmeltがこのフォルダを処理中のため、移動できません: {{work}}。処理が終わってから、もう一度お試しください。",
+        "backup_in_the_way": "この名前の以前のフォルダーの修正バックアップ（{{path}}）が残っており、この移動で置き換えられてしまいます。別の名前を選んでください。"
       },
       "busy": {
         "download": "{{titles}}をダウンロード中",
@@ -1541,7 +1542,9 @@
         "transcription": "{{titles}}を文字起こし中",
         "translation": "{{titles}}を翻訳中",
         "transcribe_queue": "{{titles}}が文字起こしページで待機中"
-      }
+      },
+      "followLabel": "{{title}}（{{detail}}）",
+      "andMore": "{{titles}}、ほか{{more}}件"
     }
   },
   "stt": {

@@ -1533,7 +1533,8 @@
         "target_has_records": "SubSmelt 仍有 {{path}} 中文件的记录。请换个名称。",
         "source_missing": "磁盘上找不到 {{path}}。请确认其所在的卷已挂载。",
         "move_pending": "{{title}} 的文件夹移动尚未完成。请先打开该播放列表并选择“完成移动”。",
-        "busy": "SubSmelt 正在处理这个文件夹，因此无法移动：{{work}}。完成后再试一次。"
+        "busy": "SubSmelt 正在处理这个文件夹，因此无法移动：{{work}}。完成后再试一次。",
+        "backup_in_the_way": "SubSmelt 还保留着先前同名文件夹的校正备份 {{path}}，此次移动会覆盖它。请换一个名称。"
       },
       "busy": {
         "download": "正在下载 {{titles}}",
@@ -1541,7 +1542,9 @@
         "transcription": "正在转录 {{titles}}",
         "translation": "正在翻译 {{titles}}",
         "transcribe_queue": "{{titles}} 正在“转录”页面等待"
-      }
+      },
+      "followLabel": "{{title}}（{{detail}}）",
+      "andMore": "{{titles}}等，另有 {{more}} 项"
     }
   },
   "stt": {

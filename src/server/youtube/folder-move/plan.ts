@@ -10,6 +10,7 @@ import {
   type BusyWork,
   type FolderMovePlan,
   type FolderMoveRefusal,
+  type FollowRef,
 } from "../../../shared/youtube-folders.js";
 import { noteFolderSegments } from "../note.js";
 import { playlistFolder } from "../playlist-folder.js";
@@ -82,6 +83,17 @@ const notesFolderOf = (folder: string) => noteFolderSegments(folder).join("/");
 const sharingNotes = (notes: string, others: readonly YoutubePlaylist[]) =>
   others.filter((other) => folderWithin(folderKey(notesFolderOf(other.folder)), folderKey(notes)));
 
+function followRef(store: YoutubeStore, follow: YoutubePlaylist): FollowRef {
+  const channel = store.db
+    .prepare(
+      `SELECT channel FROM youtube_videos WHERE playlist_id = ? AND channel IS NOT NULL
+       GROUP BY channel ORDER BY count(*) DESC, channel LIMIT 1`,
+    )
+    .pluck()
+    .get(follow.id) as string | undefined;
+  return { id: follow.id, title: follow.title, channel: channel ?? null, folder: follow.folder };
+}
+
 const entries = (dir: string): string[] => {
   try {
     return fs.readdirSync(dir);
@@ -125,27 +137,33 @@ function draftMove(
     folder: move.folder,
     media: { ...move.media, files: 0 },
     notes: notes && { ...notes, files: 0 },
-    sharedWith: sharedWith.map(({ id, title }) => ({ id, title })),
-    refusal: name.ok ? namingRefusal(move, others, Boolean(from && to)) : { code: "invalid_name", rule: name.rule },
+    sharedWith: sharedWith.map((other) => followRef(store, other)),
+    refusal: name.ok
+      ? namingRefusal(store, move, others, Boolean(from && to))
+      : { code: "invalid_name", rule: name.rule },
   };
   return { move, plan };
 }
 
 function namingRefusal(
+  store: YoutubeStore,
   move: StoredMove,
   others: readonly YoutubePlaylist[],
   insideRoot: boolean,
 ): FolderMoveRefusal | null {
   const pending = readIntent();
   if (pending) {
-    const title = readPlaylists().find((other) => other.id === pending.playlistId)?.title ?? pending.playlistId;
-    return { code: "move_pending", playlist: { id: pending.playlistId, title } };
+    const held = readPlaylists().find((other) => other.id === pending.playlistId);
+    const playlist = held
+      ? followRef(store, held)
+      : { id: pending.playlistId, title: pending.playlistId, channel: null, folder: "" };
+    return { code: "move_pending", playlist };
   }
   if (!insideRoot) return { code: "download_root" };
   if (move.folder.to === move.folder.from) return { code: "same_folder" };
   if (move.split.media && folderKey(move.folder.to) === folderKey(move.folder.from)) return { code: "same_folder" };
   const user = sharing(move.folder.to, others)[0] ?? (move.notes ? sharingNotes(move.notes.to, others)[0] : undefined);
-  return user ? { code: "folder_in_use", by: { id: user.id, title: user.title } } : null;
+  return user ? { code: "folder_in_use", by: followRef(store, user) } : null;
 }
 
 function stepsFor(move: StoredMove, roots: Roots): MoveStep[] {
@@ -156,10 +174,11 @@ function stepsFor(move: StoredMove, roots: Roots): MoveStep[] {
   ];
   return trees.flatMap(({ tree, folders, split }): MoveStep[] => {
     if (!folders || !listed(stepPath(roots, tree, folders.from))) return [];
-    if (tree === "originals" && entries(stepPath(roots, tree, folders.to)).length > 0) return [];
-    if (!split) return [{ tree, kind: "dir", ...folders }];
+    // Backups an earlier folder of the new name left stay: this folder's join them one by one.
+    const merge = tree === "originals" && entries(stepPath(roots, tree, folders.to)).length > 0;
+    if (!split && !merge) return [{ tree, kind: "dir", ...folders }];
     return entries(stepPath(roots, tree, folders.from))
-      .filter((name) => ownFile(tree, name, move))
+      .filter((name) => !split || ownFile(tree, name, move))
       .map((name) => ({ tree, kind: "file", from: `${folders.from}/${name}`, to: `${folders.to}/${name}` }));
   });
 }
@@ -237,7 +256,16 @@ function diskRefusal(store: YoutubeStore, move: StoredMove, roots: Roots): Folde
     if (listed(to) && !isEmptyDir(to)) return { code: "target_exists", path: folders.to };
   }
   if (recordsUnder(store, move.media.to)) return { code: "target_has_records", path: move.media.to };
-  return null;
+  return backupRefusal(move, roots);
+}
+
+// A merge never replaces a backup: one of the same name at the new folder keeps the move from starting.
+function backupRefusal(move: StoredMove, roots: Roots): FolderMoveRefusal | null {
+  const backups = move.steps.filter((step) => step.tree === "originals" && step.kind === "file");
+  if (backups.length === 0) return null;
+  const taken = new Set(entries(stepPath(roots, "originals", move.media.to)));
+  const clash = backups.find((step) => taken.has(path.posix.basename(step.to)));
+  return clash ? { code: "backup_in_the_way", path: clash.to } : null;
 }
 
 function notesUnder(store: YoutubeStore, dir: string): boolean {

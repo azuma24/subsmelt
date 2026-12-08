@@ -66,6 +66,7 @@ export type {
   FolderMoveFailure as YoutubeFolderMoveFailure,
   FolderMovePlan as YoutubeFolderMovePlan,
   FolderMoveRefusal as YoutubeFolderMoveRefusal,
+  FollowRef as YoutubeFollowRef,
 } from "../shared/youtube-folders";
 export type {
   UsageByKind,

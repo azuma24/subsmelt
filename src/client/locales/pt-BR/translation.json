@@ -1572,7 +1572,8 @@
         "target_has_records": "O SubSmelt ainda tem registros de arquivos em {{path}}. Escolha outro nome.",
         "source_missing": "{{path}} não está no disco. Verifique se o volume correspondente está montado.",
         "move_pending": "Uma movimentação de pasta de {{title}} não terminou. Abra essa playlist e escolha Concluir movimentação primeiro.",
-        "busy": "A pasta não pode ser movida enquanto o SubSmelt estiver trabalhando nela: {{work}}. Tente de novo quando terminar."
+        "busy": "A pasta não pode ser movida enquanto o SubSmelt estiver trabalhando nela: {{work}}. Tente de novo quando terminar.",
+        "backup_in_the_way": "O SubSmelt guarda um backup de correção de uma pasta anterior com este nome, {{path}}, que esta movimentação substituiria. Escolha outro nome."
       },
       "busy": {
         "download": "baixando {{titles}}",
@@ -1580,7 +1581,9 @@
         "transcription": "transcrevendo {{titles}}",
         "translation": "traduzindo {{titles}}",
         "transcribe_queue": "{{titles}} aguarda na página Transcrição"
-      }
+      },
+      "followLabel": "{{title}} ({{detail}})",
+      "andMore": "{{titles}} e mais {{more}}"
     }
   },
   "stt": {

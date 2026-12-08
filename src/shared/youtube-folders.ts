@@ -14,15 +14,31 @@ export function folderTakenBy<T extends { id: string; folder: string }>(
 
 export type FolderNameRule = "empty" | "reserved_character" | "dot_edge" | "device_name" | "too_long" | "no_note_name";
 
+/** A follow a message names, with what tells it apart from follows of the same title. */
+export interface FollowRef {
+  id: string;
+  title: string;
+  /** The channel most of its videos come from, when any is known. */
+  channel: string | null;
+  folder: string;
+}
+
+/** What to show beside a follow's title: its channel, else its folder; null when that only repeats the title. */
+export function followDetail(follow: FollowRef): string | null {
+  const title = folderKey(follow.title);
+  return [follow.channel, follow.folder].find((detail) => detail && folderKey(detail) !== title) ?? null;
+}
+
 export type FolderMoveRefusal =
   | { code: "invalid_name"; rule: FolderNameRule }
   | { code: "same_folder" }
   | { code: "download_root" }
-  | { code: "folder_in_use"; by: { id: string; title: string } }
+  | { code: "folder_in_use"; by: FollowRef }
   | { code: "target_exists"; path: string }
   | { code: "target_has_records"; path: string }
   | { code: "source_missing"; path: string }
-  | { code: "move_pending"; playlist: { id: string; title: string } }
+  | { code: "backup_in_the_way"; path: string }
+  | { code: "move_pending"; playlist: FollowRef }
   | { code: "busy"; work: BusyWork[] };
 
 export interface BusyWork {
@@ -37,7 +53,7 @@ export interface FolderMovePlan {
   folder: { from: string; to: string };
   media: { from: string; to: string; files: number };
   notes: { from: string; to: string; files: number } | null;
-  sharedWith: { id: string; title: string }[];
+  sharedWith: FollowRef[];
   refusal: FolderMoveRefusal | null;
 }
 

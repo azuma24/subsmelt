@@ -4,7 +4,7 @@ import { useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../lib";
 import { Icon } from "../../ui/Icon";
 import type { YoutubeFolderMovePlan } from "../../types";
-import { failureText, refusalText } from "./folder-move-text";
+import { failureText, refusalText, sharedWithText } from "./folder-move-text";
 
 export function useFolderMove(playlistId: string | null) {
   const { t } = useTranslation();
@@ -99,7 +99,7 @@ export function FolderMoveStep({ plan, folderRoot, error }: FolderMoveStepProps)
       {plan.mode === "split" && (
         <p className="text-sm leading-6 text-text">
           {t("youtube.folderMove.split", {
-            titles: plan.sharedWith.map((other) => other.title).join(", "),
+            titles: sharedWithText(t, plan.sharedWith),
             folder: plan.folder.from,
           })}
         </p>

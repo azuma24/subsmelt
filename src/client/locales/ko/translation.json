@@ -1533,7 +1533,8 @@
         "target_has_records": "SubSmelt에 {{path}} 안 파일의 기록이 아직 남아 있습니다. 다른 이름을 고르세요.",
         "source_missing": "디스크에 {{path}}이(가) 없습니다. 해당 볼륨이 마운트되어 있는지 확인하세요.",
         "move_pending": "{{title}}의 폴더 이동이 끝나지 않았습니다. 먼저 그 재생목록을 열고 '이동 마치기'를 선택하세요.",
-        "busy": "SubSmelt가 이 폴더로 작업 중이라 이동할 수 없습니다: {{work}}. 작업이 끝나면 다시 시도하세요."
+        "busy": "SubSmelt가 이 폴더로 작업 중이라 이동할 수 없습니다: {{work}}. 작업이 끝나면 다시 시도하세요.",
+        "backup_in_the_way": "이 이름을 쓰던 이전 폴더의 수정 백업({{path}})이 남아 있어 이번 이동이 그것을 덮어쓰게 됩니다. 다른 이름을 선택하세요."
       },
       "busy": {
         "download": "{{titles}} 다운로드 중",
@@ -1541,7 +1542,9 @@
         "transcription": "{{titles}} 전사 중",
         "translation": "{{titles}} 번역 중",
         "transcribe_queue": "{{titles}}이(가) 전사 페이지에서 대기 중"
-      }
+      },
+      "followLabel": "{{title}}({{detail}})",
+      "andMore": "{{titles}} 외 {{more}}개"
     }
   },
   "stt": {

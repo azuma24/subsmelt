@@ -166,7 +166,7 @@ test("a folder another follow uses, or one already holding files, is never the t
   follow(ANCHOR, "Anchor", ["anchor00001"]);
   assert.deepEqual(planFolderMove(deps, SERENITY, "anchor").refusal, {
     code: "folder_in_use",
-    by: { id: ANCHOR, title: "Latest" },
+    by: { id: ANCHOR, title: "Latest", channel: null, folder: "Anchor" },
   });
   fs.mkdirSync(path.join(MEDIA, "YouTube", "Kept"));
   fs.writeFileSync(path.join(MEDIA, "YouTube", "Kept", "mine.txt"), "x");

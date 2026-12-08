@@ -1572,7 +1572,8 @@
         "target_has_records": "SubSmelt a encore des fichiers référencés dans {{path}}. Choisissez un autre nom.",
         "source_missing": "{{path}} est introuvable sur le disque. Vérifiez que son volume est monté.",
         "move_pending": "Un déplacement de dossier de {{title}} n’est pas terminé. Ouvrez cette playlist et choisissez d’abord Terminer le déplacement.",
-        "busy": "Le dossier ne peut pas être déplacé tant que SubSmelt l’utilise : {{work}}. Réessayez une fois cette tâche terminée."
+        "busy": "Le dossier ne peut pas être déplacé tant que SubSmelt l’utilise : {{work}}. Réessayez une fois cette tâche terminée.",
+        "backup_in_the_way": "SubSmelt conserve une sauvegarde de correction d’un ancien dossier de ce nom, {{path}}, que ce déplacement remplacerait. Choisissez un autre nom."
       },
       "busy": {
         "download": "téléchargement de {{titles}}",
@@ -1580,7 +1581,9 @@
         "transcription": "transcription de {{titles}}",
         "translation": "traduction de {{titles}}",
         "transcribe_queue": "{{titles}} attend dans la page Transcrire"
-      }
+      },
+      "followLabel": "{{title}} ({{detail}})",
+      "andMore": "{{titles}} et {{more}} autres"
     }
   },
   "stt": {
