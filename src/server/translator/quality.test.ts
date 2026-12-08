@@ -193,9 +193,9 @@ test("a cue that fits in no two-line split keeps its text exactly and stays flag
   assert.equal(fixed[0].text, text);
   assert.deepEqual(kindsOf(fixed), ["long_line"]);
 
-  const chinese = "查看威脅、被封鎖的流量或本地流量，所有內容都呈現於簡潔優雅的介面中。";
+  const chinese = "我們今天晚上要一起去看那部大家都說非常好看的新電影，看完再去夜市吃點東西。";
   const [kept] = fixCues([cue(0, 7000, chinese)], ["long_line"], "zh-Hant");
-  assert.equal(kept.text, chinese, "35 characters fit in no two lines of 16");
+  assert.equal(kept.text, chinese, "37 characters fit in no two lines of 16");
 });
 
 test("a three-line cue with a long line joins into two lines when they fit, and never into more", () => {
@@ -248,8 +248,8 @@ test("Chinese lines join without a break between two CJK characters and split be
 test("a Chinese line never breaks inside a word the segmenter knows", () => {
   const [mixed] = fixCues([cue(0, 7000, "我们今天晚上一起去看电影吧好不好呀\nOK 朋友们")], ["long_line"], "zh");
   assert.equal(mixed.text, "我们今天晚上一起去看\n电影吧好不好呀 OK 朋友们", "电影 stays whole");
-  const [traditional] = fixCues([cue(0, 7000, "請先查看威脅與被封鎖的流量，再到本地介面")], ["long_line"], "zh-Hant");
-  assert.equal(traditional.text, "請先查看威脅與被封鎖的流量，\n再到本地介面");
+  const [traditional] = fixCues([cue(0, 7000, "我們先去車站買票，然後一起搭火車回家吧")], ["long_line"], "zh-Hant");
+  assert.equal(traditional.text, "我們先去車站買票，\n然後一起搭火車回家吧");
 });
 
 test("a Japanese line never starts with a mark that may not begin one", () => {
