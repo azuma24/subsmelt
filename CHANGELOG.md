@@ -4,6 +4,12 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [Unreleased]
+
+### Fixed
+
+- **Library: each folder remembers its sort.** The sort you picked lasted only as long as the link in the address bar: it followed you into every other folder, and was gone once you left the Library or opened it in a new tab. Each folder, All files and the YouTube download folders included, now keeps the sort last picked in it and opens with it again, after a reload and in a new tab too. A folder you have not sorted opens A to Z. A link that names a sort still shows that sort, without changing what the folder remembers. The choice is kept in this browser, so another device has its own.
+
 ## [1.0.1] — 2026-12-08
 
 App only: keep using the Whisper backend **whisper-v1.0.0**.

@@ -19,7 +19,9 @@ function seed(app: AppFixture): void {
 const sortControl = (page: Page) => page.getByRole("combobox", { name: "Sort files" });
 
 async function openFolder(page: Page, folder: string): Promise<void> {
-  await page.getByRole("navigation", { name: "Folders" }).getByTitle(folder, { exact: true }).click();
+  const entry = page.getByRole("navigation", { name: "Folders" }).getByTitle(folder, { exact: true });
+  await entry.click();
+  await expect(entry).toHaveAttribute("aria-current", "true");
 }
 
 async function fileOrder(page: Page, names: RegExp): Promise<(string | undefined)[]> {
