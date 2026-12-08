@@ -104,6 +104,41 @@ test("the prompt says what is not an error, to keep tags exactly, and not to fla
   assert.doesNotMatch(prompt, /The translator was told/, "no instructions of the user's own, none sent");
 });
 
+test("a name or number is wrong when it means someone or something else, not when it is the same name in another script", () => {
+  const prompt = buildReviewPrompt(LINES, 0, LINES.length, CONTEXT);
+  const guide = /- "name_or_number": ([^\n]*)/.exec(prompt)?.[1] ?? "";
+
+  assert.match(guide, /means a different person, place, thing or amount/);
+  assert.match(
+    guide,
+    /same name written in another script[^\n]*katakana[^\n]*kanji[^\n]*standard Chinese[^\n]*is not an error/,
+  );
+  assert.doesNotMatch(guide, /differs from the source/);
+});
+
+test("notes cut for the request keep the analysis' characters, whose descriptions give their gender, and drop the other glossary entries", () => {
+  const entries = Array.from(
+    { length: 300 },
+    (_, i) => `- term: Place${i} | description: a port | category: place | preferredTranslation: Puerto${i}`,
+  );
+  const notes = [
+    "### 📝 Plot Summary",
+    "Anchor and the captain flee the station.",
+    "",
+    "### 📚 Glossary",
+    ...entries.slice(0, 150),
+    "- term: Anchor | description: the pilot, a young man | category: person | preferredTranslation: AnKor",
+    ...entries.slice(150),
+    "- term: The captain | description: a woman who leads the crew | category: Person | preferredTranslation: La capitana",
+  ].join("\n");
+  const prompt = buildReviewPrompt(LINES, 0, LINES.length, { ...CONTEXT, notes, contextTokens: 4000 });
+
+  assert.match(prompt, /Anchor and the captain flee the station\./);
+  assert.match(prompt, /- term: Anchor \| description: the pilot, a young man \| category: person/);
+  assert.match(prompt, /- term: The captain \| description: a woman who leads the crew/);
+  assert.doesNotMatch(prompt, /Place\d+/);
+});
+
 test("the user's own translation instructions go to the reviewer, so it knows the style asked for", () => {
   const prompt = buildReviewPrompt(LINES, 0, LINES.length, {
     ...CONTEXT,
