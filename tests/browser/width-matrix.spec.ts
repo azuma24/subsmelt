@@ -76,6 +76,8 @@ async function visit(page: Page, url: string, locale: string, expand: MatrixPage
     localStorage.setItem("i18nextLng", language);
   }, locale);
   await page.goto(url);
+  // Measure the page its answers built: a status that lands later, such as the YouTube page's, adds banners and paths.
+  await page.waitForLoadState("networkidle");
   await expect(page.getByTestId(PRIMARY_CONTENT)).toBeVisible();
   if (expand) {
     await page.getByRole("button", { name: translate(locale, expand.title), exact: true }).click();
