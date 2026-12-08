@@ -230,11 +230,11 @@
       "keptSource_other": "{{count}} 行は原文のままです",
       "untranslated_other": "{{count}} 行は翻訳されないままです",
       "cleanupFixed_other": "文字起こしの補正で {{count}} 行を修正しました",
-      "cleanupFailed_other": "補正の {{count}} バッチは有効な応答がなく、文字起こしのままです",
       "cleanupSkipped": {
         "not_transcript": "文字起こしの補正をスキップ: SubSmelt の文字起こしではないか、その後編集されています",
         "already_cleaned": "文字起こしの補正をスキップ: 補正済み",
-        "not_saved": "文字起こしの補正は保存されませんでした。理由はログを参照してください"
+        "not_saved": "文字起こしの補正は保存されませんでした。理由はログを参照してください",
+        "no_answer": "文字起こしの補正をスキップ: LLM から有効な応答がなかったため文字起こしはそのままです。次の実行で再試行します"
       }
     },
     "analysing": "コンテキストを分析中…",

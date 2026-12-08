@@ -230,11 +230,11 @@
       "keptSource_other": "{{count}} 行保留原文",
       "untranslated_other": "{{count}} 行仍未翻译",
       "cleanupFixed_other": "转录校正修正了 {{count}} 行",
-      "cleanupFailed_other": "{{count}} 批校正没有得到可用回复，保持转录原样",
       "cleanupSkipped": {
         "not_transcript": "已跳过转录校正：不是 SubSmelt 生成的转录，或之后被编辑过",
         "already_cleaned": "已跳过转录校正：已校正过",
-        "not_saved": "转录校正未保存；原因见日志"
+        "not_saved": "转录校正未保存；原因见日志",
+        "no_answer": "已跳过转录校正：LLM 没有给出可用回复，转录保持原样，下次运行会重试"
       }
     },
     "analysing": "正在分析上下文…",

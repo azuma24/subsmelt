@@ -25,27 +25,28 @@ export interface CleanupOptions {
 export interface CleanupProposal {
   edits: CueEdit[];
   rejected: number;
-  failedBatches: number;
 }
 
 /** Sends one prompt; resolves null when no connection could answer it, and throws to end the pass. */
 export type CleanupAsk = (prompt: string) => Promise<string | null>;
 
+/**
+ * The edits for the whole transcript, or null once a batch gets no usable answer:
+ * a transcript is cleaned whole or not at all, so it is never marked cleaned
+ * with lines nobody read.
+ */
 export async function proposeCleanup(
   texts: readonly string[],
   options: CleanupOptions,
   ask: CleanupAsk,
-): Promise<CleanupProposal> {
-  const proposal: CleanupProposal = { edits: [], rejected: 0, failedBatches: 0 };
+): Promise<CleanupProposal | null> {
+  const proposal: CleanupProposal = { edits: [], rejected: 0 };
   for (let start = 0; start < texts.length; start += CLEANUP_BATCH_CUES) {
     const end = Math.min(start + CLEANUP_BATCH_CUES, texts.length);
     if (!texts.slice(start, end).some((text) => text.trim())) continue;
     const reply = await ask(buildCleanupPrompt(texts, start, end, options));
     const accepted = reply === null ? null : acceptEdits(reply, texts, start, end);
-    if (!accepted) {
-      proposal.failedBatches++;
-      continue;
-    }
+    if (!accepted) return null;
     proposal.edits.push(...accepted.edits);
     proposal.rejected += accepted.rejected;
   }

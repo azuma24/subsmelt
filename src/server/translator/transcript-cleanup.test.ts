@@ -46,8 +46,7 @@ test("a rewritten or translated line is refused and the transcript keeps it", as
       { index: 2, text: "today we set up Sereniti" },
     ]),
   );
-  assert.deepEqual(result.edits, [{ index: 2, text: "today we set up Sereniti" }]);
-  assert.equal(result.rejected, 2);
+  assert.deepEqual(result, { edits: [{ index: 2, text: "today we set up Sereniti" }], rejected: 2 });
 });
 
 test("a batch with no usable answer gives up the whole cleanup, and the batches after it are not sent", async () => {
@@ -85,8 +84,7 @@ test("edits to a cue outside the batch, an empty cue, a cue's line count or with
     });
   });
   assert.equal(prompts.length, 2, "one request per batch");
-  assert.deepEqual(result.edits, [{ index: 5, text: "line number 5." }]);
-  assert.equal(result.rejected, 7);
+  assert.deepEqual(result, { edits: [{ index: 5, text: "line number 5." }], rejected: 7 });
 });
 
 test("the prompt shows the cues around a batch to read only, and the terms to spell as written", () => {

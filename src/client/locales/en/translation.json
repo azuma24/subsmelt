@@ -388,12 +388,11 @@
       "untranslated_other": "{{count}} lines stayed untranslated",
       "cleanupFixed_one": "Transcript cleanup fixed {{count}} line",
       "cleanupFixed_other": "Transcript cleanup fixed {{count}} lines",
-      "cleanupFailed_one": "{{count}} cleanup batch got no usable answer and stays as transcribed",
-      "cleanupFailed_other": "{{count}} cleanup batches got no usable answer and stay as transcribed",
       "cleanupSkipped": {
         "not_transcript": "Transcript cleanup skipped: not a transcript SubSmelt wrote, or edited since",
         "already_cleaned": "Transcript cleanup skipped: already cleaned",
-        "not_saved": "Transcript cleanup not saved; the log says why"
+        "not_saved": "Transcript cleanup not saved; the log says why",
+        "no_answer": "Transcript cleanup skipped: the LLM gave no usable answer, so the transcript stays as transcribed and the next run tries again"
       }
     },
     "analysing": "Analysing context…",

@@ -241,13 +241,11 @@
       "cleanupFixed_one": "Le nettoyage de la transcription a corrigé {{count}} ligne",
       "cleanupFixed_many": "Le nettoyage de la transcription a corrigé {{count}} lignes",
       "cleanupFixed_other": "Le nettoyage de la transcription a corrigé {{count}} lignes",
-      "cleanupFailed_one": "{{count}} lot de nettoyage n'a reçu aucune réponse exploitable et reste tel que transcrit",
-      "cleanupFailed_many": "{{count}} lots de nettoyage n'ont reçu aucune réponse exploitable et restent tels que transcrits",
-      "cleanupFailed_other": "{{count}} lots de nettoyage n'ont reçu aucune réponse exploitable et restent tels que transcrits",
       "cleanupSkipped": {
         "not_transcript": "Nettoyage ignoré : pas une transcription de SubSmelt, ou modifiée depuis",
         "already_cleaned": "Nettoyage ignoré : déjà nettoyée",
-        "not_saved": "Nettoyage non enregistré ; le journal indique pourquoi"
+        "not_saved": "Nettoyage non enregistré ; le journal indique pourquoi",
+        "no_answer": "Nettoyage ignoré : le LLM n'a donné aucune réponse exploitable, la transcription reste telle quelle et la prochaine exécution réessaie"
       }
     },
     "analysing": "Analyse du contexte…",

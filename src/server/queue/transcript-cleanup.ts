@@ -42,6 +42,7 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
       { language: step.language, hints: step.hints },
       createCleanupAsk(step.llm),
     );
+    if (!proposal) return { status: "skipped", reason: "no_answer" };
     if (proposal.rejected) {
       const message = `Transcript cleanup refused ${proposal.rejected} edit(s) that changed too much`;
       logger.info("translate", message, job.id, { stage: "transcript_cleanup" });
@@ -54,7 +55,7 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
       cleanedSha = saved.after ?? sha;
     }
     markCleaned([sha, cleanedSha]);
-    return { status: "cleaned", lines: edits.length, failedBatches: proposal.failedBatches };
+    return { status: "cleaned", lines: edits.length };
   } catch (error) {
     if (isAbort(error) || error instanceof DependencyUnavailableError) throw error;
     logger.warn("translate", `Transcript cleanup not saved to ${srtName}: ${errorMessage(error)}`, job.id, {
@@ -95,11 +96,7 @@ function report({ job, srtName }: CleanupStep, outcome: TranscriptCleanup): void
   if (!keepsEarlierOutcome) updateJob(job.id, { transcript_cleanup: JSON.stringify(outcome) });
   const message =
     outcome.status === "cleaned"
-      ? `Transcript cleanup fixed ${outcome.lines} line(s) in ${srtName}${
-          outcome.failedBatches
-            ? `; ${outcome.failedBatches} batch(es) got no usable answer and stay as transcribed`
-            : ""
-        }`
+      ? `Transcript cleanup fixed ${outcome.lines} line(s) in ${srtName}`
       : `Transcript cleanup skipped for ${srtName}: ${SKIP_REASONS[outcome.reason]}`;
   logger.info("translate", message, job.id, { stage: "transcript_cleanup", ...outcome });
 }
@@ -108,6 +105,7 @@ const SKIP_REASONS = {
   not_transcript: "not a transcript SubSmelt wrote, or changed since",
   already_cleaned: "already cleaned",
   not_saved: "the cleaned transcript could not be saved",
+  no_answer: "the LLM gave no usable answer, so the transcript stays as transcribed and the next run tries again",
 } as const;
 
 const lockTails = new Map<string, Promise<void>>();

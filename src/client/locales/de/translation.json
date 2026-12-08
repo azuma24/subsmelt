@@ -235,12 +235,11 @@
       "untranslated_other": "{{count}} Zeilen blieben unübersetzt",
       "cleanupFixed_one": "Transkript-Bereinigung korrigierte {{count}} Zeile",
       "cleanupFixed_other": "Transkript-Bereinigung korrigierte {{count}} Zeilen",
-      "cleanupFailed_one": "{{count}} Bereinigungsabschnitt bekam keine brauchbare Antwort und bleibt wie transkribiert",
-      "cleanupFailed_other": "{{count}} Bereinigungsabschnitte bekamen keine brauchbare Antwort und bleiben wie transkribiert",
       "cleanupSkipped": {
         "not_transcript": "Transkript-Bereinigung übersprungen: kein Transkript von SubSmelt, oder seitdem bearbeitet",
         "already_cleaned": "Transkript-Bereinigung übersprungen: bereits bereinigt",
-        "not_saved": "Transkript-Bereinigung nicht gespeichert; das Protokoll nennt den Grund"
+        "not_saved": "Transkript-Bereinigung nicht gespeichert; das Protokoll nennt den Grund",
+        "no_answer": "Transkript-Bereinigung übersprungen: Das LLM gab keine brauchbare Antwort, das Transkript bleibt wie transkribiert und der nächste Lauf versucht es erneut"
       }
     },
     "analysing": "Kontext wird analysiert…",

@@ -241,13 +241,11 @@
       "cleanupFixed_one": "A limpeza da transcrição corrigiu {{count}} linha",
       "cleanupFixed_many": "A limpeza da transcrição corrigiu {{count}} linhas",
       "cleanupFixed_other": "A limpeza da transcrição corrigiu {{count}} linhas",
-      "cleanupFailed_one": "{{count}} lote de limpeza não recebeu resposta útil e fica como foi transcrito",
-      "cleanupFailed_many": "{{count}} lotes de limpeza não receberam resposta útil e ficam como foram transcritos",
-      "cleanupFailed_other": "{{count}} lotes de limpeza não receberam resposta útil e ficam como foram transcritos",
       "cleanupSkipped": {
         "not_transcript": "Limpeza ignorada: não é uma transcrição do SubSmelt, ou foi editada depois",
         "already_cleaned": "Limpeza ignorada: já foi limpa",
-        "not_saved": "Limpeza não salva; o log diz por quê"
+        "not_saved": "Limpeza não salva; o log diz por quê",
+        "no_answer": "Limpeza ignorada: o LLM não deu resposta útil, então a transcrição fica como foi transcrita e a próxima execução tenta de novo"
       }
     },
     "analysing": "Analisando contexto…",
