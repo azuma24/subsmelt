@@ -23,7 +23,7 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { caseKey } = await import("../../media-paths.js");
-const { getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
+const { createJob, getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
 const { findPlaylist } = await import("../playlists.js");
 const { inFlightTranscriptions } = await import("../../transcription/in-flight.js");
 const { moveFolder, planFolderMove } = await import("./index.js");
@@ -136,6 +136,28 @@ test("a folder two follows share is split: only this follow's files, rows and no
   assert.equal(jobRow(theirs.jobId).srt_path, theirs.transcript);
   assert.notEqual(jobRow(mine.jobId).srt_path, mine.transcript);
   assert.equal(findPlaylist(ANCHOR)?.folder, "Latest");
+});
+
+test("in a split, a file in a nested follow's folder keeps its place and its records, even under a moved video's id", () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  follow(ANCHOR, "Latest/Archive", ["anchor00001"]);
+  const copy = path.join(MEDIA, "YouTube", "Latest", "Archive", "Talk serenity001 [serenity001].en.srt");
+  fs.writeFileSync(copy, "a copy kept with the archive");
+  const job = Number(
+    createJob({
+      task_id: FRENCH,
+      srt_path: copy,
+      output_path: copy.replace(".en.srt", ".fr.srt"),
+      video_path: null,
+      status: "pending",
+    }).lastInsertRowid,
+  );
+
+  assert.equal(planFolderMove(deps, SERENITY, "Serenity").mode, "split");
+  assert.equal(moveFolder(deps, SERENITY, "Serenity").kind, "moved");
+  assert.ok(fs.existsSync(copy));
+  assert.equal(jobRow(job).srt_path, copy);
+  assert.equal(videoRow("serenity001").media_path, "YouTube/Serenity/Talk serenity001 [serenity001].m4a");
 });
 
 test("a folder another follow uses, or one already holding files, is never the target", () => {

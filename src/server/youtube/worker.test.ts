@@ -17,6 +17,7 @@ const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker, youtubeTmpRoot } = await import("./worker.js");
 const { CooldownError } = await import("./lanes.js");
 const db = await import("../db.js");
+const { clearIntent, writeIntent } = await import("./folder-move/intent.js");
 type YoutubePlaylist = import("./playlists.js").YoutubePlaylist;
 type Store = InstanceType<typeof YoutubeStore>;
 
@@ -182,6 +183,29 @@ test("a queued video downloads into the playlist folder with progress, a cookie 
     ["youtube:video", { videoId: VID, playlistId: PL, status: "downloading", pct: 99 }],
     ["youtube:video", { videoId: VID, playlistId: PL, status: "transcribing" }],
   ]);
+});
+
+test("a playlist whose folder move did not finish downloads nothing until the move is done", async (t) => {
+  const { store, worker } = rig(t);
+  writeIntent({
+    playlistId: PL,
+    mode: "whole",
+    folder: { from: "AI", to: "Talks" },
+    media: { from: "YouTube/AI", to: "YouTube/Talks" },
+    notes: null,
+    split: { media: false, notes: false },
+    videoIds: [VID],
+    steps: [{ tree: "media", kind: "dir", from: "YouTube/AI", to: "YouTube/Talks" }],
+  });
+  t.after(clearIntent);
+
+  await worker.drain();
+  assert.equal(row(store).status, "queued");
+  assert.deepEqual(ytdlpRuns(), []);
+
+  clearIntent();
+  await worker.drain();
+  assert.deepEqual(row(store), DOWNLOADED);
 });
 
 test("a downloaded media file carries its YouTube upload time; its info JSON keeps the time it was written", async (t) => {
