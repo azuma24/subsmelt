@@ -39,6 +39,7 @@ import { type ConnectionEvent, createConnectionHealth } from "../translator/conn
 import { loadSeriesGlossary } from "../translator/context.js";
 import { idleFirst } from "../translator/translation-job.js";
 import { type CleanupStep, cleanJobTranscript, withSourceLock } from "./transcript-cleanup.js";
+import { recordJobReview } from "./review-pass.js";
 import { loadCueProgress } from "../translator/cue-progress.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
 import { fileLangCodes } from "../language-codes.js";
@@ -333,6 +334,7 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
     lang: ctx.targetLang || "English",
     sourceLang: ctx.task?.source_lang || "Automatic",
     seriesMemory: typed.series_memory,
+    reviewPass: typed.review_pass,
     abortSignal: ctx.abort.signal,
     onProgress: (completed, total) => recordProgress(ctx, completed, total),
     onUsage: (u) => recordJobUsage(ctx, u),
@@ -553,6 +555,7 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
   // A cancel landing while the last LLM call already resolved must not end
   // as "done" — the user asked for this job to stop.
   if (isJobCancelled(job.id)) throw new Error("JOB_CANCELLED");
+  if (report.review) recordJobReview(job.id, srtName, report.review);
   const durationSeconds = (Date.now() - ctx.startTime) / 1000;
   updateJob(job.id, {
     status: "done",

@@ -2,6 +2,8 @@ import fs from "node:fs";
 import { logger } from "../logger.js";
 import { errorMessage } from "../errors.js";
 import { writeFileAtomically } from "../shared-files.js";
+import { isReviewIssue, type ReviewFlag } from "../../shared/review.js";
+import type { ReviewProgress } from "./review-pass.js";
 
 /**
  * Which cues of a stopped job are really translated. The `.part` subtitle cannot
@@ -18,12 +20,19 @@ interface StoredProgress {
   connections?: string[];
   /** Cues whose saved text the model sent back untranslated, retried or not. */
   untranslated?: number[];
+  review?: SavedReview;
+}
+
+/** How far the review got, under the key of the review and the lines it read (review-pass.ts). */
+export interface SavedReview extends ReviewProgress {
+  key: string;
 }
 
 export interface CueProgress {
   cues: Map<number, string>;
   connections: string[];
   untranslated: number[];
+  review?: SavedReview;
 }
 
 export function cueProgressPath(outputPath: string): string {
@@ -59,7 +68,28 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
       ? stored.connections.filter((label) => typeof label === "string")
       : [],
     untranslated: Array.isArray(stored.untranslated) ? stored.untranslated.filter(Number.isSafeInteger) : [],
+    ...readReview(stored.review),
   };
+}
+
+/** The saved review, or nothing when any part of it is malformed. */
+function readReview(raw: unknown): { review?: SavedReview } {
+  if (!raw || typeof raw !== "object") return {};
+  const { key, done, flags } = raw as Record<string, unknown>;
+  if (typeof key !== "string" || !Number.isSafeInteger(done) || (done as number) < 0 || !Array.isArray(flags))
+    return {};
+  const read = flags.map(readFlag);
+  if (!read.every((flag) => flag !== null)) return {};
+  return { review: { key, done: done as number, flags: read } };
+}
+
+function readFlag(raw: unknown): ReviewFlag | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { index, issue, note, suggestion, translation, applied } = raw as Record<string, unknown>;
+  if (!Number.isSafeInteger(index) || (index as number) < 1 || !isReviewIssue(issue)) return null;
+  if (typeof note !== "string" || typeof translation !== "string" || typeof applied !== "boolean") return null;
+  if (suggestion !== undefined && typeof suggestion !== "string") return null;
+  return { index: index as number, issue, note, ...(suggestion !== undefined && { suggestion }), translation, applied };
 }
 
 /** Best-effort, like the `.part` save: a failure only means less to resume. Written whole, then renamed. */
@@ -69,6 +99,7 @@ export function saveCueProgress(
   cues: ReadonlyMap<number, string>,
   connections: readonly string[] = [],
   untranslated: Iterable<number> = [],
+  review?: SavedReview,
 ): void {
   const file = cueProgressPath(outputPath);
   try {
@@ -77,6 +108,7 @@ export function saveCueProgress(
       cues: Object.fromEntries(cues),
       connections: [...connections],
       untranslated: [...untranslated],
+      ...(review && { review }),
     };
     writeFileAtomically(file, JSON.stringify(stored));
   } catch (error) {

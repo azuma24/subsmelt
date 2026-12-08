@@ -5,9 +5,11 @@ import { errorMessage } from "../errors.js";
 import { assertMediaPathAllowed } from "../transcription/request.js";
 import { controlledAbortError } from "./ai-client.js";
 import { cuesOf, type ParsedSubtitle } from "./convert.js";
-import { loadCueProgress, removeCueProgress, saveCueProgress } from "./cue-progress.js";
+import { loadCueProgress, removeCueProgress, type SavedReview, saveCueProgress } from "./cue-progress.js";
 import type { TranslateFileOptions } from "./engine.js";
 import { isBlankCueText } from "./cues.js";
+import type { ReviewProgress } from "./review-pass.js";
+import type { ReviewReport } from "./review-job.js";
 import { parseSubtitle, readSubtitleFileText, saveTranslated, type SubtitleCue } from "./utils.js";
 
 /** Suffix for in-progress translations. */
@@ -49,6 +51,8 @@ export interface TranslationReport {
   keptSource: number;
   /** Lines the model sent back untranslated, retried or not, which kept its answer. */
   untranslated: number;
+  /** What the review pass did, when it is on. */
+  review?: ReviewReport;
 }
 
 type OutputOptions = Pick<
@@ -83,6 +87,8 @@ export class SubtitleTranslation {
   private readonly untranslated = new Set<number>();
   /** Leftover cues that kept their source text. */
   private readonly keptSource = new Set<number>();
+  /** How far the review got, saved with the checkpoint so a later run of the same work goes on from it. */
+  private review?: SavedReview;
   private completed = 0;
   // Promise-chain mutex: each save is serialized by chaining onto the previous one.
   // Using a flag is NOT safe — two workers can both read `saving === false` before
@@ -163,6 +169,7 @@ export class SubtitleTranslation {
     const isSaved = (block: SubtitleCue[]) => block.every((cue) => savedCues.has(this.indexOf(cue)));
     const kept = chunks.filter(isSaved);
     const savedUntranslated = new Set(saved?.untranslated);
+    this.review = saved?.review;
     for (const cue of kept.flat()) {
       const index = this.indexOf(cue);
       const text = texts[index] ? (savedCues.get(index) as string) : (cue.data?.text ?? "");
@@ -207,13 +214,40 @@ export class SubtitleTranslation {
   /** Reports progress and saves the partial output; saves are chained so writes never interleave. */
   saveProgress(): void {
     this.reportProgress();
+    this.chainSave((outputPath) => {
+      saveTranslated(partialOutputPath(outputPath), this.parsed, this.outputExt, this.cues);
+      this.saveCheckpoint(outputPath);
+    });
+  }
+
+  /** The progress an earlier run saved for this same review, or none. */
+  reviewProgress(key: string): ReviewProgress {
+    return this.review?.key === key ? { done: this.review.done, flags: this.review.flags } : { done: 0, flags: [] };
+  }
+
+  /** Saves how far the review got; every later save of the checkpoint keeps it. */
+  saveReview(review: SavedReview): void {
+    this.review = review;
+    this.chainSave((outputPath) => this.saveCheckpoint(outputPath));
+  }
+
+  /** Whether a leftover cue kept its source text because every connection declined it. */
+  keepsSource(index: number): boolean {
+    return this.keptSource.has(index);
+  }
+
+  /** Writes a correction of the review's fix mode; the line no longer counts as kept or untranslated. */
+  applyReviewFix(index: number, text: string): void {
+    const data = this.cues[index]?.data;
+    if (data) data.translatedText = text;
+    this.keptSource.delete(index);
+    this.untranslated.delete(index);
+  }
+
+  private chainSave(write: (outputPath: string) => void): void {
     this.saveChain = this.saveChain.then(() => {
       try {
-        const outputPath = this.outputPath();
-        saveTranslated(partialOutputPath(outputPath), this.parsed, this.outputExt, this.cues);
-        if (this.opts.resumeKey) {
-          saveCueProgress(outputPath, this.opts.resumeKey, this.checkpoint, [...this.contributors], this.untranslated);
-        }
+        write(this.outputPath());
       } catch (e) {
         // Best-effort partial save — never throw (the final write at job end is
         // authoritative), but don't swallow silently: surface it for operators.
@@ -223,6 +257,12 @@ export class SubtitleTranslation {
         );
       }
     });
+  }
+
+  private saveCheckpoint(outputPath: string): void {
+    if (!this.opts.resumeKey) return;
+    const { checkpoint, contributors, untranslated, review } = this;
+    saveCueProgress(outputPath, this.opts.resumeKey, checkpoint, [...contributors], untranslated, review);
   }
 
   /** Indexes of the cues the chunks left without a translation, though their source has text. */
