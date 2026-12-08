@@ -31,7 +31,7 @@ excluded.
 
 - [ ] **First-run flow is signposting, not a guided path.** Settings shows
       which steps are outstanding and the Library has a checklist, but no
-      wizard walks a new operator through the 46 settings.
+      wizard walks a new operator through the 34 settings.
 
 ## YouTube
 
@@ -115,8 +115,10 @@ Not scheduled for a release yet.
       The cleanup is all or nothing, so a batch that never gets a usable
       answer (a reply that always runs past `CLEANUP_MAX_OUTPUT_TOKENS`, for
       example) leaves the transcript uncleaned, and each job on it pays for
-      the requests up to that batch again. The job details say `no_answer`
-      each time.
+      the requests up to that batch again, and for `CLEANUP_RETRIES` (2) more
+      on that batch when its replies are not edit lists. The retries ask at a
+      higher temperature, so they help a stray reply, not a reply the output
+      limit always cuts off. The job details say `no_answer` each time.
 - [ ] **The 30-minute notice comes at the first ask after 30 minutes**, so
       between 30 and 40 minutes into an outage.
 - [ ] **The YouTube loss count lives in memory**, so a restart lets a video
@@ -135,6 +137,18 @@ Not scheduled for a release yet.
       still answers fails the job.** Only a probe that gets the proxy's page
       reads as an outage, so a gateway whose read timeout is shorter than a
       long reply looks like a failing server.
+
+- [ ] **Quality checks cover translated SRT and VTT outputs only.** Not built:
+      checks on raw transcripts before translation, on ASS and SSA outputs, and
+      on the Convert page, and limits the user can edit (they are constants per
+      language in `translator/quality-profile.ts`).
+- [ ] **Fix cannot split an over-long cue into two cues.** A cue whose text
+      needs more than two lines keeps it and stays flagged; on 40 Traditional
+      Chinese outputs measured on 2026-12-08 that was 12% of cues, since
+      Whisper-length cues often hold more than two lines of 16 characters. Not
+      built, because a split changes the cue count and the start times, and the
+      preview, a manual edit and the bilingual download pair output cues with
+      source cues by start time.
 
 ### Storage
 
@@ -169,4 +183,6 @@ Not scheduled for a release yet.
 - [ ] **A done job whose output was never written can show Done** in a scanned folder where the file's language does not apply (seen once, not traced).
 - [ ] **Re-translate on a skipped job replaces a file SubSmelt didn't write** when the user explicitly asks; the row doesn't say the file isn't SubSmelt's.
 - [ ] **The mount check knows only `overlay` roots**, so `fuse-overlayfs`, `btrfs`, `zfs` and `vfs` Docker storage drivers miss a container-local download folder (no false warning, only a missed one).
+- [ ] **A folder emptied or deleted on purpose keeps its jobs.** The scan removes the job of a deleted subtitle only when the subtitle's own folder was read and still holds something. An empty folder is also what an unmounted share looks like, and a folder that is absent is also what a wrong or half-attached disk looks like (`scanner/job-rows.ts`). The Library hides the rows of a deleted folder, but the jobs stay until the folder exists again and holds a file; "Clear finished" removes them by hand.
+- [ ] **A language that reads Skipped because another subtitle of the video owns the output does not say so** in the file drawer, and offers no action. The owning subtitle's row in the same drawer carries the action.
 - [ ] **A done YouTube video whose transcript alone is deleted still shows Done.**

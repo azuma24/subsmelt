@@ -69,6 +69,7 @@
     "scanPartialSummary": "部分的な結果：対象字幕ファイル {{subtitles}} 件、新規ジョブ {{jobs}} 件を作成予定。",
     "toast": {
       "scanComplete": "スキャン完了：字幕 {{total}} 件、新規ジョブ {{newJobs}} 件",
+      "scanCompleteRemoved": "スキャン完了：字幕 {{total}} 件、新規ジョブ {{newJobs}} 件、削除された字幕のジョブ {{removed}} 件を除去",
       "scanFailed": "スキャン失敗：{{message}}",
       "queueStarted": "キューを開始しました",
       "queueJoined": "選んだ翻訳のあとにキューの残りを実行します",
@@ -398,7 +399,9 @@
       "transcriptCleanup": "文字起こしの補正",
       "transcriptCleanupHint": "SubSmelt が Whisper で作成した文字起こしを翻訳する前に、LLM が音声認識の誤り（聞き間違えた語、名前、同音異義語、句読点）をファイル上で修正します。字幕の数とタイミングは変わらず、行を大きく変える修正は採用されません。最初の原本はデータフォルダーに保存されます。SubSmelt が文字起こししていない字幕は変更されません。50 行ごとに LLM リクエストが 1 回増えます。既定はオフ。",
       "resetPromptTitle": "システムプロンプトをデフォルトに戻しますか？",
-      "resetPromptMessage": "カスタムプロンプトがデフォルトに置き換わります。現在のプロンプトは保存されません。"
+      "resetPromptMessage": "カスタムプロンプトがデフォルトに置き換わります。現在のプロンプトは保存されません。",
+      "qualityChecks": "字幕の品質チェック",
+      "qualityChecksHint": "各翻訳の後、読むには速すぎる行、次の行と重なる行、表示時間が短すぎる行、1 行に収まらないほど長い行に印を付けます。ジョブの詳細の「修正」はタイミングと改行だけを変更し、言葉は変えません。SRT と VTT の出力が対象です。既定はオフ。"
     },
     "sources": {
       "title": "ソースと監視",
@@ -2125,6 +2128,44 @@
     "scan": {
       "hint": "すぐに保存されます。スキップしたフォルダは中のすべてもスキップします。",
       "skippedBy": "{{folder}} をスキップしているため、スキャンされません。スキャンはそちらで再びオンにしてください。"
+    }
+  },
+  "qualityChecks": {
+    "title": "字幕の品質",
+    "checking": "字幕の品質を確認しています…",
+    "loadFailed": "このファイルの品質チェックを読み込めませんでした。",
+    "notApplicable": "品質チェックの対象は SRT と VTT ファイルです。",
+    "missingOutput": "翻訳済みファイルが見つからないため、チェックできるものがありません。",
+    "none": "品質の問題はありません",
+    "fixableAll_other": "修正ですべてルールどおりに直せます。",
+    "noneFixable_other": "修正でルールどおりに直せるものはありません。",
+    "fixableSome": "修正でルールどおりに直せるのは {{total}} 件中 {{fixable}} 件です。",
+    "manual": {
+      "cps_other": "{{count}} 行は次の行が始まるまでに読める時間を取れません。プレビューで訳文を短くしてください。",
+      "overlap_other": "{{count}} 行は別の行と同時に始まります。プレビューで編集できるのは文字だけなので、字幕エディターでタイミングを直してください。",
+      "long_line_other": "{{count}} 行は 2 行に収まりません。プレビューで訳文を短くするか、字幕エディターで分割してください。",
+      "short_other": "{{count}} 行は次の行が始まるまでに十分な表示時間を取れません。プレビューで編集できるのは文字だけなので、字幕エディターでタイミングを直してください。"
+    },
+    "count": {
+      "cps_other": "読むには速すぎる {{count}} 件",
+      "overlap_other": "次の行と重なる {{count}} 件",
+      "long_line_other": "長すぎる行 {{count}} 件",
+      "short_other": "短すぎる {{count}} 件"
+    },
+    "fix": "修正",
+    "fixing": "修正中…",
+    "confirmTitle": "字幕の品質を修正しますか？",
+    "confirmMessage": "{{file}} で変わるのは字幕の終了時刻と改行だけです。言葉と元の字幕はそのまま残ります。",
+    "fixed_other": "{{count}} 行を修正しました。",
+    "nothingFixed": "このファイルにはルールで直せるものがありません。",
+    "fixFailed": "このファイルを修正できませんでした。SubSmelt への接続を確認して、もう一度お試しください。",
+    "ownerConflict": "別のジョブがこのファイルに書き込んでいるか、翻訳中です。そのジョブが終わってから、そちらで修正してください。",
+    "flagsLabel": "品質の問題",
+    "flag": {
+      "cps": "速すぎ · 毎秒 {{value}} 文字（上限 {{limit}}）",
+      "overlap": "次の行と {{value}} 秒重なる",
+      "long_line": "1 行 {{value}} 文字（上限 {{limit}}）",
+      "short": "短すぎ · {{value}} 秒（下限 {{limit}} 秒）"
     }
   }
 }

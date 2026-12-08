@@ -47,3 +47,37 @@ test("the analysis opens collapsed to a heading and a one-line teaser, with the 
   assert.ok(page.text.includes("Hello there."));
   assert.ok(page.text.includes("肯諾比將軍。"));
 });
+
+test("a flagged line names each quality issue with its numbers, and the line's editor is described by them", () => {
+  const flagged: JobPreview = {
+    ...preview,
+    analysis: "",
+    lines: [
+      {
+        ...preview.lines[0],
+        flags: [
+          { index: 1, kind: "cps", value: 27.36, limit: 20 },
+          { index: 1, kind: "overlap", value: 400, limit: 0 },
+        ],
+      },
+      {
+        ...preview.lines[1],
+        flags: [
+          { index: 2, kind: "long_line", value: 51, limit: 42 },
+          { index: 2, kind: "short", value: 500, limit: 800 },
+        ],
+      },
+      { index: 3, original: "Unflagged.", translated: "Sans souci.", start: 7000, end: 9000, flags: [] },
+    ],
+  };
+  const page = renderPage(
+    <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+    [[["job-preview", 7], flagged]],
+  );
+
+  assert.match(page.text, /你好啊。 Too fast · 27\.4 cps \(max 20\) Overlaps next by 0\.4 s/);
+  assert.match(page.text, /肯諾比將軍。 Line 51 characters \(max 42\) Too short · 0\.5 s \(min 0\.8 s\)/);
+  const lists = Array.from(page.html.matchAll(/<ul id="([^"]+)" aria-label="Quality issues"/g), (match) => match[1]);
+  assert.equal(lists.length, 2, "the line without flags shows no chips");
+  for (const id of lists) assert.match(page.html, new RegExp(`aria-describedby="${id}"`));
+});

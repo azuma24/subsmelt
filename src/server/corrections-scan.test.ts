@@ -95,6 +95,7 @@ function library(): ScanResult {
       },
     ],
     newJobs: 0,
+    removedJobs: 0,
     totalSubtitles: 3,
   };
 }

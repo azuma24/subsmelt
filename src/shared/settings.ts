@@ -41,6 +41,7 @@ export const SETTINGS = {
   series_memory: flag,
   title_sidecar: flag,
   transcript_cleanup: flag,
+  quality_checks: flag,
   // Find → replace rules run on cue text after speech-to-text and after translation (see corrections.ts).
   correction_rule_sets: json,
   auto_scan_interval: int(0, 10080),

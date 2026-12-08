@@ -6,6 +6,7 @@ import { type TFunction, useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../lib";
 import { Icon } from "../../ui/Icon";
 import { ActionButton } from "../../ui/primitives";
+import { scanCompleteMessage } from "./ScanWarning";
 import { useToast } from "../../ui/Toast";
 
 function folderWork(folder: HeldFolder, t: TFunction, format: (n: number) => string): string {
@@ -37,7 +38,7 @@ export function ScanHoldBanner() {
     try {
       const result = await startMutation.mutateAsync(folders);
       queryClient.setQueryData(LIBRARY_QUERY_KEY, result);
-      addToast(t("dashboard.toast.scanComplete", { total: result.totalSubtitles, newJobs: result.newJobs }), "info");
+      addToast(scanCompleteMessage(t, result), "info");
     } catch (e) {
       addToast(t("dashboard.toast.scanFailed", { message: getErrorMessage(e) }), "error");
     }

@@ -109,9 +109,16 @@ export async function walkMedia(mediaDir: string, signal?: AbortSignal): Promise
   return { files, directories: walk.directories, errors: walk.errors, skippedFolders };
 }
 
-/** Modification times for many files at once, a few stats in flight; unreadable files map to null. */
-export async function statMtimes(files: string[], signal?: AbortSignal): Promise<Map<string, number | null>> {
-  const mtimes = new Map<string, number | null>();
+/** What one stat says of a file: its modification time, that it is not there, or nothing at all. */
+export type FileSighting = number | "absent" | "unknown";
+
+/**
+ * One stat per file, a few in flight. Only "no such file" says a file is
+ * absent: any other failure (a disk that answers with an I/O error, a folder
+ * that may not be read) says nothing about it.
+ */
+export async function sightFiles(files: string[], signal?: AbortSignal): Promise<Map<string, FileSighting>> {
+  const sightings = new Map<string, FileSighting>();
   const concurrency = 16;
   for (let i = 0; i < files.length; i += concurrency) {
     signal?.throwIfAborted();
@@ -119,14 +126,20 @@ export async function statMtimes(files: string[], signal?: AbortSignal): Promise
     const stats = await Promise.all(
       batch.map((file) =>
         fs.promises.stat(file).then(
-          (s) => s.mtimeMs,
-          () => null,
+          (s): FileSighting => s.mtimeMs,
+          (error: NodeJS.ErrnoException): FileSighting => (error?.code === "ENOENT" ? "absent" : "unknown"),
         ),
       ),
     );
     batch.forEach((file, j) => {
-      mtimes.set(file, stats[j]);
+      sightings.set(file, stats[j]);
     });
   }
-  return mtimes;
+  return sightings;
+}
+
+/** Modification times for many files at once; a file that is absent or unreadable maps to null. */
+export async function statMtimes(files: string[], signal?: AbortSignal): Promise<Map<string, number | null>> {
+  const sightings = await sightFiles(files, signal);
+  return new Map([...sightings].map(([file, seen]) => [file, typeof seen === "number" ? seen : null]));
 }

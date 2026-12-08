@@ -69,6 +69,7 @@
     "scanPartialSummary": "部分結果：找到 {{subtitles}} 個適用字幕檔案；將建立 {{jobs}} 個新任務。",
     "toast": {
       "scanComplete": "掃描完成：{{total}} 個字幕，{{newJobs}} 個新任務",
+      "scanCompleteRemoved": "掃描完成：{{total}} 個字幕，{{newJobs}} 個新任務，已移除 {{removed}} 個已刪除字幕的任務",
       "scanFailed": "掃描失敗：{{message}}",
       "queueStarted": "佇列已啟動",
       "queueJoined": "選定的翻譯完成後，將執行佇列中的其餘任務",
@@ -398,7 +399,9 @@
       "transcriptCleanup": "轉錄校正",
       "transcriptCleanupHint": "在翻譯 SubSmelt 以 Whisper 產生的轉錄字幕之前，由 LLM 直接在檔案中修正語音辨識錯誤：聽錯的詞、名稱、同音詞與標點。字幕條數與時間軸不會改變，改動一行過多的修改會被拒絕。第一份原始檔會保留在資料資料夾中。不是 SubSmelt 轉錄的字幕永遠不會被修改。每 50 行多一次 LLM 請求。預設關閉。",
       "resetPromptTitle": "要重設系統提示詞嗎？",
-      "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。"
+      "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。",
+      "qualityChecks": "字幕品質檢查",
+      "qualityChecksHint": "每次翻譯後，標記播放過快來不及閱讀、與下一行重疊、顯示時間過短或單行過長的字幕行。在工作詳細資料中按「修正」只會變更時間和換行，絕不更動文字。適用於 SRT 和 VTT 輸出。預設關閉。"
     },
     "sources": {
       "title": "來源與監控",
@@ -2125,6 +2128,44 @@
     "scan": {
       "hint": "立即儲存。略過某個資料夾會略過其中的所有內容。",
       "skippedBy": "由於略過了 {{folder}}，此資料夾不會被掃描。請在那裡重新開啟掃描。"
+    }
+  },
+  "qualityChecks": {
+    "title": "字幕品質",
+    "checking": "正在檢查字幕品質…",
+    "loadFailed": "無法讀取此檔案的品質檢查結果。",
+    "notApplicable": "品質檢查適用於 SRT 和 VTT 檔案。",
+    "missingOutput": "找不到翻譯後的檔案，因此沒有可檢查的內容。",
+    "none": "沒有品質問題",
+    "fixableAll_other": "修正可以依規則全部解決。",
+    "noneFixable_other": "修正無法依規則解決其中任何一處。",
+    "fixableSome": "修正可以依規則解決 {{total}} 處中的 {{fixable}} 處。",
+    "manual": {
+      "cps_other": "{{count}} 行在下一行開始前無法停留到足以讀完。請在預覽中縮短譯文。",
+      "overlap_other": "{{count}} 行與另一行同時開始。預覽只能編輯文字，請在字幕編輯器中調整時間。",
+      "long_line_other": "{{count}} 行兩行放不下。請在預覽中縮短譯文，或在字幕編輯器中拆分。",
+      "short_other": "{{count}} 行在下一行開始前無法停留足夠久。預覽只能編輯文字，請在字幕編輯器中調整時間。"
+    },
+    "count": {
+      "cps_other": "{{count}} 行過快來不及閱讀",
+      "overlap_other": "{{count}} 行與下一行重疊",
+      "long_line_other": "{{count}} 行過長",
+      "short_other": "{{count}} 行顯示過短"
+    },
+    "fix": "修正",
+    "fixing": "正在修正…",
+    "confirmTitle": "修正字幕品質？",
+    "confirmMessage": "{{file}} 中只會變更字幕的結束時間和換行。文字和原始字幕保持不變。",
+    "fixed_other": "已修正 {{count}} 行。",
+    "nothingFixed": "此檔案中沒有可以依規則修正的內容。",
+    "fixFailed": "無法修正此檔案。請檢查與 SubSmelt 的連線後再試一次。",
+    "ownerConflict": "另一個工作正在寫入此檔案，或它正在翻譯中。請等該工作完成後，在那個工作中修正。",
+    "flagsLabel": "品質問題",
+    "flag": {
+      "cps": "過快 · 每秒 {{value}} 字（上限 {{limit}}）",
+      "overlap": "與下一行重疊 {{value}} 秒",
+      "long_line": "單行 {{value}} 字（上限 {{limit}}）",
+      "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
     }
   }
 }

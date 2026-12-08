@@ -110,6 +110,19 @@ test("closing the page while an edit is refused or waits to save asks first", as
   await asked.accept();
 });
 
+test("turning on Subtitle quality checks under Engine > Advanced saves it at once", async ({ page, app }) => {
+  expect((await app.settings()).quality_checks).toBe("0");
+  await page.goto(`${app.url}/settings?section=engine`);
+  await page.getByRole("button", { name: "Advanced" }).click();
+  const toggle = page.getByRole("checkbox", { name: /Subtitle quality checks/ });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(async () => (await app.settings()).quality_checks).toBe("1");
+  await page.reload();
+  await page.getByRole("button", { name: "Advanced" }).click();
+  await expect(page.getByRole("checkbox", { name: /Subtitle quality checks/ })).toBeChecked();
+});
+
 test("the YouTube folder typed with a pause after the slash saves as typed", async ({ page, app }) => {
   await page.goto(`${app.url}/settings?section=youtube`);
   const folder = page.getByLabel("Download folder", { exact: true });

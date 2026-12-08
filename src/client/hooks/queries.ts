@@ -223,6 +223,13 @@ export function useJobPreview(jobId: number | null) {
   });
 }
 
+export function useFinishedJobPreview(jobId: number) {
+  return useQuery<JobPreview>({
+    queryKey: ["job-preview", jobId],
+    queryFn: ({ signal }) => api.getJobPreview(jobId, { signal }),
+  });
+}
+
 export function useYoutubePlaylistsQuery() {
   return useQuery({
     queryKey: ["youtube", "playlists"],

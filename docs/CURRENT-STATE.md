@@ -235,23 +235,32 @@ side as context to read only, and the source rules' replacements and the
 series glossary as spellings to keep. The reply is a sparse list of
 `{ index, text }` edits. An edit counts only for a non-empty cue of the batch,
 with the same line breaks in the same order (a newline, or ASS `\N` and `\n`),
-no timing line, and an edit distance, ignoring case, of at most
-`MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The floor is
-`MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese, Japanese
-and Korean text, and the distance is always less than the cue's length, so a
-short line is never replaced whole. The guard limits how much of a line may
-change, not what the change means: "I can" may still become "I can't". The
-plain source rules then run on each edit again, so the cleaned file needs no
-correction on the next run.
+no empty line between them, no timing line, and an edit distance, ignoring
+case, of at most `MAX_EDIT_SHARE` (0.4) of the cue's length rounded down. The
+floor is `MIN_EDIT_ALLOWANCE` (2), or `MIN_EDIT_ALLOWANCE_CJK` (1) in Chinese,
+Japanese and Korean text, and the distance is always less than the cue's
+length, so a short line is never replaced whole. The guard limits how much of
+a line may change, not what the change means: "I can" may still become "I
+can't". The plain source rules then run on each edit again, so the cleaned
+file needs no correction on the next run.
 
-A transcript is cleaned whole or not at all. When a batch gets no usable
-answer (no connection answers it, or the reply is not an edit list), the
-cleanup stops there, writes and marks nothing, and the job translates the
-transcript as it is; the outcome is `no_answer`, and the next job on the
-transcript tries again. Applying the batches that did answer would mean either
-marking the transcript cleaned with lines nobody read, or cleaning those lines
-again on every later run. When every connection is down, the job waits like a
-translation does (`throwWhenEveryConnectionIsDown`).
+A transcript is cleaned whole or not at all. When a reply to a batch is not an
+edit list, the batch is asked again up to `CLEANUP_RETRIES` (2) times, each
+time at a temperature `CLEANUP_RETRY_TEMPERATURE_STEP` (0.2) higher than the
+last, so a server that answers the same request the same way gives a new reply.
+When no connection answers, the batch is not asked again. Every usable
+connection was tried once, and the SDK already retried a server or network
+error once (`maxRetries: 1`). Asking again would make a stalled connection cost
+three request timeouts instead of one, and three timeouts in a row
+(`CONNECTION_TIMEOUT_LIMIT`) would log the connection as dropped for the rest
+of the job while the translation goes on using it. Either way, a batch left
+without a usable answer stops the cleanup there. It writes and marks nothing,
+and the job translates the transcript as it is; the outcome is `no_answer`, and
+the next job on the transcript tries again. Applying the batches that did
+answer would mean either marking the transcript cleaned with lines nobody read,
+or cleaning those lines again on every later run. When every connection is
+down, the job waits like a translation does (`throwWhenEveryConnectionIsDown`),
+during a retry as well, so an outage never uses up the retries.
 
 The work key hashes the source bytes, not the setting. Turning
 `transcript_cleanup` on for a job stopped before its transcript was cleaned
@@ -266,6 +275,53 @@ which refuses a file that changed while the LLM read it. The job row's
 `transcript_cleanup` keeps the outcome of the last run as JSON
 (`shared/transcript-cleanup.ts`) for the job details; every reset that clears
 `kept_source_lines`, the claim of a pending job included, clears it too.
+
+#### Quality checks
+
+With `quality_checks` on, a finished job also checks its output
+(`translator/quality.ts`). The check covers SRT and VTT outputs and flags four
+kinds of cue:
+
+- `cps`: more characters per second than the reading-speed limit.
+- `overlap`: still on screen when the next cue in time starts. A file need not
+  list its cues in time order, so every check and fix looks at the next cue by
+  start time, not the next one in the file.
+- `short`: on screen for less than the minimum duration.
+- `long_line`: a line wider than the line limit.
+
+The limits depend on the task's target language and come from the Netflix
+timed-text style guides (`translator/quality-profile.ts`): 42 characters per
+line and 20 per second for languages without a profile of their own, 17 per
+second for Russian, Hebrew and Vietnamese, 22 for Hindi, Thai 35 and 17 (tone
+marks and upper and lower vowels not counted), Chinese and Cantonese 16 and 9,
+Japanese 13 and 4, Korean 16 and 12. The minimum duration is 833 ms (500 ms for
+Japanese).
+
+Nothing about the flags is stored. The preview computes them from the output
+file each time, so a manual edit or a Fix shows at once, and gives each line
+its flags. Its `quality` field reports `missing_output`, `unsupported_format`,
+or `checked` with each kind's count and how many of those a Fix would clear
+(`assessCues` runs the fix of every kind and checks again). The job details
+show that number, say what the other flags need instead (a shorter
+translation, or new timing in a subtitle editor, since the preview edits text
+only), and offer Fix only when it would clear something.
+`POST /api/jobs/:id/quality-fix` fixes the kinds in its body and writes the output with the same owner check as a manual
+edit, so it refuses (409) a file that another job writes. The fixes change only
+end times and line breaks. An overlap ends at the next cue's start. A cue that
+is too fast or too short extends into the free time before the next cue, up to
+7 seconds long. A cue with an over-long line is broken into at most two lines
+(`maxLines` in `translator/quality-profile.ts`): after punctuation when both
+lines fit, else at the most balanced break. Chinese and Japanese break between
+two characters only where `Intl.Segmenter` ends a word, and never before a mark
+that may not start a line. A cue that fits in no two-line split keeps its text
+exactly, and so does a cue with two speakers, whose dash lines already fill both
+lines. A second fix changes nothing, and a cue the rules cannot fix stays
+flagged. Because a fix never moves a start time, the preview rows, a manual
+edit and the bilingual download pair output cues with source cues by start
+time alone. The bilingual file ends each cue where the translation ends it.
+
+ASS and SSA outputs are not checked. Their layered and positioned events
+overlap on purpose, and the renderer wraps their lines.
 
 ### Transcription
 
@@ -326,6 +382,41 @@ at once. One scan does this:
 4. The scan hold (`scan-hold.ts`) holds a top-level folder whose new work would
    pass `scan_hold_limit`. The Library lists held folders with **Start**.
 5. `walk.commit` writes the new jobs and starts the queue.
+
+A job stands for its source subtitle. `scanner/job-rows.ts` checks the disk for
+every job whose subtitle the walk did not list. A subtitle counts as deleted
+when all of this holds:
+
+- The scan read every folder.
+- The walk read the subtitle's own folder, and that folder holds something. An
+  empty folder is what an unmounted share looks like. A folder that is absent
+  beside its neighbours is what a wrong or half-attached disk looks like.
+- The stat of the subtitle answers "no such file". Any other error says nothing.
+
+At the commit, a deleted subtitle takes its job with it when the job is over:
+done, skipped, or failed (`jobIsOver` in `dead-jobs.ts`, `sourceDeleted` in
+`scanner/task-state.ts`). A waiting or running job stays, and so does a failed
+folder translation, which extracts its subtitle from the video on retry. A job
+changed after the scan read the jobs is not judged. A removed job owns no
+output in the plan, so a new subtitle of the same video gets the job. A
+translation still on disk stays as a file. The scan result and the
+`scan:complete` event carry the count in `removedJobs`. A preview removes
+nothing but plans the same way and counts what a scan would remove.
+
+`missingJobPaths` hides Library rows and removes nothing. It names the absent
+subtitles and outputs of those jobs. For a file in a folder that no longer
+exists, the nearest folder above it that the walk read must hold something.
+
+The walk never reads the folders it skips (the YouTube folder and excluded
+folders), so the scan removes no job there.
+
+A job that is over, whose subtitle is deleted and whose output is not on disk,
+still holds its output name. `removeDeadJobsFor` in `dead-jobs.ts` removes it
+when another job is about to take that name: at Translate
+(`file-translation.ts`) and when the queue claims a job (`claimNextJob` in
+`queue.ts`). It lists the folder and removes the job only when the listing
+succeeds and names neither file. This works before the next scan and in the
+folders the scan skips.
 
 The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
 scan every `auto_scan_interval` minutes unless `watcher_paused` is on.
@@ -591,8 +682,8 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 46 settings with their kind (string,
-secret, flag, int, float, enum, or JSON) and bounds. The server validates a
+`src/shared/settings.ts` lists all 34 settings with their kind (string,
+secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.
 
@@ -666,6 +757,10 @@ folder.
    writable allow-list (`WRITABLE_SETTING_KEYS`) is built from
    `DEFAULT_SETTINGS`, so a key without a default cannot be saved, and
    `loadConfig` drops it.
+3. For a setting the UI shows, add it to `ClientSettings` in
+   `src/client/features/settings/settings-model.ts`, add its control to its
+   section in `src/client/features/settings/sections/`, and add its strings to
+   all 10 locales (`locale-coverage.test.ts` checks that they match).
 
 A list whose items other rows point at, as tasks and playlists are, belongs in
 a table with foreign keys, not in `config.json`.

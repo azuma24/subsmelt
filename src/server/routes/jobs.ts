@@ -49,6 +49,7 @@ import { isQueueStartHeld } from "../gpu-gate.js";
 import { getAllSettings } from "../config.js";
 import { logger } from "../logger.js";
 import type { Job, PreviewLine } from "../../shared/jobs.js";
+import type { QualityFlag, QualityReport } from "../../shared/quality.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "../translator/convert.js";
 import { alignShorterTranslation } from "../translator/cues.js";
 import { bilingualSrt, matchBilingualClocks, parseTimedTrack } from "../translator/bilingual.js";
@@ -58,6 +59,8 @@ import { parsePositiveInteger, parsePositiveIntegerArray } from "./validation.js
 import { sanitizeLanguageName } from "../language-codes.js";
 import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
+import { readSettings } from "../settings-schema.js";
+import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -108,6 +111,13 @@ function rejectUnchanged(res: Response, id: number) {
   const task = job && getTask(job.task_id);
   if (task?.restored) return res.status(409).json({ error: restoredTaskError(task) });
   return res.status(404).json({ error: "Job not found" });
+}
+
+export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+  const owner = getJobOutputOwner(job.output_path);
+  if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
+  res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });
+  return true;
 }
 
 // Runs the jobs a request queued, and only those: a queue the person stopped
@@ -291,8 +301,12 @@ export function registerJobsRoutes(app: Express): void {
       const srcExt = path.extname(job.srt_path).slice(1).toLowerCase();
       const source = parseTimedTrack(readSubtitleFileText(sourcePath), srcExt);
 
+      const task = getTask(job.task_id);
       let trgCues: SubtitleCue[] = [];
       let hasBilingualClocks = false;
+      let flagsByRow: Map<number, QualityFlag[]> | undefined;
+      let quality: QualityReport | undefined;
+      const checks = complete && readSettings().quality_checks;
       const hasTarget = Boolean(previewTarget) && fs.existsSync(previewTarget);
       if (hasTarget) {
         const trgExt = path.extname(job.output_path).slice(1).toLowerCase();
@@ -304,6 +318,8 @@ export function registerJobsRoutes(app: Express): void {
           const target = parseTimedTrack(content, trgExt);
           hasBilingualClocks = complete && Boolean(matchBilingualClocks(source, target));
           const rows = complete ? alignShorterTranslation(source, target) : undefined;
+          if (checks)
+            ({ quality, flagsByRow } = previewQuality(job.output_path, content, jobQualityLanguage(task), rows));
           trgCues = target.cues;
           if (rows) {
             trgCues = [];
@@ -313,6 +329,7 @@ export function registerJobsRoutes(app: Express): void {
           }
         }
       }
+      if (checks && !hasTarget) quality = { status: "missing_output" };
       // Times in milliseconds whatever the format: an ASS cue carries them as
       // "0:00:01.00" strings, which the preview's timecode column cannot read.
       const lines: PreviewLine[] = source.cues.map((cue, i) => ({
@@ -321,9 +338,9 @@ export function registerJobsRoutes(app: Express): void {
         end: normalizeTimeToMs(cue.data?.end),
         original: cue.data?.text || "",
         translated: trgCues[i]?.data?.text || "",
+        ...(flagsByRow && { flags: flagsByRow.get(i) ?? [] }),
       }));
 
-      const task = getTask(job.task_id);
       const outputOwner = complete ? getJobOutputOwner(job.output_path) : undefined;
       res.json({
         srtPath: job.srt_path,
@@ -333,6 +350,7 @@ export function registerJobsRoutes(app: Express): void {
         totalLines: lines.length,
         lines,
         canDownloadBilingual: hasBilingualClocks && (!outputOwner || outputOwner.id === id),
+        ...(quality && { quality }),
       });
     } catch (error) {
       res.status(500).json({ error: errorMessage(error) });
@@ -355,10 +373,7 @@ export function registerJobsRoutes(app: Express): void {
       return res.status(400).json({ error: errorMessage(error) || "Invalid media path" });
     }
 
-    const outputOwner = getJobOutputOwner(job.output_path);
-    if (outputOwner && (outputOwner.id !== id || outputOwner.status === "translating")) {
-      return res.status(409).json({ error: "This output belongs to another job or is being translated" });
-    }
+    if (refuseOutputInUse(res, job)) return;
 
     const rawEdits = (req.body as { edits?: unknown })?.edits;
     if (!Array.isArray(rawEdits)) {

@@ -50,6 +50,7 @@ export interface ClientSettings {
   series_memory?: StringBool;
   title_sidecar?: StringBool;
   transcript_cleanup?: StringBool;
+  quality_checks?: StringBool;
   prompt?: string;
 
   // ── Speech-to-text ──

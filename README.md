@@ -67,7 +67,7 @@ out its stop timeout, 10 seconds by default, and then kills the process.
 
 Use **Find embedded tracks** in a Library video's panel to import a text
 subtitle from MKV or MP4 as a sidecar. A finished translation's preview offers
-a bilingual SRT download when its cues match the source.
+a bilingual SRT download when its cues start where the source cues do.
 Publishing an imported sidecar requires hard-link support on the media filesystem.
 See [caption-first scans](docs/library-subtitle-intake.md) and
 [processing workflows and JSON automation](docs/processing-workflows.md).
@@ -75,8 +75,9 @@ See [caption-first scans](docs/library-subtitle-intake.md) and
 Also built in: **Corrections** for terms that keep coming out wrong, such as a
 brand Whisper mishears, fixed before and after translation in the folders you
 choose ([docs/subtitle-corrections.md](docs/subtitle-corrections.md)), the **Convert** page for single files (`.srt`, `.vtt`, `.ass`,
-`.ssa`), **YouTube** playlists saved as Markdown notes that you can share with
-a knowledge base such as an Obsidian vault or an MCP server
+`.ssa`), opt-in **quality checks** that flag and fix too-fast, overlapping and
+over-long subtitle lines, **YouTube** playlists saved as Markdown notes that
+you can share with a knowledge base such as an Obsidian vault or an MCP server
 ([how other tools read them](docs/second-brain.md)), token usage and cost in
 **Settings → Usage**, and 10 interface languages. Why an LLM instead of a
 translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).

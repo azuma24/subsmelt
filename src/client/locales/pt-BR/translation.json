@@ -73,6 +73,7 @@
     "scanPartialSummary": "Resultados parciais: {{subtitles}} arquivos de legenda aplicáveis encontrados; {{jobs}} novos trabalhos seriam criados.",
     "toast": {
       "scanComplete": "Escaneamento concluído: {{total}} legendas, {{newJobs}} novos trabalhos",
+      "scanCompleteRemoved": "Escaneamento concluído: {{total}} legendas, {{newJobs}} novos trabalhos, {{removed}} trabalhos de legendas excluídas removidos",
       "scanFailed": "Falha no escaneamento: {{message}}",
       "queueStarted": "Fila iniciada",
       "queueJoined": "O restante da fila roda depois das traduções escolhidas",
@@ -410,7 +411,9 @@
       "transcriptCleanup": "Limpeza de transcrições",
       "transcriptCleanupHint": "Antes de traduzir uma transcrição que o SubSmelt fez com o Whisper, o LLM corrige no arquivo os erros de reconhecimento de fala: palavras mal ouvidas, nomes, homófonos e pontuação. O número de legendas e seus tempos nunca mudam, e uma edição que muda demais uma linha é recusada. O primeiro original é guardado na pasta de dados. Legendas que o SubSmelt não transcreveu nunca são alteradas. Custa uma requisição ao LLM a cada 50 linhas. Desativado por padrão.",
       "resetPromptTitle": "Redefinir o prompt do sistema?",
-      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido."
+      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido.",
+      "qualityChecks": "Verificações de qualidade das legendas",
+      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão."
     },
     "sources": {
       "title": "Fontes e monitoramento",
@@ -2226,6 +2229,66 @@
     "scan": {
       "hint": "Salva na hora. Uma pasta ignorada ignora tudo o que há dentro dela.",
       "skippedBy": "Não é escaneada porque {{folder}} é ignorada. Reative a varredura nela."
+    }
+  },
+  "qualityChecks": {
+    "title": "Qualidade das legendas",
+    "checking": "Verificando a qualidade das legendas…",
+    "loadFailed": "Não foi possível ler a verificação de qualidade deste arquivo.",
+    "notApplicable": "As verificações de qualidade valem para arquivos SRT e VTT.",
+    "missingOutput": "O arquivo traduzido não foi encontrado, então não há nada para verificar.",
+    "none": "Nenhum problema de qualidade",
+    "fixableAll_one": "Corrigir resolve isso por regra.",
+    "fixableAll_many": "Corrigir resolve todos eles por regra.",
+    "fixableAll_other": "Corrigir resolve todos eles por regra.",
+    "noneFixable_one": "Corrigir não resolve isso por regra.",
+    "noneFixable_many": "Corrigir não resolve nenhum deles por regra.",
+    "noneFixable_other": "Corrigir não resolve nenhum deles por regra.",
+    "fixableSome": "Corrigir resolve {{fixable}} de {{total}} por regra.",
+    "manual": {
+      "cps_one": "{{count}} linha não consegue ficar na tela tempo suficiente para ser lida antes da próxima. Encurte a tradução dela na visualização.",
+      "cps_many": "{{count}} linhas não conseguem ficar na tela tempo suficiente para serem lidas antes da próxima. Encurte a tradução delas na visualização.",
+      "cps_other": "{{count}} linhas não conseguem ficar na tela tempo suficiente para serem lidas antes da próxima. Encurte a tradução delas na visualização.",
+      "overlap_one": "{{count}} linha começa junto com outra. Ajuste os tempos dela em um editor de legendas, pois a visualização só edita texto.",
+      "overlap_many": "{{count}} linhas começam junto com outra. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "overlap_other": "{{count}} linhas começam junto com outra. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "long_line_one": "{{count}} linha precisa de mais de duas fileiras. Encurte a tradução dela na visualização ou divida-a em um editor de legendas.",
+      "long_line_many": "{{count}} linhas precisam de mais de duas fileiras. Encurte a tradução delas na visualização ou divida-as em um editor de legendas.",
+      "long_line_other": "{{count}} linhas precisam de mais de duas fileiras. Encurte a tradução delas na visualização ou divida-as em um editor de legendas.",
+      "short_one": "{{count}} linha não consegue ficar na tela tempo suficiente antes da próxima. Ajuste os tempos dela em um editor de legendas, pois a visualização só edita texto.",
+      "short_many": "{{count}} linhas não conseguem ficar na tela tempo suficiente antes da próxima. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "short_other": "{{count}} linhas não conseguem ficar na tela tempo suficiente antes da próxima. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto."
+    },
+    "count": {
+      "cps_one": "{{count}} rápida demais para ler",
+      "cps_many": "{{count}} rápidas demais para ler",
+      "cps_other": "{{count}} rápidas demais para ler",
+      "overlap_one": "{{count}} sobrepõe a linha seguinte",
+      "overlap_many": "{{count}} sobrepõem a linha seguinte",
+      "overlap_other": "{{count}} sobrepõem a linha seguinte",
+      "long_line_one": "{{count}} linha longa demais",
+      "long_line_many": "{{count}} linhas longas demais",
+      "long_line_other": "{{count}} linhas longas demais",
+      "short_one": "{{count}} curta demais",
+      "short_many": "{{count}} curtas demais",
+      "short_other": "{{count}} curtas demais"
+    },
+    "fix": "Corrigir",
+    "fixing": "Corrigindo…",
+    "confirmTitle": "Corrigir a qualidade das legendas?",
+    "confirmMessage": "Em {{file}} mudam apenas os tempos finais e as quebras de linha. As palavras e a legenda original ficam como estão.",
+    "fixed_one": "{{count}} linha corrigida.",
+    "fixed_many": "{{count}} linhas corrigidas.",
+    "fixed_other": "{{count}} linhas corrigidas.",
+    "nothingFixed": "Nada neste arquivo pode ser corrigido por regra.",
+    "fixFailed": "Não foi possível corrigir este arquivo. Verifique a conexão com o SubSmelt e tente novamente.",
+    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Corrija-o a partir desse trabalho quando ele terminar.",
+    "flagsLabel": "Problemas de qualidade",
+    "flag": {
+      "cps": "Rápida demais · {{value}} c/s (máx. {{limit}})",
+      "overlap": "Sobrepõe a seguinte em {{value}} s",
+      "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
+      "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
     }
   }
 }

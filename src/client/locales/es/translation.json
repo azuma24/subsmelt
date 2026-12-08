@@ -73,6 +73,7 @@
     "scanPartialSummary": "Resultados parciales: {{subtitles}} archivos de subtítulos aplicables encontrados; se crearían {{jobs}} trabajos nuevos.",
     "toast": {
       "scanComplete": "Escaneo completado: {{total}} subtítulos, {{newJobs}} trabajos nuevos",
+      "scanCompleteRemoved": "Escaneo completado: {{total}} subtítulos, {{newJobs}} trabajos nuevos, {{removed}} trabajos de subtítulos eliminados quitados",
       "scanFailed": "Error en el escaneo: {{message}}",
       "queueStarted": "Cola iniciada",
       "queueJoined": "El resto de la cola se ejecuta después de las traducciones elegidas",
@@ -410,7 +411,9 @@
       "transcriptCleanup": "Limpieza de transcripciones",
       "transcriptCleanupHint": "Antes de traducir una transcripción que SubSmelt hizo con Whisper, el LLM corrige en el archivo sus errores de reconocimiento de voz: palabras mal oídas, nombres, homófonos y puntuación. El número de subtítulos y sus tiempos nunca cambian, y se rechaza una edición que cambia demasiado una línea. El primer original se guarda en la carpeta de datos. Los subtítulos que SubSmelt no transcribió nunca se modifican. Cuesta una solicitud al LLM por cada 50 líneas. Desactivado por defecto.",
       "resetPromptTitle": "¿Restablecer el prompt del sistema?",
-      "resetPromptMessage": "Tu prompt personalizado se sustituirá por el predeterminado. El prompt actual no se conservará."
+      "resetPromptMessage": "Tu prompt personalizado se sustituirá por el predeterminado. El prompt actual no se conservará.",
+      "qualityChecks": "Comprobaciones de calidad de subtítulos",
+      "qualityChecksHint": "Tras cada traducción, marca las líneas que pasan demasiado rápido para leerlas, se solapan con la siguiente, se muestran muy poco tiempo o son demasiado largas para una fila. «Corregir» en los detalles del trabajo solo cambia los tiempos y los saltos de línea, nunca las palabras. Se aplica a salidas SRT y VTT. Desactivado por defecto."
     },
     "sources": {
       "title": "Fuentes y supervisión",
@@ -2226,6 +2229,66 @@
     "scan": {
       "hint": "Se guarda al instante. Una carpeta omitida omite todo lo que contiene.",
       "skippedBy": "No se escanea porque se omite {{folder}}. Vuelve a activar el escaneo allí."
+    }
+  },
+  "qualityChecks": {
+    "title": "Calidad de los subtítulos",
+    "checking": "Comprobando la calidad de los subtítulos…",
+    "loadFailed": "No se pudo leer la comprobación de calidad de este archivo.",
+    "notApplicable": "Las comprobaciones de calidad se aplican a archivos SRT y VTT.",
+    "missingOutput": "Falta el archivo traducido, así que no hay nada que comprobar.",
+    "none": "Sin problemas de calidad",
+    "fixableAll_one": "Corregir puede resolverlo por regla.",
+    "fixableAll_many": "Corregir puede resolverlos todos por regla.",
+    "fixableAll_other": "Corregir puede resolverlos todos por regla.",
+    "noneFixable_one": "Corregir no puede resolverlo por regla.",
+    "noneFixable_many": "Corregir no puede resolver ninguno por regla.",
+    "noneFixable_other": "Corregir no puede resolver ninguno por regla.",
+    "fixableSome": "Corregir puede resolver {{fixable}} de {{total}} por regla.",
+    "manual": {
+      "cps_one": "{{count}} línea no puede quedarse en pantalla lo suficiente para leerla antes de que empiece la siguiente. Acorta su traducción en la vista previa.",
+      "cps_many": "{{count}} líneas no pueden quedarse en pantalla lo suficiente para leerlas antes de que empiece la siguiente. Acorta su traducción en la vista previa.",
+      "cps_other": "{{count}} líneas no pueden quedarse en pantalla lo suficiente para leerlas antes de que empiece la siguiente. Acorta su traducción en la vista previa.",
+      "overlap_one": "{{count}} línea empieza a la vez que otra. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto.",
+      "overlap_many": "{{count}} líneas empiezan a la vez que otra. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto.",
+      "overlap_other": "{{count}} líneas empiezan a la vez que otra. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto.",
+      "long_line_one": "{{count}} línea necesita más de dos filas. Acorta su traducción en la vista previa o divídela en un editor de subtítulos.",
+      "long_line_many": "{{count}} líneas necesitan más de dos filas. Acorta su traducción en la vista previa o divídelas en un editor de subtítulos.",
+      "long_line_other": "{{count}} líneas necesitan más de dos filas. Acorta su traducción en la vista previa o divídelas en un editor de subtítulos.",
+      "short_one": "{{count}} línea no puede quedarse en pantalla lo suficiente antes de que empiece la siguiente. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto.",
+      "short_many": "{{count}} líneas no pueden quedarse en pantalla lo suficiente antes de que empiece la siguiente. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto.",
+      "short_other": "{{count}} líneas no pueden quedarse en pantalla lo suficiente antes de que empiece la siguiente. Cambia sus tiempos en un editor de subtítulos, ya que la vista previa solo edita texto."
+    },
+    "count": {
+      "cps_one": "{{count}} demasiado rápida para leer",
+      "cps_many": "{{count}} demasiado rápidas para leer",
+      "cps_other": "{{count}} demasiado rápidas para leer",
+      "overlap_one": "{{count}} se solapa con la línea siguiente",
+      "overlap_many": "{{count}} se solapan con la línea siguiente",
+      "overlap_other": "{{count}} se solapan con la línea siguiente",
+      "long_line_one": "{{count}} línea demasiado larga",
+      "long_line_many": "{{count}} líneas demasiado largas",
+      "long_line_other": "{{count}} líneas demasiado largas",
+      "short_one": "{{count}} demasiado corta",
+      "short_many": "{{count}} demasiado cortas",
+      "short_other": "{{count}} demasiado cortas"
+    },
+    "fix": "Corregir",
+    "fixing": "Corrigiendo…",
+    "confirmTitle": "¿Corregir la calidad de los subtítulos?",
+    "confirmMessage": "En {{file}} solo cambian los tiempos de fin y los saltos de línea. Las palabras y el subtítulo original quedan como están.",
+    "fixed_one": "{{count}} línea corregida.",
+    "fixed_many": "{{count}} líneas corregidas.",
+    "fixed_other": "{{count}} líneas corregidas.",
+    "nothingFixed": "Nada en este archivo se puede corregir por regla.",
+    "fixFailed": "No se pudo corregir este archivo. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
+    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Corrígelo desde ese trabajo cuando termine.",
+    "flagsLabel": "Problemas de calidad",
+    "flag": {
+      "cps": "Demasiado rápida · {{value}} c/s (máx. {{limit}})",
+      "overlap": "Se solapa con la siguiente {{value}} s",
+      "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
+      "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
     }
   }
 }

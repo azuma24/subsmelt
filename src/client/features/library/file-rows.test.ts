@@ -301,3 +301,23 @@ test("a translation that finished after the scan reads done, though the scan fou
   );
   assert.deepEqual(states(rows), { "Finished since.en.srt": "done", "Deleted.en.srt": "notQueued" });
 });
+
+test("a failed job whose subtitle is gone has no row; one that reads its subtitle from the video keeps its row", () => {
+  const dir = "/media/Shows";
+  const failed = (id: number, name: string, sourceTrack: number | null) =>
+    makeJob({
+      id,
+      status: "error",
+      task_id: 1,
+      srt_path: `${dir}/${name}.kor.srt`,
+      output_path: `${dir}/${name}.chi.srt`,
+      source_track: sourceTrack,
+    });
+  const jobs = [failed(70, "Deleted", null), failed(71, "From track", 2)];
+  const missing = [`${dir}/Deleted.kor.srt`, `${dir}/From track.kor.srt`];
+  const rows = fileRows(
+    libraryItems([], jobs, MEDIA, {}, missing, "2026-12-08 10:00:00.000"),
+    new Map(jobs.map((job) => [job.id, job])),
+  );
+  assert.deepEqual(Object.keys(states(rows)), ["From track.kor.srt"]);
+});

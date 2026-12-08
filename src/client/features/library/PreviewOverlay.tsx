@@ -13,6 +13,7 @@ import type { PreviewLine } from "../../types";
 import { IconButton } from "../../ui/primitives";
 import { FixDialog } from "../corrections/FixDialog";
 import { triggerDownload } from "../convert/download-outputs";
+import { QualityFlagChips } from "./QualityFlagChips";
 
 interface PreviewOverlayProps {
   jobId: number;
@@ -493,19 +494,24 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
   const edited = editCtx.getValue(line.index);
   const value = edited !== undefined ? edited : line.translated;
   const dirty = editCtx.isDirty(line.index);
+  const flagsId = useId();
   return (
-    <textarea
-      data-cue-col="translated"
-      value={value}
-      onChange={(e) => editCtx.onChange(line.index, e.target.value)}
-      placeholder={editCtx.placeholder}
-      rows={1}
-      aria-label={editCtx.placeholder}
-      className={`w-full resize-y rounded-sm border bg-surface px-2 py-1 text-xs text-text focus:border-accent ${
-        dirty ? "border-accent-line bg-accent-soft" : "border-transparent hover:border-border"
-      }`}
-      style={{ minHeight: "1.75rem", fieldSizing: "content" } as React.CSSProperties}
-    />
+    <>
+      <textarea
+        data-cue-col="translated"
+        value={value}
+        onChange={(e) => editCtx.onChange(line.index, e.target.value)}
+        placeholder={editCtx.placeholder}
+        rows={1}
+        aria-label={editCtx.placeholder}
+        aria-describedby={line.flags?.length ? flagsId : undefined}
+        className={`w-full resize-y rounded-sm border bg-surface px-2 py-1 text-xs text-text focus:border-accent ${
+          dirty ? "border-accent-line bg-accent-soft" : "border-transparent hover:border-border"
+        }`}
+        style={{ minHeight: "1.75rem", fieldSizing: "content" } as React.CSSProperties}
+      />
+      <QualityFlagChips id={flagsId} flags={line.flags} />
+    </>
   );
 }
 

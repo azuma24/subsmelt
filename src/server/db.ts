@@ -350,32 +350,43 @@ export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
 }
 
-/** One row per (source subtitle, task) with its job state, for the scanner to
- *  match against in memory instead of one query per subtitle per task. */
-export function listJobTaskStatuses(): Array<{
+export interface JobTaskStatus {
   id: number;
   srt_path: string;
   output_path: string;
   task_id: number;
   status: string;
   owns_output: number;
-}> {
+  updated_at: string | null;
+  source_track: number | null;
+}
+
+/** One row per (source subtitle, task) with its job state, for the scanner to
+ *  match against in memory instead of one query per subtitle per task. */
+export function listJobTaskStatuses(): JobTaskStatus[] {
   return db
-    .prepare("SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output FROM jobs")
-    .all() as Array<{
-    id: number;
-    srt_path: string;
-    output_path: string;
-    task_id: number;
-    status: string;
-    owns_output: number;
-  }>;
+    .prepare(
+      "SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output, updated_at, source_track FROM jobs",
+    )
+    .all() as JobTaskStatus[];
 }
 
 export function getJobOutputOwner(outputPath: string): { id: number; status: string } | undefined {
   return db.prepare("SELECT id, status FROM jobs WHERE output_claim = ?").get(caseKey(outputPath)) as
     | { id: number; status: string }
     | undefined;
+}
+
+/** The done, skipped and failed jobs that hold an output path: the one that claimed it, and failed ones that would write it. */
+export function listOverJobsForOutput(outputPath: string): JobTaskStatus[] {
+  const key = caseKey(outputPath);
+  const jobs = db
+    .prepare(
+      `SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output, updated_at, source_track
+       FROM jobs WHERE (output_claim = ? AND status IN ('done', 'skipped')) OR status = 'error'`,
+    )
+    .all(key) as JobTaskStatus[];
+  return jobs.filter((job) => caseKey(job.output_path) === key);
 }
 
 /** Reserve the resolved destination before starting translation or touching its files. */
