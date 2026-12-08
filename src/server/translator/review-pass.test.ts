@@ -555,6 +555,7 @@ const RULES: CorrectionRuleSet = {
   ],
 };
 const GUARD: SuggestionGuard = {
+  ext: "srt",
   outputRules: compileCorrectionsFor([RULES], "show/ep1.srt", "output"),
   isUntranslated: (source, text) => source === text,
 };
@@ -606,6 +607,30 @@ test("a suggestion that changes the line's breaks, adds a blank or timing line, 
       mode,
     );
   }
+});
+
+test("a suggestion is kept whenever the cue editor would save it: an arrow in the text, and in ASS a blank line the file already had", () => {
+  const kept: [string, string, string, string][] = [
+    ["srt", "Price: 5 --> 6", "Precio: 5 -> 6", "Precio: 5 --> 6"],
+    ["vtt", "A --> B", "A -> B", "A --> B"],
+    ["ass", "A --> B", "A -> B", "A --> B"],
+    ["ass", "Up\\N\\Nhere", "Arriba\\N\\Naquí", "Arriba\\N\\Nallí"],
+    ["srt", "Up\n\nhere", "Arriba\n\naquí", "Arriba\n\nallí"],
+  ];
+  for (const [ext, source, translation, suggestion] of kept) {
+    const [flag] = settleSuggestions([flagged(1, suggestion)], [line(source, translation)], "fix", { ...GUARD, ext });
+    assert.deepEqual([flag.suggestion, flag.applied], [suggestion, true], `${ext} ${JSON.stringify(suggestion)}`);
+  }
+});
+
+test("a suggestion that would split its cue when the file is read again is dropped, though it keeps the line's breaks", () => {
+  const lines = [line("Up\nhere", "Arriba\naquí"), line("One\n\ntwo", "Uno\n\ndos")];
+  const flags = [flagged(1, "Arriba\n00:00:09,000 --> 00:00:10,000"), flagged(2, "Uno\n\nNOTE dos")];
+  const settled = settleSuggestions(flags, lines, "fix", { ...GUARD, ext: "vtt" });
+  assert.deepEqual(
+    settled.map((flag) => flag.suggestion),
+    [undefined, undefined],
+  );
 });
 
 test("a flag without a suggestion stays as it is in fix mode", () => {
