@@ -18,8 +18,8 @@ export interface AskLlm {
 
 /**
  * Asks the job's connections in turn until one answers; null when none did.
- * Throws a ContextOverflowError when every connection asked found the prompt
- * too long, and the outage error once every connection is down.
+ * Throws a ContextOverflowError when a connection found the prompt too long
+ * and none answered, and the outage error once every connection is down.
  */
 export type JsonAsk = (prompt: string, temperature: number, maxOutputTokens?: number) => Promise<string | null>;
 
