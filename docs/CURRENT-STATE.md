@@ -277,22 +277,39 @@ at once. One scan does this:
 5. `walk.commit` writes the new jobs and starts the queue.
 
 A job stands for its source subtitle. `scanner/job-rows.ts` checks the disk for
-every job whose subtitle the walk did not list. In a folder the walk read, a
-subtitle that is gone takes its job with it at the commit, when the job is
-done, skipped or failed (`sourceDeleted` in `scanner/task-state.ts`). Such a
-job owns no output in the plan, so a new subtitle of the same video gets the
-job. A translation still on disk stays as a file. A preview removes nothing but
-plans the same way and names the missing files in `missingJobPaths`, which
-hides their rows in the Library. Three guards keep a job:
+every job whose subtitle the walk did not list. A subtitle counts as deleted
+when all of this holds:
 
-- The scan could not read every folder.
-- The nearest folder above the subtitle that the walk read is empty. An
-  unmounted share looks like that.
-- The job changed after the scan read the jobs, or it is waiting, running, or a
-  failed folder translation that extracts its subtitle from the video on retry.
+- The scan read every folder.
+- The walk read the subtitle's own folder, and that folder holds something. An
+  empty folder is what an unmounted share looks like. A folder that is absent
+  beside its neighbours is what a wrong or half-attached disk looks like.
+- The stat of the subtitle answers "no such file". Any other error says nothing.
 
-In the folders the walk skips (the YouTube folder and excluded folders) no job
-is removed. `missingJobPaths` only hides their rows.
+At the commit, a deleted subtitle takes its job with it when the job is over:
+done, skipped, or failed (`jobIsOver` in `dead-jobs.ts`, `sourceDeleted` in
+`scanner/task-state.ts`). A waiting or running job stays, and so does a failed
+folder translation, which extracts its subtitle from the video on retry. A job
+changed after the scan read the jobs is not judged. A removed job owns no
+output in the plan, so a new subtitle of the same video gets the job. A
+translation still on disk stays as a file. The scan result and the
+`scan:complete` event carry the count in `removedJobs`. A preview removes
+nothing but plans the same way and counts what a scan would remove.
+
+`missingJobPaths` hides Library rows and removes nothing. It names the absent
+subtitles and outputs of those jobs. For a file in a folder that no longer
+exists, the nearest folder above it that the walk read must hold something.
+
+The walk never reads the folders it skips (the YouTube folder and excluded
+folders), so the scan removes no job there.
+
+A job that is over, whose subtitle is deleted and whose output is not on disk,
+still holds its output name. `removeDeadJobsFor` in `dead-jobs.ts` removes it
+when another job is about to take that name: at Translate
+(`file-translation.ts`) and when the queue claims a job (`claimNextJob` in
+`queue.ts`). It lists the folder and removes the job only when the listing
+succeeds and names neither file. This works before the next scan and in the
+folders the scan skips.
 
 The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
 scan every `auto_scan_interval` minutes unless `watcher_paused` is on.
