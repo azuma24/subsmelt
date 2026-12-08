@@ -151,13 +151,78 @@ test("an emptied folder is what an unmounted share looks like: its jobs stay", a
   );
 });
 
-test("a deleted folder beside other files takes its jobs with it", async () => {
+test("a job in a folder that no longer exists is kept, and its row is hidden", async () => {
   const dir = library("Shows", ["Other.mp4"]);
-  const removed = job(path.join(dir, "Season 1"), "Episode.kor.srt", "Episode.chi.srt", "done");
+  const season = path.join(dir, "Season 1");
+  const kept = job(season, "Episode.kor.srt", "Episode.chi.srt", "done");
+
+  const { missingJobPaths, removedJobs } = await scanFolder(true);
+
+  assert.equal(db.getJob(kept)?.status, "done");
+  assert.equal(removedJobs, 0);
+  assert.ok(missingJobPaths.includes(path.join(season, "Episode.kor.srt")));
+});
+
+test("a top folder that is absent beside others is what a wrong disk looks like: its jobs stay", async () => {
+  library("Movies", ["Film.mp4"]);
+  const absent = path.join(mediaDir, "downloads");
+  const done = job(absent, "Show.kor.srt", "Show.chi.srt", "done");
+  const failed = job(path.join(absent, "Season 1"), "Episode.kor.srt", "Episode.chi.srt", "error");
 
   await scanFolder(true);
 
-  assert.equal(db.getJob(removed), undefined);
+  assert.deepEqual([db.getJob(done)?.status, db.getJob(failed)?.status], ["done", "error"]);
+});
+
+test("a subtitle the disk could not answer for is not gone: its job stays and its row shows", async (t) => {
+  const dir = library("Flaky", ["Keep.mp4"]);
+  const source = path.join(dir, "Episode.kor.srt");
+  const kept = job(dir, "Episode.kor.srt", "Episode.chi.srt", "done");
+  const stat = fs.promises.stat;
+  t.mock.method(fs.promises, "stat", async (...args: Parameters<typeof stat>) => {
+    if (args[0] === source) throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+    return stat(...args);
+  });
+
+  const { missingJobPaths } = await scanFolder(true);
+
+  assert.equal(db.getJob(kept)?.status, "done");
+  assert.equal(missingJobPaths.includes(source), false);
+  t.mock.restoreAll();
+  assert.equal((await scanFolder(true)).removedJobs, 1);
+  assert.equal(db.getJob(kept), undefined);
+});
+
+test("in the YouTube folder and in an excluded folder no job is removed, whatever else the folder holds", async () => {
+  const youtube = library("Playlists/Talks", ["Keep.mp4"]);
+  const excluded = library("Archive", ["Keep.mp4"]);
+  config.setSetting("youtube_download_dir", "Playlists");
+  config.setSetting("scan_exclude_folders", JSON.stringify(["Archive"]));
+  const download = job(youtube, "Gone.eng.srt", "Gone.chi.srt", "done");
+  const archived = job(excluded, "Gone.kor.srt", "Gone.chi.srt", "done");
+
+  try {
+    const { missingJobPaths, removedJobs } = await scanFolder(true);
+
+    assert.deepEqual([db.getJob(download)?.status, db.getJob(archived)?.status], ["done", "done"]);
+    assert.equal(removedJobs, 0);
+    assert.ok(missingJobPaths.includes(path.join(youtube, "Gone.eng.srt")));
+  } finally {
+    config.setSetting("youtube_download_dir", "");
+    config.setSetting("scan_exclude_folders", "");
+    db.deleteJob(download);
+    db.deleteJob(archived);
+  }
+});
+
+test("the scan says how many jobs it removed, and a preview how many it would", async () => {
+  const dir = library("Counted", ["Keep.mp4"]);
+  job(dir, "One.kor.srt", "One.chi.srt", "done");
+  job(dir, "Two.kor.srt", "Two.chi.srt", "error");
+
+  assert.equal((await scanFolder(false)).removedJobs, 2);
+  assert.equal((await scanFolder(true)).removedJobs, 2);
+  assert.equal((await scanFolder(true)).removedJobs, 0);
 });
 
 test("a scan that could not read every folder removes no job", async (t) => {
