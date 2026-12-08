@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-gone-sources-"));
 const mediaDir = path.join(root, "media");
@@ -246,13 +245,11 @@ test("a scan that could not read every folder removes no job", async (t) => {
   assert.equal(db.getJob(elsewhere), undefined);
 });
 
-test("a job changed after the scan read the disk is not judged by what the scan saw", async () => {
+test("a job changed after the scan read the disk, even in the same second, is not judged by what the scan saw", async () => {
   const dir = library("Raced", ["Keep.mp4"]);
   const raced = job(dir, "Late.kor.srt", "Late.chi.srt", "done");
 
   const walk = await walkLibrary();
-  // Job times are whole seconds: a change in the scan's own second reads as older than the scan.
-  await delay(1100);
   fs.writeFileSync(path.join(dir, "Late.kor.srt"), "");
   db.updateJob(raced, { status: "done" });
   walk.commit();

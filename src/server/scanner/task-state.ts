@@ -33,6 +33,10 @@ interface TaskOutput {
   owned: boolean;
 }
 
+// A job's `updated_at` is stored in whole seconds ("YYYY-MM-DD HH:MM:SS"), while the walk's clock
+// has milliseconds. Comparing at the second keeps a job that changed in the walk's own second.
+const WHOLE_SECONDS = "YYYY-MM-DD HH:MM:SS".length;
+
 const jobKey = (srtPath: string, taskId: number) => `${srtPath}\u0000${taskId}`;
 
 /** The job rows one plan reads: each subtitle's jobs, and which subtitle and task own each output. */
@@ -131,7 +135,7 @@ export interface GoneSources {
  * retried. A job changed since the walk read the disk is not judged by it.
  */
 function sourceDeleted(job: JobRow, { goneSources, scannedAt }: GoneSources): boolean {
-  return jobIsOver(job) && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt;
+  return jobIsOver(job) && goneSources.has(job.srt_path) && (job.updated_at ?? "") < scannedAt.slice(0, WHOLE_SECONDS);
 }
 
 /**
