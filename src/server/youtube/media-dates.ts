@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../errors.js";
-import { changingFiles } from "../folder-move-lock.js";
+import { changingFiles, folderMoveHolding } from "../folder-move-lock.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { noSpeechVideos } from "../transcription-history.js";
@@ -124,6 +124,8 @@ export async function dateDownloadedMedia(
     if (stop.stopped) return false;
     // Read again: a folder move this file waited for has given it a new path.
     const file = path.join(MEDIA_DIR, store.getVideo(videoId)?.media_path ?? mediaPath);
+    // A move that has not finished tells its files apart by their time: they are dated at a start after it ends.
+    if (folderMoveHolding(file)) return true;
     const stat = await fs.promises.lstat(file).catch(() => null);
     if (!stat?.isFile()) {
       result.missing += 1;

@@ -191,3 +191,23 @@ test("a job added for a file in the queue's way is still created for other folde
     Number(job.lastInsertRowid),
   );
 });
+
+test("the pass that dates downloads at a start leaves the files of a stopped move as the move listed them", async () => {
+  const { dateDownloadedMedia } = await import("../media-dates.js");
+  const { folderMoveReport } = await import("./index.js");
+  const [serenity] = follow(SERENITY, "Latest", ["serenity001"]);
+  const [anchor] = follow(ANCHOR, "Latest", ["anchor00001"]);
+  for (const video of [serenity!, anchor!])
+    fs.writeFileSync(video.media.replace(/\.m4a$/, ".info.json"), JSON.stringify({ timestamp: 1_700_000_000 }));
+  const { move } = await buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
+  assert.ok(move);
+  intent.writeIntent(move);
+  const listed = fs.statSync(serenity!.media).mtimeMs;
+
+  const dating = await dateDownloadedMedia(deps.store);
+
+  assert.equal(dating.dated, 1, "the other playlist's file is dated");
+  assert.equal(fs.statSync(anchor!.media).mtimeMs, 1_700_000_000_000);
+  assert.equal(fs.statSync(serenity!.media).mtimeMs, listed);
+  assert.equal((await folderMoveReport(deps, SERENITY))?.canFinish, true);
+});
