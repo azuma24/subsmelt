@@ -2203,6 +2203,13 @@
     "remaining_many": "{{count}} nécessitent encore une modification manuelle dans l'aperçu.",
     "remaining_other": "{{count}} nécessitent encore une modification manuelle dans l'aperçu.",
     "fixFailed": "Impossible de corriger ce fichier. Vérifiez la connexion à SubSmelt et réessayez.",
-    "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Corrigez-le depuis cette tâche une fois qu'elle est terminée."
+    "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Corrigez-le depuis cette tâche une fois qu'elle est terminée.",
+    "flagsLabel": "Problèmes de qualité",
+    "flag": {
+      "cps": "Trop rapide · {{value}} car./s (max. {{limit}})",
+      "overlap": "Chevauche la suivante de {{value}} s",
+      "long_line": "Ligne de {{value}} caractères (max. {{limit}})",
+      "short": "Trop courte · {{value}} s (min. {{limit}} s)"
+    }
   }
 }

@@ -2128,6 +2128,13 @@
     "remaining_one": "{{count}} still needs a manual edit in the preview.",
     "remaining_other": "{{count}} still need a manual edit in the preview.",
     "fixFailed": "Could not fix this file. Check the connection to SubSmelt and try again.",
-    "ownerConflict": "Another job writes this file, or it is being translated. Fix it from that job once it finishes."
+    "ownerConflict": "Another job writes this file, or it is being translated. Fix it from that job once it finishes.",
+    "flagsLabel": "Quality issues",
+    "flag": {
+      "cps": "Too fast · {{value}} cps (max {{limit}})",
+      "overlap": "Overlaps next by {{value}} s",
+      "long_line": "Line {{value}} characters (max {{limit}})",
+      "short": "Too short · {{value}} s (min {{limit}} s)"
+    }
   }
 }

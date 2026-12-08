@@ -2096,6 +2096,13 @@
     "fixed_other": "已修正 {{count}} 行。",
     "remaining_other": "還有 {{count}} 行需要在預覽中手動編輯。",
     "fixFailed": "無法修正此檔案。請檢查與 SubSmelt 的連線後再試一次。",
-    "ownerConflict": "另一個工作正在寫入此檔案，或它正在翻譯中。請等該工作完成後，在那個工作中修正。"
+    "ownerConflict": "另一個工作正在寫入此檔案，或它正在翻譯中。請等該工作完成後，在那個工作中修正。",
+    "flagsLabel": "品質問題",
+    "flag": {
+      "cps": "過快 · 每秒 {{value}} 字（上限 {{limit}}）",
+      "overlap": "與下一行重疊 {{value}} 秒",
+      "long_line": "單行 {{value}} 字（上限 {{limit}}）",
+      "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
+    }
   }
 }

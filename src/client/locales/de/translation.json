@@ -2128,6 +2128,13 @@
     "remaining_one": "{{count}} muss noch in der Vorschau von Hand bearbeitet werden.",
     "remaining_other": "{{count}} müssen noch in der Vorschau von Hand bearbeitet werden.",
     "fixFailed": "Diese Datei konnte nicht korrigiert werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
-    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Korrigiere sie in jenem Auftrag, sobald er fertig ist."
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Korrigiere sie in jenem Auftrag, sobald er fertig ist.",
+    "flagsLabel": "Qualitätsprobleme",
+    "flag": {
+      "cps": "Zu schnell · {{value}} Z/s (max. {{limit}})",
+      "overlap": "Überlappt die nächste um {{value}} s",
+      "long_line": "Zeile {{value}} Zeichen (max. {{limit}})",
+      "short": "Zu kurz · {{value}} s (min. {{limit}} s)"
+    }
   }
 }

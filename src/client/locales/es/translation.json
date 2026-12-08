@@ -2203,6 +2203,13 @@
     "remaining_many": "{{count}} aún necesitan una edición manual en la vista previa.",
     "remaining_other": "{{count}} aún necesitan una edición manual en la vista previa.",
     "fixFailed": "No se pudo corregir este archivo. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
-    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Corrígelo desde ese trabajo cuando termine."
+    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Corrígelo desde ese trabajo cuando termine.",
+    "flagsLabel": "Problemas de calidad",
+    "flag": {
+      "cps": "Demasiado rápida · {{value}} c/s (máx. {{limit}})",
+      "overlap": "Se solapa con la siguiente {{value}} s",
+      "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
+      "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
+    }
   }
 }

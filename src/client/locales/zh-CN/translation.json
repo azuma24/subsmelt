@@ -2096,6 +2096,13 @@
     "fixed_other": "已修复 {{count}} 行。",
     "remaining_other": "还有 {{count}} 行需要在预览中手动编辑。",
     "fixFailed": "无法修复此文件。请检查与 SubSmelt 的连接后重试。",
-    "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中修复。"
+    "ownerConflict": "另一个任务正在写入此文件，或它正在翻译中。请等该任务完成后，在那个任务中修复。",
+    "flagsLabel": "质量问题",
+    "flag": {
+      "cps": "过快 · 每秒 {{value}} 字（上限 {{limit}}）",
+      "overlap": "与下一行重叠 {{value}} 秒",
+      "long_line": "单行 {{value}} 字（上限 {{limit}}）",
+      "short": "过短 · {{value}} 秒（下限 {{limit}} 秒）"
+    }
   }
 }
