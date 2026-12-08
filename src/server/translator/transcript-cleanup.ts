@@ -7,39 +7,24 @@ import type { CueEdit } from "./cue-edits.js";
 import { extractJsonFromText } from "./text-coercion.js";
 import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
-/**
- * Transcript cleanup: before a Whisper transcript is translated, the LLM reads
- * it in batches, with a few cues on each side for context, and names the cues
- * whose text it would fix (misheard words, names, homophones, punctuation).
- * Only a small change to one cue's text is taken, with the cue's line count
- * kept; a bigger change, a cue outside the batch, or a reply that is not an
- * edit list keeps that batch as Whisper wrote it. Cue count and timings never
- * move, because an edit is text only.
- */
-
 export const CLEANUP_BATCH_CUES = 50;
 export const CLEANUP_CONTEXT_CUES = 3;
-/** Share of a cue's characters an edit may change, so the model cannot rewrite or translate a line. */
+// An edit may change this share of a cue's characters, so the model cannot rewrite
+// or translate a line, and at least MIN_EDIT_ALLOWANCE, so "yeah" can become "Yeah."
 export const MAX_EDIT_SHARE = 0.4;
-/** Characters any edit may change however short its cue, so "yeah" can become "Yeah." */
 export const MIN_EDIT_ALLOWANCE = 4;
-/** Spelling hints sent at most. */
 export const MAX_HINT_TERMS = 100;
 const CLEANUP_MAX_OUTPUT_TOKENS = 4000;
 const CLEANUP_SYSTEM_PROMPT = "You correct speech-recognition errors in subtitles. You answer with JSON only.";
 
 export interface CleanupOptions {
-  /** The transcript's language, when the task names one. */
   language?: string;
-  /** Names and terms spelled as they should be. */
   hints: readonly string[];
 }
 
 export interface CleanupProposal {
   edits: CueEdit[];
-  /** Edits a reply asked for that a cleanup may not make. */
   rejected: number;
-  /** Batches whose request failed or whose reply was not an edit list. */
   failedBatches: number;
 }
 
@@ -67,7 +52,6 @@ export async function proposeCleanup(
   return proposal;
 }
 
-/** The prompt for cues `start` to `end - 1`. */
 export function buildCleanupPrompt(
   texts: readonly string[],
   start: number,
@@ -94,7 +78,6 @@ export function buildCleanupPrompt(
     .join("\n\n");
 }
 
-/** The edits of `reply` a cleanup may make to cues `start` to `end - 1`; null when the reply is not an edit list. */
 function acceptEdits(
   reply: string,
   texts: readonly string[],
@@ -111,7 +94,7 @@ function acceptEdits(
     if (!edit || position < start || position >= end || edits.has(edit.index)) {
       rejected++;
     } else if (edit.text.trim() !== texts[position].trim()) {
-      if (isSmallFix(texts[position], edit.text)) edits.set(edit.index, edit.text);
+      if (isAllowedFix(texts[position], edit.text)) edits.set(edit.index, edit.text);
       else rejected++;
     }
   }
@@ -131,8 +114,7 @@ function readEdit(entry: unknown): CueEdit | null {
   return { index, text: text.replace(/\r\n?/g, "\n") };
 }
 
-/** A fix a cleanup may make: the same line count, no empty or timing line, and a change small for the line's length. */
-export function isSmallFix(original: string, edited: string): boolean {
+export function isAllowedFix(original: string, edited: string): boolean {
   if (!original.trim()) return false;
   const lines = edited.split("\n");
   if (lines.length !== original.split("\n").length) return false;
@@ -155,23 +137,16 @@ function editDistance(a: string, b: string): number {
   return row[b.length];
 }
 
-/** The job's connections as the cleanup uses them; see createCleanupAsk. */
 export interface CleanupLlm {
   readonly connections: ResolvedConnection[];
   readonly health: ConnectionHealth;
   readonly signal: AbortSignal;
   readonly requestTimeoutMs?: number;
-  /** `order` with connections busy with a transcription moved to the back. */
   idleFirst(order: ResolvedConnection[]): ResolvedConnection[];
   onUsage(conn: ResolvedConnection, usage: TokenUsage): void;
   onConnectionError(conn: ResolvedConnection, error: unknown): void;
 }
 
-/**
- * Asks each batch of the first connection that answers, in order. A batch no
- * connection answers resolves null and stays as transcribed, unless every
- * connection is down: the job then waits for one, as translation does.
- */
 export function createCleanupAsk(llm: CleanupLlm): CleanupAsk {
   let failure: unknown;
   return async (prompt) => {

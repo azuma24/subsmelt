@@ -39,7 +39,6 @@ function bodyOf(line: string): { body: string; eol: string } {
   return { body: line.slice(0, line.length - eol.length), eol };
 }
 
-/** Maps one line of cue text. `cue` counts the file's cues from 0, `line` the cue's text lines from 0. */
 type CueLineMap = (text: string, cue: number, line: number) => string;
 
 /** SRT and WebVTT: a line is cue text when it follows a timing line, up to the next cue's id or timing. */
@@ -173,7 +172,6 @@ export function editCueTexts(content: string, ext: string, edits: readonly CueEd
   return output;
 }
 
-/** Throws unless `after` has `before`'s cues and timings, each cue's text as `expected` makes it; returns `after`'s cues. */
 function assertSameCues(
   before: string,
   after: string,
@@ -269,7 +267,7 @@ export interface FileRewrite {
  * roles with its own translation — and never re-encodes: a file that is not
  * UTF-8 is reported and left as it is. The rewrite also keeps the file's
  * permissions and (as far as the process may) its owner, goes through a
- * symlink to its target rather than replacing the link, and moves a transcript
+ * symlink to its target rather than replacing the link, and copies a transcript
  * mark to the new bytes. The first rewrite keeps the file as it was at
  * `correctionOriginalPath`. Never throws.
  */
@@ -292,9 +290,10 @@ export function rewriteSubtitleFile(linkPath: string, rewrite: (content: string,
     if (bytes.subarray(0, 3).equals(UTF8_BOM) && !out.subarray(0, 3).equals(UTF8_BOM)) {
       throw new Error("the byte-order mark was lost");
     }
-    replaceKeepingAttributes(linkPath, filePath, bytes, out);
     const after = contentSha(out);
+    // Before the rename, so a failed mark write leaves the file untouched, as `error` promises.
     carryTranscriptMark(before, after);
+    replaceKeepingAttributes(linkPath, filePath, bytes, out);
     return { before, after };
   } catch (error) {
     return { error: errorMessage(error) || String(error) };

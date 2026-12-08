@@ -4,7 +4,7 @@ import {
   buildCleanupPrompt,
   CLEANUP_BATCH_CUES,
   CLEANUP_CONTEXT_CUES,
-  isSmallFix,
+  isAllowedFix,
   proposeCleanup,
 } from "./transcript-cleanup.js";
 
@@ -103,8 +103,8 @@ test("the prompt shows the cues around a batch to read only, and the terms to sp
 });
 
 test("the size of an allowed fix scales with the line, with a floor for short lines", () => {
-  assert.equal(isSmallFix("yeah", "Yeah."), true);
-  assert.equal(isSmallFix("ok", "Okay then."), false);
-  assert.equal(isSmallFix("we use sir any tea at work", "We use Sereniti at work."), true);
-  assert.equal(isSmallFix("we use sir any tea at work", "Our office relies on it."), false);
+  assert.equal(isAllowedFix("yeah", "Yeah."), true);
+  assert.equal(isAllowedFix("ok", "Okay then."), false);
+  assert.equal(isAllowedFix("we use sir any tea at work", "We use Sereniti at work."), true);
+  assert.equal(isAllowedFix("we use sir any tea at work", "Our office relies on it."), false);
 });

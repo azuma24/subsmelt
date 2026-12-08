@@ -24,17 +24,11 @@ import { parseTranscriptCleanup } from "../shared/transcript-cleanup.js";
 type Edit = { index: number; text: string };
 
 interface Llm {
-  /** The cue lines of each cleanup request. */
   cleanups: Edit[][];
-  /** Lines sent for translation, in order. */
   translated: string[];
-  /** The edits the model answers a cleanup with; a string is sent as it is. */
   answer: (lines: Edit[]) => Edit[] | string;
-  /** Holds every cleanup reply until it resolves. */
   hold?: Promise<void>;
-  /** A line whose translation never answers, until the job is stopped. */
   stallOn?: string;
-  /** Every request fails as if the host were away. */
   down?: boolean;
 }
 
@@ -80,11 +74,6 @@ function useLlm(t: TestContext, answer: Llm["answer"]): Llm {
 const fixCue2: Llm["answer"] = (lines) =>
   lines.filter((line) => line.text === "cue 2").map(({ index }) => ({ index, text: "Cue 2." }));
 
-/**
- * A job whose source is a transcript SubSmelt wrote (or, with `transcribed:
- * false`, a subtitle it did not). Marks follow content, so each job's
- * transcript has a line of its own.
- */
 function useJob(t: TestContext, { transcribed = true } = {}) {
   config.setSetting("transcript_cleanup", "1");
   useConnections("single", [
@@ -92,8 +81,8 @@ function useJob(t: TestContext, { transcribed = true } = {}) {
   ]);
   const job = addJob({ srtExists: false, outputExists: false });
   const srtPath = db.getJob(job)!.srt_path;
-  const third = `cue 3 of job ${job}`;
-  const transcript = splitSrt(3).replace("cue 3", third);
+  const uniqueLine = `cue 3 of job ${job}`;
+  const transcript = splitSrt(3).replace("cue 3", uniqueLine);
   fs.writeFileSync(srtPath, transcript, "utf8");
   if (transcribed) markTranscribed(srtPath);
   t.after(() => {
@@ -104,10 +93,10 @@ function useJob(t: TestContext, { transcribed = true } = {}) {
   return {
     job,
     srtPath,
-    third,
+    uniqueLine,
     transcript,
     cleaned: transcript.replace("cue 2", "Cue 2."),
-    translation: ["Z-cue 1", "Z-Cue 2.", `Z-${third}`],
+    translation: ["Z-cue 1", "Z-Cue 2.", `Z-${uniqueLine}`],
   };
 }
 
@@ -232,14 +221,34 @@ test("two tasks on one transcript clean it once and both translate the cleaned t
   );
 });
 
-test("a job stopped mid-translation continues from its saved chunks without cleaning again", async (t) => {
+test("a transcript replaced while the LLM reads it is kept as replaced and translated as it now is", async (t) => {
   const llm = useLlm(t, fixCue2);
-  const { job, srtPath, third, cleaned, translation } = useJob(t);
-  CHUNK.size = 1;
-  llm.stallOn = third;
+  let release = () => {};
+  llm.hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { job, srtPath } = useJob(t);
+  const replaced = splitSrt(3).replace("cue 1", `new transcript of job ${job}`);
 
   const run = queue.processQueue();
-  await waitFor(() => llm.translated.includes(third), "the stalled chunk");
+  await waitFor(() => llm.cleanups.length === 1, "the cleanup request");
+  fs.writeFileSync(srtPath, replaced, "utf8");
+  release();
+  await run;
+
+  assert.equal(source(srtPath), replaced);
+  assert.deepEqual(outcome(job), { status: "skipped", reason: "not_saved" });
+  assert.equal(outputCues(job)[0], `Z-new transcript of job ${job}`);
+});
+
+test("a job stopped mid-translation continues from its saved chunks without cleaning again", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  const { job, srtPath, uniqueLine, cleaned, translation } = useJob(t);
+  CHUNK.size = 1;
+  llm.stallOn = uniqueLine;
+
+  const run = queue.processQueue();
+  await waitFor(() => llm.translated.includes(uniqueLine), "the stalled chunk");
   queue.requestStop();
   await run;
   assert.equal(db.getJob(job)?.status, "pending");
@@ -250,7 +259,7 @@ test("a job stopped mid-translation continues from its saved chunks without clea
   await queue.processQueue();
 
   assert.equal(llm.cleanups.length, 1);
-  assert.deepEqual(llm.translated, [third], "the chunks saved before the stop are kept");
+  assert.deepEqual(llm.translated, [uniqueLine], "the chunks saved before the stop are kept");
   assert.equal(source(srtPath), cleaned);
   assert.deepEqual(outputCues(job), translation);
 });

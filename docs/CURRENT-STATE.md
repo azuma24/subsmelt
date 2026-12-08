@@ -391,9 +391,9 @@ preview and the server agree.
 - `src/server/corrections.ts` rewrites files line by line, so only cue text
   changes. It keeps the file's mtime, because `scanner/task-outputs.ts` uses
   mtime to tell a source from its translation. The transcript cleanup writes
-  through the same `rewriteSubtitleFile`. A rewrite of a transcript moves its
-  `transcript_marks` mark to the new bytes, so a corrected transcript is still
-  SubSmelt's own.
+  through the same `rewriteSubtitleFile`. A rewrite of a transcript gives the
+  new bytes the old bytes' `transcript_marks` mark, so a corrected transcript is
+  still SubSmelt's own.
 - The first rewrite of a file keeps the file as it was in
   `DATA_DIR/corrections-originals/`, at the file's path inside the media
   folder (`correctionOriginalPath`). A file outside the media folder goes under

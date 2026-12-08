@@ -2,17 +2,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import db from "./db.js";
 
-/**
- * Which subtitle contents SubSmelt's own Whisper wrote, by SHA-256 of the
- * bytes. Only such a transcript may be rewritten by the transcript cleanup; a
- * subtitle a person made or downloaded never matches. Keyed by content rather
- * than path, because a YouTube transcript is moved after it is written and a
- * same-language task copies it. A file edited since by hand no longer matches.
- *
- * "cleaned" marks bytes the cleanup has read or written, so a second job, or a
- * resumed one, finds the transcript done and leaves the bytes its work key
- * names alone.
- */
+// Keyed by content, not path: a YouTube transcript is moved after Whisper writes
+// it, and a same-language task copies it. "cleaned" covers the bytes the cleanup
+// read as well as those it wrote, so a resumed job keeps the bytes its work key names.
 db.exec(`
   CREATE TABLE IF NOT EXISTS transcript_marks (
     sha256 TEXT PRIMARY KEY,
@@ -49,7 +41,6 @@ export function markCleaned(shas: readonly string[]): void {
   })();
 }
 
-/** A rewrite of marked bytes (correction rules, the cleanup) keeps their mark on the new bytes. */
 export function carryTranscriptMark(fromSha: string, toSha: string): void {
   const mark = transcriptMark(fromSha);
   if (!mark) return;

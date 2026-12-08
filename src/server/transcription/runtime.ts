@@ -464,7 +464,6 @@ class TranscriptionAttempt {
       await writeAtomically(finalPath, content);
       applyTranscriptCorrections(finalPath, settings.correction_rule_sets);
     }
-    // Only a transcript marked as SubSmelt's own may be rewritten by the transcript cleanup.
     markTranscribed(finalPath);
     return finalPath;
   }

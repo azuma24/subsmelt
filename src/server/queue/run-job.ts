@@ -91,7 +91,6 @@ interface JobContext {
   savedCuesAtStart?: number;
 }
 
-/** The correction rules of a job, by stage. */
 interface JobCorrections {
   source: CompiledCorrection[];
   output: CompiledCorrection[];
@@ -387,7 +386,6 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
   });
 }
 
-/** What the job's connection health reports, to the log, the queue and the split run. */
 function connectionHealthEvents(ctx: JobContext) {
   const jobId = ctx.job.id;
   return {
@@ -425,11 +423,8 @@ function connectionHealthEvents(ctx: JobContext) {
   };
 }
 
-/**
- * Corrections, then the transcript cleanup when it is on, both before the work
- * key is taken from the source's bytes. One job at a time per source file, so
- * a second task for the same transcript waits for the first one's cleanup.
- */
+// Before the work key hashes the source, so a resumed job's key names the cleaned
+// bytes; one job per file at a time, so a second task finds the transcript cleaned.
 function prepareSource(ctx: JobContext, plan: JobPlan): Promise<JobCorrections> {
   return withSourceLock(ctx.job.srt_path, async () => {
     const corrections = prepareCorrections(ctx);
@@ -448,7 +443,7 @@ function cleanupStep(ctx: JobContext, plan: JobPlan, sourceRules: CompiledCorrec
     srtName: ctx.srtName,
     language: sourceLang && sourceLang !== "Automatic" ? sourceLang : undefined,
     hints: [...correctionGlossaryTerms(sourceRules), ...seriesTerms],
-    rules: splitChecked(sourceRules).plain,
+    plainSourceRules: splitChecked(sourceRules).plain,
     llm: {
       connections: conns,
       health: createConnectionHealth({

@@ -156,7 +156,6 @@ if (!jobColumns.some((c) => c.name === "kept_source_lines")) {
 if (!jobColumns.some((c) => c.name === "untranslated_lines")) {
   db.exec("ALTER TABLE jobs ADD COLUMN untranslated_lines INTEGER");
 }
-// What the job's transcript cleanup did (shared/transcript-cleanup.ts), as JSON.
 if (!jobColumns.some((c) => c.name === "transcript_cleanup")) {
   db.exec("ALTER TABLE jobs ADD COLUMN transcript_cleanup TEXT");
 }

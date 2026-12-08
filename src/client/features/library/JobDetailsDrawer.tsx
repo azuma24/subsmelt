@@ -197,7 +197,6 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
   );
 }
 
-/** What the transcript cleanup did before the translation, if it ran for this job. */
 function cleanupNotes(cleanup: TranscriptCleanup | null, t: TFunction): string[] {
   if (!cleanup) return [];
   if (cleanup.status === "skipped") return [t(`dashboard.details.cleanupSkipped.${cleanup.reason}`)];

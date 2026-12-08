@@ -255,8 +255,7 @@ function dump(file: string) {
 const savedConfig = (install: Install) => JSON.parse(fs.readFileSync(install.configFile, "utf8"));
 const configFiles = (install: Install) => fs.readdirSync(path.dirname(install.configFile)).sort();
 const pick = (rows: Row[], keys: string[]) => rows.map((row) => Object.fromEntries(keys.map((key) => [key, row[key]])));
-/** `rows` on the columns the old install's jobs had: a start adds this version's new job columns, empty, before the move. */
-const legacyColumns = (rows: Row[], before: Row[]) => pick(rows, Object.keys(before[0]));
+const withoutColumnsAddedAtStart = (rows: Row[], before: Row[]) => pick(rows, Object.keys(before[0]));
 
 for (const schema of ["schema-v0.9.17.sql", "schema-v1.0.0.sql"]) {
   test(`a ${schema.slice(7, -4)} install keeps every task, follow, choice and job it can`, () => {
@@ -365,7 +364,7 @@ test("a crash before the move commits leaves both files as they were, and the ne
   assert.equal(crashed.signal, "SIGKILL");
   assert.equal(fs.readFileSync(install.configFile, "utf8"), LEGACY_CONFIG);
   const afterCrash = dump(install.dbFile);
-  assert.deepEqual(legacyColumns(afterCrash.jobs, before.jobs), before.jobs);
+  assert.deepEqual(withoutColumnsAddedAtStart(afterCrash.jobs, before.jobs), before.jobs);
   assert.deepEqual(afterCrash.keys, before.keys);
   assert.deepEqual([afterCrash.tasks, afterCrash.migrations], [[], []]);
 
@@ -625,7 +624,7 @@ test("too little free disk space refuses the upgrade before anything changes", (
   assert.notEqual(child.status, 0);
   assert.match(child.stderr, /Not enough free disk space/);
   assert.equal(fs.readFileSync(install.configFile, "utf8"), LEGACY_CONFIG);
-  assert.deepEqual(legacyColumns(dump(install.dbFile).jobs, before.jobs), before.jobs);
+  assert.deepEqual(withoutColumnsAddedAtStart(dump(install.dbFile).jobs, before.jobs), before.jobs);
   assert.deepEqual(dump(install.dbFile).migrations, []);
   assert.equal(fs.existsSync(`${install.dbFile}.pre-tables.bak`), false);
 });
@@ -748,7 +747,7 @@ test("free space short of what the upgrade peaks at (the copy, then its jobs wri
   assert.notEqual(child.status, 0);
   assert.match(child.stderr, /Not enough free disk space/);
   assert.deepEqual(dump(install.dbFile).migrations, []);
-  assert.deepEqual(legacyColumns(dump(install.dbFile).jobs, before.jobs), before.jobs);
+  assert.deepEqual(withoutColumnsAddedAtStart(dump(install.dbFile).jobs, before.jobs), before.jobs);
 });
 
 test("lists that come back after the move need room for their copies only, as no table is rewritten", () => {
@@ -776,7 +775,7 @@ test("a disk that fills during the move stops it with the disk space message, an
   assert.doesNotMatch(child.stderr, /SqliteError/);
   assert.equal(fs.readFileSync(install.configFile, "utf8"), LEGACY_CONFIG);
   assert.deepEqual(dump(install.dbFile).migrations, []);
-  assert.deepEqual(legacyColumns(dump(install.dbFile).jobs, before.jobs), before.jobs);
+  assert.deepEqual(withoutColumnsAddedAtStart(dump(install.dbFile).jobs, before.jobs), before.jobs);
 
   const seen = startOk(install);
   assert.deepEqual(seen.tasks, LEGACY_TASKS);

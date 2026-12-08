@@ -40,7 +40,6 @@ export const SETTINGS = {
   refine_pass: flag,
   series_memory: flag,
   title_sidecar: flag,
-  // The LLM fixes speech-recognition errors in a SubSmelt transcript before it is translated.
   transcript_cleanup: flag,
   // Find → replace rules run on cue text after speech-to-text and after translation (see corrections.ts).
   correction_rule_sets: json,
