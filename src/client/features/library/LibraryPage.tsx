@@ -109,7 +109,9 @@ export function LibraryPage() {
       ),
     [setSearchParams],
   );
-  const sort = params.sort ?? rememberedFolderSort(params.folder) ?? DEFAULT_FILE_SORT;
+  // Read once per folder visit: a pick made in another tab must not reorder a list that is already open.
+  const remembered = useMemo(() => rememberedFolderSort(params.folder), [params.folder]);
+  const sort = params.sort ?? remembered ?? DEFAULT_FILE_SORT;
   const pickSort = (picked: FileSort) => {
     rememberFolderSort(params.folder, picked);
     setParams({ sort: picked });
