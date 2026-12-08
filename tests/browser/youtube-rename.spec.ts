@@ -92,6 +92,67 @@ test("following a second Latest suggests the channel's name and refuses a folder
   await expect(dialog.getByRole("button", { name: "Follow playlist", exact: true })).toBeDisabled();
 });
 
+/** Stops SubSmelt as if it died after renaming Latest to Serenity, with the old folder made again holding a stray file. */
+async function stopMoveWithStray(app: { directories: { media: string; data: string }; stop: () => Promise<void> }) {
+  const youtube = path.join(app.directories.media, "YouTube");
+  await app.stop();
+  fs.mkdirSync(path.join(youtube, "Serenity"), { recursive: true });
+  fs.writeFileSync(path.join(youtube, "Serenity", "Tide talk [serenity001].m4a"), "media");
+  fs.mkdirSync(path.join(youtube, "Latest"), { recursive: true });
+  fs.writeFileSync(path.join(youtube, "Latest", "stray.txt"), "made by another program");
+  const move = {
+    playlistId: SERENITY,
+    mode: "whole",
+    folder: { from: "Latest", to: "Serenity" },
+    media: { from: "YouTube/Latest", to: "YouTube/Serenity" },
+    notes: { from: "Latest", to: "Serenity" },
+    split: { media: false, notes: false },
+    videoIds: [],
+    steps: [{ tree: "media", kind: "dir", from: "YouTube/Latest", to: "YouTube/Serenity" }],
+  };
+  const database = new Database(path.join(app.directories.data, "subsmelt.db"));
+  try {
+    database
+      .prepare(
+        "INSERT INTO youtube_folder_moves (id, playlist_id, move, phase, started_at) VALUES (1, ?, ?, 'moving', ?)",
+      )
+      .run(SERENITY, JSON.stringify(move), new Date().toISOString());
+  } finally {
+    database.close();
+  }
+  return path.join(youtube, "Latest", "stray.txt");
+}
+
+test("a stopped folder move shows on its playlist and in Edit, and Finish move completes it", async ({ page, app }) => {
+  app.youtubeListing(listing(SERENITY, "Serenity"));
+  await post(`${app.url}/api/youtube/playlists`, { url: SERENITY, title: "Latest", folder: "Latest", mode: "manual" });
+  const stray = await stopMoveWithStray(app);
+  await app.start();
+
+  await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
+  const banner = page.getByRole("alert").filter({ hasText: "Moving this playlist's folder did not finish." });
+  await expect(banner).toContainText("Both Latest and Serenity hold its downloads.");
+  await expect(banner).toContainText("New downloads of this playlist wait until the move finishes.");
+  await expect(banner).toContainText("Details: YouTube/Latest: holds files, and so does YouTube/Serenity");
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Latest" });
+  await expect(dialog.getByText("Moving this playlist's folder did not finish.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Finish move" }).click();
+  await expect(
+    page.getByText(/Moving the folder stopped at YouTube\/Latest|Moving stopped at YouTube\/Latest/),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  fs.rmSync(stray);
+  await banner.getByRole("button", { name: "Finish move" }).click();
+  await expect(page.getByText("The folder moved to Serenity.")).toBeVisible();
+  await expect(banner).toBeHidden();
+  const { playlists } = await (await fetch(`${app.url}/api/youtube/playlists`)).json();
+  expect([playlists[0].folder, playlists[0].folderMove]).toEqual(["Serenity", null]);
+});
+
 test("a folder move cut short by a stop is finished when SubSmelt starts again", async ({ page, app }) => {
   app.youtubeListing(listing(SERENITY, "Serenity"));
   await post(`${app.url}/api/youtube/playlists`, { url: SERENITY, title: "Latest", folder: "Latest", mode: "manual" });
