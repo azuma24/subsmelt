@@ -131,7 +131,8 @@ test("failed jobs leave with their source; waiting, running and track-reading jo
     [failed, skipped, waiting, running, track].map((id) => db.getJob(id)?.status),
     [undefined, undefined, "pending", "translating", "error"],
   );
-  db.updateJob(running, { status: "done" });
+  // Left as done, the running job would be removed by whichever later scan first runs in a new second.
+  for (const id of [waiting, running, track]) db.deleteJob(id);
 });
 
 test("an emptied folder is what an unmounted share looks like: its jobs stay", async () => {

@@ -138,6 +138,8 @@ test("a subtitle deleted from disk leaves the file panel after a scan, and its r
   const panel = page.locator('aside[aria-labelledby="library-panel-title"]');
   await expect(panel.getByText("Anchor talk.ko.srt", { exact: true })).toBeVisible();
 
+  // A scan judges only a job that ended before the scan's own second; nobody deletes a file that fast.
+  await page.waitForTimeout(1100);
   fs.rmSync(path.join(media, "Anchor talk.ko.srt"));
   fs.rmSync(output);
   app.addSubtitle("Anchor talk.ja.srt");

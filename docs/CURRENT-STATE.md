@@ -539,8 +539,18 @@ waits under Skipped for the checks, even one that was queued. Unfollowing
 forgets the waits of the playlist's videos.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
-[second-brain.md](second-brain.md) describes the mirror endpoint
-`GET /api/youtube/second-brain`.
+
+**Share with knowledge base** (`secondBrainExport` on a playlist) lists the
+playlist for outside readers. They ask `GET /api/youtube/notes/sync-state`
+which playlists are shared, follow the change journal through
+`GET /api/youtube/notes/changes` (`note-journal.ts`, `notes-sync.ts`), and
+fetch notes from `GET /api/youtube/notes/:videoId` or straight from the notes
+folder. `GET /api/youtube/second-brain` is the folder allowlist for tools that
+copy whole folders. The switch only changes those lists. SubSmelt copies and
+indexes nothing, and turning it off deletes nothing. The in-app guide
+(`features/youtube/KnowledgeBaseGuide.tsx`) opens from the Edit dialog, the
+Notes page and Settings → YouTube. [second-brain.md](second-brain.md) has the
+tutorial and the full reference.
 
 ### Convert
 

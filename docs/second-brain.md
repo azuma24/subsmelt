@@ -1,47 +1,259 @@
-# Knowledge-base selection
+# Knowledge-base sharing
 
 SubSmelt writes one Markdown note per finished YouTube video into the notes
-folder (`/notes` in the container; the Docker volume decides where it is on
-the host), inside a folder named after the playlist's folder. It does this for
-**every** followed playlist and channel. The knowledge-base choice does not change that.
+folder, for **every** followed playlist and channel. **Share with knowledge
+base** on a playlist puts that playlist on a list that outside tools read to
+decide which notes to take: an Obsidian vault, a search index, an MCP server
+or a script of your own. Those tools are not part of SubSmelt. SubSmelt itself
+never copies, sends, indexes or deletes anything because of this switch.
 
-The choice decides which of those notes a separate, read-only mirror (for
-example a Mac-side copy that a QMD collection indexes) may pick up. That
-mirror is not part of SubSmelt. SubSmelt does not copy, index or delete
-anything because of this setting.
+The app carries a short version of this page. Choose **How other tools read
+these notes** on the **Notes** page, under the switch in a playlist's
+**Edit** dialog, or in **Settings → YouTube**. It fills in your server's
+address and shows which playlists are shared right now.
 
-## Choosing playlists
+## Connect a knowledge base in 5 minutes
 
-Open **Follow** or **Edit** on a playlist and tick **Enable for knowledge base**.
-Selected playlists show a **Selected for knowledge base** tag in the list and
-on their page. This is a future-sync selection, not a running sync.
+In this tutorial we share one playlist and read its notes, first as files and
+then over the HTTP API. You need a running SubSmelt that follows at least one
+playlist with finished videos, and `curl`. The examples use `jq` to pick
+fields out of the JSON. Leave it off to see the whole answer.
 
-- New follows start unselected.
-- Playlists followed before this setting existed read as unselected.
-- Unticking a playlist deletes nothing: notes already written stay in the
-  notes folder, and files a mirror already copied stay wherever it put them.
-  Removing them from the mirror or its index is a separate, deliberate step.
+First, set the address of your SubSmelt in your shell:
+
+```sh
+SUBSMELT=http://192.168.1.10:3000
+```
+
+### 1. Turn the switch on
+
+Open **YouTube**, open a playlist, choose **Edit**, turn on **Share with
+knowledge base**, and choose **Save**. The playlist now carries the **Shared
+with knowledge base** tag, and **Settings → YouTube** lists it.
+
+Ask SubSmelt which playlists are shared:
+
+```sh
+curl -s "$SUBSMELT/api/youtube/notes/sync-state" | jq .selection
+```
+
+You see the playlist you turned on:
+
+```json
+[
+  {
+    "playlistId": "PLserenity0000000000000000000000001",
+    "title": "Serenity talks",
+    "folder": "Serenity talks"
+  }
+]
+```
+
+### 2. Find the notes
+
+Inside the container the notes folder is `/notes` (`NOTES_DIR`). On the host
+it is the folder your Docker volume maps there. Run from source, it is the
+folder `NOTES_DIR` names. The compose file in the
+README maps `./notes`. Each playlist writes into its own subfolder, the
+`folder` from step 1:
+
+```text
+notes/
+  Serenity talks/
+    Serenity session 1 (sereni00001).md
+    Serenity session 2 (sereni00002).md
+  Weeknight cooking/
+    Weeknight session 1 (cookin00001).md
+```
+
+The **Notes** page in SubSmelt shows the same notes.
+
+### 3. Read the notes as files
+
+Point your tool at the subfolders of shared playlists, and only those. The
+notes folder also holds the notes of playlists that are not shared, such as
+`Weeknight cooking` above. For an Obsidian vault, add or sync the
+`Serenity talks` folder into the vault. For an indexer, give it that folder
+as its source.
+
+If the tool copies whole folders, it can read the allowed folders from
+SubSmelt instead of a hand-kept list:
+
+```sh
+curl -s "$SUBSMELT/api/youtube/second-brain"
+```
+
+```json
+{ "folders": ["Serenity talks"], "withheld": [] }
+```
+
+A playlist in `withheld` is shared, but its folder also holds notes of a
+playlist that is not shared. Give it its own folder under **Edit → More
+options → Folder** before a tool reads that folder. The guide in the app
+flags such a playlist.
+
+### 4. Read the notes over HTTP
+
+A script, an MCP server or a search index that keeps its own copy reads the
+change feed instead of the folder. List the changes from the start:
+
+```sh
+curl -s "$SUBSMELT/api/youtube/notes/changes?limit=100" | jq '.changes[0]'
+```
+
+Each event names one note:
+
+```json
+{
+  "sequence": 1,
+  "cursor": "381be852972d917d.1",
+  "kind": "upsert",
+  "videoId": "sereni00001",
+  "playlistId": "PLserenity0000000000000000000000001",
+  "notePath": "Serenity talks/Serenity session 1 (sereni00001).md",
+  "previousNotePath": null,
+  "title": "Serenity session 1",
+  "reason": null,
+  "at": "2026-12-08T14:54:20.472Z"
+}
+```
+
+Fetch that note. The Markdown is in `content`:
+
+```sh
+curl -s "$SUBSMELT/api/youtube/notes/sereni00001" | jq -r .content
+```
+
+```markdown
+---
+title: "Serenity session 1"
+video_id: sereni00001
+...
+```
+
+### 5. Keep the copy in sync
+
+A tool that mirrors the notes repeats four steps:
+
+1. Read `sync-state`. Keep `selection`, the list of shared playlists, and
+   `selectionRevision`.
+2. Read `changes` from the start until `hasMore` is `false`, passing
+   `after=nextCursor` each time. Record every event by `videoId`.
+3. For each video whose newest event is an `upsert` and whose `playlistId`
+   is in `selection`, fetch the note.
+4. Save `nextCursor`. Then, every few minutes, read `sync-state` and
+   `changes?after=` with the saved cursor. When `selectionRevision` changes,
+   compare `selection` again.
+
+When the copy is up to date, the feed answers with no changes, and
+`nextCursor` equals `head`:
+
+```sh
+curl -s "$SUBSMELT/api/youtube/notes/changes?after=381be852972d917d.9"
+```
+
+```json
+{"generation":"381be852972d917d","head":"381be852972d917d.9","changes":[],"nextCursor":"381be852972d917d.9","hasMore":false}
+```
+
+### 6. Turn the switch off
+
+Turn off **Share with knowledge base** on the playlist and save. In
+`sync-state` the playlist leaves `selection`, and `selectionRevision`
+changes. A tool that respects the list stops taking the playlist's notes.
+Nothing is deleted. The notes stay in the notes folder, and copies a tool
+already made stay until that tool removes them.
+
+## Keep shared notes private
+
+SubSmelt has no sign-in. Anyone who can reach its address can read every
+note, shared or not, and change settings. `GET /api/youtube/notes/:videoId`
+serves the note of any followed playlist. Sharing is a list that tools agree
+to follow, not a lock.
+
+- Keep SubSmelt on a private network where every client is trusted.
+- To reach it from elsewhere, put it behind a reverse proxy that asks for a
+  sign-in.
+- If you set `SUBSMELT_ALLOWED_HOSTS`, list every host and port that you and
+  your tools use, IP addresses included. The list replaces the default,
+  which accepts any IP address.
+- Behind a proxy that asks for a sign-in, give the tool its own credentials,
+  or let it call SubSmelt at its private-network address.
+
+[docs/security.md](security.md) covers the host allow-list and the reverse
+proxy setup.
+
+## Reference
+
+### Sharing a playlist
+
+Open **Follow** or **Edit** on a playlist and turn on **Share with knowledge
+base**. Shared playlists show a **Shared with knowledge base** tag in the
+list and on their page. The **Shared with knowledge base** filter on the
+playlist list shows only them, and **Settings → YouTube** lists them with
+their note counts.
+
+- New follows start unshared.
+- Playlists followed before this setting existed read as unshared.
+- Turning sharing off deletes nothing. Notes already written stay in the
+  notes folder, and files a tool already copied stay wherever it put them.
+  Removing them from the tool or its index is a separate, deliberate step.
 
 The value is stored on the playlist as `secondBrainExport` (`true` or
 `false`). `POST /api/youtube/playlists` and `PUT /api/youtube/playlists/:id`
 accept it, reject anything that is not a boolean, and an edit that leaves it
 out keeps the current value. `GET /api/youtube/playlists` returns it.
 
-## Browse exported notes
+### Notes page and note routes
 
 Open **YouTube → Notes** to browse, read, and search generated Markdown notes
-from followed playlists. Search also matches note content. Filter by playlist,
-saved notes, or blocked note exports; select a result to read it in SubSmelt.
-The reader is read-only because a re-export can replace generated files.
-Missing/unwritable notes folders and failed exports are shown as health issues,
-not as translation in progress. This does not mirror notes to another device.
+from followed playlists. Search also matches note content. Filter by
+playlist, by **Saved**, or by **Not saved**. A note is not saved when the
+notes folder is missing or read-only, or when writing it failed. SubSmelt
+tries again on every worker tick and writes the note once it can. A note
+deleted or moved outside SubSmelt also shows as not saved. Choose **Run
+again** on its video to write it again. The reader
+is read-only because a re-export can replace generated files.
 
-The read-only `GET /api/youtube/notes` and `GET /api/youtube/notes/:videoId`
-endpoints only return notes belonging to followed playlists. A detail read
-requires a file inside the configured notes root and rejects unsafe, missing,
-or oversized files. The default `/notes` must be mounted writable in Docker.
+`GET /api/youtube/notes` lists notes of followed playlists, shared or not.
+Its query keys are `query` (searches video titles, channels, playlist titles and note
+text, at most 200 characters), `playlistId` (a followed playlist), `state` (`all`, `saved` or `blocked`), `limit`
+(1 to 100, default 25) and `offset`. Any other key answers 400. The answer is:
 
-## The allowlist
+```json
+{
+  "notes": [
+    {
+      "videoId": "sereni00001",
+      "title": "Serenity session 1",
+      "channel": "Serenity channel",
+      "playlistId": "PLserenity0000000000000000000000001",
+      "playlistTitle": "Serenity talks",
+      "publishedAt": "2026-11-01",
+      "notePath": "Serenity talks/Serenity session 1 (sereni00001).md",
+      "exportedAt": "2026-12-08T14:54:18.203Z",
+      "status": "saved",
+      "reason": null
+    }
+  ],
+  "total": 9,
+  "health": { "path": "/notes", "exists": true, "writable": true, "blocked": false },
+  "countsByPlaylist": { "PLserenity0000000000000000000000001": { "saved": 4, "blocked": 0 } }
+}
+```
+
+A note that is not saved has `status` `blocked`, `notePath` and `exportedAt`
+`null`, and a `reason`. `health.path` is the notes folder as the server sees
+it. `countsByPlaylist` ignores the filters and the page.
+
+`GET /api/youtube/notes/:videoId` answers `{ "note": { … }, "content": "…" }`,
+with `note` in the list's shape and `content` the note's Markdown. It answers
+404 `{ "error": "Note not found" }` when the video has no saved note, its
+playlist is not followed, or the file is outside the notes folder, missing,
+not a `.md` file, or larger than 1 MiB. The default `/notes` must be mounted
+writable in Docker.
+
+### The folder allowlist
 
 `GET /api/youtube/second-brain` returns:
 
@@ -58,12 +270,12 @@ or oversized files. The default `/notes` must be mounted writable in Docker.
 - A mirror that copies whole folders must copy only these folders, and must
   treat a folder missing from the list as not allowed, even if it allowed it
   before.
-- `withheld` lists selected playlists whose note folder is **not** in
+- `withheld` lists shared playlists whose note folder is **not** in
   `folders`, because copying it would also copy notes of a playlist that is
-  not selected:
-  - an unselected playlist uses the same note folder (compared without
+  not shared:
+  - an unshared playlist uses the same note folder (compared without
     regard to case, as on macOS and Windows), or
-  - an unselected playlist's note folder is nested inside it, or
+  - an unshared playlist's note folder is nested inside it, or
   - the folder resolves to the notes folder itself.
 
   Give the playlists separate folders (Edit → More → Folder) to release it.
@@ -72,7 +284,7 @@ A mirror that works note by note from the change feed below does not need
 this endpoint: it selects by the owning playlist's id, so shared and nested
 folders cannot widen what it copies.
 
-## Videos in more than one playlist
+### Videos in more than one playlist
 
 A video has one row and one note. The note lives in the folder of the playlist
 that owns the row when the note is written. Before download, a video can still
@@ -81,31 +293,30 @@ it where its owner skipped it). Once downloaded, it stays with its owner,
 unless the owner is unfollowed and another followed playlist lists the video:
 then that playlist takes the row over, note included, and the change feed
 reports the note under its new owner. Eligibility follows the owner: a video
-owned by an unselected playlist is not mirrored even if a selected playlist
+owned by an unshared playlist is not mirrored even if a shared playlist
 also lists it.
 
-## Mirroring notes with the change feed
+### The change feed
 
 A mirror does not have to page through every note to learn what changed.
 SubSmelt keeps an append-only **journal of note changes** in its
 SQLite database and serves it as a cursor feed, together with a small
-sync-state endpoint that says which playlists are selected and where the
+sync-state endpoint that says which playlists are shared and where the
 feed stands.
 
-### Which routes a mirror uses
+#### Which routes a mirror uses
 
 | Need | Route | Cost per call |
 |---|---|---|
 | What changed since my cursor | `GET /api/youtube/notes/changes?after=&limit=` | One indexed query; no filesystem access, whatever the note count |
-| Which playlists are selected, where the feed stands, is the notes folder there | `GET /api/youtube/notes/sync-state` | Reads the playlist setting and stats the notes folder once |
-| The body of one note | `GET /api/youtube/notes/:videoId` (unchanged) | Reads that one file |
-| Folder-level allowlist for whole-folder mirrors | `GET /api/youtube/second-brain` (unchanged) | Reads the playlist setting |
-| Full listing for older clients, search, export health | `GET /api/youtube/notes` (unchanged) | Stats every candidate note |
+| Which playlists are shared, where the feed stands, is the notes folder there | `GET /api/youtube/notes/sync-state` | Reads the playlist setting and stats the notes folder once |
+| The body of one note | `GET /api/youtube/notes/:videoId` | Reads that one file |
+| Folder-level allowlist for whole-folder mirrors | `GET /api/youtube/second-brain` | Reads the playlist setting |
+| Full listing for older clients, search, export health | `GET /api/youtube/notes` | Stats every candidate note |
 
-No other route was added. The list route stays the fallback for clients
-that do not read the feed.
+The list route is the fallback for clients that do not read the feed.
 
-### Sync state
+#### Sync state
 
 `GET /api/youtube/notes/sync-state`:
 
@@ -122,9 +333,9 @@ that do not read the feed.
 }
 ```
 
-- `selection` lists the followed playlists ticked for the knowledge base, by
-  id, sorted by id, with the note folder each writes into relative to the
-  notes folder. A playlist that is unticked or unfollowed is simply absent.
+- `selection` lists the followed playlists shared with the knowledge base,
+  by id, sorted by id, with the note folder each writes into relative to the
+  notes folder. A playlist that is not shared or not followed is absent.
   Select notes by `playlistId`, never by folder name: folders can be shared
   or nested, and only the owning playlist decides.
 - `selectionRevision` is a hash of `selection`. It changes exactly when the
@@ -137,7 +348,7 @@ that do not read the feed.
   of any note: the feed emits nothing for existing notes while the root is
   away, and a mirror must not drop anything because of it.
 
-### Change feed
+#### Change feed
 
 `GET /api/youtube/notes/changes?after=<cursor>&limit=<1..100>`:
 
@@ -252,10 +463,10 @@ what the reconciliation finds (next section).
 | 410 | `cursor_generation` | The cursor names another journal generation | Start again from an empty `after`; the body carries the current `generation` and `head` |
 | 410 | `cursor_ahead` | The sequence is beyond the head: the database was restored from an older backup or the journal was reset | Start again from an empty `after` |
 
-A cursor is never silently moved. The 410 body is
+A cursor is never silently moved. A cursor error, 400 or 410, answers
 `{ "error", "code", "generation", "head" }`.
 
-### Bootstrap and migration
+#### Bootstrap and migration
 
 On every start, at the cost of one query over the video table, SubSmelt
 gives every row that has no journal event yet its first event: an `upsert` for each note written before the journal existed
@@ -269,7 +480,7 @@ get nothing. So a new mirror bootstraps from the feed alone:
 2. Page `GET /api/youtube/notes/changes?limit=100` from an empty `after`
    until `hasMore` is false, applying every event to an index keyed by
    `videoId` (owner, path, kind, title). Keep events of every playlist, not
-   only selected ones, so a later selection needs no second walk.
+   only shared ones, so a later selection needs no second walk.
 3. Fetch bodies for notes whose `kind` is `upsert` and whose owner is in
    `selection`.
 4. Store `nextCursor`; from then on poll both endpoints.
@@ -277,25 +488,25 @@ get nothing. So a new mirror bootstraps from the feed alone:
 A mirror that wants only future changes starts from the `head` in sync-state
 instead of an empty `after`.
 
-### Selection changes and reconciliation
+#### Selection changes and reconciliation
 
-Selection is not part of the feed: ticking, unticking, following and
+Selection is not part of the feed. Turning sharing on or off, following and
 unfollowing never add events. On every poll compare `selectionRevision`:
 
 - Unchanged: apply new feed events as above.
 - Changed: re-read `selection`. For every note in your index, it is mirrored
   exactly when its owner's `playlistId` is in `selection` and its newest
-  kind is `upsert`. Fetch bodies for notes that became selected; retire (or
+  kind is `upsert`. Fetch bodies for notes that became shared; retire (or
   keep, by your policy) notes whose owner left the list. An unfollowed
   playlist's notes return 404 from the detail route; a re-followed and
-  selected one serves them again without new events, which is why the index
+  shared one serves them again without new events, which is why the index
   keeps them.
 
 A playlist taking over a video from an unfollowed one is journaled as an
 `upsert` under the new `playlistId`, so ownership moves do arrive through
 the feed.
 
-### Notes changed outside SubSmelt
+#### Notes changed outside SubSmelt
 
 SubSmelt writes notes; it does not watch them. A note deleted, moved or
 edited in Obsidian or by a sync tool is not detected at the moment it
@@ -318,7 +529,7 @@ video's row, or call `POST /api/youtube/videos/:videoId/note`, to push a
 fresh body through the feed. Run again reuses the media and transcript on
 disk and first writes any translation the video is missing.
 
-### Retention and reset
+#### Retention and reset
 
 The journal is never pruned. One event is about 200 bytes; a library of ten
 thousand notes with a few re-exports each stays within a few megabytes, and
@@ -331,7 +542,7 @@ The generation changes only if the journal is rebuilt, which no code path
 does today; clients must treat `cursor_generation` and `cursor_ahead` the
 same way: start again.
 
-### Security and privacy
+#### Security and privacy
 
 - The feed and sync-state carry no note bodies, no host paths and no
   settings: paths are relative to the notes folder, reasons are fixed codes
@@ -345,10 +556,10 @@ same way: start again.
 - Nothing is promoted, copied or sent anywhere: the journal is a local table
   the mirror reads.
 
-## Known limits
+### Known limits
 
 - Notes of a playlist that has since been unfollowed keep their old folder.
-  They are not on the allowlist unless a selected playlist uses that same
+  They are not on the allowlist unless a shared playlist uses that same
   folder name, and the detail route does not serve them until the playlist is
   followed again or another followed playlist takes the video over.
 - Changing a playlist's folder moves a note only when the note is written

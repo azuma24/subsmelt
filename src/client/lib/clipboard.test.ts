@@ -37,3 +37,27 @@ test("copyText reports a failure when no clipboard is available", async () => {
   assert.ok(result.error);
   assert.match(result.error, /clipboard unavailable/i);
 });
+
+test("copyText falls back to the selection copy where the page has no clipboard API, as on plain HTTP", async () => {
+  const copied: string[] = [];
+  const fallback = (text: string) => {
+    copied.push(text);
+    return true;
+  };
+
+  const result = await copyText("curl", { clipboard: undefined, fallback });
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(copied, ["curl"]);
+});
+
+test("copyText falls back to the selection copy when the clipboard API refuses", async () => {
+  const clipboard = {
+    writeText: async () => {
+      throw new Error("permission denied");
+    },
+  };
+
+  assert.deepEqual(await copyText("curl", { clipboard, fallback: () => true }), { ok: true });
+  assert.equal((await copyText("curl", { clipboard, fallback: () => false })).ok, false);
+});

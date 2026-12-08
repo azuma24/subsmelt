@@ -768,7 +768,8 @@
       "cookiesRemoved": "Cookie 已移除",
       "cookiesFailed": "無法儲存 Cookie：{{error}}",
       "cookiesRemoveTitle": "要移除已上傳的 Cookie 嗎？",
-      "cookiesRemoveMessage": "上傳新的 Cookie 之前，私人播放清單將停止下載。不公開和公開播放清單不受影響。"
+      "cookiesRemoveMessage": "上傳新的 Cookie 之前，私人播放清單將停止下載。不公開和公開播放清單不受影響。",
+      "sharedHint": "向 SubSmelt 詢問該讀取哪些筆記的外部工具會取得這些播放清單的筆記。在每個播放清單的編輯對話框中開啟或關閉共享。"
     },
     "rejectedKeys": "未儲存：{{keys}}。此伺服器不使用這些設定。",
     "configLoadError": {
@@ -1384,8 +1385,6 @@
       "routeCaptions": "創作者已上傳該語言的字幕：SubSmelt 會下載。",
       "routeTranslate": "否則：先轉錄，再翻譯。",
       "languagesHint": "語言來自你的翻譯清單。口語語言的轉錄文字一律會保留，供你的筆記使用。",
-      "secondBrain": "啟用於知識庫",
-      "secondBrainHint": "所有播放清單的筆記都會儲存。此選項僅將此播放清單選入日後的知識庫同步；目前不會複製或索引筆記。取消勾選不會刪除檔案。",
       "more": "更多選項：下載時機、字幕、資料夾",
       "modeLabel": "下載新影片",
       "modeAuto": "自動",
@@ -1445,7 +1444,6 @@
     },
     "followChannel": "新增頻道",
     "channelTag": "頻道",
-    "secondBrainTag": "知識庫",
     "contentOff": {
       "video": "影片，未追蹤",
       "short": "Short，未追蹤",
@@ -1464,10 +1462,9 @@
       "title": "筆記",
       "search": "搜尋筆記",
       "searchPlaylists": "搜尋播放清單",
-      "selectedOnly": "已選供知識庫使用",
       "all": "全部",
       "saved": "已儲存",
-      "blocked": "匯出受阻",
+      "blocked": "未儲存",
       "previous": "上一頁",
       "next": "下一頁",
       "back": "返回",
@@ -1476,16 +1473,18 @@
       "loading": "載入中",
       "healthTitle": "筆記資料夾無法使用",
       "healthFix": "請在 SubSmelt 伺服器上掛載可寫入的筆記資料夾。",
-      "description": "搜尋筆記 · 全部",
       "playlist": "播放清單",
       "allPlaylists": "全部 · 播放清單",
       "filter": "全部 / 已儲存 / 匯出受阻",
-      "mirrorEligible": "目前不會複製筆記",
       "healthBody": "筆記資料夾無法使用 ({{path}}).",
-      "blockedCount": "匯出受阻: {{count}}",
       "results": "{{count}} · 筆記",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "已儲存 · 筆記"
+      "readOnly": "產生的筆記 · 唯讀；重新匯出可能會取代它。",
+      "summary_other": "每部完成的影片都會在 {{path}} 產生一則 Markdown 筆記。外部工具可以讀取 {{count}} 個共享播放清單的筆記。",
+      "summaryNone": "每部完成的影片都會在 {{path}} 產生一則 Markdown 筆記。目前還沒有與外部工具共享的播放清單。",
+      "blockedFix": "在設定中檢查筆記資料夾",
+      "blockedCount_other": "{{count}} 則筆記未儲存",
+      "filterHint": "已儲存的筆記位於筆記資料夾中。當資料夾不存在或為唯讀，或寫入失敗時，筆記不會儲存，SubSmelt 會持續重試直到成功。在 SubSmelt 之外刪除或移動的筆記也會顯示為未儲存。在對應影片上選擇「重新執行」即可重新寫入。"
     },
     "undo": {
       "title_other": "由於「播放清單中已有的影片」改為{{choice}}，有 {{count}} 部影片在排隊。",
@@ -1502,6 +1501,51 @@
     "missing": {
       "mediaNote": "下載的檔案已不在資料夾中。「重新執行」會重新下載。",
       "translationNote": "有翻譯從未寫出。「重新執行」會翻譯它。"
+    },
+    "knowledgeBase": {
+      "switch": "與知識庫共享",
+      "switchHint": "無論開關與否，每個播放清單都會寫入筆記。開啟後，此播放清單會列為共享，向 SubSmelt 詢問該讀取哪些筆記的外部工具會將它納入。關閉後，這些工具不再讀取它。兩邊都不會刪除任何內容，SubSmelt 本身也從不複製或索引筆記。",
+      "shared": "已與知識庫共享",
+      "guideOpen": "其他工具如何讀取這些筆記",
+      "noteCount_other": "{{count}} 則筆記",
+      "noPlaylists": "尚未追蹤任何播放清單。請先新增播放清單或頻道，再共享它。",
+      "noneShared": "尚未共享任何播放清單。開啟一個播放清單，選擇「編輯」，然後開啟「與知識庫共享」。",
+      "openYoutube": "開啟 YouTube 播放清單",
+      "guide": {
+        "title": "其他工具如何讀取共享筆記",
+        "intro": "SubSmelt 會為每個已追蹤播放清單中完成的每部影片寫入一則 Markdown 筆記。共享播放清單會把它加入一份清單，外部工具依此決定要讀取哪些筆記，例如 Obsidian 筆記庫、搜尋索引、MCP 伺服器或你自己的指令碼。SubSmelt 本身從不複製、傳送或索引任何內容。",
+        "nowTitle": "目前共享",
+        "filesTitle": "A. 讀取檔案",
+        "filesBody": "讓你的工具指向筆記資料夾。SubSmelt 將筆記寫入 `{{path}}`。在 Docker 中這是容器內的路徑，在主機上則是磁碟區掛載到該處的資料夾，例如 `./notes`。每個共享播放清單都寫入各自的子資料夾，見上方清單。",
+        "filesWarn": "只讀取這些子資料夾。筆記資料夾中也有未共享播放清單的筆記。",
+        "filesFits": "適合 Obsidian 筆記庫、資料夾同步或監看檔案的索引程式。",
+        "apiTitle": "B. 呼叫 HTTP API",
+        "apiBody": "向此伺服器傳送請求。回應為 JSON，其中所有路徑都相對於筆記資料夾。",
+        "apiFits": "適合指令碼、MCP 伺服器或自備副本的搜尋索引。",
+        "baseUrl": "基礎 URL",
+        "example": {
+          "syncState": "哪些播放清單已共享，以及變更串流的目前位置",
+          "changes": "發生了哪些變更，由舊到新排列，每頁最多 100 個事件",
+          "note": "單則筆記，Markdown 在 `content` 中。將 `VIDEO_ID` 換成變更串流中的 `videoId`。",
+          "folders": "整個資料夾複製時可以讀取的資料夾"
+        },
+        "copy": "複製",
+        "copied": "已複製",
+        "copyFailed": "無法複製。請選取文字後手動複製。",
+        "syncTitle": "保持副本同步",
+        "step1": "讀取 `sync-state`。保存 `selection`（共享播放清單的清單）和 `selectionRevision`。",
+        "step2": "從頭讀取 `changes`，每次傳入 `after=nextCursor`，直到 `hasMore` 為 `false`。依 `videoId` 記錄每個事件。",
+        "step3": "對最新事件為 `upsert` 且 `playlistId` 在 `selection` 中的每部影片，取得對應筆記。",
+        "step4": "保存 `nextCursor`。之後每隔幾分鐘，用保存的游標讀取 `sync-state` 和 `changes?after=`。`selectionRevision` 變化時，重新比較 `selection`。",
+        "offTitle": "關閉播放清單時",
+        "offBody": "它會離開 `selection`，`selectionRevision` 隨之變化。遵守清單的工具會停止讀取它的筆記。不會刪除任何內容。筆記留在筆記資料夾中，工具已經做好的副本會一直保留，直到該工具自行刪除。",
+        "securityTitle": "SubSmelt 沒有登入機制。",
+        "securityBody": "任何能連到此位址的人都能讀取所有筆記（無論是否共享）並變更設定。共享是工具同意遵守的清單，而不是鎖。請將 SubSmelt 放在私人網路中，或放在需要登入的反向代理之後。如果設定了 `SUBSMELT_ALLOWED_HOSTS`，請列出你和你的工具使用的每個主機和連接埠，包括 IP 位址。",
+        "reference": "GitHub 上的完整參考：所有欄位、游標和錯誤",
+        "loadFailed": "無法載入共享狀態：{{message}}",
+        "refreshFailed": "無法重新整理共享狀態：{{message}}"
+      },
+      "folderWithheld": "此資料夾中也有未共享播放清單的筆記。在工具讀取檔案之前，請透過「編輯」、「更多選項」、「資料夾」為此播放清單設定獨立的資料夾。"
     }
   },
   "stt": {

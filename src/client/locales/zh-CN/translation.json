@@ -768,7 +768,8 @@
       "cookiesRemoved": "Cookie 已移除",
       "cookiesFailed": "无法保存 Cookie：{{error}}",
       "cookiesRemoveTitle": "移除已上传的 Cookie？",
-      "cookiesRemoveMessage": "在上传新的 Cookie 之前，私享播放列表将停止下载。不公开和公开播放列表不受影响。"
+      "cookiesRemoveMessage": "在上传新的 Cookie 之前，私享播放列表将停止下载。不公开和公开播放列表不受影响。",
+      "sharedHint": "向 SubSmelt 询问该读取哪些笔记的外部工具会获得这些播放列表的笔记。在每个播放列表的编辑对话框中开启或关闭共享。"
     },
     "rejectedKeys": "未保存：{{keys}}。此服务器不使用这些设置。",
     "configLoadError": {
@@ -1384,8 +1385,6 @@
       "routeCaptions": "创作者已上传该语言的字幕：SubSmelt 会下载它们。",
       "routeTranslate": "否则：先转录，再翻译。",
       "languagesHint": "语言来自你的翻译列表。口语语言的转录文本始终会保留，供你的笔记使用。",
-      "secondBrain": "启用于知识库",
-      "secondBrainHint": "所有播放列表的笔记都会保存。此选项仅将该播放列表选入未来的知识库同步；目前不会复制或索引笔记。取消勾选不会删除文件。",
       "more": "更多选项：下载时机、字幕、文件夹",
       "modeLabel": "下载新视频",
       "modeAuto": "自动",
@@ -1445,7 +1444,6 @@
     },
     "followChannel": "添加频道",
     "channelTag": "频道",
-    "secondBrainTag": "知识库",
     "contentOff": {
       "video": "视频，未关注",
       "short": "Short，未关注",
@@ -1464,10 +1462,9 @@
       "title": "笔记",
       "search": "搜索笔记",
       "searchPlaylists": "搜索播放列表",
-      "selectedOnly": "已选供知识库使用",
       "all": "全部",
       "saved": "已保存",
-      "blocked": "导出受阻",
+      "blocked": "未保存",
       "previous": "上一页",
       "next": "下一页",
       "back": "返回",
@@ -1476,16 +1473,18 @@
       "loading": "加载中",
       "healthTitle": "笔记文件夹不可用",
       "healthFix": "请在 SubSmelt 服务器上挂载可写入的笔记文件夹。",
-      "description": "搜索笔记 · 全部",
       "playlist": "播放列表",
       "allPlaylists": "全部 · 播放列表",
       "filter": "全部 / 已保存 / 导出受阻",
-      "mirrorEligible": "目前不会复制笔记",
       "healthBody": "笔记文件夹不可用 ({{path}}).",
-      "blockedCount": "导出受阻: {{count}}",
       "results": "{{count}} · 笔记",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "已保存 · 笔记"
+      "readOnly": "生成的笔记 · 只读；重新导出可能会替换它。",
+      "summary_other": "每个完成的视频都会在 {{path}} 生成一篇 Markdown 笔记。外部工具可以读取 {{count}} 个共享播放列表的笔记。",
+      "summaryNone": "每个完成的视频都会在 {{path}} 生成一篇 Markdown 笔记。目前还没有与外部工具共享的播放列表。",
+      "blockedFix": "在设置中检查笔记文件夹",
+      "blockedCount_other": "{{count}} 篇笔记未保存",
+      "filterHint": "已保存的笔记位于笔记文件夹中。当文件夹缺失或只读，或写入失败时，笔记不会保存，SubSmelt 会持续重试直到成功。在 SubSmelt 之外删除或移动的笔记也会显示为未保存。在对应视频上选择“重新运行”即可重新写入。"
     },
     "undo": {
       "title_other": "由于“播放列表中已有的视频”改为{{choice}}，有 {{count}} 个视频在排队。",
@@ -1502,6 +1501,51 @@
     "missing": {
       "mediaNote": "下载的文件已不在文件夹中。“重新运行”会重新下载。",
       "translationNote": "有翻译从未写出。“重新运行”会翻译它。"
+    },
+    "knowledgeBase": {
+      "switch": "与知识库共享",
+      "switchHint": "无论开关与否，每个播放列表都会写入笔记。开启后，此播放列表会列为共享，向 SubSmelt 询问该读取哪些笔记的外部工具会把它包括在内。关闭后，这些工具不再读取它。两边都不会删除任何内容，SubSmelt 本身也从不复制或索引笔记。",
+      "shared": "已与知识库共享",
+      "guideOpen": "其他工具如何读取这些笔记",
+      "noteCount_other": "{{count}} 篇笔记",
+      "noPlaylists": "还没有关注任何播放列表。请先添加播放列表或频道，再共享它。",
+      "noneShared": "还没有共享任何播放列表。打开一个播放列表，选择“编辑”，然后开启“与知识库共享”。",
+      "openYoutube": "打开 YouTube 播放列表",
+      "guide": {
+        "title": "其他工具如何读取共享笔记",
+        "intro": "SubSmelt 会为每个已关注播放列表中完成的每个视频写入一篇 Markdown 笔记。共享播放列表会把它加入一个列表，外部工具据此决定读取哪些笔记，例如 Obsidian 笔记库、搜索索引、MCP 服务器或你自己的脚本。SubSmelt 本身从不复制、发送或索引任何内容。",
+        "nowTitle": "当前共享",
+        "filesTitle": "A. 读取文件",
+        "filesBody": "让你的工具指向笔记文件夹。SubSmelt 把笔记写入 `{{path}}`。在 Docker 中这是容器内的路径，在主机上则是卷挂载到该处的文件夹，例如 `./notes`。每个共享播放列表都写入各自的子文件夹，见上方列表。",
+        "filesWarn": "只读取这些子文件夹。笔记文件夹中也有未共享播放列表的笔记。",
+        "filesFits": "适合 Obsidian 笔记库、文件夹同步或监视文件的索引程序。",
+        "apiTitle": "B. 调用 HTTP API",
+        "apiBody": "向此服务器发送请求。响应为 JSON，其中所有路径都相对于笔记文件夹。",
+        "apiFits": "适合脚本、MCP 服务器或自带副本的搜索索引。",
+        "baseUrl": "基础 URL",
+        "example": {
+          "syncState": "哪些播放列表已共享，以及变更流的当前位置",
+          "changes": "发生了哪些变更，按从旧到新排列，每页最多 100 个事件",
+          "note": "单篇笔记，Markdown 在 `content` 中。把 `VIDEO_ID` 换成变更流中的 `videoId`。",
+          "folders": "整文件夹复制时可以读取的文件夹"
+        },
+        "copy": "复制",
+        "copied": "已复制",
+        "copyFailed": "无法复制。请选中文本后手动复制。",
+        "syncTitle": "保持副本同步",
+        "step1": "读取 `sync-state`。保存 `selection`（共享播放列表的列表）和 `selectionRevision`。",
+        "step2": "从头读取 `changes`，每次传入 `after=nextCursor`，直到 `hasMore` 为 `false`。按 `videoId` 记录每个事件。",
+        "step3": "对最新事件为 `upsert` 且 `playlistId` 在 `selection` 中的每个视频，获取对应笔记。",
+        "step4": "保存 `nextCursor`。之后每隔几分钟，用保存的游标读取 `sync-state` 和 `changes?after=`。`selectionRevision` 变化时，重新比较 `selection`。",
+        "offTitle": "关闭播放列表时",
+        "offBody": "它会离开 `selection`，`selectionRevision` 随之变化。遵守列表的工具会停止读取它的笔记。不会删除任何内容。笔记留在笔记文件夹中，工具已经做好的副本会一直保留，直到该工具自行删除。",
+        "securityTitle": "SubSmelt 没有登录机制。",
+        "securityBody": "任何能访问此地址的人都能读取所有笔记（无论是否共享）并更改设置。共享是工具同意遵守的列表，而不是锁。请把 SubSmelt 放在私有网络中，或放在需要登录的反向代理之后。如果设置了 `SUBSMELT_ALLOWED_HOSTS`，请列出你和你的工具使用的每个主机和端口，包括 IP 地址。",
+        "reference": "GitHub 上的完整参考：所有字段、游标和错误",
+        "loadFailed": "无法加载共享状态：{{message}}",
+        "refreshFailed": "无法刷新共享状态：{{message}}"
+      },
+      "folderWithheld": "此文件夹中也有未共享播放列表的笔记。在工具读取文件之前，请通过“编辑”、“更多选项”、“文件夹”为此播放列表设置单独的文件夹。"
     }
   },
   "stt": {

@@ -157,7 +157,7 @@ export function PlaylistDetail({
             {availability && <Tag>{availability}</Tag>}
             <Tag>{profileLabel(playlist.media, t)}</Tag>
             <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
-            {playlist.secondBrainExport && <Tag>{t("youtube.notes.selectedOnly")}</Tag>}
+            {playlist.secondBrainExport && <Tag>{t("youtube.knowledgeBase.shared")}</Tag>}
           </h2>
           <p className="text-xs leading-5 text-faint">
             {t("youtube.summary.inPlaylist", { count: listed })} · {keepLabel(playlist.backfill, t, i18n.language)}

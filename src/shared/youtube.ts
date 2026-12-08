@@ -60,10 +60,12 @@ export interface YoutubePlaylist {
   /** For a channel: whether its Shorts and live streams are followed too. Ignored for a playlist. */
   include: ChannelInclude;
   /**
-   * Whether a second-brain mirror may copy this playlist's note folder. Notes are
-   * written for every playlist either way; this only puts the folder on the
-   * GET /api/youtube/second-brain allowlist. Off by default, and turning it off
-   * deletes nothing already written or mirrored.
+   * Shared with the knowledge base ("Share with knowledge base" in the app).
+   * Notes are written for every playlist either way; this only lists the
+   * playlist in the `selection` of GET /api/youtube/notes/sync-state and its
+   * folder on the GET /api/youtube/second-brain allowlist, for outside readers
+   * that respect them. Off by default, and turning it off deletes nothing
+   * already written or mirrored.
    */
   secondBrainExport: boolean;
 }
