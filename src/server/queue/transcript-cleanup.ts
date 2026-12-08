@@ -10,7 +10,8 @@ import { controlledAbortError } from "../translator/ai-client.js";
 import { isAbort } from "../translator/chunk-translator.js";
 import { cuesOf, parseSubtitle } from "../translator/convert.js";
 import type { CueEdit } from "../translator/cue-edits.js";
-import { createCleanupAsk, proposeCleanup, type CleanupLlm } from "../translator/transcript-cleanup.js";
+import { type AskLlm, createJsonAsk } from "../translator/json-ask.js";
+import { CLEANUP_REQUEST, proposeCleanup } from "../translator/transcript-cleanup.js";
 import { correctCueText, type CompiledCorrection } from "../../shared/corrections.js";
 import type { TranscriptCleanup } from "../../shared/transcript-cleanup.js";
 
@@ -20,7 +21,7 @@ export interface CleanupStep {
   language?: string;
   hints: readonly string[];
   plainSourceRules: readonly CompiledCorrection[];
-  llm: CleanupLlm;
+  llm: AskLlm;
 }
 
 export async function cleanJobTranscript(step: CleanupStep): Promise<void> {
@@ -41,7 +42,7 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
     const proposal = await proposeCleanup(
       texts,
       { language: step.language, hints: step.hints },
-      createCleanupAsk(step.llm),
+      createJsonAsk(step.llm, CLEANUP_REQUEST),
     );
     if (!proposal) return { status: "skipped", reason: "no_answer" };
     if (proposal.rejected) {
