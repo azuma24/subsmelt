@@ -460,7 +460,7 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
     `SELECT * FROM jobs WHERE status = 'pending'${NOT_PAUSED}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
   );
   const claim = db.prepare(
-    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
+    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
   return db.transaction(() => {
     const job = select.get(...values) as JobRow | undefined;
@@ -493,7 +493,7 @@ export function getJobBySrtAndTask(srtPath: string, taskId: number): JobRow | un
 export function resetJob(id: number, outputPath?: string): number {
   return db
     .prepare(
-      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL,
+      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL,
        output_path = COALESCE(?, output_path),
        output_claim = CASE WHEN ? IS NULL OR output_claim = ? THEN output_claim END,
        updated_at = datetime('now') WHERE id = ? AND status != 'translating'`,
@@ -505,7 +505,7 @@ export function retryJobInBatch(id: number, batchId: number): number {
   return db
     .prepare(
       `UPDATE jobs SET status = 'pending', batch_id = ?, priority = ?, completed_cues = 0, error = NULL,
-       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
+       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
     )
     .run(batchId, BATCH_PRIORITY, id).changes;
 }
@@ -516,7 +516,7 @@ export function resetJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
+    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -540,7 +540,7 @@ export function countJobsOfRestoredTasks(ids: number[], statuses: readonly strin
 export function forceJob(id: number): number {
   return db
     .prepare(
-      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
+      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
     )
     .run(id).changes;
 }
@@ -551,7 +551,7 @@ export function forceJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -563,7 +563,7 @@ export function forceJobs(ids: number[]): number[] {
 
 export function forceAllJobs() {
   db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
   ).run();
 }
 

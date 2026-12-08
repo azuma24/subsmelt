@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getJob, updateJob, type JobRow } from "../db.js";
+import { updateJob, type JobRow } from "../db.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import { editCueTexts, rewriteSubtitleFile } from "../corrections.js";
 import { errorMessage } from "../errors.js";
@@ -94,9 +94,7 @@ function saveEdits(srtPath: string, read: string, edits: readonly CueEdit[]) {
 const formatOf = (filePath: string) => path.extname(filePath).toLowerCase().replace(/^\./, "");
 
 function report({ job, srtName }: CleanupStep, outcome: TranscriptCleanup): void {
-  const keepsEarlierOutcome =
-    outcome.status === "skipped" && outcome.reason === "already_cleaned" && !!getJob(job.id)?.transcript_cleanup;
-  if (!keepsEarlierOutcome) updateJob(job.id, { transcript_cleanup: JSON.stringify(outcome) });
+  updateJob(job.id, { transcript_cleanup: JSON.stringify(outcome) });
   const message =
     outcome.status === "cleaned"
       ? `Transcript cleanup fixed ${outcome.lines} line(s) in ${srtName}`
