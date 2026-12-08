@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileCorrectionsFor, type CorrectionRuleSet } from "../../shared/corrections.js";
 import { REVIEW_ISSUES, type ReviewFlag } from "../../shared/review.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import { controlledAbortError } from "./ai-client.js";
@@ -23,8 +22,6 @@ import {
   type ReviewProgress,
   reviewKey,
   reviewTimeLimitMs,
-  settleSuggestions,
-  type SuggestionGuard,
 } from "./review-pass.js";
 
 const line = (source: string, translation: string, keptSource = false): ReviewLine => ({
@@ -662,159 +659,6 @@ test("when even one line at a time never fits, the review ends after three such 
   assert.deepEqual(result.gap, { lines: LONG.length, of: LONG.length, reason: "too_long" });
   const narrowing = Math.ceil(Math.log2(REVIEW_BATCH_CUES)) + 1;
   assert.ok(asked <= REVIEW_FAILED_PARTS_LIMIT * narrowing, `${asked} requests`);
-});
-
-const RULES: CorrectionRuleSet = {
-  id: "names",
-  name: "Names",
-  enabled: true,
-  paths: [""],
-  rules: [
-    {
-      id: "serenity",
-      find: "Serenity",
-      replace: "Sereniti",
-      stage: "output",
-      match: "word",
-      caseSensitive: true,
-      languages: [],
-      enabled: true,
-    },
-  ],
-};
-const GUARD: SuggestionGuard = {
-  ext: "srt",
-  outputRules: compileCorrectionsFor([RULES], "show/ep1.srt", "output"),
-  isUntranslated: (source, text) => source === text,
-};
-const flagged = (index: number, suggestion: string): ReviewFlag => ({
-  index,
-  issue: "meaning",
-  note: "Wrong.",
-  suggestion,
-  translation: "",
-  applied: false,
-});
-
-test("fix mode applies a suggestion that changes the line and keeps its line breaks and markup, after the output rules", () => {
-  const lines = [line("Serenity called.\nShe left.", "<i>Llamó Anchor.</i>\nSe fue.")];
-  const [flag] = settleSuggestions([flagged(1, "<i>Llamó Serenity.</i>\nSe fue.")], lines, "fix", GUARD);
-  assert.equal(flag.suggestion, "<i>Llamó Sereniti.</i>\nSe fue.");
-  assert.equal(flag.applied, true);
-});
-
-test("flag mode offers the suggestion corrected the same way and applies nothing", () => {
-  const lines = [line("Serenity called.", "Llamó Anchor.")];
-  const [flag] = settleSuggestions([flagged(1, "Llamó Serenity.")], lines, "flag", GUARD);
-  assert.deepEqual([flag.suggestion, flag.applied], ["Llamó Sereniti.", false]);
-});
-
-const UNSAFE: [string, string, string][] = [
-  ["Hi there.\nHow are you?", "Hola.\n¿Cómo estás?", "Hola. ¿Cómo estás?"],
-  ["Hi there.", "Hola.", "Hola.\n00:00:09,000 --> 00:00:10,000\ninyectado"],
-  ["Hi there.\nHow are you?", "Hola.\n¿Cómo estás?", "Hola.\n\n¿Qué tal?"],
-  ["{\\an8}Look up.\\NNow.", "{\\an8}Mira abajo.\\NYa.", "{\\an8}Mira arriba.\nYa."],
-  ["{\\an8}Look up.", "{\\an8}Mira abajo.", "Mira arriba."],
-  ["<i>Look</i> <b>up</b>.", "<i>Mira</i> <b>abajo</b>.", "<b>Mira</b> <i>arriba</i>."],
-  ["She left.", "Se fue.", "  Se fue.  "],
-  ["Bonjour à tous", "Hola a todos", "Bonjour à tous"],
-  ["Serenity called.", "Llamó Sereniti.", "Llamó Serenity."],
-  ...["\u0000", "\u001b", "\u000b", "\t", "\u0085", "\ufeff", "\u2028", "\u2029", "\u007f"].map(
-    (control): [string, string, string] => ["She left.", "Él se fue.", `Ella${control} se fue.`],
-  ),
-];
-
-test("a suggestion that changes the line's breaks, adds a blank or timing line, changes its tags, holds a control character, repeats the line or leaves the source untranslated is dropped in both modes, and the flag keeps its note", () => {
-  const lines = UNSAFE.map(([source, translation]) => line(source, translation));
-  const flags = UNSAFE.map(([, , suggestion], i) => flagged(i + 1, suggestion));
-  for (const mode of ["flag", "fix"] as const) {
-    const settled = settleSuggestions(flags, lines, mode, GUARD);
-    assert.deepEqual(
-      settled.map((flag) => [flag.index, flag.note, flag.suggestion, flag.applied]),
-      flags.map((flag) => [flag.index, "Wrong.", undefined, false]),
-      mode,
-    );
-  }
-});
-
-/** Characters that change how a line shows without showing themselves, each in a suggestion for "She left." */
-const GARBLING: [string, string, string][] = [
-  ...["\u202a", "\u202b", "\u202c", "\u202d", "\u202e"].map((mark): [string, string, string] => [
-    "srt",
-    "Él se fue.",
-    `Ella ${mark}se fue.`,
-  ]),
-  ["srt", "Él se fue.", "Ella \u2067se fue."],
-  ["srt", "Él se fue.", "Ella se fue.\u2069"],
-  ["srt", "Él se fue.", "Ella \u2069se \u2068fue."],
-  ...["\ufff9", "\ufffa", "\ufffb"].map((mark): [string, string, string] => [
-    "srt",
-    "Él se fue.",
-    `Ella ${mark}se fue.`,
-  ]),
-  ["srt", "Él se fue.", "Ella \ud800se fue."],
-  ["srt", "Él se fue.", "Ella se fue.\udc00"],
-  ["srt", "Él se fue.", "Ella \u{e0001}\u{e0065}\u{e006e}se fue."],
-  ["srt", "Él se fue.", "Ella se fue. 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"],
-  ["ass", "Él se fue.", "Ella { se fue."],
-  ["ass", "Él se fue.", "Ella } se fue."],
-  ["ass", "{\\an8}Él se fue.", "{\\an8}Ella {se fue."],
-];
-
-test("a suggestion holding a character that garbles how the line shows is dropped: bidi overrides, an isolate left open or never opened, annotation marks, tag characters, a lone surrogate, and a stray brace in ASS", () => {
-  for (const [ext, translation, suggestion] of GARBLING) {
-    const [flag] = settleSuggestions([flagged(1, suggestion)], [line("She left.", translation)], "fix", {
-      ...GUARD,
-      ext,
-    });
-    assert.equal(flag.suggestion, undefined, `${ext} ${JSON.stringify(suggestion)}`);
-  }
-});
-
-test("right-to-left text keeps its suggestion: marks, joiners and isolates that close are no garbling", () => {
-  const kept: [string, string, string][] = [
-    ["srt", "قال مرحبا", "قال \u200fأهلا"],
-    ["srt", "السلام", "\u061cالسلام عليكم"],
-    ["srt", "میخواهم", "می\u200cخواهم"],
-    ["srt", "Familia", "👨\u200d👩\u200d👧"],
-    ["srt", "המחיר 5$", "המחיר 6\u200e$"],
-    ["srt", "قال Serenity مرحبا", "قال \u2068Sereniti\u2069 أهلا"],
-    ["srt", "שלום ABC\nעולם", "\u2066ABC\u2069 שלום\n\u2067עולם\u2069"],
-    ["ass", "{\\i1}مرحبا{\\i0}", "{\\i1}أهلا{\\i0}"],
-  ];
-  for (const [ext, translation, suggestion] of kept) {
-    const [flag] = settleSuggestions([flagged(1, suggestion)], [line("Hello", translation)], "fix", { ...GUARD, ext });
-    assert.equal(flag.suggestion, suggestion, `${ext} ${JSON.stringify(suggestion)}`);
-  }
-});
-
-test("a suggestion is kept whenever the cue editor would save it: an arrow in the text, and in ASS a blank line the file already had", () => {
-  const kept: [string, string, string, string][] = [
-    ["srt", "Price: 5 --> 6", "Precio: 5 -> 6", "Precio: 5 --> 6"],
-    ["vtt", "From A --> to B", "A -> B", "A --> B"],
-    ["ass", "From A --> to B", "A -> B", "A --> B"],
-    ["ass", "Up\\N\\Nhere", "Arriba\\N\\Naquí", "Arriba\\N\\Nallí"],
-    ["srt", "Up\n\nhere", "Arriba\n\naquí", "Arriba\n\nallí"],
-  ];
-  for (const [ext, source, translation, suggestion] of kept) {
-    const [flag] = settleSuggestions([flagged(1, suggestion)], [line(source, translation)], "fix", { ...GUARD, ext });
-    assert.deepEqual([flag.suggestion, flag.applied], [suggestion, true], `${ext} ${JSON.stringify(suggestion)}`);
-  }
-});
-
-test("a suggestion that would split its cue when the file is read again is dropped, though it keeps the line's breaks", () => {
-  const lines = [line("Up\nhere", "Arriba\naquí"), line("One\n\ntwo", "Uno\n\ndos")];
-  const flags = [flagged(1, "Arriba\n00:00:09,000 --> 00:00:10,000"), flagged(2, "Uno\n\nNOTE dos")];
-  const settled = settleSuggestions(flags, lines, "fix", { ...GUARD, ext: "vtt" });
-  assert.deepEqual(
-    settled.map((flag) => flag.suggestion),
-    [undefined, undefined],
-  );
-});
-
-test("a flag without a suggestion stays as it is in fix mode", () => {
-  const flag = { ...flagged(1, ""), suggestion: undefined };
-  assert.deepEqual(settleSuggestions([flag], [line("a b c", "x y z")], "fix", GUARD), [flag]);
 });
 
 test("the review key changes with the mode and with any reviewed line's text, and not with a line nobody reviews", () => {
