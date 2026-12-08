@@ -255,7 +255,6 @@ function dump(file: string) {
 const savedConfig = (install: Install) => JSON.parse(fs.readFileSync(install.configFile, "utf8"));
 const configFiles = (install: Install) => fs.readdirSync(path.dirname(install.configFile)).sort();
 const pick = (rows: Row[], keys: string[]) => rows.map((row) => Object.fromEntries(keys.map((key) => [key, row[key]])));
-// A start adds this version's new job columns before the move, so rows compare on the columns they were seeded with.
 const seededJobs = (rows: Row[], seeded: Row[]) => pick(rows, Object.keys(seeded[0]));
 
 for (const schema of ["schema-v0.9.17.sql", "schema-v1.0.0.sql"]) {

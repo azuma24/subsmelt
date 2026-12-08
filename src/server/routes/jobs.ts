@@ -114,7 +114,6 @@ function rejectUnchanged(res: Response, id: number) {
   return res.status(404).json({ error: "Job not found" });
 }
 
-/** Answers 409 when another job claims the output or a worker is translating it; true when it did. */
 export function refuseOutputInUse(res: Response, job: JobRow): boolean {
   const owner = getJobOutputOwner(job.output_path);
   if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
@@ -122,16 +121,15 @@ export function refuseOutputInUse(res: Response, job: JobRow): boolean {
   return true;
 }
 
-/** Each preview row's quality flags; a translation missing cues puts each on its source row. */
 function previewFlags(
   content: string,
   format: SubtitleFormat,
   language: string,
-  rows: number[] | undefined,
+  sourceRowOfCue: number[] | undefined,
 ): Map<number, QualityFlag[]> {
   const byRow = new Map<number, QualityFlag[]>();
   for (const flag of checkDocument(content, format, language)) {
-    const row = rows ? rows[flag.index - 1] : flag.index - 1;
+    const row = sourceRowOfCue ? sourceRowOfCue[flag.index - 1] : flag.index - 1;
     byRow.set(row, [...(byRow.get(row) ?? []), flag]);
   }
   return byRow;

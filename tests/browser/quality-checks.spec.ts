@@ -11,8 +11,6 @@ interface Cue {
 
 const LONG_LINE = "Nous partirons demain matin avant que la pluie ne tombe sur la ville.";
 
-// Source and translation share their cue times, so the bilingual download is offered until a timing fix.
-// Cue 1 shows 74 characters for 1.5 s, cue 2 runs 0.5 s into cue 3, and cue 3 is one 69-character line.
 const TIMES: [string, string][] = [
   ["00:00:01,000", "00:00:02,500"],
   ["00:00:10,000", "00:00:13,000"],
@@ -50,7 +48,6 @@ function readCues(file: string): Cue[] {
   });
 }
 
-/** A done job for `name` whose source and output are the cues above. */
 async function flaggedJob(app: AppFixture, name: string): Promise<{ source: string; output: string }> {
   const id = await app.enqueue(name);
   expect((await fetch(`${app.url}/api/queue/stop`, { method: "POST" })).ok).toBe(true);

@@ -15,7 +15,6 @@ import { TONE } from "./LanguageChip";
 const HEADING = "mb-1 text-xs font-semibold uppercase tracking-wide text-faint";
 const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.warning}`;
 const SKELETON = "bg-surface-highlight motion-safe:animate-pulse";
-// Fixing these moves cue end times, and the bilingual download needs the source's cue times.
 const TIMING_KINDS: ReadonlySet<QualityKind> = new Set(["cps", "overlap", "short"]);
 
 interface KindCount {
@@ -23,7 +22,6 @@ interface KindCount {
   count: number;
 }
 
-/** Null when the lines carry no flags at all: the server checks only finished SRT and VTT outputs. */
 function countFlags(lines: readonly PreviewLine[]): KindCount[] | null {
   if (!lines.some((line) => line.flags !== undefined)) return null;
   const counts = new Map<QualityKind, number>();

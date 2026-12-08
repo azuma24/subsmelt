@@ -12,7 +12,6 @@ import {
   waitFor,
 } from "./queue-split-harness.js";
 
-// The first cue is on screen for half a second, under the 833 ms minimum; the second reads fine.
 const SOURCE = "1\n00:00:01,000 --> 00:00:01,500\nhello\n\n2\n00:00:05,000 --> 00:00:07,000\nworld\n";
 
 async function useFinishedJob(t: Parameters<typeof useSplitFetch>[0], setting: "0" | "1") {

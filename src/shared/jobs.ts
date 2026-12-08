@@ -25,7 +25,6 @@ export interface JobRow {
   kept_source_lines: number | null;
   /** Lines the model sent back untranslated, retried or not, which kept its answer; null until the job is done. */
   untranslated_lines: number | null;
-  /** Quality flags in the finished output (see quality.ts); null when the check was off or did not run. */
   quality_flags: number | null;
   duration_seconds: number | null;
   input_tokens: number | null;
@@ -102,7 +101,6 @@ export interface PreviewLine {
   translated: string;
   start?: number;
   end?: number;
-  /** The translated cue's quality flags; present only while quality checks are on. */
   flags?: QualityFlag[];
 }
 

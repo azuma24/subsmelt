@@ -515,7 +515,6 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
   broadcast("job:done", { jobId: job.id, durationSeconds, srtName, langCode });
 }
 
-/** The quality flags in the finished output, or null while the checks are off; a failed check never fails the job. */
 function countOutputQualityFlags(ctx: JobContext): number | null {
   if (!ctx.typed.quality_checks) return null;
   try {

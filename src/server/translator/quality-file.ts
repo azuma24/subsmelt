@@ -1,4 +1,3 @@
-/** Quality checks and fixes on a whole SRT or WebVTT document. */
 import path from "node:path";
 import type { QualityFlag, QualityKind } from "../../shared/quality.js";
 import { taskTargetLanguage } from "../language-codes.js";
@@ -8,8 +7,7 @@ import { parseSrtVtt, stringifySubtitle, type SubtitleFormat, type SubtitleNode 
 
 /**
  * The formats the checks cover. ASS and SSA events are layered and placed to
- * overlap on purpose, and their renderer wraps lines itself, so every rule
- * would misfire there.
+ * overlap on purpose, and their renderer wraps lines itself.
  */
 const FORMAT_BY_EXT = new Map<string, SubtitleFormat>([
   ["srt", "SRT"],
@@ -20,9 +18,10 @@ export function qualityFormat(filePath: string): SubtitleFormat | undefined {
   return FORMAT_BY_EXT.get(path.extname(filePath).slice(1).toLowerCase());
 }
 
-/** The language key a job's output is checked in; a job whose task is gone is checked as Latin text. */
+const UNDETERMINED_LANGUAGE = "und";
+
 export function jobQualityLanguage(task: { target_lang: string; lang_code: string } | undefined): string {
-  return task ? taskTargetLanguage(task) : "";
+  return task ? taskTargetLanguage(task) : UNDETERMINED_LANGUAGE;
 }
 
 const timedCues = (nodes: SubtitleNode[]): TimedCue[] =>
@@ -30,12 +29,10 @@ const timedCues = (nodes: SubtitleNode[]): TimedCue[] =>
     node.type === "cue" ? [{ start: node.data.start, end: node.data.end, text: node.data.text }] : [],
   );
 
-/** Flags by cue position in the document, 1-based. */
 export function checkDocument(content: string, format: SubtitleFormat, language: string): QualityFlag[] {
   return checkCues(timedCues(parseSrtVtt(content, format)), language);
 }
 
-/** The document with the selected kinds fixed, and how many cues changed. The WEBVTT header and cue settings stay. */
 export function fixDocument(
   content: string,
   format: SubtitleFormat,
@@ -53,7 +50,6 @@ export function fixDocument(
   return { output: stringifySubtitle(rebuilt, format), fixed };
 }
 
-/** How many flags a subtitle file holds; null for a format the checks do not cover. */
 export function countFileFlags(filePath: string, language: string): number | null {
   const format = qualityFormat(filePath);
   return format ? checkDocument(readSubtitleFileText(filePath), format, language).length : null;

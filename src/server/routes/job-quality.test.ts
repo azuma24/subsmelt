@@ -48,7 +48,6 @@ const SOURCE = srt(
   ["00:00:03,500", "00:00:05,000", "How are you?"],
   ["00:00:05,000", "00:00:05,400", "Bye"],
 );
-// Cue 1 runs into cue 2 and holds a 59-character line; cue 3 is on screen for 400 ms.
 const TRANSLATED = srt(
   ["00:00:01,000", "00:00:04,000", LONG],
   ["00:00:03,500", "00:00:05,000", "How are you?"],
@@ -140,7 +139,6 @@ test("a quality fix rewrites the output by the rules, whatever the setting, and 
   const { id, outputPath } = fixture("fix");
   const response = await fix(id, { kinds: ALL_KINDS });
   assert.equal(response.status, 200);
-  // Ending cue 1 at cue 2 leaves 58 characters in 2.5 s, which no free time can slow down.
   assert.deepEqual(await response.json(), { ok: true, fixed: 2, remaining: 1 });
   assert.equal(
     fs.readFileSync(outputPath, "utf8"),

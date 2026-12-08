@@ -79,9 +79,6 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   // the output file. Titles already recorded for a language are skipped.
   // Default off — filenames on disk are never changed.
   title_sidecar: "0",
-  // Subtitle quality checks: when "1", a finished job counts the cues in its
-  // output that are too fast to read, overlap the next cue or hold an
-  // over-long line, and the preview marks them. Default off.
   quality_checks: "0",
   // Subtitle corrections: JSON array of CorrectionRuleSet (src/shared/corrections.ts).
   // Each set fixes recurring terms ("Serenity" → "Sereniti") in the folders it names,

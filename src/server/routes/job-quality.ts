@@ -18,9 +18,6 @@ function parseKinds(value: unknown): QualityKind[] | null {
 }
 
 export function registerJobQualityRoutes(app: Express): void {
-  // Fixes the selected quality flags in a finished SRT or VTT output by the
-  // rules in translator/quality.ts, whether quality checks are on or not.
-  // Body: QualityFixRequest. The source file is never touched.
   app.post("/api/jobs/:id/quality-fix", (req, res) => {
     const id = parseInt(req.params.id, 10);
     const job = getJob(id);

@@ -156,7 +156,6 @@ if (!jobColumns.some((c) => c.name === "kept_source_lines")) {
 if (!jobColumns.some((c) => c.name === "untranslated_lines")) {
   db.exec("ALTER TABLE jobs ADD COLUMN untranslated_lines INTEGER");
 }
-// Quality flags in a finished output (see translator/quality.ts), counted when quality checks are on.
 if (!jobColumns.some((c) => c.name === "quality_flags")) {
   db.exec("ALTER TABLE jobs ADD COLUMN quality_flags INTEGER");
 }
