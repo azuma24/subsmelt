@@ -49,6 +49,7 @@ import { isQueueStartHeld } from "../gpu-gate.js";
 import { getAllSettings } from "../config.js";
 import { logger } from "../logger.js";
 import type { Job, PreviewLine } from "../../shared/jobs.js";
+import type { QualityFlag } from "../../shared/quality.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "../translator/convert.js";
 import { alignShorterTranslation } from "../translator/cues.js";
 import { bilingualSrt, matchBilingualClocks, parseTimedTrack } from "../translator/bilingual.js";
@@ -58,6 +59,9 @@ import { parsePositiveInteger, parsePositiveIntegerArray } from "./validation.js
 import { sanitizeLanguageName } from "../language-codes.js";
 import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
+import { readSettings } from "../settings-schema.js";
+import { checkDocument, jobQualityLanguage, qualityFormat } from "../translator/quality-file.js";
+import type { SubtitleFormat } from "../translator/srt-vtt.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -108,6 +112,21 @@ function rejectUnchanged(res: Response, id: number) {
   const task = job && getTask(job.task_id);
   if (task?.restored) return res.status(409).json({ error: restoredTaskError(task) });
   return res.status(404).json({ error: "Job not found" });
+}
+
+/** Each preview row's quality flags; a translation missing cues puts each on its source row. */
+function previewFlags(
+  content: string,
+  format: SubtitleFormat,
+  language: string,
+  rows: number[] | undefined,
+): Map<number, QualityFlag[]> {
+  const byRow = new Map<number, QualityFlag[]>();
+  for (const flag of checkDocument(content, format, language)) {
+    const row = rows ? rows[flag.index - 1] : flag.index - 1;
+    byRow.set(row, [...(byRow.get(row) ?? []), flag]);
+  }
+  return byRow;
 }
 
 // Runs the jobs a request queued, and only those: a queue the person stopped
@@ -291,8 +310,10 @@ export function registerJobsRoutes(app: Express): void {
       const srcExt = path.extname(job.srt_path).slice(1).toLowerCase();
       const source = parseTimedTrack(readSubtitleFileText(sourcePath), srcExt);
 
+      const task = getTask(job.task_id);
       let trgCues: SubtitleCue[] = [];
       let hasBilingualClocks = false;
+      let flagsByRow: Map<number, QualityFlag[]> | undefined;
       const hasTarget = Boolean(previewTarget) && fs.existsSync(previewTarget);
       if (hasTarget) {
         const trgExt = path.extname(job.output_path).slice(1).toLowerCase();
@@ -304,6 +325,10 @@ export function registerJobsRoutes(app: Express): void {
           const target = parseTimedTrack(content, trgExt);
           hasBilingualClocks = complete && Boolean(matchBilingualClocks(source, target));
           const rows = complete ? alignShorterTranslation(source, target) : undefined;
+          const format = qualityFormat(job.output_path);
+          if (complete && format && readSettings().quality_checks) {
+            flagsByRow = previewFlags(content, format, jobQualityLanguage(task), rows);
+          }
           trgCues = target.cues;
           if (rows) {
             trgCues = [];
@@ -321,9 +346,9 @@ export function registerJobsRoutes(app: Express): void {
         end: normalizeTimeToMs(cue.data?.end),
         original: cue.data?.text || "",
         translated: trgCues[i]?.data?.text || "",
+        ...(flagsByRow && { flags: flagsByRow.get(i) ?? [] }),
       }));
 
-      const task = getTask(job.task_id);
       const outputOwner = complete ? getJobOutputOwner(job.output_path) : undefined;
       res.json({
         srtPath: job.srt_path,
