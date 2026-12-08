@@ -4,6 +4,7 @@ import {
   buildCleanupPrompt,
   CLEANUP_BATCH_CUES,
   CLEANUP_CONTEXT_CUES,
+  CLEANUP_RETRIES,
   isAllowedFix,
   proposeCleanup,
 } from "./transcript-cleanup.js";
@@ -49,18 +50,46 @@ test("a rewritten or translated line is refused and the transcript keeps it", as
   assert.deepEqual(result, { edits: [{ index: 2, text: "today we set up Sereniti" }], rejected: 2 });
 });
 
-test("a batch with no usable answer gives up the whole cleanup, and the batches after it are not sent", async () => {
-  const texts = Array.from({ length: 3 * CLEANUP_BATCH_CUES }, (_, i) => `line number ${i + 1}`);
-  const fixFirst = JSON.stringify({ edits: [{ index: 1, text: "Line number 1." }] });
-  for (const second of ["Sure! Here are the fixes.", null]) {
+const THREE_BATCHES = Array.from({ length: 3 * CLEANUP_BATCH_CUES }, (_, i) => `line number ${i + 1}`);
+const fix = (index: number) => JSON.stringify({ edits: [{ index, text: `Line number ${index}.` }] });
+
+test("a batch without a usable answer is asked again, and its answer joins the other batches' edits", async () => {
+  for (const once of ["Sure! Here are the fixes.", null]) {
     const prompts: string[] = [];
-    const result = await proposeCleanup(texts, OPTIONS, async (prompt) => {
+    const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
       prompts.push(prompt);
-      return prompts.length === 1 ? fixFirst : second;
+      return [fix(1), once, fix(CLEANUP_BATCH_CUES + 1), fix(2 * CLEANUP_BATCH_CUES + 1)][prompts.length - 1];
+    });
+    assert.deepEqual(
+      result?.edits.map((edit) => edit.index),
+      [1, CLEANUP_BATCH_CUES + 1, 2 * CLEANUP_BATCH_CUES + 1],
+    );
+    assert.equal(prompts.length, 4);
+    assert.equal(prompts[2], prompts[1], "the same batch is asked again");
+  }
+});
+
+test("a batch that never gives a usable answer gives up the whole cleanup after its retries, and the batches after it are not sent", async () => {
+  for (const always of ["Sure! Here are the fixes.", null]) {
+    const prompts: string[] = [];
+    const result = await proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
+      prompts.push(prompt);
+      return prompts.length === 1 ? fix(1) : always;
     });
     assert.equal(result, null);
-    assert.equal(prompts.length, 2);
+    assert.equal(prompts.length, 1 + 1 + CLEANUP_RETRIES);
   }
+});
+
+test("an ask that throws ends the cleanup at once and is not asked again", async () => {
+  const prompts: string[] = [];
+  const cleanup = proposeCleanup(THREE_BATCHES, OPTIONS, async (prompt) => {
+    prompts.push(prompt);
+    if (prompts.length === 1) return "Sure! Here are the fixes.";
+    throw new Error("No LLM connection can be reached");
+  });
+  await assert.rejects(cleanup, /No LLM connection can be reached/);
+  assert.equal(prompts.length, 2);
 });
 
 test("edits to a cue outside the batch, an empty cue, a cue's line count or with a timing are refused", async () => {
