@@ -2131,5 +2131,27 @@
       "long_line": "한 줄 {{value}}자 (최대 {{limit}})",
       "short": "너무 짧음 · {{value}}초 (최소 {{limit}}초)"
     }
+  },
+  "review": {
+    "title": "번역 검토",
+    "checking": "검토 결과를 읽는 중…",
+    "loadFailed": "이 파일의 검토 결과를 읽을 수 없습니다.",
+    "none": "검토에서 의미 오류를 찾지 못했습니다",
+    "skipped": {
+      "no_answer": "검토 건너뜀: LLM이 쓸 만한 응답을 주지 않아 번역은 그대로 둡니다."
+    },
+    "count": {
+      "meaning_other": "의미 오류 {{count}}건",
+      "omission_other": "의미 누락 {{count}}건",
+      "addition_other": "의미 추가 {{count}}건",
+      "name_or_number_other": "이름·숫자 오류 {{count}}건",
+      "untranslated_other": "잘못된 언어 {{count}}건",
+      "other_other": "기타 문제 {{count}}건"
+    },
+    "flaggedCount_other": "검토에서 {{count}}줄을 표시했습니다.",
+    "offerApply_other": "미리보기에서 표시된 이유를 볼 수 있고, 제안이 있으면 ‘적용’으로 반영할 수 있습니다.",
+    "holdsSuggestion_other": "{{count}}줄은 이제 제안대로입니다.",
+    "correctedCount_other": "{{count}}줄을 수정했습니다.",
+    "needsLook_other": "{{count}}줄은 아직 미리보기에서 확인이 필요합니다."
   }
 }

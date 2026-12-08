@@ -2248,5 +2248,49 @@
       "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
       "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
     }
+  },
+  "review": {
+    "title": "Revisión de la traducción",
+    "checking": "Leyendo la revisión…",
+    "loadFailed": "No se pudo leer la revisión de este archivo.",
+    "none": "La revisión no encontró errores de sentido",
+    "skipped": {
+      "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está."
+    },
+    "count": {
+      "meaning_one": "{{count}} error de sentido",
+      "meaning_many": "{{count}} errores de sentido",
+      "meaning_other": "{{count}} errores de sentido",
+      "omission_one": "{{count}} omite sentido",
+      "omission_many": "{{count}} omiten sentido",
+      "omission_other": "{{count}} omiten sentido",
+      "addition_one": "{{count}} añade sentido",
+      "addition_many": "{{count}} añaden sentido",
+      "addition_other": "{{count}} añaden sentido",
+      "name_or_number_one": "{{count}} nombre o número erróneo",
+      "name_or_number_many": "{{count}} nombres o números erróneos",
+      "name_or_number_other": "{{count}} nombres o números erróneos",
+      "untranslated_one": "{{count}} en el idioma equivocado",
+      "untranslated_many": "{{count}} en el idioma equivocado",
+      "untranslated_other": "{{count}} en el idioma equivocado",
+      "other_one": "{{count}} otro problema",
+      "other_many": "{{count}} otros problemas",
+      "other_other": "{{count}} otros problemas"
+    },
+    "flaggedCount_one": "La revisión marcó {{count}} línea.",
+    "flaggedCount_many": "La revisión marcó {{count}} líneas.",
+    "flaggedCount_other": "La revisión marcó {{count}} líneas.",
+    "offerApply_one": "La vista previa muestra por qué se marcó y ofrece cualquier sugerencia con «Aplicar».",
+    "offerApply_many": "La vista previa muestra por qué se marcó cada una y ofrece cualquier sugerencia con «Aplicar».",
+    "offerApply_other": "La vista previa muestra por qué se marcó cada una y ofrece cualquier sugerencia con «Aplicar».",
+    "holdsSuggestion_one": "{{count}} ya tiene su sugerencia.",
+    "holdsSuggestion_many": "{{count}} ya tienen su sugerencia.",
+    "holdsSuggestion_other": "{{count}} ya tienen su sugerencia.",
+    "correctedCount_one": "{{count}} se corrigió.",
+    "correctedCount_many": "{{count}} se corrigieron.",
+    "correctedCount_other": "{{count}} se corrigieron.",
+    "needsLook_one": "{{count}} aún necesita un vistazo en la vista previa.",
+    "needsLook_many": "{{count}} aún necesitan un vistazo en la vista previa.",
+    "needsLook_other": "{{count}} aún necesitan un vistazo en la vista previa."
   }
 }

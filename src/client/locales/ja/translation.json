@@ -2131,5 +2131,27 @@
       "long_line": "1 行 {{value}} 文字（上限 {{limit}}）",
       "short": "短すぎ · {{value}} 秒（下限 {{limit}} 秒）"
     }
+  },
+  "review": {
+    "title": "翻訳レビュー",
+    "checking": "レビューを読み込んでいます…",
+    "loadFailed": "このファイルのレビューを読み込めませんでした。",
+    "none": "レビューで意味の誤りは見つかりませんでした",
+    "skipped": {
+      "no_answer": "レビューをスキップ: LLM から有効な応答がなかったため、翻訳はそのままです。"
+    },
+    "count": {
+      "meaning_other": "意味の誤り {{count}} 件",
+      "omission_other": "意味の抜け {{count}} 件",
+      "addition_other": "意味の付け足し {{count}} 件",
+      "name_or_number_other": "名前・数字の誤り {{count}} 件",
+      "untranslated_other": "誤った言語 {{count}} 件",
+      "other_other": "その他の問題 {{count}} 件"
+    },
+    "flaggedCount_other": "レビューで {{count}} 行に印が付きました。",
+    "offerApply_other": "プレビューで各行の理由を確認でき、提案があれば「適用」で反映できます。",
+    "holdsSuggestion_other": "{{count}} 行は提案どおりになっています。",
+    "correctedCount_other": "{{count}} 行を修正しました。",
+    "needsLook_other": "{{count}} 行はプレビューでの確認が必要です。"
   }
 }

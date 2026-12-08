@@ -2248,5 +2248,49 @@
       "long_line": "Ligne de {{value}} caractères (max. {{limit}})",
       "short": "Trop courte · {{value}} s (min. {{limit}} s)"
     }
+  },
+  "review": {
+    "title": "Relecture de la traduction",
+    "checking": "Chargement de la relecture…",
+    "loadFailed": "Impossible de lire la relecture de ce fichier.",
+    "none": "La relecture n'a trouvé aucune erreur de sens",
+    "skipped": {
+      "no_answer": "Relecture ignorée : le LLM n'a donné aucune réponse exploitable, la traduction reste telle quelle."
+    },
+    "count": {
+      "meaning_one": "{{count}} erreur de sens",
+      "meaning_many": "{{count}} erreurs de sens",
+      "meaning_other": "{{count}} erreurs de sens",
+      "omission_one": "{{count}} omet du sens",
+      "omission_many": "{{count}} omettent du sens",
+      "omission_other": "{{count}} omettent du sens",
+      "addition_one": "{{count}} ajoute du sens",
+      "addition_many": "{{count}} ajoutent du sens",
+      "addition_other": "{{count}} ajoutent du sens",
+      "name_or_number_one": "{{count}} nom ou nombre erroné",
+      "name_or_number_many": "{{count}} noms ou nombres erronés",
+      "name_or_number_other": "{{count}} noms ou nombres erronés",
+      "untranslated_one": "{{count}} dans la mauvaise langue",
+      "untranslated_many": "{{count}} dans la mauvaise langue",
+      "untranslated_other": "{{count}} dans la mauvaise langue",
+      "other_one": "{{count}} autre problème",
+      "other_many": "{{count}} autres problèmes",
+      "other_other": "{{count}} autres problèmes"
+    },
+    "flaggedCount_one": "La relecture a signalé {{count}} ligne.",
+    "flaggedCount_many": "La relecture a signalé {{count}} lignes.",
+    "flaggedCount_other": "La relecture a signalé {{count}} lignes.",
+    "offerApply_one": "L'aperçu montre pourquoi elle a été signalée et propose toute suggestion avec « Appliquer ».",
+    "offerApply_many": "L'aperçu montre pourquoi chacune a été signalée et propose toute suggestion avec « Appliquer ».",
+    "offerApply_other": "L'aperçu montre pourquoi chacune a été signalée et propose toute suggestion avec « Appliquer ».",
+    "holdsSuggestion_one": "{{count}} contient désormais sa suggestion.",
+    "holdsSuggestion_many": "{{count}} contiennent désormais leur suggestion.",
+    "holdsSuggestion_other": "{{count}} contiennent désormais leur suggestion.",
+    "correctedCount_one": "{{count}} a été corrigée.",
+    "correctedCount_many": "{{count}} ont été corrigées.",
+    "correctedCount_other": "{{count}} ont été corrigées.",
+    "needsLook_one": "{{count}} reste à vérifier dans l'aperçu.",
+    "needsLook_many": "{{count}} restent à vérifier dans l'aperçu.",
+    "needsLook_other": "{{count}} restent à vérifier dans l'aperçu."
   }
 }

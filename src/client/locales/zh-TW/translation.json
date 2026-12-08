@@ -2131,5 +2131,27 @@
       "long_line": "單行 {{value}} 字（上限 {{limit}}）",
       "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
     }
+  },
+  "review": {
+    "title": "翻譯審校",
+    "checking": "正在讀取審校結果…",
+    "loadFailed": "無法讀取此檔案的審校結果。",
+    "none": "審校未發現意思錯誤",
+    "skipped": {
+      "no_answer": "已略過審校：LLM 沒有給出可用回覆，譯文保持原樣。"
+    },
+    "count": {
+      "meaning_other": "意思錯誤 {{count}} 處",
+      "omission_other": "意思遺漏 {{count}} 處",
+      "addition_other": "意思多出 {{count}} 處",
+      "name_or_number_other": "名稱或數字錯誤 {{count}} 處",
+      "untranslated_other": "語言錯誤 {{count}} 處",
+      "other_other": "其他問題 {{count}} 處"
+    },
+    "flaggedCount_other": "審校標記了 {{count}} 行。",
+    "offerApply_other": "預覽中會顯示每行被標記的原因，如有建議可按「套用」採用。",
+    "holdsSuggestion_other": "{{count}} 行已採用建議。",
+    "correctedCount_other": "已修正 {{count}} 行。",
+    "needsLook_other": "還有 {{count}} 行需要在預覽中查看。"
   }
 }

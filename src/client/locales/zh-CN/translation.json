@@ -2131,5 +2131,27 @@
       "long_line": "单行 {{value}} 字（上限 {{limit}}）",
       "short": "过短 · {{value}} 秒（下限 {{limit}} 秒）"
     }
+  },
+  "review": {
+    "title": "翻译审校",
+    "checking": "正在读取审校结果…",
+    "loadFailed": "无法读取此文件的审校结果。",
+    "none": "审校未发现意思错误",
+    "skipped": {
+      "no_answer": "已跳过审校：LLM 没有给出可用回复，译文保持原样。"
+    },
+    "count": {
+      "meaning_other": "意思错误 {{count}} 处",
+      "omission_other": "意思遗漏 {{count}} 处",
+      "addition_other": "意思多出 {{count}} 处",
+      "name_or_number_other": "名称或数字错误 {{count}} 处",
+      "untranslated_other": "语言错误 {{count}} 处",
+      "other_other": "其他问题 {{count}} 处"
+    },
+    "flaggedCount_other": "审校标记了 {{count}} 行。",
+    "offerApply_other": "预览中会显示每行被标记的原因，如有建议可点击“应用”采用。",
+    "holdsSuggestion_other": "{{count}} 行已采用建议。",
+    "correctedCount_other": "已修正 {{count}} 行。",
+    "needsLook_other": "还有 {{count}} 行需要在预览中查看。"
   }
 }

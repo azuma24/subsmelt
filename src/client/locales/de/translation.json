@@ -2168,5 +2168,38 @@
       "long_line": "Zeile {{value}} Zeichen (max. {{limit}})",
       "short": "Zu kurz · {{value}} s (min. {{limit}} s)"
     }
+  },
+  "review": {
+    "title": "Übersetzungsprüfung",
+    "checking": "Prüfung wird gelesen…",
+    "loadFailed": "Die Übersetzungsprüfung für diese Datei konnte nicht gelesen werden.",
+    "none": "Die Prüfung fand keine Sinnfehler",
+    "skipped": {
+      "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist."
+    },
+    "count": {
+      "meaning_one": "{{count}} Sinnfehler",
+      "meaning_other": "{{count}} Sinnfehler",
+      "omission_one": "{{count}} lässt Bedeutung aus",
+      "omission_other": "{{count}} lassen Bedeutung aus",
+      "addition_one": "{{count}} fügt Bedeutung hinzu",
+      "addition_other": "{{count}} fügen Bedeutung hinzu",
+      "name_or_number_one": "{{count}} falscher Name oder falsche Zahl",
+      "name_or_number_other": "{{count}} falsche Namen oder Zahlen",
+      "untranslated_one": "{{count}} in der falschen Sprache",
+      "untranslated_other": "{{count}} in der falschen Sprache",
+      "other_one": "{{count}} anderes Problem",
+      "other_other": "{{count}} andere Probleme"
+    },
+    "flaggedCount_one": "Die Prüfung markierte {{count}} Zeile.",
+    "flaggedCount_other": "Die Prüfung markierte {{count}} Zeilen.",
+    "offerApply_one": "Die Vorschau zeigt, warum sie markiert wurde, und bietet einen Vorschlag mit „Übernehmen“ an.",
+    "offerApply_other": "Die Vorschau zeigt, warum jede markiert wurde, und bietet jeden Vorschlag mit „Übernehmen“ an.",
+    "holdsSuggestion_one": "{{count}} enthält jetzt ihren Vorschlag.",
+    "holdsSuggestion_other": "{{count}} enthalten jetzt ihren Vorschlag.",
+    "correctedCount_one": "{{count}} wurde korrigiert.",
+    "correctedCount_other": "{{count}} wurden korrigiert.",
+    "needsLook_one": "{{count}} sollte noch in der Vorschau angesehen werden.",
+    "needsLook_other": "{{count}} sollten noch in der Vorschau angesehen werden."
   }
 }

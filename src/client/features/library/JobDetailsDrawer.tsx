@@ -7,6 +7,7 @@ import { Drawer } from "../../ui/primitives";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { formatDur, formatTokens, formatCost } from "../../lib";
 import { QualitySection } from "./QualitySection";
+import { ReviewSection } from "./ReviewSection";
 
 interface JobDetailsDrawerProps {
   job: Job | null;
@@ -98,6 +99,7 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
         </section>
 
         <QualitySection job={job} />
+        <ReviewSection job={job} />
 
         {/* Tokens + estimated cost */}
         <div className="grid grid-cols-2 gap-3">

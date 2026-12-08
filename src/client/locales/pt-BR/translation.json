@@ -2248,5 +2248,49 @@
       "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
       "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
     }
+  },
+  "review": {
+    "title": "Revisão da tradução",
+    "checking": "Lendo a revisão…",
+    "loadFailed": "Não foi possível ler a revisão deste arquivo.",
+    "none": "A revisão não encontrou erros de sentido",
+    "skipped": {
+      "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está."
+    },
+    "count": {
+      "meaning_one": "{{count}} erro de sentido",
+      "meaning_many": "{{count}} erros de sentido",
+      "meaning_other": "{{count}} erros de sentido",
+      "omission_one": "{{count}} omite sentido",
+      "omission_many": "{{count}} omitem sentido",
+      "omission_other": "{{count}} omitem sentido",
+      "addition_one": "{{count}} acrescenta sentido",
+      "addition_many": "{{count}} acrescentam sentido",
+      "addition_other": "{{count}} acrescentam sentido",
+      "name_or_number_one": "{{count}} nome ou número errado",
+      "name_or_number_many": "{{count}} nomes ou números errados",
+      "name_or_number_other": "{{count}} nomes ou números errados",
+      "untranslated_one": "{{count}} no idioma errado",
+      "untranslated_many": "{{count}} no idioma errado",
+      "untranslated_other": "{{count}} no idioma errado",
+      "other_one": "{{count}} outro problema",
+      "other_many": "{{count}} outros problemas",
+      "other_other": "{{count}} outros problemas"
+    },
+    "flaggedCount_one": "A revisão marcou {{count}} linha.",
+    "flaggedCount_many": "A revisão marcou {{count}} linhas.",
+    "flaggedCount_other": "A revisão marcou {{count}} linhas.",
+    "offerApply_one": "A visualização mostra por que ela foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "offerApply_many": "A visualização mostra por que cada uma foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "offerApply_other": "A visualização mostra por que cada uma foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "holdsSuggestion_one": "{{count}} já tem sua sugestão.",
+    "holdsSuggestion_many": "{{count}} já têm sua sugestão.",
+    "holdsSuggestion_other": "{{count}} já têm sua sugestão.",
+    "correctedCount_one": "{{count}} foi corrigida.",
+    "correctedCount_many": "{{count}} foram corrigidas.",
+    "correctedCount_other": "{{count}} foram corrigidas.",
+    "needsLook_one": "{{count}} ainda precisa de uma olhada na visualização.",
+    "needsLook_many": "{{count}} ainda precisam de uma olhada na visualização.",
+    "needsLook_other": "{{count}} ainda precisam de uma olhada na visualização."
   }
 }

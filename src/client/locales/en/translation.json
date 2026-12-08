@@ -2168,5 +2168,38 @@
       "long_line": "Line {{value}} characters (max {{limit}})",
       "short": "Too short · {{value}} s (min {{limit}} s)"
     }
+  },
+  "review": {
+    "title": "Translation review",
+    "checking": "Reading the review…",
+    "loadFailed": "Could not read the review for this file.",
+    "none": "Review found no meaning errors",
+    "skipped": {
+      "no_answer": "Review skipped: the LLM gave no usable answer, so the translation stays as it is."
+    },
+    "count": {
+      "meaning_one": "{{count}} meaning error",
+      "meaning_other": "{{count}} meaning errors",
+      "omission_one": "{{count}} leaves meaning out",
+      "omission_other": "{{count}} leave meaning out",
+      "addition_one": "{{count}} adds meaning",
+      "addition_other": "{{count}} add meaning",
+      "name_or_number_one": "{{count}} wrong name or number",
+      "name_or_number_other": "{{count}} wrong names or numbers",
+      "untranslated_one": "{{count}} in the wrong language",
+      "untranslated_other": "{{count}} in the wrong language",
+      "other_one": "{{count}} other issue",
+      "other_other": "{{count}} other issues"
+    },
+    "flaggedCount_one": "Review flagged {{count}} line.",
+    "flaggedCount_other": "Review flagged {{count}} lines.",
+    "offerApply_one": "The preview shows why it was flagged and offers any suggestion with Apply.",
+    "offerApply_other": "The preview shows why each was flagged and offers any suggestion with Apply.",
+    "holdsSuggestion_one": "{{count}} now holds its suggestion.",
+    "holdsSuggestion_other": "{{count}} now hold their suggestion.",
+    "correctedCount_one": "{{count}} was corrected.",
+    "correctedCount_other": "{{count}} were corrected.",
+    "needsLook_one": "{{count}} still needs a look in the preview.",
+    "needsLook_other": "{{count}} still need a look in the preview."
   }
 }
