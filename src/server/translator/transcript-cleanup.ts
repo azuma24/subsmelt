@@ -120,9 +120,16 @@ function readEdit(entry: unknown): CueEdit | null {
   return { index, text: text.replace(/\r\n?/g, "\n") };
 }
 
+/** The same line breaks in the same order, no empty line between them, and no timing line. */
+export function keepsLineStructure(original: string, edited: string): boolean {
+  return (
+    lineBreaks(edited) === lineBreaks(original) &&
+    !edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))
+  );
+}
+
 export function isAllowedFix(original: string, edited: string): boolean {
-  if (!original.trim() || lineBreaks(edited) !== lineBreaks(original)) return false;
-  if (edited.split(LINE_BREAK).some((line) => !line.trim() || line.includes("-->"))) return false;
+  if (!original.trim() || !keepsLineStructure(original, edited)) return false;
   const allowance = editAllowance(original);
   return (
     Math.abs(edited.length - original.length) <= allowance &&
