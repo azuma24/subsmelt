@@ -124,7 +124,7 @@ Not scheduled for a release yet.
 - [ ] **Quality checks cover translated SRT and VTT outputs only.** Not built:
       checks on raw transcripts before translation, on ASS and SSA outputs, and
       on the Convert page, and limits the user can edit (they are constants per
-      script in `translator/quality-profile.ts`).
+      language in `translator/quality-profile.ts`).
 - [ ] **Fix cannot split an over-long cue into two cues.** A cue whose text
       needs more than two lines keeps it and stays flagged; on 40 Traditional
       Chinese outputs measured on 2026-12-08 that was 12% of cues, since

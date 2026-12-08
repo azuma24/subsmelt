@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { QualityFixResult, QualityKind, QualityKindCount } from "../../../shared/quality";
+import { QUALITY_KINDS, type QualityFixResult, type QualityKind, type QualityKindCount } from "../../../shared/quality";
 import { ApiError, fixJobQuality } from "../../api";
 import { useFinishedJobPreview, useSettingsQuery } from "../../hooks";
 import { type TFunction, useTranslation } from "../../i18n";
@@ -80,6 +80,7 @@ function QualitySkeleton() {
   );
 }
 
+// Fix asks for every kind, the same fix the server ran to count what it clears.
 function QualityFlags({ job, counts, onFixed }: { job: Job; counts: QualityKindCount[]; onFixed: () => void }) {
   const { t } = useTranslation();
   const fix = useQualityFix(job, onFixed);
@@ -103,12 +104,7 @@ function QualityFlags({ job, counts, onFixed }: { job: Job; counts: QualityKindC
           ))}
         </ul>
         {fixable > 0 && (
-          <ActionButton
-            variant="ghost"
-            size="sm"
-            busy={fix.isPending}
-            onClick={() => void fix.run(counts.map((entry) => entry.kind))}
-          >
+          <ActionButton variant="ghost" size="sm" busy={fix.isPending} onClick={() => void fix.run([...QUALITY_KINDS])}>
             {t(fix.isPending ? "qualityChecks.fixing" : "qualityChecks.fix")}
           </ActionButton>
         )}
