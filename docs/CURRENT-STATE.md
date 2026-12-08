@@ -85,7 +85,7 @@ state.
 | The last 10 earlier versions of `config.json` | `CONFIG_DIR/config-backups/` (`src/server/config.ts`) |
 | Translation tasks, jobs, logs, folder settings, translation batches | `DATA_DIR/subsmelt.db` (`src/server/db.ts`) |
 | Followed playlists | `DATA_DIR/subsmelt.db` (`youtube/playlists.ts`) |
-| A YouTube folder move in progress (`youtube_folder_moves`) | `DATA_DIR/subsmelt.db` (`youtube/folder-move/intent.ts`) |
+| A YouTube folder move in progress or stopped (`youtube_folder_moves`) | `DATA_DIR/subsmelt.db` (`youtube/folder-move/intent.ts`) |
 | LLM usage ledger (`llm_usage`) | `DATA_DIR/subsmelt.db` (`src/server/usage.ts`) |
 | YouTube videos, sync state, note changes | `DATA_DIR/subsmelt.db` (`youtube/store.ts`, `youtube/note-journal.ts`) |
 | Log file | `DATA_DIR/app.log` (`src/server/logger.ts`) |
@@ -459,18 +459,24 @@ download, claim or row write can start between its busy check and its commit:
    originals under `DATA_DIR/corrections-originals/`. When another follow
    uses the folder (or one inside it), the move is a split: only this
    playlist's files, those whose names carry `[<videoId>].` (`(<videoId>).md`
-   for notes), move into the new folder. One predicate, `movedPath`, decides
-   what moves for the disk, the records and the busy check.
+   for notes), move into the new folder; a file in a subfolder stays. One
+   predicate, `movedPath`, decides what moves for the disk, the records and
+   the busy check. Correction backups already at the new name stay, and this
+   folder's move in beside them one by one.
 2. It refuses an invalid name, a folder another follow uses, a target that
-   holds files or records, a source missing from disk with records pointing
-   into it, and any work holding one of the files: a download of the
+   holds files or records, a correction backup the move would replace, a
+   source missing from disk with records pointing into it, another move that
+   did not finish, and any work holding one of the files: a download of the
    playlist, the worker's subtitle step or note export, a Whisper run, a
    translating job, or an item on the Transcribe page.
-3. The intent is written to `youtube_folder_moves` (one row) before the first
-   rename.
+3. The intent is written to `youtube_folder_moves` (one row, with the
+   playlist in its own column) before the first rename.
 4. The renames run, each judged by the exact names in its parent folder, so a
    second run skips what is done and a case-only rename works on a
-   case-insensitive disk.
+   case-insensitive disk. A pass lists each folder once and keeps the listing
+   true as it renames. A folder step whose old end is empty and whose new end
+   holds files is done: Docker or a sync tool may make the old folder again.
+   When both ends hold files, the move stops for a person to decide.
 5. One transaction rewrites `youtube_videos` media, subtitle and note paths
    (notes through `setNotePath`, which journals an `upsert` with
    `previousNotePath`), `jobs` paths with `output_claim`, `llm_usage.src`,
@@ -478,11 +484,18 @@ download, claim or row write can start between its busy check and its commit:
    follow's folder, and marks the intent committed.
 6. The correction scopes in `config.json` follow, and the intent is deleted.
 
-A rename or commit that fails puts the files back and deletes the intent. At
-start, `resumeFolderMove` finishes a committed intent, and replays an
-uncommitted one forward; if that fails it puts the files back. Only when the
-files can neither move on nor go back does the intent stay, with its error;
-its playlist's downloads then wait, and the next start tries again.
+A rename or commit that fails puts the files back. The intent is deleted only
+when the disk shows every file back where the records say; otherwise it stays,
+with its error. At start, `resumeFolderMove` replays an uncommitted intent
+forward, and puts the files back if that fails. A committed intent only goes
+forward, and stays while any file is not where the records say. A stopped
+intent holds its playlist's downloads. The playlist summary carries it as
+`folderMove`, read from the disk: where the downloads and notes are, and the
+error. The playlist page and Edit show it with Finish move,
+`POST /api/youtube/playlists/:id/folder/finish`, which runs the same recovery
+unless work on the files runs; unfollowing the playlist is refused meanwhile.
+An intent whose JSON cannot be read is marked stopped at start instead of
+stopping the start; it keeps its playlist held and refuses every new move.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
 [second-brain.md](second-brain.md) describes the mirror endpoint
