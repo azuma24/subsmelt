@@ -2082,9 +2082,9 @@
     "notApplicable": "质量检查适用于 SRT 和 VTT 文件。",
     "missingOutput": "找不到翻译后的文件，因此没有可检查的内容。",
     "none": "没有质量问题",
-    "fixableAll": "修复可以按规则全部解决。",
+    "fixableAll_other": "修复可以按规则全部解决。",
+    "noneFixable_other": "修复无法按规则解决其中任何一处。",
     "fixableSome": "修复可以按规则解决 {{total}} 处中的 {{fixable}} 处。",
-    "noneFixable": "修复无法按规则解决其中任何一处。",
     "manual": {
       "cps_other": "{{count}} 行在下一行开始前无法停留到足以读完。请在预览中缩短译文。",
       "overlap_other": "{{count}} 行与另一行同时开始。预览只能编辑文字，请在字幕编辑器中调整时间。",

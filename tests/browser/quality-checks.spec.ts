@@ -163,7 +163,7 @@ test("flags no rule can clear are counted apart, and the toast and drawer say wh
     .click();
   await expect(page.getByText(`Fixed 3 lines. ${needsMore}`, { exact: true })).toBeVisible();
   await expect(details.getByText("1 line too long", { exact: true })).toBeVisible();
-  await expect(details.getByText("Fix cannot correct any of them by rule.")).toBeVisible();
+  await expect(details.getByText("Fix cannot correct it by rule.")).toBeVisible();
   await expect(details.getByRole("button", { name: "Fix", exact: true })).toHaveCount(0);
   expect(readCues(output)[0].text, "the cue that fits in no two lines keeps its text").toEqual(tooLong);
 });

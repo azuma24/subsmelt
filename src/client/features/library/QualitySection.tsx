@@ -87,9 +87,9 @@ function QualityFlags({ job, counts, onFixed }: { job: Job; counts: QualityKindC
   const fixable = total(counts, (entry) => entry.fixable);
   const summary =
     fixable === 0
-      ? t("qualityChecks.noneFixable")
+      ? t("qualityChecks.noneFixable", { count: flagged })
       : fixable === flagged
-        ? t("qualityChecks.fixableAll")
+        ? t("qualityChecks.fixableAll", { count: flagged })
         : t("qualityChecks.fixableSome", { fixable, total: flagged });
   const steps = manualSteps(t, counts);
   return (

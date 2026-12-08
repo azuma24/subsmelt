@@ -107,7 +107,12 @@ test("Russian, Hebrew, Vietnamese and Thai read at 17 characters per second, and
   }
   assert.deepEqual(checkCues([cue(0, 1000, chars(22))], "hi"), []);
   assert.deepEqual(checkCues([cue(0, 1000, chars(23))], "hi"), [{ index: 1, kind: "cps", value: 23, limit: 22 }]);
-  assert.deepEqual(checkCues([cue(0, 7000, chars(43))], "ru")[0], { index: 1, kind: "long_line", value: 43, limit: 42 });
+  assert.deepEqual(checkCues([cue(0, 7000, chars(43))], "ru")[0], {
+    index: 1,
+    kind: "long_line",
+    value: 43,
+    limit: 42,
+  });
 });
 
 test("a Thai line holds 35 characters, its tone marks and upper and lower vowels not counted", () => {

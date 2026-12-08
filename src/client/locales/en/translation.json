@@ -2107,9 +2107,11 @@
     "notApplicable": "Quality checks cover SRT and VTT files.",
     "missingOutput": "The translated file is missing, so there is nothing to check.",
     "none": "No quality issues",
-    "fixableAll": "Fix can correct all of them by rule.",
+    "fixableAll_one": "Fix can correct it by rule.",
+    "fixableAll_other": "Fix can correct all of them by rule.",
+    "noneFixable_one": "Fix cannot correct it by rule.",
+    "noneFixable_other": "Fix cannot correct any of them by rule.",
     "fixableSome": "Fix can correct {{fixable}} of {{total}} by rule.",
-    "noneFixable": "Fix cannot correct any of them by rule.",
     "manual": {
       "cps_one": "{{count}} line cannot stay on screen long enough to read before the next one starts. Shorten its translation in the preview.",
       "cps_other": "{{count}} lines cannot stay on screen long enough to read before the next one starts. Shorten their translation in the preview.",

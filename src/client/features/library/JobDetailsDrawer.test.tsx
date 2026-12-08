@@ -90,6 +90,8 @@ test("when no rule clears any flag, the drawer says so and offers no Fix", () =>
     /4 lines too long Fix cannot correct any of them by rule\. 4 lines need more than two rows\./,
   );
   assert.ok(!drawer.buttons.includes("Fix"));
+  const single = renderDrawer(finished({}), seeded(checked(["overlap", 1, 0])));
+  assert.match(single.text, /1 overlaps the next line Fix cannot correct it by rule\./);
 });
 
 test("a checked output without flags says it has no quality issues and offers no Fix", () => {

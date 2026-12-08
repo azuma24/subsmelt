@@ -2082,9 +2082,9 @@
     "notApplicable": "品質檢查適用於 SRT 和 VTT 檔案。",
     "missingOutput": "找不到翻譯後的檔案，因此沒有可檢查的內容。",
     "none": "沒有品質問題",
-    "fixableAll": "修正可以依規則全部解決。",
+    "fixableAll_other": "修正可以依規則全部解決。",
+    "noneFixable_other": "修正無法依規則解決其中任何一處。",
     "fixableSome": "修正可以依規則解決 {{total}} 處中的 {{fixable}} 處。",
-    "noneFixable": "修正無法依規則解決其中任何一處。",
     "manual": {
       "cps_other": "{{count}} 行在下一行開始前無法停留到足以讀完。請在預覽中縮短譯文。",
       "overlap_other": "{{count}} 行與另一行同時開始。預覽只能編輯文字，請在字幕編輯器中調整時間。",

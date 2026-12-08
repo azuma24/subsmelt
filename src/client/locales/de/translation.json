@@ -2107,9 +2107,11 @@
     "notApplicable": "Die Qualitätsprüfung gilt für SRT- und VTT-Dateien.",
     "missingOutput": "Die übersetzte Datei fehlt, daher gibt es nichts zu prüfen.",
     "none": "Keine Qualitätsprobleme",
-    "fixableAll": "Korrigieren behebt alle davon nach festen Regeln.",
+    "fixableAll_one": "Korrigieren behebt es nach festen Regeln.",
+    "fixableAll_other": "Korrigieren behebt alle davon nach festen Regeln.",
+    "noneFixable_one": "Korrigieren kann es nicht nach festen Regeln beheben.",
+    "noneFixable_other": "Korrigieren kann keines davon nach festen Regeln beheben.",
     "fixableSome": "Korrigieren behebt {{fixable}} von {{total}} nach festen Regeln.",
-    "noneFixable": "Korrigieren kann keines davon nach festen Regeln beheben.",
     "manual": {
       "cps_one": "{{count}} Zeile kann nicht lange genug zum Lesen stehen, bevor die nächste beginnt. Kürze ihre Übersetzung in der Vorschau.",
       "cps_other": "{{count}} Zeilen können nicht lange genug zum Lesen stehen, bevor die nächste beginnt. Kürze ihre Übersetzung in der Vorschau.",
