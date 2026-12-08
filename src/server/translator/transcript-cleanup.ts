@@ -9,6 +9,7 @@ import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
 export const CLEANUP_BATCH_CUES = 50;
 export const CLEANUP_CONTEXT_CUES = 3;
+export const CLEANUP_RETRIES = 2;
 // An edit may change this share of a cue's characters, rounded down, so the model
 // cannot rewrite or translate a line, and at least MIN_EDIT_ALLOWANCE, so "teh" can
 // become "the". A Chinese, Japanese or Korean character is a word or a syllable, so
@@ -37,11 +38,6 @@ export interface CleanupProposal {
 /** Sends one prompt; resolves null when no connection could answer it, and throws to end the pass. */
 export type CleanupAsk = (prompt: string) => Promise<string | null>;
 
-/**
- * The edits for the whole transcript, or null once a batch gets no usable answer:
- * a transcript is cleaned whole or not at all, so it is never marked cleaned
- * with lines nobody read.
- */
 export async function proposeCleanup(
   texts: readonly string[],
   options: CleanupOptions,
@@ -51,8 +47,12 @@ export async function proposeCleanup(
   for (let start = 0; start < texts.length; start += CLEANUP_BATCH_CUES) {
     const end = Math.min(start + CLEANUP_BATCH_CUES, texts.length);
     if (!texts.slice(start, end).some((text) => text.trim())) continue;
-    const reply = await ask(buildCleanupPrompt(texts, start, end, options));
-    const accepted = reply === null ? null : acceptEdits(reply, texts, start, end);
+    const prompt = buildCleanupPrompt(texts, start, end, options);
+    let accepted: CleanupProposal | null = null;
+    for (let attempt = 0; !accepted && attempt <= CLEANUP_RETRIES; attempt++) {
+      const reply = await ask(prompt);
+      accepted = reply === null ? null : acceptEdits(reply, texts, start, end);
+    }
     if (!accepted) return null;
     proposal.edits.push(...accepted.edits);
     proposal.rejected += accepted.rejected;
