@@ -1405,7 +1405,7 @@
       "languagesHint": "Os idiomas vêm da sua lista de Traduções. A transcrição no idioma falado é sempre mantida para as suas notas.",
       "secondBrain": "Ativar para a base de conhecimento",
       "secondBrainHint": "As notas são escritas para cada vídeo de qualquer forma. Isto só permite que um espelho do segundo cérebro copie a pasta de notas desta playlist. Desativar não apaga nada já escrito ou copiado.",
-      "more": "Mais opções: momento do download, legendas, pasta",
+      "more": "Mais opções: momento do download e legendas",
       "modeLabel": "Baixar novos vídeos",
       "modeAuto": "Automaticamente",
       "modeManual": "Quando eu clicar em Baixar",
@@ -1440,7 +1440,13 @@
         "shorts": "Shorts",
         "live": "Transmissões ao vivo",
         "includeHint": "Desativado por padrão. O que você deixar de fora aparece em Ignorados."
-      }
+      },
+      "name": "Nome",
+      "nameHint": "Deixe em branco para mostrar o título dado pelo YouTube.",
+      "nameHintRenamed": "No YouTube: {{title}}. Apague o nome para mostrar esse título de novo.",
+      "folderHint": "Downloads e notas são salvos nesta pasta.",
+      "folderMoveHint": "Renomear a pasta move os downloads e as notas desta playlist para a nova. Aplicativos que sincronizam suas notas as veem como movidas.",
+      "folderInUse": "{{title}} já salva nesta pasta. Escolha outro nome para que os arquivos e as notas de cada uma fiquem separados."
     },
     "removedCount": "removidos da playlist",
     "actions": {
@@ -1527,6 +1533,54 @@
     "missing": {
       "mediaNote": "O arquivo baixado não está mais na pasta. “Executar novamente” baixa de novo.",
       "translationNote": "Uma tradução nunca foi gravada. “Executar novamente” a traduz."
+    },
+    "onYoutube": "No YouTube: {{title}}",
+    "folderMove": {
+      "title": "Mover a pasta?",
+      "summary": "{{files}} e {{notes}} vão para a nova pasta. Downloads, legendas e traduções continuam lá.",
+      "files_one": "{{count}} arquivo",
+      "files_many": "{{count}} arquivos",
+      "files_other": "{{count}} arquivos",
+      "notes_one": "{{count}} nota",
+      "notes_many": "{{count}} notas",
+      "notes_other": "{{count}} notas",
+      "downloads": "Downloads",
+      "notesFolder": "Notas, na pasta de notas",
+      "from": "De",
+      "to": "Para",
+      "split": "{{folder}} continua para os outros itens seguidos que a usam ({{titles}}). Só os arquivos e as notas desta playlist saem dela.",
+      "mirror": "Aplicativos que sincronizam suas notas veem cada nota como movida, e não como apagada e criada de novo.",
+      "confirm": "Mover pasta e salvar",
+      "moving": "Movendo arquivos…",
+      "back": "Voltar",
+      "failedUnchanged": "A movimentação parou em {{path}}: {{cause}}. Todos os arquivos voltaram ao lugar; nada mudou.",
+      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Alguns arquivos já estão na nova pasta. O SubSmelt conclui a movimentação quando iniciar de novo.",
+      "savedAfterMove": "A pasta foi movida, mas as outras alterações não foram salvas: {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "Digite um nome de pasta.",
+          "reserved_character": "O nome de uma pasta não pode conter / \\ : * ? \" < > | nem caracteres de controle.",
+          "dot_edge": "O nome de uma pasta não pode começar nem terminar com ponto.",
+          "device_name": "O Windows reserva esse nome para um dispositivo. Escolha outro.",
+          "too_long": "O nome de uma pasta pode ter no máximo 80 caracteres.",
+          "no_note_name": "O nome precisa de uma letra ou um dígito que a pasta de notas possa usar."
+        },
+        "same_folder": "Esta já é a pasta que a playlist usa.",
+        "download_root": "A pasta de downloads do YouTube em Configurações fica fora da pasta de mídia.",
+        "folder_in_use": "{{title}} já salva nessa pasta. Escolha outro nome.",
+        "target_exists": "{{path}} já existe e contém arquivos. Escolha outro nome.",
+        "target_has_records": "O SubSmelt ainda tem registros de arquivos em {{path}}. Escolha outro nome.",
+        "source_missing": "{{path}} não está no disco. Verifique se o volume correspondente está montado.",
+        "move_pending": "A movimentação de {{from}} para {{to}} não terminou. Reinicie o SubSmelt para concluí-la.",
+        "busy": "A pasta não pode ser movida enquanto o SubSmelt estiver trabalhando nela: {{work}}. Tente de novo quando terminar."
+      },
+      "busy": {
+        "download": "baixando {{titles}}",
+        "subtitles": "criando legendas para {{titles}}",
+        "transcription": "transcrevendo {{titles}}",
+        "translation": "traduzindo {{titles}}",
+        "transcribe_queue": "{{titles}} aguarda na página Transcrição"
+      }
     }
   },
   "stt": {

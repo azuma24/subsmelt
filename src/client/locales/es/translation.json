@@ -1405,7 +1405,7 @@
       "languagesHint": "Los idiomas salen de tu lista de Traducciones. La transcripción en el idioma hablado siempre se conserva para tus notas.",
       "secondBrain": "Activar para la base de conocimientos",
       "secondBrainHint": "Las notas se guardan para todas las listas. Esto selecciona la lista para una futura sincronización con la base de conocimientos; aún no se copia ni indexa nada. Desactivarlo no borra archivos.",
-      "more": "Más opciones: cuándo descargar, subtítulos, carpeta",
+      "more": "Más opciones: cuándo descargar y subtítulos",
       "modeLabel": "Descargar vídeos nuevos",
       "modeAuto": "Automáticamente",
       "modeManual": "Cuando pulse Descargar",
@@ -1440,7 +1440,13 @@
         "shorts": "Shorts",
         "live": "Directos",
         "includeHint": "Desactivado por defecto. Lo que dejes fuera aparece en Omitidos."
-      }
+      },
+      "name": "Nombre",
+      "nameHint": "Déjalo vacío para mostrar el título que le da YouTube.",
+      "nameHintRenamed": "En YouTube: {{title}}. Borra el nombre para volver a mostrar ese título.",
+      "folderHint": "Las descargas y las notas se guardan en esta carpeta.",
+      "folderMoveHint": "Al renombrar la carpeta, las descargas y notas de esta lista pasan a la nueva. Las aplicaciones que sincronizan tus notas las ven como movidas.",
+      "folderInUse": "{{title}} ya guarda en esta carpeta. Elige otro nombre para que sus archivos y notas no se mezclen."
     },
     "removedCount": "quitados de la lista",
     "actions": {
@@ -1527,6 +1533,54 @@
     "missing": {
       "mediaNote": "El archivo descargado ya no está en la carpeta. «Ejecutar de nuevo» lo vuelve a descargar.",
       "translationNote": "Una traducción nunca se escribió. «Ejecutar de nuevo» la traduce."
+    },
+    "onYoutube": "En YouTube: {{title}}",
+    "folderMove": {
+      "title": "¿Mover la carpeta?",
+      "summary": "{{files}} y {{notes}} pasan a la nueva carpeta. Las descargas, subtítulos y traducciones continúan allí.",
+      "files_one": "{{count}} archivo",
+      "files_many": "{{count}} archivos",
+      "files_other": "{{count}} archivos",
+      "notes_one": "{{count}} nota",
+      "notes_many": "{{count}} notas",
+      "notes_other": "{{count}} notas",
+      "downloads": "Descargas",
+      "notesFolder": "Notas, en la carpeta de notas",
+      "from": "Origen",
+      "to": "Destino",
+      "split": "{{folder}} se queda para los otros elementos seguidos que la usan ({{titles}}). Solo salen de ella los archivos y notas de esta lista.",
+      "mirror": "Las aplicaciones que sincronizan tus notas ven cada nota como movida, no como borrada y nueva.",
+      "confirm": "Mover carpeta y guardar",
+      "moving": "Moviendo archivos…",
+      "back": "Volver",
+      "failedUnchanged": "El traslado se detuvo en {{path}}: {{cause}}. Todos los archivos volvieron a su sitio; no cambió nada.",
+      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. Algunos archivos ya están en la nueva carpeta. SubSmelt termina el traslado cuando vuelve a iniciarse.",
+      "savedAfterMove": "La carpeta se movió, pero los demás cambios no se guardaron: {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "Escribe un nombre de carpeta.",
+          "reserved_character": "El nombre de una carpeta no puede contener / \\ : * ? \" < > | ni caracteres de control.",
+          "dot_edge": "El nombre de una carpeta no puede empezar ni terminar con un punto.",
+          "device_name": "Windows reserva ese nombre para un dispositivo. Elige otro.",
+          "too_long": "El nombre de una carpeta puede tener como máximo 80 caracteres.",
+          "no_note_name": "El nombre necesita una letra o un dígito que la carpeta de notas pueda usar."
+        },
+        "same_folder": "Esta es la carpeta que la lista ya usa.",
+        "download_root": "La carpeta de descargas de YouTube en Configuración está fuera de la carpeta de medios.",
+        "folder_in_use": "{{title}} ya guarda en esa carpeta. Elige otro nombre.",
+        "target_exists": "{{path}} ya existe y contiene archivos. Elige otro nombre.",
+        "target_has_records": "SubSmelt aún tiene registros de archivos en {{path}}. Elige otro nombre.",
+        "source_missing": "{{path}} no está en el disco. Comprueba que su volumen esté montado.",
+        "move_pending": "El traslado de {{from}} a {{to}} no terminó. Reinicia SubSmelt para terminarlo.",
+        "busy": "La carpeta no se puede mover mientras SubSmelt trabaja con ella: {{work}}. Vuelve a intentarlo cuando termine."
+      },
+      "busy": {
+        "download": "descargando {{titles}}",
+        "subtitles": "creando subtítulos para {{titles}}",
+        "transcription": "transcribiendo {{titles}}",
+        "translation": "traduciendo {{titles}}",
+        "transcribe_queue": "{{titles}} espera en la página Transcribir"
+      }
     }
   },
   "stt": {

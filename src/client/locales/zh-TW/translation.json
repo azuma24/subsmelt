@@ -1376,7 +1376,7 @@
       "languagesHint": "語言來自你的翻譯清單。口語語言的轉錄文字一律會保留，供你的筆記使用。",
       "secondBrain": "啟用於知識庫",
       "secondBrainHint": "所有播放清單的筆記都會儲存。此選項僅將此播放清單選入日後的知識庫同步；目前不會複製或索引筆記。取消勾選不會刪除檔案。",
-      "more": "更多選項：下載時機、字幕、資料夾",
+      "more": "更多選項：下載時機和字幕",
       "modeLabel": "下載新影片",
       "modeAuto": "自動",
       "modeManual": "按下「下載」時",
@@ -1411,7 +1411,13 @@
         "shorts": "Shorts",
         "live": "直播",
         "includeHint": "預設為關閉。你排除的內容會列在「已略過」中。"
-      }
+      },
+      "name": "名稱",
+      "nameHint": "留空則顯示 YouTube 上的標題。",
+      "nameHintRenamed": "YouTube 上的標題：{{title}}。清空名稱即可再次顯示這個標題。",
+      "folderHint": "下載內容和筆記會儲存在這個資料夾。",
+      "folderMoveHint": "重新命名資料夾會把這份播放清單的下載內容和筆記移到新資料夾。同步你筆記的應用程式會將它們視為已移動。",
+      "folderInUse": "{{title}} 已經儲存到這個資料夾。請換個名稱，讓兩者的檔案和筆記分開存放。"
     },
     "removedCount": "已從播放清單中移除",
     "actions": {
@@ -1492,6 +1498,50 @@
     "missing": {
       "mediaNote": "下載的檔案已不在資料夾中。「重新執行」會重新下載。",
       "translationNote": "有翻譯從未寫出。「重新執行」會翻譯它。"
+    },
+    "onYoutube": "YouTube 上的標題：{{title}}",
+    "folderMove": {
+      "title": "要移動資料夾嗎？",
+      "summary": "{{files}}和 {{notes}}會移到新資料夾。之後的下載、字幕和翻譯都會在那裡繼續。",
+      "files_other": "{{count}} 個檔案",
+      "notes_other": "{{count}} 篇筆記",
+      "downloads": "下載內容",
+      "notesFolder": "筆記資料夾中的筆記",
+      "from": "原位置",
+      "to": "新位置",
+      "split": "{{folder}} 會保留給其他使用它的追蹤項目（{{titles}}）。只有這份播放清單的檔案和筆記會移出。",
+      "mirror": "同步你筆記的應用程式會把每篇筆記視為移動，而不是刪除後再新增。",
+      "confirm": "移動資料夾並儲存",
+      "moving": "正在移動檔案…",
+      "back": "返回",
+      "failedUnchanged": "移動在 {{path}} 停止：{{cause}}。所有檔案都已回到原處，沒有任何變更。",
+      "failedPending": "移動在 {{path}} 停止：{{cause}}。部分檔案已在新資料夾中。SubSmelt 下次啟動時會完成移動。",
+      "savedAfterMove": "資料夾已移動，但其他變更未儲存：{{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "請輸入資料夾名稱。",
+          "reserved_character": "資料夾名稱不能包含 / \\ : * ? \" < > | 或控制字元。",
+          "dot_edge": "資料夾名稱不能以句點開頭或結尾。",
+          "device_name": "Windows 將這個名稱保留給裝置使用。請另選一個名稱。",
+          "too_long": "資料夾名稱最多 80 個字元。",
+          "no_note_name": "名稱至少需要一個筆記資料夾能使用的文字或數字。"
+        },
+        "same_folder": "這已經是這份播放清單使用的資料夾。",
+        "download_root": "「設定」中的 YouTube 下載資料夾位於媒體資料夾之外。",
+        "folder_in_use": "{{title}} 已經儲存到那個資料夾。請換個名稱。",
+        "target_exists": "{{path}} 已存在且內有檔案。請換個名稱。",
+        "target_has_records": "SubSmelt 仍有 {{path}} 中檔案的記錄。請換個名稱。",
+        "source_missing": "磁碟上找不到 {{path}}。請確認它所在的磁碟區已掛載。",
+        "move_pending": "從 {{from}} 移到 {{to}} 尚未完成。請重新啟動 SubSmelt 以完成移動。",
+        "busy": "SubSmelt 正在處理這個資料夾，因此無法移動：{{work}}。完成後再試一次。"
+      },
+      "busy": {
+        "download": "正在下載 {{titles}}",
+        "subtitles": "正在為 {{titles}} 製作字幕",
+        "transcription": "正在轉錄 {{titles}}",
+        "translation": "正在翻譯 {{titles}}",
+        "transcribe_queue": "{{titles}} 正在「轉錄」頁面等待"
+      }
     }
   },
   "stt": {

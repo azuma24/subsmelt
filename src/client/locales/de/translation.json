@@ -1385,7 +1385,7 @@
       "languagesHint": "Die Sprachen stammen aus deiner Liste unter „Übersetzungen“. Das Transkript in der gesprochenen Sprache bleibt für deine Notizen immer erhalten.",
       "secondBrain": "Für die Wissensdatenbank aktivieren",
       "secondBrainHint": "Notizen werden für jede Playlist gespeichert. Diese Auswahl markiert die Playlist für eine spätere Synchronisierung mit der Wissensdatenbank; derzeit wird nichts kopiert oder indexiert. Ausschalten löscht keine Dateien.",
-      "more": "Weitere Optionen: Download-Zeitpunkt, Untertitel, Ordner",
+      "more": "Weitere Optionen: Download-Zeitpunkt und Untertitel",
       "modeLabel": "Neue Videos herunterladen",
       "modeAuto": "Automatisch",
       "modeManual": "Wenn ich auf „Herunterladen“ klicke",
@@ -1420,7 +1420,13 @@
         "shorts": "Shorts",
         "live": "Livestreams",
         "includeHint": "Standardmäßig aus. Was du auslässt, steht unter Übersprungen."
-      }
+      },
+      "name": "Name",
+      "nameHint": "Leer lassen, um den Titel von YouTube anzuzeigen.",
+      "nameHintRenamed": "Auf YouTube: {{title}}. Lösche den Namen, um wieder diesen Titel anzuzeigen.",
+      "folderHint": "Downloads und Notizen werden in diesem Ordner gespeichert.",
+      "folderMoveHint": "Beim Umbenennen des Ordners werden die Downloads und Notizen dieser Playlist in den neuen Ordner verschoben. Apps, die deine Notizen synchronisieren, sehen sie als verschoben.",
+      "folderInUse": "{{title}} speichert bereits in diesem Ordner. Wähle einen anderen Namen, damit die Dateien und Notizen beider getrennt bleiben."
     },
     "removedCount": "aus der Playlist entfernt",
     "actions": {
@@ -1504,6 +1510,52 @@
     "missing": {
       "mediaNote": "Die heruntergeladene Datei ist nicht mehr im Ordner. „Erneut ausführen“ lädt sie wieder herunter.",
       "translationNote": "Eine Übersetzung wurde nie geschrieben. „Erneut ausführen“ übersetzt sie."
+    },
+    "onYoutube": "Auf YouTube: {{title}}",
+    "folderMove": {
+      "title": "Ordner verschieben?",
+      "summary": "{{files}} und {{notes}} werden in den neuen Ordner verschoben. Downloads, Untertitel und Übersetzungen laufen dort weiter.",
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "notes_one": "{{count}} Notiz",
+      "notes_other": "{{count}} Notizen",
+      "downloads": "Downloads",
+      "notesFolder": "Notizen im Notizordner",
+      "from": "Von",
+      "to": "Nach",
+      "split": "{{folder}} bleibt für die anderen gefolgten Einträge, die ihn nutzen ({{titles}}). Nur die Dateien und Notizen dieser Playlist ziehen um.",
+      "mirror": "Apps, die deine Notizen synchronisieren, sehen jede Notiz als verschoben, nicht als gelöscht und neu angelegt.",
+      "confirm": "Ordner verschieben und speichern",
+      "moving": "Dateien werden verschoben…",
+      "back": "Zurück",
+      "failedUnchanged": "Das Verschieben stoppte bei {{path}}: {{cause}}. Jede Datei liegt wieder an ihrem Platz; nichts wurde geändert.",
+      "failedPending": "Das Verschieben stoppte bei {{path}}: {{cause}}. Einige Dateien liegen schon im neuen Ordner. SubSmelt schließt das Verschieben beim nächsten Start ab.",
+      "savedAfterMove": "Der Ordner wurde verschoben, aber die übrigen Änderungen wurden nicht gespeichert: {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "Gib einen Ordnernamen ein.",
+          "reserved_character": "Ein Ordnername darf weder / \\ : * ? \" < > | noch Steuerzeichen enthalten.",
+          "dot_edge": "Ein Ordnername darf nicht mit einem Punkt beginnen oder enden.",
+          "device_name": "Windows reserviert diesen Namen für ein Gerät. Wähle einen anderen.",
+          "too_long": "Ein Ordnername darf höchstens 80 Zeichen lang sein.",
+          "no_note_name": "Der Name braucht einen Buchstaben oder eine Ziffer, die der Notizordner verwenden kann."
+        },
+        "same_folder": "Diesen Ordner nutzt die Playlist bereits.",
+        "download_root": "Der YouTube-Download-Ordner in den Einstellungen liegt außerhalb des Medienordners.",
+        "folder_in_use": "{{title}} speichert bereits in diesem Ordner. Wähle einen anderen Namen.",
+        "target_exists": "{{path}} existiert bereits und enthält Dateien. Wähle einen anderen Namen.",
+        "target_has_records": "SubSmelt hat noch Einträge zu Dateien in {{path}}. Wähle einen anderen Namen.",
+        "source_missing": "{{path}} ist nicht auf dem Datenträger. Prüfe, ob das zugehörige Volume eingebunden ist.",
+        "move_pending": "Das Verschieben von {{from}} nach {{to}} wurde nicht abgeschlossen. Starte SubSmelt neu, um es abzuschließen.",
+        "busy": "Der Ordner kann nicht verschoben werden, solange SubSmelt damit beschäftigt ist: {{work}}. Versuche es erneut, wenn das erledigt ist."
+      },
+      "busy": {
+        "download": "Download von {{titles}}",
+        "subtitles": "Untertitel für {{titles}}",
+        "transcription": "Transkription von {{titles}}",
+        "translation": "Übersetzung von {{titles}}",
+        "transcribe_queue": "{{titles}} wartet auf der Seite „Transkribieren“"
+      }
     }
   },
   "stt": {

@@ -1376,7 +1376,7 @@
       "languagesHint": "언어는 번역 목록에서 가져옵니다. 음성 언어의 전사본은 노트용으로 항상 보관됩니다.",
       "secondBrain": "지식 베이스용으로 사용",
       "secondBrainHint": "모든 재생목록의 노트는 저장됩니다. 이 재생목록을 향후 지식 베이스 동기화 대상으로 선택할 뿐, 지금은 복사하거나 색인하지 않습니다. 끄더라도 파일은 삭제되지 않습니다.",
-      "more": "추가 옵션: 다운로드 시점, 자막, 폴더",
+      "more": "추가 옵션: 다운로드 시점과 자막",
       "modeLabel": "새 동영상 다운로드",
       "modeAuto": "자동으로",
       "modeManual": "다운로드를 클릭할 때",
@@ -1411,7 +1411,13 @@
         "shorts": "Shorts",
         "live": "라이브 스트림",
         "includeHint": "기본값은 꺼짐입니다. 제외한 항목은 '건너뜀'에 표시됩니다."
-      }
+      },
+      "name": "이름",
+      "nameHint": "비워 두면 YouTube의 제목을 표시합니다.",
+      "nameHintRenamed": "YouTube 제목: {{title}}. 이름을 지우면 이 제목이 다시 표시됩니다.",
+      "folderHint": "다운로드와 노트는 이 폴더에 저장됩니다.",
+      "folderMoveHint": "폴더 이름을 바꾸면 이 재생목록의 다운로드와 노트가 새 폴더로 이동합니다. 노트를 동기화하는 앱에서는 이동한 것으로 보입니다.",
+      "folderInUse": "{{title}}이(가) 이미 이 폴더에 저장하고 있습니다. 파일과 노트가 섞이지 않도록 다른 이름을 고르세요."
     },
     "removedCount": "재생목록에서 삭제됨",
     "actions": {
@@ -1492,6 +1498,50 @@
     "missing": {
       "mediaNote": "다운로드한 파일이 폴더에 없습니다. '다시 실행'하면 다시 다운로드합니다.",
       "translationNote": "번역이 저장되지 않았습니다. '다시 실행'하면 번역합니다."
+    },
+    "onYoutube": "YouTube 제목: {{title}}",
+    "folderMove": {
+      "title": "폴더를 이동할까요?",
+      "summary": "{{files}}와 {{notes}}가 새 폴더로 이동합니다. 다운로드, 자막, 번역은 새 폴더에서 계속됩니다.",
+      "files_other": "파일 {{count}}개",
+      "notes_other": "노트 {{count}}개",
+      "downloads": "다운로드",
+      "notesFolder": "노트 폴더의 노트",
+      "from": "기존 위치",
+      "to": "새 위치",
+      "split": "{{folder}}은(는) 이 폴더를 쓰는 다른 팔로우 항목({{titles}})을 위해 남습니다. 이 재생목록의 파일과 노트만 옮겨집니다.",
+      "mirror": "노트를 동기화하는 앱에서는 각 노트가 삭제 후 새로 만든 것이 아니라 이동한 것으로 보입니다.",
+      "confirm": "폴더 이동 후 저장",
+      "moving": "파일 이동 중…",
+      "back": "뒤로",
+      "failedUnchanged": "{{path}}에서 이동이 멈췄습니다: {{cause}}. 모든 파일이 원래 위치로 돌아갔고, 바뀐 것은 없습니다.",
+      "failedPending": "{{path}}에서 이동이 멈췄습니다: {{cause}}. 일부 파일은 이미 새 폴더에 있습니다. SubSmelt가 다시 시작될 때 이동을 마칩니다.",
+      "savedAfterMove": "폴더는 이동했지만 다른 변경 사항은 저장되지 않았습니다: {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "폴더 이름을 입력하세요.",
+          "reserved_character": "폴더 이름에는 / \\ : * ? \" < > | 또는 제어 문자를 쓸 수 없습니다.",
+          "dot_edge": "폴더 이름은 마침표로 시작하거나 끝날 수 없습니다.",
+          "device_name": "Windows가 장치용으로 예약한 이름입니다. 다른 이름을 고르세요.",
+          "too_long": "폴더 이름은 최대 80자까지 쓸 수 있습니다.",
+          "no_note_name": "이름에 노트 폴더에서 쓸 수 있는 글자나 숫자가 하나 이상 있어야 합니다."
+        },
+        "same_folder": "이 재생목록이 이미 쓰고 있는 폴더입니다.",
+        "download_root": "설정의 YouTube 다운로드 폴더가 미디어 폴더 밖에 있습니다.",
+        "folder_in_use": "{{title}}이(가) 이미 그 폴더에 저장하고 있습니다. 다른 이름을 고르세요.",
+        "target_exists": "{{path}}이(가) 이미 있고 파일이 들어 있습니다. 다른 이름을 고르세요.",
+        "target_has_records": "SubSmelt에 {{path}} 안 파일의 기록이 아직 남아 있습니다. 다른 이름을 고르세요.",
+        "source_missing": "디스크에 {{path}}이(가) 없습니다. 해당 볼륨이 마운트되어 있는지 확인하세요.",
+        "move_pending": "{{from}}에서 {{to}}(으)로 옮기는 작업이 끝나지 않았습니다. SubSmelt를 다시 시작하면 마무리됩니다.",
+        "busy": "SubSmelt가 이 폴더로 작업 중이라 이동할 수 없습니다: {{work}}. 작업이 끝나면 다시 시도하세요."
+      },
+      "busy": {
+        "download": "{{titles}} 다운로드 중",
+        "subtitles": "{{titles}} 자막 만드는 중",
+        "transcription": "{{titles}} 전사 중",
+        "translation": "{{titles}} 번역 중",
+        "transcribe_queue": "{{titles}}이(가) 전사 페이지에서 대기 중"
+      }
     }
   },
   "stt": {

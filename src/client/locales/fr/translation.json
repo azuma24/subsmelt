@@ -1405,7 +1405,7 @@
       "languagesHint": "Les langues viennent de votre liste Traductions. La transcription dans la langue parlée est toujours conservée pour vos notes.",
       "secondBrain": "Activer pour la base de connaissances",
       "secondBrainHint": "Les notes sont enregistrées pour chaque playlist. Cette option sélectionne la playlist pour une future synchronisation avec la base de connaissances ; rien n’est encore copié ni indexé. La désactivation ne supprime aucun fichier.",
-      "more": "Plus d’options : moment du téléchargement, sous-titres, dossier",
+      "more": "Plus d’options : moment du téléchargement et sous-titres",
       "modeLabel": "Télécharger les nouvelles vidéos",
       "modeAuto": "Automatiquement",
       "modeManual": "Quand je clique sur Télécharger",
@@ -1440,7 +1440,13 @@
         "shorts": "Shorts",
         "live": "Lives",
         "includeHint": "Désactivé par défaut. Ce que vous laissez de côté figure dans Ignorées."
-      }
+      },
+      "name": "Nom",
+      "nameHint": "Laissez vide pour afficher le titre que lui donne YouTube.",
+      "nameHintRenamed": "Sur YouTube : {{title}}. Effacez le nom pour afficher de nouveau ce titre.",
+      "folderHint": "Les téléchargements et les notes sont enregistrés dans ce dossier.",
+      "folderMoveHint": "Renommer le dossier déplace les téléchargements et les notes de cette playlist dans le nouveau. Les applications qui synchronisent vos notes les voient comme déplacées.",
+      "folderInUse": "{{title}} enregistre déjà dans ce dossier. Choisissez un autre nom pour garder leurs fichiers et notes séparés."
     },
     "removedCount": "retirées de la playlist",
     "actions": {
@@ -1527,6 +1533,54 @@
     "missing": {
       "mediaNote": "Le fichier téléchargé n’est plus dans le dossier. « Relancer » le télécharge à nouveau.",
       "translationNote": "Une traduction n’a jamais été écrite. « Relancer » la traduit."
+    },
+    "onYoutube": "Sur YouTube : {{title}}",
+    "folderMove": {
+      "title": "Déplacer le dossier ?",
+      "summary": "{{files}} et {{notes}} vont dans le nouveau dossier. Les téléchargements, sous-titres et traductions continuent là-bas.",
+      "files_one": "{{count}} fichier",
+      "files_many": "{{count}} fichiers",
+      "files_other": "{{count}} fichiers",
+      "notes_one": "{{count}} note",
+      "notes_many": "{{count}} notes",
+      "notes_other": "{{count}} notes",
+      "downloads": "Téléchargements",
+      "notesFolder": "Notes, dans le dossier des notes",
+      "from": "De",
+      "to": "Vers",
+      "split": "{{folder}} reste en place pour les autres éléments suivis qui l’utilisent ({{titles}}). Seuls les fichiers et notes de cette playlist en sortent.",
+      "mirror": "Les applications qui synchronisent vos notes voient chaque note comme déplacée, et non comme supprimée puis créée.",
+      "confirm": "Déplacer le dossier et enregistrer",
+      "moving": "Déplacement des fichiers…",
+      "back": "Retour",
+      "failedUnchanged": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Chaque fichier est revenu à sa place ; rien n’a changé.",
+      "failedPending": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Certains fichiers sont déjà dans le nouveau dossier. SubSmelt termine le déplacement au prochain démarrage.",
+      "savedAfterMove": "Le dossier a été déplacé, mais les autres modifications n’ont pas été enregistrées : {{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "Saisissez un nom de dossier.",
+          "reserved_character": "Un nom de dossier ne peut pas contenir / \\ : * ? \" < > | ni de caractères de contrôle.",
+          "dot_edge": "Un nom de dossier ne peut ni commencer ni finir par un point.",
+          "device_name": "Windows réserve ce nom à un périphérique. Choisissez-en un autre.",
+          "too_long": "Un nom de dossier peut compter au plus 80 caractères.",
+          "no_note_name": "Le nom doit contenir une lettre ou un chiffre utilisable par le dossier des notes."
+        },
+        "same_folder": "C’est déjà le dossier de cette playlist.",
+        "download_root": "Le dossier de téléchargement YouTube défini dans les Paramètres est hors du dossier multimédia.",
+        "folder_in_use": "{{title}} enregistre déjà dans ce dossier. Choisissez un autre nom.",
+        "target_exists": "{{path}} existe déjà et contient des fichiers. Choisissez un autre nom.",
+        "target_has_records": "SubSmelt a encore des fichiers référencés dans {{path}}. Choisissez un autre nom.",
+        "source_missing": "{{path}} est introuvable sur le disque. Vérifiez que son volume est monté.",
+        "move_pending": "Le déplacement de {{from}} vers {{to}} n’est pas terminé. Redémarrez SubSmelt pour le terminer.",
+        "busy": "Le dossier ne peut pas être déplacé tant que SubSmelt l’utilise : {{work}}. Réessayez une fois cette tâche terminée."
+      },
+      "busy": {
+        "download": "téléchargement de {{titles}}",
+        "subtitles": "création des sous-titres de {{titles}}",
+        "transcription": "transcription de {{titles}}",
+        "translation": "traduction de {{titles}}",
+        "transcribe_queue": "{{titles}} attend dans la page Transcrire"
+      }
     }
   },
   "stt": {

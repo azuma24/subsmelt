@@ -1376,7 +1376,7 @@
       "languagesHint": "语言来自你的翻译列表。口语语言的转录文本始终会保留，供你的笔记使用。",
       "secondBrain": "启用于知识库",
       "secondBrainHint": "所有播放列表的笔记都会保存。此选项仅将该播放列表选入未来的知识库同步；目前不会复制或索引笔记。取消勾选不会删除文件。",
-      "more": "更多选项：下载时机、字幕、文件夹",
+      "more": "更多选项：下载时机和字幕",
       "modeLabel": "下载新视频",
       "modeAuto": "自动",
       "modeManual": "点击“下载”时",
@@ -1411,7 +1411,13 @@
         "shorts": "Shorts",
         "live": "直播",
         "includeHint": "默认关闭。你排除的内容会列在“已跳过”中。"
-      }
+      },
+      "name": "名称",
+      "nameHint": "留空则显示 YouTube 上的标题。",
+      "nameHintRenamed": "YouTube 上的标题：{{title}}。清空名称即可重新显示这个标题。",
+      "folderHint": "下载内容和笔记会保存在这个文件夹。",
+      "folderMoveHint": "重命名文件夹会把这个播放列表的下载内容和笔记移到新文件夹。同步你笔记的应用会将它们视为已移动。",
+      "folderInUse": "{{title}} 已经保存到这个文件夹。请换个名称，让两者的文件和笔记分开存放。"
     },
     "removedCount": "已从播放列表中移除",
     "actions": {
@@ -1492,6 +1498,50 @@
     "missing": {
       "mediaNote": "下载的文件已不在文件夹中。“重新运行”会重新下载。",
       "translationNote": "有翻译从未写出。“重新运行”会翻译它。"
+    },
+    "onYoutube": "YouTube 上的标题：{{title}}",
+    "folderMove": {
+      "title": "要移动文件夹吗？",
+      "summary": "{{files}}和 {{notes}}会移到新文件夹。之后的下载、字幕和翻译都会在那里继续。",
+      "files_other": "{{count}} 个文件",
+      "notes_other": "{{count}} 篇笔记",
+      "downloads": "下载内容",
+      "notesFolder": "笔记文件夹中的笔记",
+      "from": "原位置",
+      "to": "新位置",
+      "split": "{{folder}} 会保留给其他使用它的关注项（{{titles}}）。只有这个播放列表的文件和笔记会移出。",
+      "mirror": "同步你笔记的应用会把每篇笔记视为移动，而不是删除后再新建。",
+      "confirm": "移动文件夹并保存",
+      "moving": "正在移动文件…",
+      "back": "返回",
+      "failedUnchanged": "移动在 {{path}} 停止：{{cause}}。所有文件都已回到原处，没有任何改动。",
+      "failedPending": "移动在 {{path}} 停止：{{cause}}。部分文件已在新文件夹中。SubSmelt 下次启动时会完成移动。",
+      "savedAfterMove": "文件夹已移动，但其他更改未保存：{{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "请输入文件夹名称。",
+          "reserved_character": "文件夹名称不能包含 / \\ : * ? \" < > | 或控制字符。",
+          "dot_edge": "文件夹名称不能以句点开头或结尾。",
+          "device_name": "Windows 将这个名称保留给设备使用。请另选一个名称。",
+          "too_long": "文件夹名称最多 80 个字符。",
+          "no_note_name": "名称至少需要一个笔记文件夹能使用的文字或数字。"
+        },
+        "same_folder": "这已经是这个播放列表使用的文件夹。",
+        "download_root": "“设置”中的 YouTube 下载文件夹位于媒体文件夹之外。",
+        "folder_in_use": "{{title}} 已经保存到那个文件夹。请换个名称。",
+        "target_exists": "{{path}} 已存在且其中有文件。请换个名称。",
+        "target_has_records": "SubSmelt 仍有 {{path}} 中文件的记录。请换个名称。",
+        "source_missing": "磁盘上找不到 {{path}}。请确认其所在的卷已挂载。",
+        "move_pending": "从 {{from}} 移到 {{to}} 尚未完成。请重启 SubSmelt 以完成移动。",
+        "busy": "SubSmelt 正在处理这个文件夹，因此无法移动：{{work}}。完成后再试一次。"
+      },
+      "busy": {
+        "download": "正在下载 {{titles}}",
+        "subtitles": "正在为 {{titles}} 制作字幕",
+        "transcription": "正在转录 {{titles}}",
+        "translation": "正在翻译 {{titles}}",
+        "transcribe_queue": "{{titles}} 正在“转录”页面等待"
+      }
     }
   },
   "stt": {
