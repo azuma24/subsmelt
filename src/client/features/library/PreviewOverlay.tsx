@@ -551,7 +551,7 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
       <QualityFlagChips id={flagsId} flags={line.flags} />
       {reviewFlag && (
         <ReviewFlagNote
-          id={reviewId}
+          descriptionId={reviewId}
           flag={reviewFlag}
           state={editCtx.applyState(line.index)}
           onApply={editCtx.applySuggestion}

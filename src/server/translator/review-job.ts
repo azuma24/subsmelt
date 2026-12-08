@@ -51,10 +51,13 @@ export async function reviewTranslation(
   );
   if (!proposal) return { outcome: { status: "skipped", reason: "no_answer" }, flags: [], rejected: 0 };
   const flags = settleSuggestions(proposal.flags, lines, mode, suggestionGuard(job, sources));
-  await subtitle.flush();
-  for (const flag of flags) {
-    if (flag.applied && flag.suggestion !== undefined) subtitle.applyReviewFix(flag.index - 1, flag.suggestion);
-  }
+  await subtitle.applyReviewFixes(
+    new Map(
+      flags.flatMap((flag) =>
+        flag.applied && flag.suggestion !== undefined ? [[flag.index - 1, flag.suggestion]] : [],
+      ),
+    ),
+  );
   return { outcome: { status: "reviewed", mode }, flags, rejected: proposal.rejected };
 }
 

@@ -231,11 +231,14 @@ export class SubtitleTranslation {
     return this.keptSource.has(index);
   }
 
-  applyReviewFix(index: number, text: string): void {
-    const data = this.cues[index]?.data;
-    if (data) data.translatedText = text;
-    this.keptSource.delete(index);
-    this.untranslated.delete(index);
+  async applyReviewFixes(fixes: ReadonlyMap<number, string>): Promise<void> {
+    await this.flush();
+    for (const [index, text] of fixes) {
+      const data = this.cues[index]?.data;
+      if (data) data.translatedText = text;
+      this.keptSource.delete(index);
+      this.untranslated.delete(index);
+    }
   }
 
   private chainSave(write: (outputPath: string) => void): void {

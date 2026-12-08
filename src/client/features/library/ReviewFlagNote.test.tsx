@@ -20,7 +20,7 @@ const flag: ReviewFlag = {
 };
 
 const render = (shown: ReviewFlag, state?: ApplyState) =>
-  renderPage(<ReviewFlagNote id="note-4" flag={shown} state={state} onApply={() => {}} />);
+  renderPage(<ReviewFlagNote descriptionId="note-4" flag={shown} state={state} onApply={() => {}} />);
 
 test("a flagged line names its issue and the review's note, and offers the suggestion with Apply", () => {
   const page = render(flag);

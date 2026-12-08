@@ -127,7 +127,7 @@ function useJob(t: TestContext, mode: ReviewMode, cues = 3) {
 const status = (job: number) => db.getJob(job)?.status;
 const failure = (job: number) => db.getJob(job)?.error ?? "";
 const outputCues = (outputPath: string) => srtCueTexts(fs.readFileSync(outputPath, "utf8"));
-const timings = (srt: string) =>
+const cueHeaders = (srt: string) =>
   srt
     .trim()
     .split(/\n\n+/)
@@ -188,7 +188,7 @@ test("fix mode writes the suggestion and marks its flag applied, with every timi
   assert.equal(status(job), "done", failure(job));
   const output = fs.readFileSync(outputPath, "utf8");
   assert.deepEqual(srtCueTexts(output), ["Z-cue 1", CORRECTED, `Z-${uniqueLine}`]);
-  assert.deepEqual(timings(output), timings(source));
+  assert.deepEqual(cueHeaders(output), cueHeaders(source));
   assert.deepEqual((await preview(job)).review?.flags, [
     { index: 2, issue: "meaning", note: NOTE, suggestion: CORRECTED, translation: "Z-cue 2", applied: true },
   ]);

@@ -385,7 +385,7 @@ export function registerJobsRoutes(app: Express): void {
 
     // Coerce to well-typed edits; malformed entries are dropped here and any
     // out-of-range indices are skipped (and counted) inside applyCueEdits.
-    let edits: CueEdit[] = rawEdits
+    const edits: CueEdit[] = rawEdits
       .filter((e): e is CueEdit => {
         const candidate = e as { index?: unknown; text?: unknown } | null;
         return (
@@ -398,10 +398,10 @@ export function registerJobsRoutes(app: Express): void {
       return res.status(404).json({ error: "Output file not found" });
     }
 
-    const rowEdits = edits;
     try {
       const ext = path.extname(job.output_path).slice(1).toLowerCase();
       const content = readSubtitleFileText(job.output_path);
+      let outputEdits = edits;
       if (job.status === "done" && fs.existsSync(job.srt_path)) {
         const sourcePath = assertMediaPathAllowed(job.srt_path, MEDIA_DIR);
         const srcExt = path.extname(job.srt_path).slice(1).toLowerCase();
@@ -410,14 +410,14 @@ export function registerJobsRoutes(app: Express): void {
         const rows = alignShorterTranslation(source, target);
         if (rows) {
           const positions = new Map(rows.map((row, index) => [row + 1, index + 1]));
-          edits = edits.map((edit) => ({ ...edit, index: positions.get(edit.index) ?? 0 }));
+          outputEdits = edits.map((edit) => ({ ...edit, index: positions.get(edit.index) ?? 0 }));
         }
       }
-      const { output, updated } = applyCueEdits(content, ext, edits);
+      const { output, updated } = applyCueEdits(content, ext, outputEdits);
       writeSubtitleFile(job.output_path, output, MEDIA_DIR);
       markReviewEdits(
         id,
-        rowEdits.filter((_, position) => edits[position].index > 0),
+        edits.filter((_, position) => outputEdits[position].index > 0),
       );
       res.json({ ok: true, updated });
     } catch (error) {

@@ -10,12 +10,12 @@ export type ApplyState = { status: "applying" } | { status: "failed"; message: s
 const CHIP = "mr-2 inline-flex min-h-5 items-center rounded-full border px-2";
 
 export function ReviewFlagNote({
-  id,
+  descriptionId,
   flag,
   state,
   onApply,
 }: {
-  id: string;
+  descriptionId: string;
   flag: ReviewFlag;
   state?: ApplyState;
   onApply: (flag: ReviewFlag) => void;
@@ -31,7 +31,7 @@ export function ReviewFlagNote({
       className={`mt-1 border-l-2 pl-2 ${flag.applied ? "border-success-line" : "border-warning-line"}`}
     >
       <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
-        <div id={id} className="min-w-0 flex-1 basis-64 space-y-1">
+        <div id={descriptionId} className="min-w-0 flex-1 basis-64 space-y-1">
           <p className="leading-5">
             <span className={`${CHIP} ${flag.applied ? TONE.muted : TONE.warning}`}>
               {t(`review.issue.${flag.issue}`)}
