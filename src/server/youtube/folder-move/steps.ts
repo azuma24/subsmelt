@@ -45,7 +45,13 @@ function stateOf(step: MoveStep, from: string, to: string): StepState {
   if (source && !target) return "todo";
   if (!source && target) return "done";
   if (!source) return "lost";
-  return step.kind === "dir" && isEmptyDir(to) ? "todo" : "in_the_way";
+  if (step.kind === "dir") {
+    // An empty folder holds nothing of the move: Docker or a sync tool may make the old one again
+    // after the rename, so the end that holds the files says where the move stands.
+    if (isEmptyDir(to)) return "todo";
+    if (isEmptyDir(from)) return "done";
+  }
+  return "in_the_way";
 }
 
 const folderOnDisk = (file: string) => listed(path.dirname(file));
@@ -73,22 +79,38 @@ export function applySteps(steps: readonly MoveStep[], roots: Roots): StepFailur
   return null;
 }
 
-export function undoSteps(steps: readonly MoveStep[], roots: Roots): boolean {
-  let undone = true;
+export function undoSteps(steps: readonly MoveStep[], roots: Roots): void {
   const madeFolders = new Set<string>();
   for (const step of [...steps].reverse()) {
     const from = stepPath(roots, step.tree, step.from);
     const to = stepPath(roots, step.tree, step.to);
     if (step.kind === "file") madeFolders.add(path.dirname(to));
-    const state = stateOf(step, from, to);
-    if (state === "lost" && !deletedFile(step, from, to)) undone = false;
-    if (state !== "done") continue;
+    if (stateOf(step, from, to) !== "done") continue;
     try {
       fs.renameSync(to, from);
     } catch {
-      undone = false;
+      // The check that follows finds the step still moved.
     }
   }
   for (const folder of madeFolders) if (isEmptyDir(folder)) fs.rmSync(folder, { recursive: true, force: true });
-  return undone;
 }
+
+/** The first step whose files are not at the given end of the move, read from the disk; null when every one is. */
+export function stepAwayFrom(steps: readonly MoveStep[], roots: Roots, end: "from" | "to"): StepFailure | null {
+  for (const step of steps) {
+    const from = stepPath(roots, step.tree, step.from);
+    const to = stepPath(roots, step.tree, step.to);
+    const state = stateOf(step, from, to);
+    if (state === (end === "from" ? "todo" : "done")) continue;
+    if (state === "lost" && deletedFile(step, from, to)) continue;
+    return { path: end === "from" ? step.to : step.from, cause: STATE_CAUSES[state] };
+  }
+  return null;
+}
+
+const STATE_CAUSES: Record<StepState, string> = {
+  todo: "has not moved",
+  done: "could not be moved back",
+  lost: "is missing",
+  in_the_way: "holds files in both folders",
+};

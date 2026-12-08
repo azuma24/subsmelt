@@ -11,7 +11,7 @@ import { FOLDER_NAME_ERRORS, findPlaylist } from "../playlists.js";
 import { clearIntent, markStopped, readIntent, writeIntent } from "./intent.js";
 import { buildMove, rootsOf, type FolderMoveDeps, type StoredMove } from "./plan.js";
 import { rewriteRecords } from "./records.js";
-import { applySteps, undoSteps, type StepFailure } from "./steps.js";
+import { applySteps, stepAwayFrom, undoSteps, type StepFailure } from "./steps.js";
 
 export type { FolderMoveDeps } from "./plan.js";
 
@@ -48,8 +48,11 @@ function finish(move: StoredMove): void {
   clearIntent();
 }
 
+// The record goes only once the disk shows every file back where the records say; else the move stays stopped.
 function giveUp(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan, failure: StepFailure): FolderMoveOutcome {
-  const undone = undoSteps(move.steps, rootsOf(deps.store));
+  const roots = rootsOf(deps.store);
+  undoSteps(move.steps, roots);
+  const undone = stepAwayFrom(move.steps, roots, "from") === null;
   if (undone) clearIntent();
   else markStopped(`${failure.path}: ${failure.cause}`);
   return { kind: "failed", plan, failure: { state: undone ? "unchanged" : "pending", ...failure } };
@@ -66,6 +69,18 @@ function carryOut(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan):
   }
   finish(move);
   return { kind: "moved", plan };
+}
+
+// The records already name the new folder, so the move can only go forward: each rename still to do is done,
+// and the record stays while any file is not where the records say.
+function finishCommitted(deps: FolderMoveDeps, move: StoredMove, plan: FolderMovePlan): FolderMoveOutcome {
+  const failed = applySteps(move.steps, rootsOf(deps.store));
+  if (!failed) {
+    finish(move);
+    return { kind: "moved", plan };
+  }
+  markStopped(`${failed.path}: ${failed.cause}`);
+  return { kind: "failed", plan, failure: { state: "pending", ...failed } };
 }
 
 export function moveFolder(deps: FolderMoveDeps, playlistId: string, folder: unknown): FolderMoveOutcome {
@@ -86,11 +101,7 @@ export function resumeFolderMove(deps: FolderMoveDeps): FolderMoveOutcome | null
   if (!intent) return null;
   const { move } = intent;
   const plan = planOf(move);
-  if (intent.phase === "committed") {
-    finish(move);
-    return { kind: "moved", plan };
-  }
-  const outcome = carryOut(deps, move, plan);
+  const outcome = intent.phase === "committed" ? finishCommitted(deps, move, plan) : carryOut(deps, move, plan);
   const { from, to } = move.folder;
   if (outcome.kind === "moved") logger.info("youtube", `Finished moving the folder ${from} to ${to}`);
   else if (outcome.kind === "failed")
