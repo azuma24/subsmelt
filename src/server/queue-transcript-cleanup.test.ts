@@ -183,6 +183,27 @@ test("a batch answered with prose is asked again and cleaned, and both requests 
   assert.equal(usageKinds(job).filter((kind) => kind === "cleanup").length, 2);
 });
 
+test("a server that answers the same request the same way gets a different request the next time, and its answer cleans the transcript", async (t) => {
+  useLlm(t, fixCue2);
+  const answering = globalThis.fetch;
+  const bodies: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const body = String(init?.body ?? "");
+    if (!body.includes("speech-recognition errors")) return answering(input, init);
+    bodies.push(body);
+    return body === bodies[0] ? chatCompletion("I fixed a few lines for you.") : answering(input, init);
+  }) as typeof fetch;
+  const { job, srtPath, cleaned, translation } = useJob(t);
+
+  await queue.processQueue();
+
+  assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
+  assert.equal(bodies.length, 2);
+  assert.equal(source(srtPath), cleaned);
+  assert.deepEqual(outcome(job), { status: "cleaned", lines: 1 });
+  assert.deepEqual(outputCues(job), translation);
+});
+
 test("a reply that is never an edit list keeps the transcript as Whisper wrote it after the retries", async (t) => {
   const llm = useLlm(t, () => "I fixed a few lines for you.");
   const { job, srtPath, transcript } = useJob(t);
