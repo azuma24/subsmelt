@@ -14,8 +14,8 @@ import {
   REVIEW_REQUEST,
   REVIEW_RETRIES,
   REVIEW_SUGGESTION_MAX_CHARS,
+  REVIEW_TIME_MARGIN_MS,
   REVIEW_TIME_MAX_MS,
-  REVIEW_TIME_MIN_MS,
   REVIEW_TIME_PER_LINE_MS,
   type ReviewContext,
   type ReviewLine,
@@ -418,11 +418,20 @@ test("a review whose time ran out between batches asks nothing more", async () =
   assert.deepEqual(result.gap, { lines: BATCHES.length, of: BATCHES.length, reason: "out_of_time" });
 });
 
-test("a review may take time in proportion to its lines, never less than the floor nor more than the ceiling", () => {
-  assert.equal(reviewTimeLimitMs(10), REVIEW_TIME_MIN_MS);
-  assert.equal(reviewTimeLimitMs(300), 300 * REVIEW_TIME_PER_LINE_MS);
-  assert.equal(reviewTimeLimitMs(100_000), REVIEW_TIME_MAX_MS);
-  assert.ok(reviewTimeLimitMs(300) < 30 * 60_000, "well under the half hour a hung server held a file");
+test("a review may take 2 s a line, never less than one request timeout and a margin, nor more than 20 minutes unless that floor is longer", () => {
+  const fiveMinutes = 5 * 60_000;
+  assert.equal(reviewTimeLimitMs(10, fiveMinutes), fiveMinutes + REVIEW_TIME_MARGIN_MS);
+  assert.equal(reviewTimeLimitMs(300, fiveMinutes), 300 * REVIEW_TIME_PER_LINE_MS);
+  assert.equal(reviewTimeLimitMs(100_000, fiveMinutes), REVIEW_TIME_MAX_MS);
+  assert.ok(reviewTimeLimitMs(300, fiveMinutes) < 30 * 60_000, "well under the half hour a hung server held a file");
+  const halfHour = 30 * 60_000;
+  assert.equal(reviewTimeLimitMs(10, halfHour), halfHour + REVIEW_TIME_MARGIN_MS);
+  assert.equal(reviewTimeLimitMs(100_000, halfHour), halfHour + REVIEW_TIME_MARGIN_MS);
+  for (const timeout of [5_000, 60_000, fiveMinutes, halfHour]) {
+    for (const lines of [0, 1, 50, 1_000, 100_000]) {
+      assert.ok(reviewTimeLimitMs(lines, timeout) >= timeout + REVIEW_TIME_MARGIN_MS, `${lines} lines, ${timeout} ms`);
+    }
+  }
 });
 
 test("when no connection can be reached the review stops at once, keeps what it found, and the rest counts as unreachable", async () => {

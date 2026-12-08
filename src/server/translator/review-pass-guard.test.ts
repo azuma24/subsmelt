@@ -7,6 +7,7 @@ import { compileCorrectionsFor, type CorrectionRuleSet } from "../../shared/corr
 import type { ActiveReviewMode, ReviewFlag } from "../../shared/review.js";
 import { cuesOf, parseSubtitle } from "./convert.js";
 import { applyCueEdits, saveTranslated } from "./cue-edits.js";
+import { playerCueTexts } from "./player-reader.fixtures.js";
 import { proposeReview, type ReviewLine, type SuggestionGuard, settleSuggestions } from "./review-pass.js";
 
 let seed = 12345;
@@ -29,6 +30,7 @@ function makeLines(n: number, ass: boolean): ReviewLine[] {
     if (kind === 1) source = `<i>line ${i + 1}</i>${br}second part`;
     if (kind === 2) source = ass ? `{\\an8}line ${i + 1}${br}top` : `<b>line</b> ${i + 1} <i>x</i>`;
     if (kind === 3) source = `- Who?${br}- Me, line ${i + 1}.`;
+    if (kind === 4) source = `line ${i + 1}${br}middle${br}end`;
     const translation = source.replace(/line/g, "línea").replace(/hello/g, "hola").replace(/Who/g, "Quién");
     return { source, translation, keptSource: i % 13 === 7 };
   });
@@ -61,6 +63,9 @@ function badSuggestion(line: ReviewLine): unknown {
     () => ({ text: t }),
     () => t.replace("línea", "renglón"),
     () => t.replace("línea", "renglón").replace(/\n/, "\n\n"),
+    () => t.replace("middle", " "),
+    () => t.replace(/[^\n\\]+$/, "00:00:09,000-->00:00:10,000"),
+    () => t.replace("línea", "A --> B"),
   ];
   return pick(options)();
 }
@@ -97,13 +102,15 @@ const tags = (s: string) => JSON.stringify(s.match(MARKUP) ?? []);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-guard-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function subtitleFile(lines: ReviewLine[], ass: boolean): string {
+function subtitleFile(lines: ReviewLine[], ext: string): string {
+  const separator = ext === "vtt" ? "." : ",";
   const clock = (ms: number) =>
-    `00:00:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
-  if (!ass) {
-    return lines
+    `00:00:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}${separator}${String(ms % 1000).padStart(3, "0")}`;
+  if (ext !== "ass") {
+    const cues = lines
       .map((l, i) => `${i + 1}\n${clock(i * 600)} --> ${clock(i * 600 + 500)}\n${l.translation}\n`)
       .join("\n");
+    return ext === "vtt" ? `WEBVTT\n\n${cues}` : cues;
   }
   const events = lines.map((l, i) => {
     const second = String(i % 60).padStart(2, "0");
@@ -119,9 +126,8 @@ const shape = (content: string, ext: string) =>
     text: cue.data?.text,
   }));
 
-function assertWrittenSafely(lines: ReviewLine[], texts: Map<number, string>, ass: boolean) {
-  const ext = ass ? "ass" : "srt";
-  const content = subtitleFile(lines, ass);
+function assertWrittenSafely(lines: ReviewLine[], texts: Map<number, string>, ext: string) {
+  const content = subtitleFile(lines, ext);
   const expected = shape(content, ext).map((cue, i) => ({ ...cue, text: texts.get(i + 1) ?? cue.text }));
   const edited = applyCueEdits(
     content,
@@ -129,6 +135,11 @@ function assertWrittenSafely(lines: ReviewLine[], texts: Map<number, string>, as
     [...texts].map(([index, text]) => ({ index, text })),
   ).output;
   assert.deepEqual(shape(edited, ext), expected, "Apply keeps every cue, timing and text");
+  assert.deepEqual(
+    playerCueTexts(edited, ext).map((text) => text.trim()),
+    expected.map((cue) => String(cue.text).trim()),
+    "a strict player reads the same cues and texts",
+  );
 
   const parsed = parseSubtitle(content, ext);
   const cues = cuesOf(parsed);
@@ -141,10 +152,11 @@ function assertWrittenSafely(lines: ReviewLine[], texts: Map<number, string>, as
   assert.deepEqual(shape(fs.readFileSync(out, "utf8"), ext), expected, "a fix keeps every cue, timing and text");
 }
 
-for (const ass of [false, true]) {
-  test(`every suggestion the review keeps, in flag or fix mode, writes into ${ass ? "an ASS" : "an SRT"} file without changing a cue's structure`, async () => {
+for (const ext of ["srt", "vtt", "ass"]) {
+  const ass = ext === "ass";
+  test(`every suggestion the review keeps, in flag or fix mode, writes into ${ext === "vtt" ? "a" : "an"} ${ext.toUpperCase()} file without changing a cue's structure, as SubSmelt and a strict player read it`, async () => {
     const guard = {
-      ext: ass ? "ass" : "srt",
+      ext,
       outputRules: [],
       isUntranslated: (s: string, t: string) => s.trim() === t.trim(),
     };
@@ -168,12 +180,12 @@ for (const ass of [false, true]) {
           assert.equal(flag.applied, mode === "fix", "fix applies every suggestion it keeps, flag none");
           assert.equal(breaks(s), breaks(line.translation), `breaks ${JSON.stringify(s)}`);
           assert.equal(tags(s), tags(line.translation), `tags ${JSON.stringify(s)}`);
-          assert.ok(!s.split(LINE_BREAK).some((p) => !p.trim()), `blank line in ${JSON.stringify(s)}`);
+          if (!ass) assert.ok(!s.split(LINE_BREAK).some((p) => !p.trim()), `blank line in ${JSON.stringify(s)}`);
           assert.ok(!FORBIDDEN.test(s), `control character in ${JSON.stringify(s)}`);
           assert.notEqual(s.trim(), line.translation.trim());
           kept.set(flag.index, s);
         }
-        assertWrittenSafely(lines, kept, ass);
+        assertWrittenSafely(lines, kept, ext);
       }
     }
   });
@@ -272,13 +284,18 @@ const GARBLING: [string, string, string][] = [
   ["srt", "Él se fue.", "Ella \ud800se fue."],
   ["srt", "Él se fue.", "Ella se fue.\udc00"],
   ["srt", "Él se fue.", "Ella \u{e0001}\u{e0065}\u{e006e}se fue."],
-  ["srt", "Él se fue.", "Ella se fue. 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"],
+  ["srt", "Él se fue.", "Ella se fue. 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}"],
+  ["srt", "Él se fue.", "Ella se fue. 🏴\u{e007f}"],
+  ["srt", "Él se fue.", "Ella se fue. 😀\u{e0067}\u{e0062}\u{e007f}"],
+  ["srt", "Él se fue.", "Ella se fue. \u{e0067}\u{e0062}\u{e007f}"],
+  ["srt", "Él se fue.", "Ella 🏴\u{e0067}\u{e007f}\u{e007f} se fue."],
+  ["srt", "Él se fue.", "Ella 🏴\u{e0067}\u{e0001}\u{e007f} se fue."],
   ["ass", "Él se fue.", "Ella { se fue."],
   ["ass", "Él se fue.", "Ella } se fue."],
   ["ass", "{\\an8}Él se fue.", "{\\an8}Ella {se fue."],
 ];
 
-test("a suggestion holding a character that garbles how the line shows is dropped: bidi overrides, an isolate left open or never opened, annotation marks, tag characters, a lone surrogate, and a stray brace in ASS", () => {
+test("a suggestion holding a character that garbles how the line shows is dropped: bidi overrides, an isolate left open or never opened, annotation marks, tag characters outside an emoji tag sequence, a lone surrogate, and a stray brace in ASS", () => {
   for (const [ext, translation, suggestion] of GARBLING) {
     const [flag] = settleSuggestions([flagged(1, suggestion)], [line("She left.", translation)], "fix", {
       ...GUARD,
@@ -288,7 +305,7 @@ test("a suggestion holding a character that garbles how the line shows is droppe
   }
 });
 
-test("right-to-left text keeps its suggestion: marks, joiners and isolates that close are no garbling", () => {
+test("right-to-left text and flags keep their suggestion: marks, joiners, isolates that close and emoji tag sequences are no garbling", () => {
   const kept: [string, string, string][] = [
     ["srt", "قال مرحبا", "قال \u200fأهلا"],
     ["srt", "السلام", "\u061cالسلام عليكم"],
@@ -298,6 +315,8 @@ test("right-to-left text keeps its suggestion: marks, joiners and isolates that 
     ["srt", "قال Serenity مرحبا", "قال \u2068Sereniti\u2069 أهلا"],
     ["srt", "שלום ABC\nעולם", "\u2066ABC\u2069 שלום\n\u2067עולם\u2069"],
     ["ass", "{\\i1}مرحبا{\\i0}", "{\\i1}أهلا{\\i0}"],
+    ["srt", "Vamos, Inglaterra", "Vamos, 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"],
+    ["srt", "Escocia 🏴", "Escocia 🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}"],
   ];
   for (const [ext, translation, suggestion] of kept) {
     const [flag] = settleSuggestions([flagged(1, suggestion)], [line("Hello", translation)], "fix", { ...GUARD, ext });
@@ -305,17 +324,40 @@ test("right-to-left text keeps its suggestion: marks, joiners and isolates that 
   }
 });
 
-test("a suggestion is kept whenever the cue editor would save it: an arrow in the text, and in ASS a blank line the file already had", () => {
+test("a suggestion is kept whenever the cue editor would save it: an arrow in SRT and ASS text, and in ASS a blank line the file already had", () => {
   const kept: [string, string, string, string][] = [
     ["srt", "Price: 5 --> 6", "Precio: 5 -> 6", "Precio: 5 --> 6"],
-    ["vtt", "From A --> to B", "A -> B", "A --> B"],
     ["ass", "From A --> to B", "A -> B", "A --> B"],
     ["ass", "Up\\N\\Nhere", "Arriba\\N\\Naquí", "Arriba\\N\\Nallí"],
-    ["srt", "Up\n\nhere", "Arriba\n\naquí", "Arriba\n\nallí"],
+    ["ass", "Up\n\nhere", "Arriba\n\naquí", "Arriba\n\nallí"],
   ];
   for (const [ext, source, translation, suggestion] of kept) {
     const [flag] = settleSuggestions([flagged(1, suggestion)], [line(source, translation)], "fix", { ...GUARD, ext });
     assert.deepEqual([flag.suggestion, flag.applied], [suggestion, true], `${ext} ${JSON.stringify(suggestion)}`);
+  }
+});
+
+test("a suggestion players would read as more cues or less text is dropped, though the line had the same breaks: a blank line in SRT or VTT, a timing line without spaces, and --> in VTT", () => {
+  const dropped: [string, string, string][] = [
+    ["srt", "Arriba\n\naquí", "Arriba\n\nallí"],
+    ["vtt", "Arriba\n\naquí", "Arriba\n\nallí"],
+    ["srt", "Dos\n \ncuatro", "Dos\n \ncinco"],
+    ["srt", "Hola\nmundo\nadiós", "Hola\n00:00:09,000-->00:00:10,000\nmundo"],
+    ["vtt", "Hola\nmundo\nadiós", "Hola\n00:00:09.000-->00:00:10.000\nmundo"],
+    ["vtt", "A -> B", "A --> B"],
+  ];
+  for (const mode of ["flag", "fix"] as const) {
+    for (const [ext, translation, suggestion] of dropped) {
+      const [flag] = settleSuggestions([flagged(1, suggestion)], [line("Source", translation)], mode, {
+        ...GUARD,
+        ext,
+      });
+      assert.deepEqual(
+        [flag.suggestion, flag.applied],
+        [undefined, false],
+        `${mode} ${ext} ${JSON.stringify(suggestion)}`,
+      );
+    }
   }
 });
 

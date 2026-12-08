@@ -186,7 +186,7 @@ test("a fixing review says what it corrected, and Apply on a file another job ow
   expect(fs.readFileSync(output, "utf8")).toBe(before);
 });
 
-test("a line changed since the review keeps its suggestion without Apply and says so once, and an edit that would split a cue is refused", async ({
+test("a line changed since the review keeps its suggestion without Apply and says so once, and an edit holding a timing line or a blank line is refused with its reason", async ({
   page,
   app,
 }) => {
@@ -224,16 +224,25 @@ test("a line changed since the review keeps its suggestion without Apply and say
   await page.getByRole("button", { name: "Save changes (1)" }).click();
   await expect(
     page.getByText(
-      "Line 3 would split its cue or add one, for example with a timing line in it. Change it and save again.",
+      "Line 3 has a line that players read as a timing line, which would start a new cue. Change it and save again.",
     ),
   ).toBeVisible();
   expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
 
-  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous --> partir.");
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous partons.");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(
+    page.getByText(
+      "Line 3 has a blank line inside it, and most players end the cue there. Remove the blank line and save again.",
+    ),
+  ).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\nnous --> partir.");
   await page.getByRole("button", { name: "Save changes (1)" }).click();
   await expect(page.getByText("Saved 1 line(s)")).toBeVisible();
   expect(fs.readFileSync(output, "utf8")).toContain(
-    "00:00:04,000 --> 00:00:05,500\nGardez les moteurs chauds,\n\nnous --> partir.\n\n4\n",
+    "00:00:04,000 --> 00:00:05,500\nGardez les moteurs chauds,\nnous --> partir.\n\n4\n",
   );
 });
 

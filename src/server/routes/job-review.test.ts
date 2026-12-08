@@ -161,16 +161,16 @@ test("Apply of a flag with no suggestion, or of a line with no flag, is not foun
 });
 
 test("a manual edit that would split its cue or add one is refused with a code, and the file stays as it is", async () => {
-  for (const text of [
-    "I can't come.\n00:00:09,000 --> 00:00:10,000\ninjected",
-    "I can't\r\n\r\n3\r\n00:00:09,000 --> 00:00:10,000\r\ncome.",
+  for (const [text, code] of [
+    ["I can't come.\n00:00:09,000 --> 00:00:10,000\ninjected", "edit_timing_line"],
+    ["I can't\r\n\r\n3\r\n00:00:09,000 --> 00:00:10,000\r\ncome.", "edit_blank_line"],
   ]) {
     const { id, outputPath } = reviewedJob(`manual-${text.length}`);
 
     const refused = await edit(id, text);
 
     assert.equal(refused.status, 400, JSON.stringify(text));
-    assert.equal(await codeOf(refused), "edit_breaks_cue");
+    assert.equal(await codeOf(refused), code);
     assert.equal(fs.readFileSync(outputPath, "utf8"), TRANSLATED);
   }
 });

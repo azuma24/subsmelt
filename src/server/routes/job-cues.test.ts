@@ -100,7 +100,7 @@ const TIMES: Record<Format, [unknown, unknown][]> = {
   ],
 };
 
-/** Each edit the editor sent to 1.0.1, which saved it, and the second cue's text as the app reads the saved file back. */
+/** Each edit the editor sent to 1.0.1 that players read as SubSmelt does, and the second cue's text as the app reads the saved file back. */
 const SAVED_BY_1_0_1: [Format, string, string][] = [
   ["srt", "Hola", "Hola"],
   ["srt", "Hola\nmundo", "Hola\nmundo"],
@@ -113,7 +113,6 @@ const SAVED_BY_1_0_1: [Format, string, string][] = [
   ["srt", "Hola\r\nmundo", "Hola\nmundo"],
   ["srt", "Hola\n", "Hola"],
   ["srt", "\nHola", "Hola"],
-  ["srt", "Hola\n\nmundo", "Hola\n\nmundo"],
   ["srt", "- ¿Quién?\n- Yo.", "- ¿Quién?\n- Yo."],
   ["srt", "Fiesta 🎉", "Fiesta 🎉"],
   ["srt", "Uno\nDos\nTres", "Uno\nDos\nTres"],
@@ -124,7 +123,6 @@ const SAVED_BY_1_0_1: [Format, string, string][] = [
   ["srt", "2", "2"],
   ["vtt", "Hola", "Hola"],
   ["vtt", "<v Bob>Hola</v>", "<v Bob>Hola</v>"],
-  ["vtt", "A --> B", "A --> B"],
   ["vtt", "Hola\nmundo", "Hola\nmundo"],
   ["ass", "Hola", "Hola"],
   ["ass", "{\\an8}Hola\\Nmundo", "{\\an8}Hola\\Nmundo"],
@@ -134,7 +132,7 @@ const SAVED_BY_1_0_1: [Format, string, string][] = [
   ["ass", "", ""],
 ];
 
-test("every edit 1.0.1 saved and read back as the same cues is saved, and reads back with the same cue count and timings", async () => {
+test("every edit 1.0.1 saved that players read as SubSmelt does is saved, and reads back with the same cue count and timings", async () => {
   for (const [format, text, expected] of SAVED_BY_1_0_1) {
     const label = `${format} ${JSON.stringify(text)}`;
     const { status, body, cues } = await edit(format, text);
@@ -148,24 +146,28 @@ test("every edit 1.0.1 saved and read back as the same cues is saved, and reads 
   }
 });
 
-/** Edits 1.0.1 saved that split their cue or added one when the file was read again. */
-const BREAKS_CUES: [Format, string][] = [
-  ["srt", "Hola\n00:00:09,000 --> 00:00:10,000\ninyectado"],
-  ["srt", "Hola\n\n4\n00:00:09,000 --> 00:00:10,000\ninyectado"],
-  ["srt", "1\n00:00:09,000 --> 00:00:10,000"],
-  ["vtt", "Hola\n00:00:09.000 --> 00:00:10.000\ninyectado"],
-  ["vtt", "Hola\n\nNOTE nada"],
+/** Edits 1.0.1 saved that split their cue or added one when the file was read again, or that players read so. */
+const REFUSED: [Format, string, string, RegExp][] = [
+  ["srt", "Hola\n00:00:09,000 --> 00:00:10,000\ninyectado", "edit_timing_line", /timing line/],
+  ["srt", "Hola\n00:00:09,000-->00:00:10,000\nmundo", "edit_timing_line", /timing line/],
+  ["srt", "1\n00:00:09,000 --> 00:00:10,000", "edit_timing_line", /timing line/],
+  ["srt", "Hola\n\n4\n00:00:09,000 --> 00:00:10,000\ninyectado", "edit_blank_line", /blank line/],
+  ["srt", "Hola\n\nmundo", "edit_blank_line", /blank line/],
+  ["vtt", "Hola\n00:00:09.000 --> 00:00:10.000\ninyectado", "edit_timing_line", /timing line/],
+  ["vtt", "Hola\n\nNOTE nada", "edit_blank_line", /blank line/],
+  ["vtt", "A --> B", "edit_vtt_arrow", /-->.*WebVTT/],
 ];
 
-test("an edit that would split its cue or add one is refused, names its line, and leaves the file as it was", async () => {
-  for (const [format, text] of BREAKS_CUES) {
+test("an edit players would read as more cues or less text is refused with its reason, names its line, and leaves the file as it was", async () => {
+  for (const [format, text, code, reason] of REFUSED) {
     const label = `${format} ${JSON.stringify(text)}`;
     const { status, body, file } = await edit(format, text);
 
     assert.equal(status, 400, label);
-    assert.equal(body.code, "edit_breaks_cue", label);
+    assert.equal(body.code, code, label);
     assert.equal(body.line, 2, label);
     assert.match(body.error ?? "", /^Line 2 /, label);
+    assert.match(body.error ?? "", reason, label);
     assert.equal(file, FILES[format], label);
   }
 });
