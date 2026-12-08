@@ -130,6 +130,7 @@
       "copyTSV": "Alles kopieren (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} Zeilen",
       "showOnlyChanged": "Nur Geänderte anzeigen",
+      "showOnlyReviewFlags": "Nur Prüfungsmarkierungen anzeigen",
       "copyContext": "Kontext kopieren",
       "copyPlot": "Handlungszusammenfassung kopieren",
       "copyGlossary": "Glossar kopieren",
@@ -151,7 +152,11 @@
       "discardTitle": "Änderungen verwerfen?",
       "discardMessage": "Ihre Änderungen an diesem Untertitel sind noch nicht gespeichert. Beim Schließen der Vorschau gehen sie verloren.",
       "discardConfirm": "Änderungen verwerfen",
-      "keepEditing": "Weiter bearbeiten"
+      "keepEditing": "Weiter bearbeiten",
+      "editBreaksCue": "Zeile {{line}} würde beim erneuten Lesen der Datei ihren Untertitel teilen oder einen hinzufügen. Ändere sie und speichere erneut.",
+      "editBlankLine": "Zeile {{line}} enthält eine Leerzeile, und die meisten Player beenden den Untertitel dort. Entferne die Leerzeile und speichere erneut.",
+      "editTimingLine": "Zeile {{line}} enthält eine Zeile, die Player als Zeitangabe lesen, sodass ein neuer Untertitel beginnen würde. Ändere sie und speichere erneut.",
+      "editVttArrow": "Zeile {{line}} enthält -->, was in WebVTT-Text nicht vorkommen darf. Ändere sie und speichere erneut."
     },
     "noJobsEmpty": "Noch keine Aufträge.",
     "noJobsHint": "Klicke auf <strong>Ordner scannen</strong>, um Untertiteldateien zu finden.",
@@ -261,7 +266,8 @@
       "done": "Noch nichts übersetzt",
       "all": "Hier ist noch nichts",
       "queue": "Nichts wartet oder wird übersetzt"
-    }
+    },
+    "reviewing": "Übersetzung wird geprüft…"
   },
   "translation_languages": {
     "title": "Sprachen",
@@ -406,7 +412,14 @@
       "resetPromptTitle": "System-Prompt zurücksetzen?",
       "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt.",
       "qualityChecks": "Untertitel-Qualitätsprüfung",
-      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus."
+      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus.",
+      "reviewPass": "Übersetzungsprüfung",
+      "reviewPassHint": "Nach jeder Übersetzung liest das LLM jede Ausgangszeile neben ihrer Übersetzung und markiert Sinnfehler: falsch Übersetztes, ausgelassene oder hinzugefügte Bedeutung, einen falschen Namen oder eine falsche Zahl, falschen Sprecher, falsches Geschlecht oder falsche Zeitform oder eine Zeile in der falschen Sprache. „Markieren“ listet sie in den Auftragsdetails auf und kennzeichnet sie in der Vorschau, wo „Übernehmen“ einen Vorschlag einsetzt. „Markieren und korrigieren“ schreibt die Korrekturen außerdem, aber nur solche, die die Zeilenumbrüche beibehalten und nicht mehr in der Ausgangssprache stehen. Kostet etwa einen weiteren Durchlauf an Eingabe-Tokens pro Sprache. Standardmäßig aus.",
+      "reviewPassModes": {
+        "off": "Aus",
+        "flag": "Markieren",
+        "fix": "Markieren und korrigieren"
+      }
     },
     "sources": {
       "title": "Quellen & Überwachung",
@@ -2123,7 +2136,8 @@
       "title": "Titel",
       "convert": "Konvertierung",
       "check": "Korrekturprüfung",
-      "cleanup": "Transkript-Bereinigung"
+      "cleanup": "Transkript-Bereinigung",
+      "review": "Übersetzungsprüfung"
     },
     "topFiles": {
       "title": "Meistgenutzte Dateien"
@@ -2335,6 +2349,65 @@
       "overlap": "Überlappt die nächste um {{value}} s",
       "long_line": "Zeile {{value}} Zeichen (max. {{limit}})",
       "short": "Zu kurz · {{value}} s (min. {{limit}} s)"
+    }
+  },
+  "review": {
+    "title": "Übersetzungsprüfung",
+    "checking": "Prüfung wird gelesen…",
+    "loadFailed": "Die Übersetzungsprüfung für diese Datei konnte nicht gelesen werden.",
+    "none": "Die Prüfung fand keine Sinnfehler",
+    "skipped": {
+      "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist.",
+      "unreachable": "Prüfung übersprungen: Das LLM war nicht erreichbar, die Übersetzung bleibt, wie sie ist.",
+      "too_long": "Prüfung übersprungen: Eine Prüfanfrage passt nicht in das Kontextfenster des Modells, die Übersetzung bleibt, wie sie ist. Lade das Modell mit einem größeren Kontext, um diese Datei zu prüfen.",
+      "out_of_time": "Prüfung übersprungen: Die Zeit lief ab, bevor eine Zeile geprüft war, die Übersetzung bleibt, wie sie ist."
+    },
+    "count": {
+      "meaning_one": "{{count}} Sinnfehler",
+      "meaning_other": "{{count}} Sinnfehler",
+      "omission_one": "{{count}} lässt Bedeutung aus",
+      "omission_other": "{{count}} lassen Bedeutung aus",
+      "addition_one": "{{count}} fügt Bedeutung hinzu",
+      "addition_other": "{{count}} fügen Bedeutung hinzu",
+      "name_or_number_one": "{{count}} falscher Name oder falsche Zahl",
+      "name_or_number_other": "{{count}} falsche Namen oder Zahlen",
+      "untranslated_one": "{{count}} in der falschen Sprache",
+      "untranslated_other": "{{count}} in der falschen Sprache",
+      "other_one": "{{count}} anderes Problem",
+      "other_other": "{{count}} andere Probleme"
+    },
+    "flaggedCount_one": "Die Prüfung markierte {{count}} Zeile.",
+    "flaggedCount_other": "Die Prüfung markierte {{count}} Zeilen.",
+    "offerApply_one": "Die Vorschau zeigt, warum sie markiert wurde, und bietet einen Vorschlag mit „Übernehmen“ an.",
+    "offerApply_other": "Die Vorschau zeigt, warum jede markiert wurde, und bietet jeden Vorschlag mit „Übernehmen“ an.",
+    "holdsSuggestion_one": "{{count}} enthält jetzt ihren Vorschlag.",
+    "holdsSuggestion_other": "{{count}} enthalten jetzt ihren Vorschlag.",
+    "correctedCount_one": "{{count}} wurde korrigiert.",
+    "correctedCount_other": "{{count}} wurden korrigiert.",
+    "needsLook_one": "{{count}} sollte noch in der Vorschau angesehen werden.",
+    "needsLook_other": "{{count}} sollten noch in der Vorschau angesehen werden.",
+    "issue": {
+      "meaning": "Sinnfehler",
+      "omission": "Bedeutung ausgelassen",
+      "addition": "Bedeutung hinzugefügt",
+      "name_or_number": "Falscher Name oder falsche Zahl",
+      "untranslated": "Falsche Sprache",
+      "other": "Anderes Problem"
+    },
+    "suggestion": "Vorschlag:",
+    "apply": "Übernehmen",
+    "applying": "Wird übernommen…",
+    "applyLine": "für Zeile {{index}}",
+    "correctedLabel": "Korrigiert",
+    "before": "Vorher:",
+    "applyFailed": "Der Vorschlag konnte nicht übernommen werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Bearbeite diese Zeile in jenem Auftrag, sobald er fertig ist.",
+    "lineChanged": "Diese Zeile wurde seit der Prüfung geändert.",
+    "gap": {
+      "no_answer": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Für diesen Teil der Datei gab das LLM keine brauchbare Antwort, diese Zeilen bleiben wie übersetzt.",
+      "unreachable": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Das LLM war vor dem Ende der Prüfung nicht mehr erreichbar, diese Zeilen bleiben wie übersetzt.",
+      "too_long": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Dieser Teil der Datei passt nicht in das Kontextfenster des Modells; mit einem größeren Kontext geladen, kann das Modell ihn prüfen.",
+      "out_of_time": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Die Zeit für die Prüfung lief ab, bevor sie diese Zeilen erreichte, diese Zeilen bleiben wie übersetzt."
     }
   }
 }

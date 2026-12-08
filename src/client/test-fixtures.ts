@@ -20,6 +20,7 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     kept_source_lines: null,
     untranslated_lines: null,
     transcript_cleanup: null,
+    review_pass: null,
     duration_seconds: null,
     input_tokens: 0,
     output_tokens: 0,
@@ -33,6 +34,7 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     source_lang: "",
     connection: null,
     analyzing_since: null,
+    reviewing_since: null,
     ...partial,
   };
 }

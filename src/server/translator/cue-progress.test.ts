@@ -249,3 +249,64 @@ test("the connections behind kept cues are reported on resume", async (t) => {
   });
   assert.ok(reported.includes("Earlier"), `reported ${reported.join(", ")}`);
 });
+
+const SAVED_REVIEW = {
+  key: "review-key",
+  done: 1,
+  flags: [
+    {
+      index: 2,
+      issue: "meaning" as const,
+      note: "Says three, not two.",
+      suggestion: "Dos perros.",
+      translation: "Tres perros.",
+      applied: false,
+    },
+  ],
+};
+
+test("a saved review comes back whole, and a malformed one is dropped while the cues stay", (t) => {
+  const paths = files(t, 1);
+  saveCueProgress(paths.outputPath, "key", new Map([[0, "OLD-cue 1"]]), [], [], SAVED_REVIEW);
+  assert.deepEqual(loadCueProgress(paths.outputPath, "key").review, SAVED_REVIEW);
+
+  const malformed = [
+    { ...SAVED_REVIEW, done: -1 },
+    { ...SAVED_REVIEW, key: 7 },
+    { ...SAVED_REVIEW, flags: [{ ...SAVED_REVIEW.flags[0], issue: "grammar" }] },
+    { ...SAVED_REVIEW, flags: [{ ...SAVED_REVIEW.flags[0], index: 0 }] },
+    { ...SAVED_REVIEW, flags: [{ ...SAVED_REVIEW.flags[0], suggestion: 3 }] },
+    { ...SAVED_REVIEW, flags: [{ ...SAVED_REVIEW.flags[0], applied: "no" }] },
+    { ...SAVED_REVIEW, flags: "none" },
+  ];
+  for (const review of malformed) {
+    fs.writeFileSync(
+      cueProgressPath(paths.outputPath),
+      JSON.stringify({ workKey: "key", cues: { 0: "OLD-cue 1" }, review }),
+      "utf8",
+    );
+    const loaded = loadCueProgress(paths.outputPath, "key");
+    assert.equal(loaded.review, undefined, JSON.stringify(review));
+    assert.deepEqual([...loaded.cues], [[0, "OLD-cue 1"]]);
+  }
+});
+
+test("a chunk saved after a stopped review keeps the review's progress", async (t) => {
+  const paths = files(t, 4);
+  saveCueProgress(
+    paths.outputPath,
+    "key",
+    new Map([
+      [0, "OLD-cue 1"],
+      [1, "OLD-cue 2"],
+    ]),
+    [],
+    [],
+    SAVED_REVIEW,
+  );
+  useLlm(t, "NEW", "cue 4");
+  await assert.rejects(run(paths, { chunkSize: 1 }), /STOP_REQUESTED/);
+  const saved = loadCueProgress(paths.outputPath, "key");
+  assert.deepEqual([...saved.cues.keys()], [0, 1, 2], "the chunk of cue 3 was saved");
+  assert.deepEqual(saved.review, SAVED_REVIEW);
+});

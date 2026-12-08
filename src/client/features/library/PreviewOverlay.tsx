@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "../../i18n";
+import { type TFunction, useTranslation } from "../../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useJobPreview, useIsMobile } from "../../hooks";
 import { formatTimecode } from "../../lib";
@@ -9,11 +9,14 @@ import { PageError, PageLoading } from "../../ui/QueryState";
 import { useToast } from "../../ui/Toast";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ApiError, getBilingualJobDownload, jobDownloadUrl, saveJobCues } from "../../api";
+import type { ReviewFlag } from "../../../shared/review";
 import type { PreviewLine } from "../../types";
 import { IconButton } from "../../ui/primitives";
 import { FixDialog } from "../corrections/FixDialog";
 import { triggerDownload } from "../convert/download-outputs";
 import { QualityFlagChips } from "./QualityFlagChips";
+import { type ApplyState, ReviewFlagNote } from "./ReviewFlagNote";
+import { useReviewApply } from "./useReviewApply";
 
 interface PreviewOverlayProps {
   jobId: number;
@@ -28,6 +31,20 @@ function splitAnalysisSections(analysis: string) {
   const plot = plotMatch?.[1]?.trim() || "";
   const glossary = glossaryMatch?.[1]?.trim() || "";
   return { plot, glossary };
+}
+
+/** The message for each reason the server refuses a line's edit (`edit_` and the reason in cue-edits.ts). */
+const EDIT_REFUSED = new Map([
+  ["edit_blank_line", "dashboard.preview.editBlankLine"],
+  ["edit_timing_line", "dashboard.preview.editTimingLine"],
+  ["edit_vtt_arrow", "dashboard.preview.editVttArrow"],
+  ["edit_breaks_cue", "dashboard.preview.editBreaksCue"],
+]);
+
+function saveErrorMessage(t: TFunction, error: unknown): string {
+  if (!(error instanceof ApiError)) return t("dashboard.preview.saveFailed");
+  const refused = error.code === undefined ? undefined : EDIT_REFUSED.get(error.code);
+  return refused ? t(refused, { line: error.line }) : error.message;
 }
 
 // Above this many cue rows we window the list; below it we render the list
@@ -55,6 +72,9 @@ interface EditCtx {
   onChange: (index: number, value: string) => void;
   placeholder: string;
   editedLabel: string;
+  reviewFlag: (index: number) => ReviewFlag | undefined;
+  applyState: (index: number) => ApplyState | undefined;
+  applySuggestion: (flag: ReviewFlag) => void;
 }
 
 export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose }: PreviewOverlayProps) {
@@ -66,6 +86,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const previewQuery = useJobPreview(jobId);
   const previewData = previewQuery.data;
   const [showOnlyChanged, setShowOnlyChanged] = useState(false);
+  const [showOnlyFlagged, setShowOnlyFlagged] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -140,6 +161,19 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     });
   }, []);
 
+  const reviewFlags = useMemo(
+    () => new Map((previewData?.review?.flags ?? []).map((flag) => [flag.index, flag])),
+    [previewData?.review],
+  );
+  const dropEdit = useCallback((index: number) => {
+    setEdits((prev) => {
+      const next = new Map(prev);
+      next.delete(index);
+      return next;
+    });
+  }, []);
+  const review = useReviewApply(jobId, dropEdit);
+
   const editCtx: EditCtx = useMemo(
     () => ({
       getValue,
@@ -147,8 +181,11 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       onChange,
       placeholder: t("dashboard.preview.editPlaceholder"),
       editedLabel: t("dashboard.preview.edited"),
+      reviewFlag: (index: number) => reviewFlags.get(index),
+      applyState: review.stateOf,
+      applySuggestion: (flag: ReviewFlag) => void review.apply(flag),
     }),
-    [getValue, isDirty, onChange, t],
+    [getValue, isDirty, onChange, t, reviewFlags, review.stateOf, review.apply],
   );
 
   // The effective translated text for a line: edited value if present, else
@@ -174,8 +211,9 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const filteredLines = useMemo(() => {
     let lines = filterLines(previewData?.lines || [], previewSearch, effectiveTranslated);
     if (showOnlyChanged) lines = lines.filter((l) => l.original.trim() !== effectiveTranslated(l).trim());
+    if (showOnlyFlagged) lines = lines.filter((l) => reviewFlags.has(l.index));
     return lines;
-  }, [previewData?.lines, previewSearch, showOnlyChanged, effectiveTranslated]);
+  }, [previewData?.lines, previewSearch, showOnlyChanged, showOnlyFlagged, reviewFlags, effectiveTranslated]);
 
   const shouldVirtualize = filteredLines.length > VIRTUALIZE_THRESHOLD;
 
@@ -214,8 +252,7 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       setEdits(new Map());
       await previewQuery.refetch();
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : t("dashboard.preview.saveFailed");
-      addToast(message, "error");
+      addToast(saveErrorMessage(t, error), "error");
     } finally {
       setIsSaving(false);
     }
@@ -283,11 +320,22 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
           <div className="flex flex-wrap gap-2 text-xs">
             <button
               type="button"
+              aria-pressed={showOnlyChanged}
               onClick={() => setShowOnlyChanged((v) => !v)}
               className={`rounded-sm px-2 py-1 ${showOnlyChanged ? "bg-accent text-accent-text" : "bg-surface-raised text-muted"}`}
             >
               {t("dashboard.preview.showOnlyChanged")}
             </button>
+            {reviewFlags.size > 0 && (
+              <button
+                type="button"
+                aria-pressed={showOnlyFlagged}
+                onClick={() => setShowOnlyFlagged((v) => !v)}
+                className={`rounded-sm px-2 py-1 ${showOnlyFlagged ? "bg-accent text-accent-text" : "bg-surface-raised text-muted"}`}
+              >
+                {t("dashboard.preview.showOnlyReviewFlags")}
+              </button>
+            )}
             {previewData && (
               <button
                 type="button"
@@ -495,6 +543,9 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
   const value = edited !== undefined ? edited : line.translated;
   const dirty = editCtx.isDirty(line.index);
   const flagsId = useId();
+  const reviewId = useId();
+  const reviewFlag = editCtx.reviewFlag(line.index);
+  const describedBy = [line.flags?.length ? flagsId : "", reviewFlag ? reviewId : ""].join(" ").trim();
   return (
     <>
       <textarea
@@ -504,13 +555,22 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
         placeholder={editCtx.placeholder}
         rows={1}
         aria-label={editCtx.placeholder}
-        aria-describedby={line.flags?.length ? flagsId : undefined}
+        aria-describedby={describedBy || undefined}
         className={`w-full resize-y rounded-sm border bg-surface px-2 py-1 text-xs text-text focus:border-accent ${
           dirty ? "border-accent-line bg-accent-soft" : "border-transparent hover:border-border"
         }`}
         style={{ minHeight: "1.75rem", fieldSizing: "content" } as React.CSSProperties}
       />
       <QualityFlagChips id={flagsId} flags={line.flags} />
+      {reviewFlag && (
+        <ReviewFlagNote
+          descriptionId={reviewId}
+          flag={reviewFlag}
+          current={line.translated}
+          state={editCtx.applyState(line.index)}
+          onApply={editCtx.applySuggestion}
+        />
+      )}
     </>
   );
 }

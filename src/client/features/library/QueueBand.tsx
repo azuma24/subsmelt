@@ -247,10 +247,14 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
   const nameId = useId();
   // A file's cue count arrives before the analysis pass, so total_cues alone can't say it is running.
   const analysing = job.total_cues === 0 || (job.analyzing_since !== null && job.completed_cues === 0);
+  const reviewing = job.reviewing_since !== null;
+  const phase = analysing ? t("dashboard.analysing") : reviewing ? t("dashboard.reviewing") : null;
   const pct = analysing ? 0 : Math.round((job.completed_cues / job.total_cues) * 100);
   const elapsedMs = elapsedSince(job.started_at, now);
   const eta =
-    elapsedMs === null ? null : estimateJobEta({ completed: job.completed_cues, total: job.total_cues, elapsedMs });
+    elapsedMs === null || reviewing
+      ? null
+      : estimateJobEta({ completed: job.completed_cues, total: job.total_cues, elapsedMs });
   const connection = job.connection;
 
   // Phones have no room for the connection column, so the name's tooltip carries it there.
@@ -273,15 +277,15 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
       </span>
       <progress
         max={100}
-        value={analysing ? undefined : pct}
+        value={phase ? undefined : pct}
         aria-labelledby={nameId}
-        className="meter w-16 shrink-0 sm:w-40"
+        className="meter w-16 shrink-0 sm:w-28"
       />
       <span
-        className="shrink-0 whitespace-nowrap font-mono text-xs text-muted tabular-nums sm:w-32 sm:whitespace-normal"
+        className={`shrink-0 whitespace-nowrap text-xs text-muted tabular-nums sm:w-44 sm:whitespace-normal ${phase ? "font-sans" : "font-mono"}`}
         title={eta ? t("dashboard.cuesPerMinute", { rate: Math.round(eta.cuesPerMinute) }) : undefined}
       >
-        {analysing ? t("dashboard.analysing") : `${pct}%`}
+        {phase ?? `${pct}%`}
         {eta && (
           <span className="hidden sm:inline">{` · ${t("dashboard.etaLeft", { time: formatEta(eta.remainingMs) })}`}</span>
         )}

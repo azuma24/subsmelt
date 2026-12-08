@@ -128,6 +128,7 @@
       "copyTSV": "全部複製（TSV）",
       "lines": "{{name}} → {{lang}} • {{count}} 行",
       "showOnlyChanged": "只顯示已變更",
+      "showOnlyReviewFlags": "只顯示審校標記",
       "copyContext": "複製背景",
       "copyPlot": "複製劇情摘要",
       "copyGlossary": "複製詞彙表",
@@ -149,7 +150,11 @@
       "discardTitle": "放棄你的修改？",
       "discardMessage": "你對此字幕的修改尚未儲存。關閉預覽會遺失這些修改。",
       "discardConfirm": "放棄修改",
-      "keepEditing": "繼續編輯"
+      "keepEditing": "繼續編輯",
+      "editBreaksCue": "第 {{line}} 行會在重新讀取檔案時拆開它的字幕或多出一條字幕。請修改後再儲存一次。",
+      "editBlankLine": "第 {{line}} 行中間有空行，大多數播放器會在那裡結束這條字幕。請刪除空行後再儲存一次。",
+      "editTimingLine": "第 {{line}} 行中有一行會被播放器當作時間碼，因而開始一條新字幕。請修改後再儲存一次。",
+      "editVttArrow": "第 {{line}} 行包含 -->，WebVTT 文字中不能出現它。請修改後再儲存一次。"
     },
     "noJobsEmpty": "尚無任務。",
     "noJobsHint": "點擊「掃描資料夾」以搜尋字幕檔案。",
@@ -256,7 +261,8 @@
       "done": "尚未翻譯任何內容",
       "all": "這裡還沒有內容",
       "queue": "沒有等待或正在翻譯的任務"
-    }
+    },
+    "reviewing": "正在審校譯文…"
   },
   "translation_languages": {
     "title": "語言",
@@ -401,7 +407,14 @@
       "resetPromptTitle": "要重設系統提示詞嗎？",
       "resetPromptMessage": "這會以預設值取代你的自訂提示詞，目前的提示詞不會保留。",
       "qualityChecks": "字幕品質檢查",
-      "qualityChecksHint": "每次翻譯後，標記播放過快來不及閱讀、與下一行重疊、顯示時間過短或單行過長的字幕行。在工作詳細資料中按「修正」只會變更時間和換行，絕不更動文字。適用於 SRT 和 VTT 輸出。預設關閉。"
+      "qualityChecksHint": "每次翻譯後，標記播放過快來不及閱讀、與下一行重疊、顯示時間過短或單行過長的字幕行。在工作詳細資料中按「修正」只會變更時間和換行，絕不更動文字。適用於 SRT 和 VTT 輸出。預設關閉。",
+      "reviewPass": "翻譯審校",
+      "reviewPassHint": "每次翻譯後，LLM 會逐行對照原文和譯文，標記意思上的錯誤：誤譯、意思遺漏或多出、名稱或數字錯誤、說話者、性別或時態錯誤，或仍是錯誤語言的行。「標記」會在工作詳細資料中列出這些錯誤，並在預覽中標出，可在預覽中按「套用」採用建議。「標記並修正」還會寫入修正，但只寫入保留原有換行、且不再是來源語言的修正。每種語言大約多耗用一輪輸入 token。預設關閉。",
+      "reviewPassModes": {
+        "off": "關閉",
+        "flag": "標記",
+        "fix": "標記並修正"
+      }
     },
     "sources": {
       "title": "來源與監控",
@@ -2081,7 +2094,8 @@
       "title": "標題",
       "convert": "轉換",
       "check": "校正確認",
-      "cleanup": "轉錄校正"
+      "cleanup": "轉錄校正",
+      "review": "翻譯審校"
     },
     "topFiles": {
       "title": "熱門檔案"
@@ -2278,6 +2292,54 @@
       "overlap": "與下一行重疊 {{value}} 秒",
       "long_line": "單行 {{value}} 字（上限 {{limit}}）",
       "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
+    }
+  },
+  "review": {
+    "title": "翻譯審校",
+    "checking": "正在讀取審校結果…",
+    "loadFailed": "無法讀取此檔案的審校結果。",
+    "none": "審校未發現意思錯誤",
+    "skipped": {
+      "no_answer": "已略過審校：LLM 沒有給出可用回覆，譯文保持原樣。",
+      "unreachable": "已略過審校：無法連上 LLM，譯文保持原樣。",
+      "too_long": "已略過審校：審校請求超出模型的上下文長度，譯文保持原樣。以較大的上下文載入模型，才能審校這個檔案。",
+      "out_of_time": "已略過審校：還沒檢查任何一行就逾時了，譯文維持原樣。"
+    },
+    "count": {
+      "meaning_other": "意思錯誤 {{count}} 處",
+      "omission_other": "意思遺漏 {{count}} 處",
+      "addition_other": "意思多出 {{count}} 處",
+      "name_or_number_other": "名稱或數字錯誤 {{count}} 處",
+      "untranslated_other": "語言錯誤 {{count}} 處",
+      "other_other": "其他問題 {{count}} 處"
+    },
+    "flaggedCount_other": "審校標記了 {{count}} 行。",
+    "offerApply_other": "預覽中會顯示每行被標記的原因，如有建議可按「套用」採用。",
+    "holdsSuggestion_other": "{{count}} 行已採用建議。",
+    "correctedCount_other": "已修正 {{count}} 行。",
+    "needsLook_other": "還有 {{count}} 行需要在預覽中查看。",
+    "issue": {
+      "meaning": "意思錯誤",
+      "omission": "意思遺漏",
+      "addition": "意思多出",
+      "name_or_number": "名稱或數字錯誤",
+      "untranslated": "語言錯誤",
+      "other": "其他問題"
+    },
+    "suggestion": "建議：",
+    "apply": "套用",
+    "applying": "正在套用…",
+    "applyLine": "（第 {{index}} 行）",
+    "correctedLabel": "已修正",
+    "before": "修改前：",
+    "applyFailed": "無法套用建議。請檢查與 SubSmelt 的連線後再試一次。",
+    "ownerConflict": "另一個工作正在寫入此檔案，或它正在翻譯中。請等該工作完成後，在那個工作中編輯這一行。",
+    "lineChanged": "這一行在審校後已經改過。",
+    "gap": {
+      "no_answer": "未審校的行：{{total}} 行中有 {{lines}} 行。LLM 對檔案的這一部分沒有給出可用回覆，這些行維持原本的翻譯。",
+      "unreachable": "未審校的行：{{total}} 行中有 {{lines}} 行。審校途中無法連上 LLM，這些行維持原本的翻譯。",
+      "too_long": "未審校的行：{{total}} 行中有 {{lines}} 行。檔案的這一部分超出模型的上下文長度；以較大的上下文載入模型即可審校。",
+      "out_of_time": "未審校的行：{{total}} 行中的 {{lines}} 行。審校在處理到這些行之前就逾時了，這些行維持譯文原樣。"
     }
   }
 }

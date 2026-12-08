@@ -1,11 +1,6 @@
-import type { ResolvedConnection } from "../connections.js";
-import type { TokenUsage } from "./ai-client.js";
-import { isAbort } from "./chunk-translator.js";
-import type { ConnectionHealth } from "./connection-health.js";
-import { askConnection } from "./correction-check.js";
 import type { CueEdit } from "./cue-edits.js";
+import type { JsonAsk, JsonRequest } from "./json-ask.js";
 import { extractJsonFromText } from "./text-coercion.js";
-import { throwWhenEveryConnectionIsDown } from "./translation-job.js";
 
 export const CLEANUP_BATCH_CUES = 50;
 export const CLEANUP_CONTEXT_CUES = 3;
@@ -25,8 +20,10 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 // A newline in SRT and WebVTT; \N (hard) and \n (soft) in ASS.
 const LINE_BREAK = /\n|\\[Nn]/g;
 export const MAX_HINT_TERMS = 100;
-const CLEANUP_MAX_OUTPUT_TOKENS = 4000;
-const CLEANUP_SYSTEM_PROMPT = "You correct speech-recognition errors in subtitles. You answer with JSON only.";
+export const CLEANUP_REQUEST: JsonRequest = {
+  system: "You correct speech-recognition errors in subtitles. You answer with JSON only.",
+  maxOutputTokens: 4000,
+};
 
 export interface CleanupOptions {
   language?: string;
@@ -38,13 +35,10 @@ export interface CleanupProposal {
   rejected: number;
 }
 
-/** Sends one prompt; resolves null when no connection could answer it, and throws to end the pass. */
-export type CleanupAsk = (prompt: string, temperature: number) => Promise<string | null>;
-
 export async function proposeCleanup(
   texts: readonly string[],
   options: CleanupOptions,
-  ask: CleanupAsk,
+  ask: JsonAsk,
 ): Promise<CleanupProposal | null> {
   const proposal: CleanupProposal = { edits: [], rejected: 0 };
   for (let start = 0; start < texts.length; start += CLEANUP_BATCH_CUES) {
@@ -142,7 +136,7 @@ function editAllowance(line: string): number {
 }
 
 /** The line's breaks in order, so an edit can neither merge, split nor swap the kind of a line. */
-const lineBreaks = (text: string) => (text.match(LINE_BREAK) ?? []).join("");
+export const lineBreaks = (text: string): string => (text.match(LINE_BREAK) ?? []).join("");
 
 function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -156,43 +150,4 @@ function editDistance(a: string, b: string): number {
     }
   }
   return row[b.length];
-}
-
-export interface CleanupLlm {
-  readonly connections: ResolvedConnection[];
-  readonly health: ConnectionHealth;
-  readonly signal: AbortSignal;
-  readonly requestTimeoutMs?: number;
-  idleFirst(order: ResolvedConnection[]): ResolvedConnection[];
-  onUsage(conn: ResolvedConnection, usage: TokenUsage): void;
-  onConnectionError(conn: ResolvedConnection, error: unknown): void;
-}
-
-export function createCleanupAsk(llm: CleanupLlm): CleanupAsk {
-  let failure: unknown;
-  return async (prompt, temperature) => {
-    for (const conn of llm.idleFirst(llm.health.live(llm.connections))) {
-      if (llm.health.isUnavailable(conn.id)) continue;
-      try {
-        const ask = askConnection(conn, {
-          abortSignal: llm.signal,
-          requestTimeoutMs: llm.requestTimeoutMs,
-          onUsage: (usage) => llm.onUsage(conn, usage),
-          system: CLEANUP_SYSTEM_PROMPT,
-          temperature,
-          maxOutputTokens: CLEANUP_MAX_OUTPUT_TOKENS,
-        });
-        const reply = await llm.health.withConnection(conn, () => ask(prompt), llm.signal);
-        llm.health.noteSuccess(conn);
-        return reply;
-      } catch (error) {
-        if (isAbort(error)) throw error;
-        llm.health.noteFailure(conn, error);
-        llm.onConnectionError(conn, error);
-        failure = error;
-      }
-    }
-    if (failure) throwWhenEveryConnectionIsDown(llm, failure);
-    return null;
-  };
 }

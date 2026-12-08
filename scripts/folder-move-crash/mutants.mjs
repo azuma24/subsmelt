@@ -112,7 +112,7 @@ const MUTANTS = [
   ["a subtitle of a held file is written", "src/server/translator/cue-edits.ts", "  assertNotHeld(outputPath);\n", ""],
   [
     "the editor and Fix do not ask about a move",
-    "src/server/routes/jobs.ts",
+    "src/server/routes/job-cues.ts",
     "const hold = folderMoveHolding(job.output_path);",
     "const hold = null as ReturnType<typeof folderMoveHolding>;",
   ],

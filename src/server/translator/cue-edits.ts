@@ -4,8 +4,10 @@ import { parseSrtVtt, stringifySubtitle } from "./srt-vtt.js";
 import {
   assField,
   buildAssDocumentFromCues,
+  cuesOf,
   isAssDocument,
   normalizeTimeToMs,
+  parseSubtitle,
   withDialogueText,
   type ParsedSubtitle,
   type SubtitleCue,
@@ -19,6 +21,80 @@ import { assertMediaPathAllowed } from "../transcription/request.js";
 export interface CueEdit {
   index: number;
   text: string;
+}
+
+/** A small file of each kind, whose middle cue `cueTextForEdit` writes a text into and reads back. */
+const PROBES: Record<string, string> = {
+  srt: "1\n00:00:01,000 --> 00:00:02,000\na\n\n2\n00:00:03,000 --> 00:00:04,000\nb\n\n3\n00:00:05,000 --> 00:00:06,000\nc\n",
+  vtt: "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\na\n\n2\n00:00:03.000 --> 00:00:04.000\nb\n\n3\n00:00:05.000 --> 00:00:06.000\nc\n",
+  ass: "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\nDialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,b\nDialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,c\n",
+};
+const PROBE_CUE = 2;
+
+/**
+ * Why an edit is not written. The first three are what standard players make
+ * of an SRT or VTT cue: a blank line ends it, a timing line starts a new one,
+ * and WebVTT text may not hold `-->`. `breaks_cue`: SubSmelt itself would not
+ * read the file back as the same cues.
+ */
+export type CueEditRefusal = "blank_line" | "timing_line" | "vtt_arrow" | "breaks_cue";
+export type CueEditCheck = { text: string } | { refusal: CueEditRefusal };
+
+/**
+ * A timing line as lenient players such as ffmpeg read one: two clocks around
+ * `-->`, with or without spaces between any of their parts, `,` or `.` before
+ * the milliseconds, and hours left out. Only the edit guard uses it; the
+ * parser keeps its stricter `TIMING_RE`.
+ */
+const LENIENT_CLOCK = String.raw`(?:\d+\s*:\s*)?\d+\s*:\s*\d+\s*[,.]\s*\d+`;
+const LENIENT_TIMING_LINE = new RegExp(String.raw`^\s*${LENIENT_CLOCK}\s*-->\s*${LENIENT_CLOCK}`);
+
+/**
+ * A cue's new text as an edit writes it into an `ext` file, or why it is not
+ * written. Windows and old Mac line ends become plain ones, and blank lines at
+ * either end are dropped, so a text cleared to nothing is an empty cue.
+ */
+export function cueTextForEdit(text: string, ext: string): CueEditCheck {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length > 0 && !lines[0].trim()) lines.shift();
+  while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+  const edited = lines.join("\n");
+  const refusal = playerRefusal(lines, ext) ?? (readsBackAs(edited, ext) ? null : "breaks_cue");
+  return refusal ? { refusal } : { text: edited };
+}
+
+function playerRefusal(lines: readonly string[], ext: string): CueEditRefusal | null {
+  if (ext !== "srt" && ext !== "vtt") return null;
+  if (lines.some((line) => !line.trim())) return "blank_line";
+  if (lines.some((line) => LENIENT_TIMING_LINE.test(line))) return "timing_line";
+  return ext === "vtt" && lines.some((line) => line.includes("-->")) ? "vtt_arrow" : null;
+}
+
+/**
+ * Whether a cue written with `text` reads back as that text, with the cues
+ * around it as they were: the text goes into a small file of the same kind,
+ * which is parsed again. Where a cue ends depends only on its own text, so the
+ * small file answers for any file. ASS keeps no spaces at a line's ends.
+ */
+function readsBackAs(text: string, ext: string): boolean {
+  const format = ext === "ssa" ? "ass" : ext;
+  const probe = PROBES[format];
+  if (probe === undefined) return false;
+  const before = cuesOf(parseSubtitle(probe, format));
+  const after = cuesOf(parseSubtitle(applyCueEdits(probe, format, [{ index: PROBE_CUE, text }]).output, format));
+  const written = format === "ass" ? text.replace(/\n/g, "\\N") : text;
+  return (
+    after.length === before.length &&
+    after.every((cue, i) => {
+      const was = before[i].data;
+      const expected = i === PROBE_CUE - 1 ? written : String(was?.text ?? "");
+      return (
+        cue.data?.start === was?.start &&
+        cue.data?.end === was?.end &&
+        String(cue.data?.text ?? "").trim() === expected.trim()
+      );
+    })
+  );
 }
 
 /**

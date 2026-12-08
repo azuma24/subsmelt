@@ -1,6 +1,7 @@
 import type { LlmMode, ResolvedConnection } from "../connections.js";
 import { errorMessage } from "../errors.js";
 import type { CompiledCorrection, CorrectionCounts } from "../../shared/corrections.js";
+import type { ReviewMode } from "../../shared/review.js";
 import type { UsageKind } from "../../shared/usage.js";
 import { type CloudProvider, type TokenUsage, translateSingle } from "./ai-client.js";
 import type { HedgeTiming } from "./chunk-hedge.js";
@@ -9,6 +10,7 @@ import { retrySavedUntranslated } from "./chunk-worker.js";
 import type { CheckResult } from "./correction-check.js";
 import { buildTranslationContext } from "./job-context.js";
 import { correctCues } from "./job-corrections.js";
+import { reviewTranslation } from "./review-job.js";
 import { SubtitleTranslation, type TranslationReport } from "./subtitle-translation.js";
 import { createHalving } from "./fallback-policy.js";
 import { createTranslationJob } from "./translation-job.js";
@@ -65,6 +67,13 @@ export interface TranslateFileOptions {
    * otherwise the original pass-1 translation is kept. Default false.
    */
   refinePass?: boolean;
+  reviewPass?: ReviewMode;
+  /** The translation prompt when the user wrote it (a task's override or an edited default), for the review to know the style asked for. */
+  reviewInstructions?: string;
+  /** The smallest context window a probe found among the job's connections, which sizes the review's requests. */
+  reviewContextTokens?: number;
+  /** Fired when the review starts and ends, however it ends. */
+  onReviewPhase?: (running: boolean) => void;
   /**
    * Series-Wide Memory (§2). When true, a `.subsmelt_glossary.json` file in the
    * translated file's own folder is loaded before analysis (seeding the context
@@ -178,12 +187,13 @@ export async function translateFile(opts: TranslateFileOptions): Promise<Transla
   await translateLeftovers(work);
   subtitle.fillMissing();
   await correctCues(job, "output");
+  const review = await reviewTranslation(job, context, sources);
 
   // Publish the complete subtitle from private staging. The public .part file
   // remains available to Preview until the finished subtitle is in place.
   await subtitle.flush();
   subtitle.publish(job.signal);
-  return subtitle.report();
+  return { ...subtitle.report(), ...(review && { review }) };
 }
 
 /** Test LLM connection by translating a simple phrase */

@@ -1,3 +1,5 @@
+import { REVIEW_MODES } from "./review.js";
+
 /**
  * Every setting the app stores, with the shape of its value. config.json and
  * the API carry settings as strings; this table says what each string must
@@ -42,6 +44,7 @@ export const SETTINGS = {
   title_sidecar: flag,
   transcript_cleanup: flag,
   quality_checks: flag,
+  review_pass: oneOf(REVIEW_MODES),
   // Find → replace rules run on cue text after speech-to-text and after translation (see corrections.ts).
   correction_rule_sets: json,
   auto_scan_interval: int(0, 10080),

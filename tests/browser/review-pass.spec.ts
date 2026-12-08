@@ -1,0 +1,265 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import type { ReviewFlag, ReviewOutcome } from "../../src/shared/review";
+import { test, expect, type AppFixture } from "./fixtures";
+
+const SOURCE_TEXT = [
+  ["Set course for Anchor."],
+  ["We land at dawn."],
+  ["Keep the engines warm,", "we may need to leave fast."],
+  ["Thank you."],
+];
+const OUTPUT_TEXT = [
+  ["Cap sur Serenity."],
+  ["Nous atterrissons au crépuscule."],
+  ["Gardez les moteurs chauds,", "nous devrons peut-être partir vite."],
+  ["Thank you."],
+];
+
+const srt = (texts: string[][]) =>
+  texts.map((text, i) => `${i + 1}\n00:00:0${2 * i},000 --> 00:00:0${2 * i + 1},500\n${text.join("\n")}\n`).join("\n");
+
+const cueTexts = (file: string) =>
+  fs
+    .readFileSync(file, "utf8")
+    .replace(/^﻿/, "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .split(/\n{2,}/)
+    .map((block) => block.split("\n").slice(2));
+
+const FLAGS: ReviewFlag[] = [
+  {
+    index: 1,
+    issue: "name_or_number",
+    note: "The source names Anchor, not Serenity.",
+    suggestion: "Cap sur Anchor.",
+    translation: "Cap sur Serenity.",
+    applied: false,
+  },
+  {
+    index: 2,
+    issue: "meaning",
+    note: "Dawn is morning, not dusk.",
+    suggestion: "Nous atterrissons à l'aube.",
+    translation: "Nous atterrissons au crépuscule.",
+    applied: false,
+  },
+  {
+    index: 4,
+    issue: "untranslated",
+    note: "Left in English.",
+    suggestion: "Merci.",
+    translation: "Thank you.",
+    applied: false,
+  },
+];
+
+async function reviewedJob(
+  app: AppFixture,
+  name: string,
+  review: { outcome: ReviewOutcome; flags: ReviewFlag[]; output?: string[][] },
+  whileStopped?: (output: string) => void,
+) {
+  const id = await app.enqueue(name);
+  expect((await fetch(`${app.url}/api/queue/stop`, { method: "POST" })).ok).toBe(true);
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === id)?.status).toBe("pending");
+  const source = path.join(app.directories.media, name);
+  const output = (await app.jobs()).find((job) => job.id === id)?.output_path as string;
+  fs.writeFileSync(source, srt(SOURCE_TEXT));
+  fs.writeFileSync(output, srt(review.output ?? OUTPUT_TEXT));
+  await app.stop();
+  app.completeWhileStopped(id);
+  app.reviewWhileStopped(id, review);
+  whileStopped?.(output);
+  await app.start();
+  return { source, output };
+}
+
+async function openFile(page: Page, app: AppFixture, name: RegExp) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=all`);
+  await page.getByRole("button", { name }).first().click();
+}
+
+async function openDetails(page: Page) {
+  await page.getByRole("button", { name: "Show job details" }).click();
+  const details = page.getByRole("dialog", { name: "Job Details" });
+  await expect(details).toBeVisible();
+  return details;
+}
+
+const line = (page: Page, index: number) => page.locator(`#preview-line-${index}`);
+
+test("a flagging review counts its flags in the details, and Apply in the preview writes the suggestion to the file", async ({
+  page,
+  app,
+}) => {
+  const { source, output } = await reviewedJob(app, "Serenity log.srt", {
+    outcome: { status: "reviewed", mode: "flag" },
+    flags: FLAGS,
+  });
+  await openFile(page, app, /Serenity log\.srt/);
+  let details = await openDetails(page);
+  for (const chip of ["1 meaning error", "1 wrong name or number", "1 in the wrong language"]) {
+    await expect(details.getByText(chip, { exact: true })).toBeVisible();
+  }
+  const summary =
+    "Review flagged 3 lines. The preview shows why each was flagged and offers any suggestion with Apply.";
+  await expect(details.getByText(summary)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 1)).toContainText("Wrong name or number");
+  await expect(line(page, 1)).toContainText("The source names Anchor, not Serenity.");
+  await expect(line(page, 1)).toContainText("Suggestion: Cap sur Anchor.");
+  await expect(line(page, 3).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 3)).not.toContainText("Suggestion:");
+
+  const onlyFlagged = page.getByRole("button", { name: "Show only review flags" });
+  await onlyFlagged.click();
+  await expect(onlyFlagged).toHaveAttribute("aria-pressed", "true");
+  await expect(line(page, 3)).toHaveCount(0);
+  await expect(line(page, 4)).toBeVisible();
+  await onlyFlagged.click();
+  await expect(line(page, 3)).toBeVisible();
+
+  const editor = line(page, 1).getByRole("textbox");
+  await editor.fill("Cap sur Anchor, vite.");
+  await expect(page.getByRole("button", { name: "Save changes (1)" })).toBeVisible();
+  await line(page, 1).getByRole("button", { name: "Apply to line 1" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(line(page, 1)).toContainText("Corrected Before: Cap sur Serenity.");
+  await expect(line(page, 1).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 1).locator('[tabindex="-1"]'), "focus stays on the line Apply corrected").toBeFocused();
+  await expect(editor).toHaveValue("Cap sur Anchor.");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
+
+  const cues = cueTexts(output);
+  expect(cues[0]).toEqual(["Cap sur Anchor."]);
+  expect(cues.slice(1)).toEqual(OUTPUT_TEXT.slice(1));
+  expect(fs.readFileSync(source, "utf8")).toBe(srt(SOURCE_TEXT));
+
+  await page.keyboard.press("Escape");
+  details = await openDetails(page);
+  await expect(
+    details.getByText("Review flagged 3 lines. 1 now holds its suggestion.", { exact: false }),
+  ).toBeVisible();
+});
+
+test("a fixing review says what it corrected, and Apply on a file another job owns says so and writes nothing", async ({
+  page,
+  app,
+}) => {
+  const otherJob = await app.enqueue("Anchor log.srt");
+  const fixed = [{ ...FLAGS[0], applied: true }, FLAGS[1]];
+  const corrected = [["Cap sur Anchor."], ...OUTPUT_TEXT.slice(1)];
+  const { output } = await reviewedJob(
+    app,
+    "Serenity fixed.srt",
+    { outcome: { status: "reviewed", mode: "fix" }, flags: fixed, output: corrected },
+    (owned) => {
+      app.completeWhileStopped(otherJob);
+      app.claimOutputWhileStopped(otherJob, owned);
+    },
+  );
+  const before = fs.readFileSync(output, "utf8");
+
+  await openFile(page, app, /Serenity fixed\.srt/);
+  const details = await openDetails(page);
+  await expect(details.getByText("1 meaning error", { exact: true })).toBeVisible();
+  await expect(details.getByText("1 wrong name or number", { exact: true })).toBeVisible();
+  await expect(
+    details.getByText("Review flagged 2 lines. 1 was corrected. 1 still needs a look in the preview."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 1)).toContainText("Corrected Before: Cap sur Serenity.");
+  await expect(line(page, 1).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await line(page, 2).getByRole("button", { name: "Apply to line 2" }).click();
+  await expect(line(page, 2).getByRole("alert")).toHaveText(
+    "Another job writes this file, or it is being translated. Edit this line from that job once it finishes.",
+  );
+  await expect(line(page, 2).getByRole("button", { name: "Apply to line 2" })).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+});
+
+test("a line changed since the review keeps its suggestion without Apply and says so once, and an edit holding a timing line or a blank line is refused with its reason", async ({
+  page,
+  app,
+}) => {
+  const changed = [OUTPUT_TEXT[0], ["Nous atterrissons au lever du jour."], ...OUTPUT_TEXT.slice(2)];
+  const { output } = await reviewedJob(app, "Serenity changed.srt", {
+    outcome: { status: "reviewed", mode: "flag", gap: { lines: 1, of: 4, reason: "no_answer" } },
+    flags: FLAGS,
+    output: changed,
+  });
+
+  await openFile(page, app, /Serenity changed\.srt/);
+  const details = await openDetails(page);
+  await expect(
+    details.getByText(
+      "Lines not reviewed: 1 of 4. The LLM gave no usable answer for that part of the file, so those lines stay as translated.",
+    ),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 2)).toContainText("Suggestion: Nous atterrissons à l'aube.");
+  await expect(line(page, 2)).toContainText("This line changed since the review.");
+  await expect(line(page, 2).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 1).getByRole("button", { name: "Apply to line 1" })).toBeVisible();
+
+  const editedElsewhere = srt([["Cap sur Serenity, vite."], ...changed.slice(1)]);
+  fs.writeFileSync(output, editedElsewhere);
+  await line(page, 1).getByRole("button", { name: "Apply to line 1" }).click();
+  await expect(line(page, 1).getByRole("alert")).toHaveText("This line changed since the review.");
+  await expect(line(page, 1).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  await expect(line(page, 1).getByText("This line changed since the review.")).toHaveCount(1);
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n00:00:09,000 --> 00:00:10,000");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(
+    page.getByText(
+      "Line 3 has a line that players read as a timing line, which would start a new cue. Change it and save again.",
+    ),
+  ).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\n\nnous partons.");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(
+    page.getByText(
+      "Line 3 has a blank line inside it, and most players end the cue there. Remove the blank line and save again.",
+    ),
+  ).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(editedElsewhere);
+
+  await line(page, 3).getByRole("textbox").fill("Gardez les moteurs chauds,\nnous --> partir.");
+  await page.getByRole("button", { name: "Save changes (1)" }).click();
+  await expect(page.getByText("Saved 1 line(s)")).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toContain(
+    "00:00:04,000 --> 00:00:05,500\nGardez les moteurs chauds,\nnous --> partir.\n\n4\n",
+  );
+});
+
+test("Translation review starts off, and choosing Flag saves at once and stays chosen after a reload", async ({
+  page,
+  app,
+}) => {
+  expect((await app.settings()).review_pass).toBe("off");
+  await page.goto(`${app.url}/settings?section=engine`);
+  await page.getByRole("button", { name: "Advanced" }).click();
+  const review = page.getByRole("radiogroup", { name: "Translation review" });
+  await expect(review.getByRole("radio", { name: "Off" })).toBeChecked();
+  await review.getByRole("radio", { name: "Flag", exact: true }).check();
+  await expect.poll(async () => (await app.settings()).review_pass).toBe("flag");
+  await page.reload();
+  await page.getByRole("button", { name: "Advanced" }).click();
+  await expect(
+    page.getByRole("radiogroup", { name: "Translation review" }).getByRole("radio", { name: "Flag", exact: true }),
+  ).toBeChecked();
+});

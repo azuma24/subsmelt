@@ -74,6 +74,7 @@ export function jobsTableSql(name: string): string {
     kept_source_lines INTEGER,
     untranslated_lines INTEGER,
     transcript_cleanup TEXT,
+    review_pass TEXT,
     UNIQUE(srt_path, task_id)
   )`;
 }
@@ -159,6 +160,14 @@ if (!jobColumns.some((c) => c.name === "untranslated_lines")) {
 if (!jobColumns.some((c) => c.name === "transcript_cleanup")) {
   db.exec("ALTER TABLE jobs ADD COLUMN transcript_cleanup TEXT");
 }
+if (!jobColumns.some((c) => c.name === "review_pass")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN review_pass TEXT");
+}
+db.exec(`CREATE TABLE IF NOT EXISTS job_review_flags (
+  job_id INTEGER NOT NULL REFERENCES jobs (id) ON DELETE CASCADE, cue_index INTEGER NOT NULL,
+  issue TEXT NOT NULL, note TEXT NOT NULL, suggestion TEXT, translation TEXT NOT NULL,
+  applied INTEGER NOT NULL DEFAULT 0 CHECK (applied IN (0, 1)), PRIMARY KEY (job_id, cue_index)
+) WITHOUT ROWID`);
 db.exec("CREATE INDEX IF NOT EXISTS idx_jobs_batch ON jobs (batch_id, status) WHERE batch_id IS NOT NULL");
 
 export const AUTOMATIC_PRIORITY = 0;
@@ -298,6 +307,7 @@ export function updateJob(
     kept_source_lines: number;
     untranslated_lines: number;
     transcript_cleanup: string;
+    review_pass: string | null;
     duration_seconds: number;
     force: number;
     input_tokens: number;
@@ -344,7 +354,7 @@ export function getJobs(status?: string): JobRow[] {
  *  KB-scale blob only the preview endpoint reads. Shipping it for every row
  *  of every poll inflated the payload for nothing. */
 const JOB_LIST_COLUMNS =
-  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, batch_id";
+  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, review_pass, batch_id";
 
 export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
@@ -478,11 +488,13 @@ export function nextPendingJob(ids?: Set<number> | null, held: (job: JobRow) => 
 
 export function claimPendingJob(ids?: Set<number> | null, held?: (job: JobRow) => boolean): JobRow | null {
   const claim = db.prepare(
-    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
+    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
+  const clearReviewFlags = db.prepare("DELETE FROM job_review_flags WHERE job_id = ?");
   return db.transaction(() => {
     const job = nextPendingJob(ids, held);
     if (!job || claim.run(job.id).changes !== 1) return null;
+    clearReviewFlags.run(job.id);
     return job;
   })();
 }
@@ -511,7 +523,7 @@ export function getJobBySrtAndTask(srtPath: string, taskId: number): JobRow | un
 export function resetJob(id: number, outputPath?: string): number {
   return db
     .prepare(
-      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL,
+      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL,
        output_path = COALESCE(?, output_path),
        output_claim = CASE WHEN ? IS NULL OR output_claim = ? THEN output_claim END,
        updated_at = datetime('now') WHERE id = ? AND status != 'translating'`,
@@ -523,7 +535,7 @@ export function retryJobInBatch(id: number, batchId: number): number {
   return db
     .prepare(
       `UPDATE jobs SET status = 'pending', batch_id = ?, priority = ?, completed_cues = 0, error = NULL,
-       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
+       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
     )
     .run(batchId, BATCH_PRIORITY, id).changes;
 }
@@ -534,7 +546,7 @@ export function resetJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
+    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -558,7 +570,7 @@ export function countJobsOfRestoredTasks(ids: number[], statuses: readonly strin
 export function forceJob(id: number): number {
   return db
     .prepare(
-      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
+      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
     )
     .run(id).changes;
 }
@@ -569,7 +581,7 @@ export function forceJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -581,7 +593,7 @@ export function forceJobs(ids: number[]): number[] {
 
 export function forceAllJobs() {
   db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
   ).run();
 }
 

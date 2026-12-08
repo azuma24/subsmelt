@@ -143,3 +143,15 @@ test("with quality checks off, or before the job finishes, the details show no q
     assert.doesNotMatch(drawer.text, /Subtitle quality|too fast to read/);
   }
 });
+
+test("the translation review follows the quality section in a finished job's details", () => {
+  const review = { outcome: { status: "reviewed", mode: "flag" }, flags: [] } as const;
+  const drawer = renderDrawer(finished({ review_pass: JSON.stringify(review.outcome) }), [
+    checksOn,
+    [["job-preview", 7], { ...preview(checked()), review }],
+  ]);
+  assert.match(
+    drawer.text,
+    /Subtitle quality No quality issues Translation review Review found no meaning errors Tokens/,
+  );
+});

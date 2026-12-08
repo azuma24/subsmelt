@@ -265,7 +265,11 @@ export function SubtitleLanguages({
               const state = languageState(status);
               const job = task.jobId === null ? undefined : jobsById.get(task.jobId);
               const progress =
-                state === "translating" && job && job.total_cues > 0 ? ` ${job.completed_cues}/${job.total_cues}` : "";
+                state !== "translating" || !job || job.total_cues === 0
+                  ? ""
+                  : job.reviewing_since !== null
+                    ? ` · ${t("dashboard.reviewing")}`
+                    : ` ${job.completed_cues}/${job.total_cues}`;
               const place = job ? queue?.get(job.id) : undefined;
               const statusText =
                 typeof place === "number"

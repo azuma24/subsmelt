@@ -132,6 +132,7 @@
       "copyTSV": "Copiar tudo (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} linhas",
       "showOnlyChanged": "Mostrar apenas alterados",
+      "showOnlyReviewFlags": "Mostrar apenas marcas da revisão",
       "copyContext": "Copiar contexto",
       "copyPlot": "Copiar resumo da trama",
       "copyGlossary": "Copiar glossário",
@@ -153,7 +154,11 @@
       "discardTitle": "Descartar suas edições?",
       "discardMessage": "Suas edições nesta legenda ainda não foram salvas. Fechar a prévia as descarta.",
       "discardConfirm": "Descartar edições",
-      "keepEditing": "Continuar editando"
+      "keepEditing": "Continuar editando",
+      "editBreaksCue": "A linha {{line}} dividiria a legenda ou acrescentaria outra quando o arquivo fosse lido de novo. Altere e salve de novo.",
+      "editBlankLine": "A linha {{line}} tem uma linha em branco, e a maioria dos players termina a legenda ali. Remova a linha em branco e salve de novo.",
+      "editTimingLine": "A linha {{line}} tem uma linha que os players leem como marcação de tempo, o que iniciaria uma nova legenda. Altere e salve de novo.",
+      "editVttArrow": "A linha {{line}} contém -->, que não pode aparecer em texto WebVTT. Altere e salve de novo."
     },
     "noJobsEmpty": "Nenhum trabalho ainda.",
     "noJobsHint": "Clique em <strong>Escanear pastas</strong> para encontrar arquivos de legenda.",
@@ -267,7 +272,8 @@
       "done": "Nada traduzido ainda",
       "all": "Nada aqui ainda",
       "queue": "Nada aguardando ou sendo traduzido"
-    }
+    },
+    "reviewing": "Revisando a tradução…"
   },
   "translation_languages": {
     "title": "Idiomas",
@@ -413,7 +419,14 @@
       "resetPromptTitle": "Redefinir o prompt do sistema?",
       "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido.",
       "qualityChecks": "Verificações de qualidade das legendas",
-      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão."
+      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão.",
+      "reviewPass": "Revisão da tradução",
+      "reviewPassHint": "Após cada tradução, o LLM lê cada linha de origem ao lado da tradução e marca erros de sentido: uma tradução errada, sentido omitido ou acrescentado, um nome ou número errado, falante, gênero ou tempo verbal errado, ou uma linha no idioma errado. \"Marcar\" lista os erros nos detalhes do trabalho e os assinala na visualização, onde \"Aplicar\" usa uma sugestão. \"Marcar e corrigir\" também grava as correções, mas só as que mantêm as quebras de linha e não estão mais no idioma de origem. Custa cerca de uma passagem a mais de tokens de entrada por idioma. Desativado por padrão.",
+      "reviewPassModes": {
+        "off": "Desativada",
+        "flag": "Marcar",
+        "fix": "Marcar e corrigir"
+      }
     },
     "sources": {
       "title": "Fontes e monitoramento",
@@ -2198,7 +2211,8 @@
       "title": "Título",
       "convert": "Conversão",
       "check": "Verificação de correções",
-      "cleanup": "Limpeza de transcrição"
+      "cleanup": "Limpeza de transcrição",
+      "review": "Revisão da tradução"
     },
     "topFiles": {
       "title": "Principais arquivos"
@@ -2435,6 +2449,76 @@
       "overlap": "Sobrepõe a seguinte em {{value}} s",
       "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
       "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
+    }
+  },
+  "review": {
+    "title": "Revisão da tradução",
+    "checking": "Lendo a revisão…",
+    "loadFailed": "Não foi possível ler a revisão deste arquivo.",
+    "none": "A revisão não encontrou erros de sentido",
+    "skipped": {
+      "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está.",
+      "unreachable": "Revisão ignorada: não foi possível contatar o LLM, então a tradução fica como está.",
+      "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo.",
+      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está."
+    },
+    "count": {
+      "meaning_one": "{{count}} erro de sentido",
+      "meaning_many": "{{count}} erros de sentido",
+      "meaning_other": "{{count}} erros de sentido",
+      "omission_one": "{{count}} omite sentido",
+      "omission_many": "{{count}} omitem sentido",
+      "omission_other": "{{count}} omitem sentido",
+      "addition_one": "{{count}} acrescenta sentido",
+      "addition_many": "{{count}} acrescentam sentido",
+      "addition_other": "{{count}} acrescentam sentido",
+      "name_or_number_one": "{{count}} nome ou número errado",
+      "name_or_number_many": "{{count}} nomes ou números errados",
+      "name_or_number_other": "{{count}} nomes ou números errados",
+      "untranslated_one": "{{count}} no idioma errado",
+      "untranslated_many": "{{count}} no idioma errado",
+      "untranslated_other": "{{count}} no idioma errado",
+      "other_one": "{{count}} outro problema",
+      "other_many": "{{count}} outros problemas",
+      "other_other": "{{count}} outros problemas"
+    },
+    "flaggedCount_one": "A revisão marcou {{count}} linha.",
+    "flaggedCount_many": "A revisão marcou {{count}} linhas.",
+    "flaggedCount_other": "A revisão marcou {{count}} linhas.",
+    "offerApply_one": "A visualização mostra por que ela foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "offerApply_many": "A visualização mostra por que cada uma foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "offerApply_other": "A visualização mostra por que cada uma foi marcada e oferece qualquer sugestão com \"Aplicar\".",
+    "holdsSuggestion_one": "{{count}} já tem sua sugestão.",
+    "holdsSuggestion_many": "{{count}} já têm sua sugestão.",
+    "holdsSuggestion_other": "{{count}} já têm sua sugestão.",
+    "correctedCount_one": "{{count}} foi corrigida.",
+    "correctedCount_many": "{{count}} foram corrigidas.",
+    "correctedCount_other": "{{count}} foram corrigidas.",
+    "needsLook_one": "{{count}} ainda precisa de uma olhada na visualização.",
+    "needsLook_many": "{{count}} ainda precisam de uma olhada na visualização.",
+    "needsLook_other": "{{count}} ainda precisam de uma olhada na visualização.",
+    "issue": {
+      "meaning": "Erro de sentido",
+      "omission": "Sentido omitido",
+      "addition": "Sentido acrescentado",
+      "name_or_number": "Nome ou número errado",
+      "untranslated": "Idioma errado",
+      "other": "Outro problema"
+    },
+    "suggestion": "Sugestão:",
+    "apply": "Aplicar",
+    "applying": "Aplicando…",
+    "applyLine": "à linha {{index}}",
+    "correctedLabel": "Corrigida",
+    "before": "Antes:",
+    "applyFailed": "Não foi possível aplicar a sugestão. Verifique a conexão com o SubSmelt e tente novamente.",
+    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Edite esta linha a partir desse trabalho quando ele terminar.",
+    "lineChanged": "Esta linha mudou desde a revisão.",
+    "gap": {
+      "no_answer": "Linhas não revisadas: {{lines}} de {{total}}. O LLM não deu resposta útil para essa parte do arquivo, então essas linhas ficam como foram traduzidas.",
+      "unreachable": "Linhas não revisadas: {{lines}} de {{total}}. Não foi possível contatar o LLM antes do fim da revisão, então essas linhas ficam como foram traduzidas.",
+      "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la.",
+      "out_of_time": "Linhas não revisadas: {{lines}} de {{total}}. O tempo da revisão acabou antes de chegar a elas, então essas linhas ficam como traduzidas."
     }
   }
 }

@@ -9,7 +9,7 @@ import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 import { assessDocument, fixDocument, jobQualityLanguage, qualityFormat } from "../translator/quality-file.js";
 import { readSubtitleFileText, writeSubtitleFile } from "../translator/utils.js";
-import { refuseOutputInUse } from "./jobs.js";
+import { refuseOutputInUse } from "./job-cues.js";
 
 const isQualityKind = (value: unknown): value is QualityKind => (QUALITY_KINDS as readonly unknown[]).includes(value);
 

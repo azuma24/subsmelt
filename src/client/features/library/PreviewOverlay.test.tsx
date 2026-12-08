@@ -81,3 +81,94 @@ test("a flagged line names each quality issue with its numbers, and the line's e
   assert.equal(lists.length, 2, "the line without flags shows no chips");
   for (const id of lists) assert.match(page.html, new RegExp(`aria-describedby="${id}"`));
 });
+
+test("a line the review flagged shows its note after the quality chips, and only flagged lines can be filtered", () => {
+  const reviewed: JobPreview = {
+    ...preview,
+    analysis: "",
+    lines: [
+      { ...preview.lines[0], flags: [{ index: 1, kind: "cps", value: 27.36, limit: 20 }] },
+      preview.lines[1],
+      { index: 3, original: "Unflagged.", translated: "Sans souci.", start: 7000, end: 9000 },
+    ],
+    review: {
+      outcome: { status: "reviewed", mode: "fix" },
+      flags: [
+        {
+          index: 1,
+          issue: "meaning",
+          note: "Greets, not asks.",
+          suggestion: "你好。",
+          translation: "你好啊？",
+          applied: true,
+        },
+        {
+          index: 2,
+          issue: "name_or_number",
+          note: "Kenobi is a name.",
+          suggestion: "肯諾比將軍！",
+          translation: "肯諾比將軍。",
+          applied: false,
+        },
+      ],
+    },
+  };
+  const page = renderPage(
+    <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+    [[["job-preview", 7], reviewed]],
+  );
+
+  assert.match(
+    page.text,
+    /你好啊。 Too fast · 27\.4 cps \(max 20\) Meaning error Greets, not asks\. Corrected Before: 你好啊？/,
+  );
+  assert.match(
+    page.text,
+    /肯諾比將軍。 Wrong name or number Kenobi is a name\. Suggestion: 肯諾比將軍！ Apply to line 2/,
+  );
+  assert.match(page.text, /Unflagged\. Sans souci\.(?! Wrong| Meaning)/);
+  const [qualityList] = Array.from(
+    page.html.matchAll(/<ul id="([^"]+)" aria-label="Quality issues"/g),
+    (match) => match[1],
+  );
+  const notes = Array.from(page.html.matchAll(/<div id="([^"]+)" class="min-w-0 flex-1/g), (match) => match[1]);
+  assert.equal(notes.length, 2);
+  assert.match(page.html, new RegExp(`aria-describedby="${qualityList} ${notes[0]}"`));
+  assert.match(page.html, new RegExp(`aria-describedby="${notes[1]}"`));
+  assert.ok(page.buttons.includes("Show only review flags"));
+  assert.ok(
+    !renderPage(
+      <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+      seed,
+    ).buttons.includes("Show only review flags"),
+    "a preview without review flags offers no such filter",
+  );
+});
+
+test("a flagged line whose text changed since the review offers no Apply", () => {
+  const changed: JobPreview = {
+    ...preview,
+    analysis: "",
+    lines: [preview.lines[0], { ...preview.lines[1], translated: "肯諾比將軍，你好。" }],
+    review: {
+      outcome: { status: "reviewed", mode: "flag" },
+      flags: [
+        {
+          index: 2,
+          issue: "name_or_number",
+          note: "Kenobi is a name.",
+          suggestion: "肯諾比將軍！",
+          translation: "肯諾比將軍。",
+          applied: false,
+        },
+      ],
+    },
+  };
+  const page = renderPage(
+    <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+    [[["job-preview", 7], changed]],
+  );
+
+  assert.match(page.text, /Suggestion: 肯諾比將軍！ This line changed since the review\./);
+  assert.ok(!page.buttons.some((button) => button.startsWith("Apply")));
+});

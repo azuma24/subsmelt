@@ -283,6 +283,7 @@
       "copyTSV": "Copy All (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lines",
       "showOnlyChanged": "Show only changed",
+      "showOnlyReviewFlags": "Show only review flags",
       "copyContext": "Copy context",
       "copyPlot": "Copy plot summary",
       "copyGlossary": "Copy glossary",
@@ -304,7 +305,11 @@
       "discardTitle": "Discard your edits?",
       "discardMessage": "Your edits to this subtitle are not saved yet. Closing the preview loses them.",
       "discardConfirm": "Discard edits",
-      "keepEditing": "Keep editing"
+      "keepEditing": "Keep editing",
+      "editBreaksCue": "Line {{line}} would split its cue or add one when the file is read again. Change it and save again.",
+      "editBlankLine": "Line {{line}} has a blank line inside it, and most players end the cue there. Remove the blank line and save again.",
+      "editTimingLine": "Line {{line}} has a line that players read as a timing line, which would start a new cue. Change it and save again.",
+      "editVttArrow": "Line {{line}} contains -->, which cannot appear in WebVTT text. Change it and save again."
     },
     "noJobsEmpty": "No jobs yet.",
     "noJobsHint": "Click <strong>Scan Folders</strong> to discover subtitle files.",
@@ -414,7 +419,8 @@
       "done": "Nothing translated yet",
       "all": "Nothing here yet",
       "queue": "Nothing is waiting or translating"
-    }
+    },
+    "reviewing": "Reviewing translation…"
   },
   "translation_languages": {
     "title": "Languages",
@@ -559,7 +565,14 @@
       "resetPromptTitle": "Reset the system prompt?",
       "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept.",
       "qualityChecks": "Subtitle quality checks",
-      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off."
+      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off.",
+      "reviewPass": "Translation review",
+      "reviewPassHint": "After each translation, the LLM reads every source line beside its translation and flags meaning errors: a mistranslation, meaning left out or added, a wrong name or number, a wrong speaker, gender or tense, or a line left in the wrong language. Flag lists them in the job details and marks them in the preview, where Apply takes a suggestion. Flag and fix also writes the corrections, but only those that keep the line's breaks and are no longer in the source language. Costs about one more pass of input tokens per language. Default off.",
+      "reviewPassModes": {
+        "off": "Off",
+        "flag": "Flag",
+        "fix": "Flag and fix"
+      }
     },
     "sources": {
       "title": "Sources & Monitoring",
@@ -2123,7 +2136,8 @@
       "title": "Title",
       "convert": "Convert",
       "check": "Correction check",
-      "cleanup": "Transcript cleanup"
+      "cleanup": "Transcript cleanup",
+      "review": "Translation review"
     },
     "topFiles": {
       "title": "Top files"
@@ -2335,6 +2349,65 @@
       "overlap": "Overlaps next by {{value}} s",
       "long_line": "Line {{value}} characters (max {{limit}})",
       "short": "Too short · {{value}} s (min {{limit}} s)"
+    }
+  },
+  "review": {
+    "title": "Translation review",
+    "checking": "Reading the review…",
+    "loadFailed": "Could not read the review for this file.",
+    "none": "Review found no meaning errors",
+    "skipped": {
+      "no_answer": "Review skipped: the LLM gave no usable answer, so the translation stays as it is.",
+      "unreachable": "Review skipped: the LLM could not be reached, so the translation stays as it is.",
+      "too_long": "Review skipped: a review request does not fit the model's context window, so the translation stays as it is. Load the model with a larger context to review this file.",
+      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is."
+    },
+    "count": {
+      "meaning_one": "{{count}} meaning error",
+      "meaning_other": "{{count}} meaning errors",
+      "omission_one": "{{count}} leaves meaning out",
+      "omission_other": "{{count}} leave meaning out",
+      "addition_one": "{{count}} adds meaning",
+      "addition_other": "{{count}} add meaning",
+      "name_or_number_one": "{{count}} wrong name or number",
+      "name_or_number_other": "{{count}} wrong names or numbers",
+      "untranslated_one": "{{count}} in the wrong language",
+      "untranslated_other": "{{count}} in the wrong language",
+      "other_one": "{{count}} other issue",
+      "other_other": "{{count}} other issues"
+    },
+    "flaggedCount_one": "Review flagged {{count}} line.",
+    "flaggedCount_other": "Review flagged {{count}} lines.",
+    "offerApply_one": "The preview shows why it was flagged and offers any suggestion with Apply.",
+    "offerApply_other": "The preview shows why each was flagged and offers any suggestion with Apply.",
+    "holdsSuggestion_one": "{{count}} now holds its suggestion.",
+    "holdsSuggestion_other": "{{count}} now hold their suggestion.",
+    "correctedCount_one": "{{count}} was corrected.",
+    "correctedCount_other": "{{count}} were corrected.",
+    "needsLook_one": "{{count}} still needs a look in the preview.",
+    "needsLook_other": "{{count}} still need a look in the preview.",
+    "issue": {
+      "meaning": "Meaning error",
+      "omission": "Meaning left out",
+      "addition": "Meaning added",
+      "name_or_number": "Wrong name or number",
+      "untranslated": "Wrong language",
+      "other": "Other issue"
+    },
+    "suggestion": "Suggestion:",
+    "apply": "Apply",
+    "applying": "Applying…",
+    "applyLine": "to line {{index}}",
+    "correctedLabel": "Corrected",
+    "before": "Before:",
+    "applyFailed": "Could not apply the suggestion. Check the connection to SubSmelt and try again.",
+    "ownerConflict": "Another job writes this file, or it is being translated. Edit this line from that job once it finishes.",
+    "lineChanged": "This line changed since the review.",
+    "gap": {
+      "no_answer": "Lines not reviewed: {{lines}} of {{total}}. The LLM gave no usable answer for that part of the file, so those lines stay as translated.",
+      "unreachable": "Lines not reviewed: {{lines}} of {{total}}. The LLM could not be reached before the review finished, so those lines stay as translated.",
+      "too_long": "Lines not reviewed: {{lines}} of {{total}}. That part of the file does not fit the model's context window; loaded with a larger context, the model can review it.",
+      "out_of_time": "Lines not reviewed: {{lines}} of {{total}}. The review ran out of time before it reached them, so those lines stay as translated."
     }
   }
 }

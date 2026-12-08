@@ -31,7 +31,7 @@ excluded.
 
 - [ ] **First-run flow is signposting, not a guided path.** Settings shows
       which steps are outstanding and the Library has a checklist, but no
-      wizard walks a new operator through the 34 settings.
+      wizard walks a new operator through the 35 settings.
 
 ## YouTube
 
@@ -172,6 +172,34 @@ Not scheduled for a release yet.
       built, because a split changes the cue count and the start times, and the
       preview, a manual edit and the bilingual download pair output cues with
       source cues by start time.
+- [ ] **The translation review runs only inside a translation job.** Not
+      built: the Convert page, whose batches have no job row to keep flags on;
+      a per-folder or per-task choice (`review_pass` is global); and a review
+      of files translated before the option was on, short of Re-translate.
+- [ ] **Lines the review left out are reviewed again only by
+      Re-translate.** A part of the file without a usable answer, too long
+      for the model's window, or cut off by an outage is left as translated
+      and counted in the job details, and nothing asks for that part again
+      later; Re-translate pays for the whole translation and review again.
+- [ ] **The review shows no progress of its own.** The job says "Reviewing
+      translation…" with an indeterminate bar, not how many lines are done.
+      The transcript cleanup shows nothing at all while it runs at 0%.
+- [ ] **A correction that moves or changes a tag is dropped, not offered.**
+      The review keeps a correction only when it keeps the line's breaks and
+      its `{...}` and `<...>` tags in the same order, so a correction that
+      would need a tag moved (an ASS `{\an8}` on another part of the line)
+      leaves only the note, for a manual edit.
+- [ ] **The review's window is the probe's, and only LM Studio has a
+      probe.** Other servers start with 40-line requests and 4000 tokens for
+      the reply, and get smaller requests only after one is refused as too
+      long.
+- [ ] **The finished file waits for the review in flag mode too.** Flag mode
+      never changes the file, but publishing before the review would need the
+      queue to tell a review in progress from a finished output: today it
+      skips a pending job whose output exists, so a stop or restart during
+      such a review would end the job skipped and drop its review. The
+      review's time limit (2 s a line, from one request timeout plus a minute
+      to 20 minutes) bounds the wait.
 
 ### Storage
 

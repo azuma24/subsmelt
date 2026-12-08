@@ -2,6 +2,8 @@ import fs from "node:fs";
 import { logger } from "../logger.js";
 import { errorMessage } from "../errors.js";
 import { writeFileAtomically } from "../shared-files.js";
+import { isReviewIssue, REVIEW_SKIPS, type ReviewFlag } from "../../shared/review.js";
+import type { ReviewProgress } from "./review-pass.js";
 
 /**
  * Which cues of a stopped job are really translated. The `.part` subtitle cannot
@@ -18,12 +20,18 @@ interface StoredProgress {
   connections?: string[];
   /** Cues whose saved text the model sent back untranslated, retried or not. */
   untranslated?: number[];
+  review?: SavedReview;
+}
+
+export interface SavedReview extends ReviewProgress {
+  key: string;
 }
 
 export interface CueProgress {
   cues: Map<number, string>;
   connections: string[];
   untranslated: number[];
+  review?: SavedReview;
 }
 
 export function cueProgressPath(outputPath: string): string {
@@ -59,8 +67,38 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
       ? stored.connections.filter((label) => typeof label === "string")
       : [],
     untranslated: Array.isArray(stored.untranslated) ? stored.untranslated.filter(Number.isSafeInteger) : [],
+    ...readReview(stored.review),
   };
 }
+
+function readReview(raw: unknown): { review?: SavedReview } {
+  if (!raw || typeof raw !== "object") return {};
+  const { key, done, flags, missed } = raw as Record<string, unknown>;
+  if (typeof key !== "string" || !isCount(done) || !Array.isArray(flags)) return {};
+  const read = flags.map(readFlag);
+  if (!read.every((flag) => flag !== null)) return {};
+  const left = readMissed(missed);
+  return { review: { key, done, flags: read, ...(left && { missed: left }) } };
+}
+
+function readMissed(raw: unknown): ReviewProgress["missed"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { lines, reason } = raw as Record<string, unknown>;
+  const skip = REVIEW_SKIPS.find((known) => known === reason);
+  return isCount(lines) && skip ? { lines, reason: skip } : undefined;
+}
+
+function readFlag(raw: unknown): ReviewFlag | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { index, issue, note, suggestion, translation, applied } = raw as Record<string, unknown>;
+  if (!isCount(index) || index < 1 || !isReviewIssue(issue)) return null;
+  if (typeof note !== "string" || typeof translation !== "string" || typeof applied !== "boolean") return null;
+  if (suggestion !== undefined && typeof suggestion !== "string") return null;
+  return { index, issue, note, ...(suggestion !== undefined && { suggestion }), translation, applied };
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 /** Best-effort, like the `.part` save: a failure only means less to resume. Written whole, then renamed. */
 export function saveCueProgress(
@@ -69,6 +107,7 @@ export function saveCueProgress(
   cues: ReadonlyMap<number, string>,
   connections: readonly string[] = [],
   untranslated: Iterable<number> = [],
+  review?: SavedReview,
 ): void {
   const file = cueProgressPath(outputPath);
   try {
@@ -77,6 +116,7 @@ export function saveCueProgress(
       cues: Object.fromEntries(cues),
       connections: [...connections],
       untranslated: [...untranslated],
+      ...(review && { review }),
     };
     writeFileAtomically(file, JSON.stringify(stored));
   } catch (error) {

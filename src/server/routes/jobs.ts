@@ -31,6 +31,7 @@ import {
   requestStop,
   requestJobCancel,
   getJobAnalyzingSince,
+  getJobReviewingSince,
   getJobConnection,
   getActiveJobConnections,
   forceJobFromScratch,
@@ -39,7 +40,7 @@ import {
   startQueue,
 } from "../queue.js";
 import { forgetConnectionLosses } from "../queue/run-job.js";
-import { readSubtitleFileText, applyCueEdits, writeSubtitleFile, type CueEdit } from "../translator/utils.js";
+import { readSubtitleFileText } from "../translator/utils.js";
 import { resolveTranslatedOutputPath } from "../translator/engine.js";
 import { resolveConnectionPool } from "../connections.js";
 import { estimateCost } from "../pricing.js";
@@ -58,10 +59,11 @@ import { listActiveBatches } from "../translation-batches.js";
 import { parsePositiveInteger, parsePositiveIntegerArray } from "./validation.js";
 import { sanitizeLanguageName } from "../language-codes.js";
 import { errorMessage } from "../errors.js";
-import { folderMoveHolding, heldMessage } from "../folder-move-lock.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
+import { jobReview } from "../review-flags.js";
+import { registerJobCueRoutes } from "./job-cues.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -90,6 +92,7 @@ function enrichJobs(jobs: JobRow[]): Job[] {
       // Which machine (LLM connection) a translating job runs on; null otherwise.
       connection: job.status === "translating" ? getJobConnection(job.id) : null,
       analyzing_since: job.status === "translating" ? getJobAnalyzingSince(job.id) : null,
+      reviewing_since: job.status === "translating" ? getJobReviewingSince(job.id) : null,
     };
   });
 }
@@ -112,18 +115,6 @@ function rejectUnchanged(res: Response, id: number) {
   const task = job && getTask(job.task_id);
   if (task?.restored) return res.status(409).json({ error: restoredTaskError(task) });
   return res.status(404).json({ error: "Job not found" });
-}
-
-export function refuseOutputInUse(res: Response, job: JobRow): boolean {
-  const hold = folderMoveHolding(job.output_path);
-  if (hold) {
-    res.status(409).json({ error: heldMessage(hold), code: "folder_move_pending", playlistId: hold.playlistId });
-    return true;
-  }
-  const owner = getJobOutputOwner(job.output_path);
-  if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
-  res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });
-  return true;
 }
 
 // Runs the jobs a request queued, and only those: a queue the person stopped
@@ -348,6 +339,7 @@ export function registerJobsRoutes(app: Express): void {
       }));
 
       const outputOwner = complete ? getJobOutputOwner(job.output_path) : undefined;
+      const review = complete ? jobReview(job) : undefined;
       res.json({
         srtPath: job.srt_path,
         outputPath: job.output_path,
@@ -357,73 +349,14 @@ export function registerJobsRoutes(app: Express): void {
         lines,
         canDownloadBilingual: hasBilingualClocks && (!outputOwner || outputOwner.id === id),
         ...(quality && { quality }),
+        ...(review && { review }),
       });
     } catch (error) {
       res.status(500).json({ error: errorMessage(error) });
     }
   });
 
-  // Apply manual translated-line edits to the OUTPUT file and re-export. Body:
-  // { edits: Array<{ index: number; text: string }> } where `index` is the
-  // 1-based cue index from the preview rows. Source file is never touched.
-  app.put("/api/jobs/:id/cues", (req, res) => {
-    const id = parseInt(req.params.id, 10);
-    const job = getJob(id);
-    if (!job) return res.status(404).json({ error: "Job not found" });
-
-    // Defense-in-depth: confirm the DB-stored output path is under MEDIA_DIR
-    // before we write to it.
-    try {
-      assertMediaPathAllowed(job.output_path, MEDIA_DIR);
-    } catch (error) {
-      return res.status(400).json({ error: errorMessage(error) || "Invalid media path" });
-    }
-
-    if (refuseOutputInUse(res, job)) return;
-
-    const rawEdits = (req.body as { edits?: unknown })?.edits;
-    if (!Array.isArray(rawEdits)) {
-      return res.status(400).json({ error: "edits must be an array" });
-    }
-
-    // Coerce to well-typed edits; malformed entries are dropped here and any
-    // out-of-range indices are skipped (and counted) inside applyCueEdits.
-    let edits: CueEdit[] = rawEdits
-      .filter((e): e is CueEdit => {
-        const candidate = e as { index?: unknown; text?: unknown } | null;
-        return (
-          typeof candidate?.index === "number" && Number.isFinite(candidate.index) && typeof candidate.text === "string"
-        );
-      })
-      .map((e) => ({ index: Math.trunc(e.index), text: e.text }));
-
-    if (!fs.existsSync(job.output_path)) {
-      return res.status(404).json({ error: "Output file not found" });
-    }
-
-    try {
-      const ext = path.extname(job.output_path).slice(1).toLowerCase();
-      const content = readSubtitleFileText(job.output_path);
-      if (job.status === "done" && fs.existsSync(job.srt_path)) {
-        const sourcePath = assertMediaPathAllowed(job.srt_path, MEDIA_DIR);
-        const srcExt = path.extname(job.srt_path).slice(1).toLowerCase();
-        const source = { ext: srcExt, cues: cuesOf(parseSubtitle(readSubtitleFileText(sourcePath), srcExt)) };
-        const target = { ext, cues: cuesOf(parseSubtitle(content, ext)) };
-        const rows = alignShorterTranslation(source, target);
-        if (rows) {
-          const positions = new Map(rows.map((row, index) => [row + 1, index + 1]));
-          edits = edits.map((edit) => ({ ...edit, index: positions.get(edit.index) ?? 0 }));
-        }
-      }
-      const { output, updated } = applyCueEdits(content, ext, edits);
-      writeSubtitleFile(job.output_path, output, MEDIA_DIR);
-      res.json({ ok: true, updated });
-    } catch (error) {
-      res.status(500).json({
-        error: `Failed to save edits: ${errorMessage(error) || String(error)}`,
-      });
-    }
-  });
+  registerJobCueRoutes(app);
 
   // Download the translated OUTPUT file as an attachment.
   app.get("/api/jobs/:id/download", (req, res) => {

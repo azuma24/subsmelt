@@ -132,6 +132,7 @@
       "copyTSV": "Copiar todo (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} líneas",
       "showOnlyChanged": "Mostrar solo los cambios",
+      "showOnlyReviewFlags": "Mostrar solo las marcas de revisión",
       "copyContext": "Copiar contexto",
       "copyPlot": "Copiar resumen del argumento",
       "copyGlossary": "Copiar glosario",
@@ -153,7 +154,11 @@
       "discardTitle": "¿Descartar tus cambios?",
       "discardMessage": "Tus cambios en este subtítulo aún no se han guardado. Si cierras la vista previa, se perderán.",
       "discardConfirm": "Descartar cambios",
-      "keepEditing": "Seguir editando"
+      "keepEditing": "Seguir editando",
+      "editBreaksCue": "La línea {{line}} dividiría su subtítulo o añadiría uno al volver a leer el archivo. Cámbiala y vuelve a guardar.",
+      "editBlankLine": "La línea {{line}} tiene una línea en blanco, y la mayoría de los reproductores terminan el subtítulo ahí. Quita la línea en blanco y vuelve a guardar.",
+      "editTimingLine": "La línea {{line}} tiene una línea que los reproductores leen como marca de tiempo, que empezaría un subtítulo nuevo. Cámbiala y vuelve a guardar.",
+      "editVttArrow": "La línea {{line}} contiene -->, que no puede aparecer en el texto WebVTT. Cámbiala y vuelve a guardar."
     },
     "noJobsEmpty": "Aún no hay trabajos.",
     "noJobsHint": "Haz clic en <strong>Escanear carpetas</strong> para encontrar archivos de subtítulos.",
@@ -267,7 +272,8 @@
       "done": "Aún no hay nada traducido",
       "all": "Aún no hay nada aquí",
       "queue": "Nada en espera ni traduciéndose"
-    }
+    },
+    "reviewing": "Revisando la traducción…"
   },
   "translation_languages": {
     "title": "Idiomas",
@@ -413,7 +419,14 @@
       "resetPromptTitle": "¿Restablecer el prompt del sistema?",
       "resetPromptMessage": "Tu prompt personalizado se sustituirá por el predeterminado. El prompt actual no se conservará.",
       "qualityChecks": "Comprobaciones de calidad de subtítulos",
-      "qualityChecksHint": "Tras cada traducción, marca las líneas que pasan demasiado rápido para leerlas, se solapan con la siguiente, se muestran muy poco tiempo o son demasiado largas para una fila. «Corregir» en los detalles del trabajo solo cambia los tiempos y los saltos de línea, nunca las palabras. Se aplica a salidas SRT y VTT. Desactivado por defecto."
+      "qualityChecksHint": "Tras cada traducción, marca las líneas que pasan demasiado rápido para leerlas, se solapan con la siguiente, se muestran muy poco tiempo o son demasiado largas para una fila. «Corregir» en los detalles del trabajo solo cambia los tiempos y los saltos de línea, nunca las palabras. Se aplica a salidas SRT y VTT. Desactivado por defecto.",
+      "reviewPass": "Revisión de la traducción",
+      "reviewPassHint": "Tras cada traducción, el LLM lee cada línea de origen junto a su traducción y marca los errores de sentido: una mala traducción, sentido omitido o añadido, un nombre o número erróneo, un hablante, género o tiempo verbal equivocado, o una línea en el idioma equivocado. «Marcar» los enumera en los detalles del trabajo y los señala en la vista previa, donde «Aplicar» usa una sugerencia. «Marcar y corregir» además escribe las correcciones, pero solo las que conservan los saltos de línea y ya no están en el idioma de origen. Cuesta aproximadamente una pasada más de tokens de entrada por idioma. Desactivado por defecto.",
+      "reviewPassModes": {
+        "off": "Desactivada",
+        "flag": "Marcar",
+        "fix": "Marcar y corregir"
+      }
     },
     "sources": {
       "title": "Fuentes y supervisión",
@@ -2198,7 +2211,8 @@
       "title": "Título",
       "convert": "Conversión",
       "check": "Comprobación de correcciones",
-      "cleanup": "Limpieza de transcripción"
+      "cleanup": "Limpieza de transcripción",
+      "review": "Revisión de la traducción"
     },
     "topFiles": {
       "title": "Archivos principales"
@@ -2435,6 +2449,76 @@
       "overlap": "Se solapa con la siguiente {{value}} s",
       "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
       "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
+    }
+  },
+  "review": {
+    "title": "Revisión de la traducción",
+    "checking": "Leyendo la revisión…",
+    "loadFailed": "No se pudo leer la revisión de este archivo.",
+    "none": "La revisión no encontró errores de sentido",
+    "skipped": {
+      "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está.",
+      "unreachable": "Revisión omitida: no se pudo contactar con el LLM, así que la traducción queda como está.",
+      "too_long": "Revisión omitida: una petición de revisión no cabe en la ventana de contexto del modelo, así que la traducción queda como está. Carga el modelo con un contexto mayor para revisar este archivo.",
+      "out_of_time": "Revisión omitida: se acabó el tiempo antes de revisar ninguna línea, así que la traducción queda como está."
+    },
+    "count": {
+      "meaning_one": "{{count}} error de sentido",
+      "meaning_many": "{{count}} errores de sentido",
+      "meaning_other": "{{count}} errores de sentido",
+      "omission_one": "{{count}} omite sentido",
+      "omission_many": "{{count}} omiten sentido",
+      "omission_other": "{{count}} omiten sentido",
+      "addition_one": "{{count}} añade sentido",
+      "addition_many": "{{count}} añaden sentido",
+      "addition_other": "{{count}} añaden sentido",
+      "name_or_number_one": "{{count}} nombre o número erróneo",
+      "name_or_number_many": "{{count}} nombres o números erróneos",
+      "name_or_number_other": "{{count}} nombres o números erróneos",
+      "untranslated_one": "{{count}} en el idioma equivocado",
+      "untranslated_many": "{{count}} en el idioma equivocado",
+      "untranslated_other": "{{count}} en el idioma equivocado",
+      "other_one": "{{count}} otro problema",
+      "other_many": "{{count}} otros problemas",
+      "other_other": "{{count}} otros problemas"
+    },
+    "flaggedCount_one": "La revisión marcó {{count}} línea.",
+    "flaggedCount_many": "La revisión marcó {{count}} líneas.",
+    "flaggedCount_other": "La revisión marcó {{count}} líneas.",
+    "offerApply_one": "La vista previa muestra por qué se marcó y ofrece cualquier sugerencia con «Aplicar».",
+    "offerApply_many": "La vista previa muestra por qué se marcó cada una y ofrece cualquier sugerencia con «Aplicar».",
+    "offerApply_other": "La vista previa muestra por qué se marcó cada una y ofrece cualquier sugerencia con «Aplicar».",
+    "holdsSuggestion_one": "{{count}} ya tiene su sugerencia.",
+    "holdsSuggestion_many": "{{count}} ya tienen su sugerencia.",
+    "holdsSuggestion_other": "{{count}} ya tienen su sugerencia.",
+    "correctedCount_one": "{{count}} se corrigió.",
+    "correctedCount_many": "{{count}} se corrigieron.",
+    "correctedCount_other": "{{count}} se corrigieron.",
+    "needsLook_one": "{{count}} aún necesita un vistazo en la vista previa.",
+    "needsLook_many": "{{count}} aún necesitan un vistazo en la vista previa.",
+    "needsLook_other": "{{count}} aún necesitan un vistazo en la vista previa.",
+    "issue": {
+      "meaning": "Error de sentido",
+      "omission": "Sentido omitido",
+      "addition": "Sentido añadido",
+      "name_or_number": "Nombre o número erróneo",
+      "untranslated": "Idioma equivocado",
+      "other": "Otro problema"
+    },
+    "suggestion": "Sugerencia:",
+    "apply": "Aplicar",
+    "applying": "Aplicando…",
+    "applyLine": "a la línea {{index}}",
+    "correctedLabel": "Corregida",
+    "before": "Antes:",
+    "applyFailed": "No se pudo aplicar la sugerencia. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
+    "ownerConflict": "Otro trabajo escribe este archivo, o se está traduciendo. Edita esta línea desde ese trabajo cuando termine.",
+    "lineChanged": "Esta línea cambió desde la revisión.",
+    "gap": {
+      "no_answer": "Líneas sin revisar: {{lines}} de {{total}}. El LLM no dio una respuesta útil para esa parte del archivo, así que esas líneas quedan como se tradujeron.",
+      "unreachable": "Líneas sin revisar: {{lines}} de {{total}}. No se pudo contactar con el LLM antes de terminar la revisión, así que esas líneas quedan como se tradujeron.",
+      "too_long": "Líneas sin revisar: {{lines}} de {{total}}. Esa parte del archivo no cabe en la ventana de contexto del modelo; cargado con un contexto mayor, el modelo puede revisarla.",
+      "out_of_time": "Líneas sin revisar: {{lines}} de {{total}}. Se acabó el tiempo de la revisión antes de llegar a ellas, así que quedan como se tradujeron."
     }
   }
 }

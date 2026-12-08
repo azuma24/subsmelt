@@ -1,5 +1,6 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
 import type { QualityFlag, QualityReport } from "./quality.js";
+import type { JobReview } from "./review.js";
 import type { TranslationBatch } from "./translation-batches.js";
 
 export type JobStatus = "pending" | "translating" | "done" | "error" | "skipped";
@@ -27,6 +28,7 @@ export interface JobRow {
   untranslated_lines: number | null;
   /** What the transcript cleanup did, as JSON (see transcript-cleanup.ts); null when it never ran for this job. */
   transcript_cleanup: string | null;
+  review_pass: string | null;
   duration_seconds: number | null;
   input_tokens: number | null;
   output_tokens: number | null;
@@ -63,6 +65,8 @@ export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_ke
   connection: JobConnection | null;
   /** When the running analysis pass started (ms since epoch), or null. It runs before any cue can finish. */
   analyzing_since: number | null;
+  /** When the running review started (ms since epoch), or null. It runs once every cue is translated. */
+  reviewing_since: number | null;
 }
 
 export interface JobsResponse {
@@ -115,6 +119,7 @@ export interface JobPreview {
   canDownloadBilingual?: boolean;
   /** Present for a finished job while quality checks are on. */
   quality?: QualityReport;
+  review?: JobReview;
 }
 
 /** A `logs` row as stored in SQLite and returned by GET /api/logs. */

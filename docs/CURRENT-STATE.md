@@ -98,6 +98,7 @@ state.
 | Convert batches | `DATA_DIR/convert-batches` or `CONVERT_BATCH_DIR` |
 | Partial translations | `<output>.part` and `<output>.part.json` beside the output |
 | Subtitles as they were before Corrections or the transcript cleanup first rewrote them | `DATA_DIR/corrections-originals/<path in the media folder>` (`corrections.ts`) |
+| Review flags of each job's last run (`job_review_flags`) | `DATA_DIR/subsmelt.db` (`src/server/review-flags.ts`) |
 | Which subtitle contents SubSmelt's Whisper wrote, and which were cleaned (`transcript_marks`, by SHA-256) | `DATA_DIR/subsmelt.db` (`src/server/transcript-marks.ts`) |
 
 A translation task is one target language with its output pattern, for example
@@ -202,8 +203,10 @@ file:
    (`codeShare`), such as `npm install react`, or, in a file mostly in another
    script, a line already in the target's script. A sentence that only
    mentions a program, a site or a flag still counts.
-6. Give each leftover cue one more try (`translateLeftovers`), apply output
-   corrections, and publish.
+6. Give each leftover cue one more try (`translateLeftovers`) and apply output
+   corrections.
+7. With `review_pass` on, review the translation (see Translation review
+   below), then publish.
 
 Chunk size (20 lines) and the analysis sample (500 lines) are constants, not
 settings (`CHUNK` and `ANALYSIS_MAX_LINES` in `translator/plan.ts`). Each
@@ -221,7 +224,8 @@ finished. `<output>.part.json`
 (`cue-progress.ts`) records which cues are really translated, under a work key
 (`work-key.ts`). The key hashes the source bytes, the languages, the prompt, and
 the refine setting. A job resumes only from progress saved under a matching
-key.
+key. The key leaves out `review_pass`, because the review never changes the
+text the chunks saved.
 
 **Transcript cleanup.** With `transcript_cleanup` on, the LLM fixes recognition
 errors in the job's source before the work key is taken, so the key names the
@@ -325,6 +329,143 @@ time alone. The bilingual file ends each cue where the translation ends it.
 
 ASS and SSA outputs are not checked. Their layered and positioned events
 overlap on purpose, and the renderer wraps their lines.
+
+#### Translation review
+
+With `review_pass` set to `flag` or `fix`, a translation job reviews its
+translation once, after the output corrections and before it publishes the file
+(`translator/review-job.ts`, `translator/review-pass.ts`). It reads the text
+that will be published, so it also runs after the Refinement Pass. Each request
+holds up to 40 cues (`REVIEW_BATCH_CUES`), each as its number, its source and
+its translation, with 2 cues on each side to read only (each cut to 200
+characters), the job's notes (its additional instructions, the series glossary
+and the context analysis), up to 50 glossary terms that occur in the batch,
+and, when the user wrote their own translation prompt (a task's override, or a
+global prompt that differs from the default), that prompt under "The
+translator was told". The prompt says that a line condensed for reading, a
+subject or object the source leaves implied and the translation names, and
+words moved across a line break are not errors, that a suggestion keeps
+`<i>`, `{\an8}` and `\N` exactly, and not to flag when unsure. A name or
+number counts as wrong only when it means a different person, place, thing or
+amount; the same name in another script or in its usual form (katakana for
+kanji, a standard Chinese rendering) is not an error.
+
+The reply is a sparse list of `{ index, issue, note, suggestion }` flags. The
+issues are `meaning` (a wrong speaker, gender or tense included), `omission`,
+`addition`, `name_or_number`, `untranslated` and `other` (`shared/review.ts`).
+A flag counts only for a line of the batch whose source and translation both
+have text, once per line, with a known issue and a note. The note is cut to 300
+characters. A line every connection declined, which kept its source text,
+keeps only an `untranslated` flag.
+
+The plain output rules run on every suggestion. One guard then decides whether
+a suggestion is kept at all (`isSafeReplacement` and `settleSuggestions`): it
+must differ from the line, keep its line breaks (ASS `\N` included), pass the
+manual edit's rule unchanged (`cueTextForEdit`, below), keep its `<...>` and
+`{...}` tags in the same order, and not read as the source sent back
+(`untranslatedLineCheck`) unless source and target are the same language. It
+must also show as written: no control character (C0 and C1 other than the
+newline, the BOM, U+2028 and U+2029), no bidi embedding or override
+(U+202A to U+202E), no isolate (U+2066 to U+2069) left open or closed without
+an opener, no interlinear annotation mark (U+FFF9 to U+FFFB), no tag character
+(U+E0000 to U+E007F) outside an emoji tag sequence, no lone surrogate, and in
+ASS no `{` or `}` outside an override block. Marks and joiners that
+right-to-left text uses (LRM, RLM, ALM, ZWJ, ZWNJ), isolates that close, and
+emoji tag sequences (U+1F3F4, tag characters U+E0020 to U+E007E, then U+E007F,
+as in the flags of England, Scotland and Wales) are allowed. Any other suggestion is dropped, and its flag keeps the note
+alone. `flag` records the flags, offers each kept suggestion to Apply, and
+publishes the translation byte for byte as it would be without the review.
+`fix` writes every kept suggestion into its line. A corrected line no longer
+counts as kept source or untranslated. Timings and the number of cues never
+change.
+
+The review sizes its requests to the smallest context window the probe found
+among the job's connections (`reviewContextTokens`, LM Studio only): a quarter
+of the window for the reply, at most 4000 tokens; the notes at most 30% of the
+rest, and at most 1500 tokens when the window is unknown; and as many of the 40
+cues as the rest holds by `estimateTokens`, with a 10% margin. Notes too long
+lose their glossary entries and headings first, since each request carries
+the terms its own lines use, so the summary and the characters stay; then whole
+lines from the end. An analysis entry with `category: person` stays with the
+summary, since its description says who the character is, so the review can
+still check 他 against 她. A request the server refuses as too long for its window
+(`ContextOverflowError`) does not count against the connection: when the error
+names the window, every later request is sized to it, and otherwise the batch
+is halved until it fits. A single cue that still does not fit is left out with
+reason `too_long`, and batches go back to the size they had before the overflow,
+so one huge line in a 300-cue file costs about 16 requests instead of one a
+line.
+
+Once every cue is translated, the translation is the deliverable, and the
+review never fails the job. A reply that is not a flag list is asked again up
+to `REVIEW_RETRIES` (2) times, each at a temperature 0.2 higher; a request no
+connection answers is not asked again. Either way that batch is left out with
+reason `no_answer`, and the review goes on. Three batches left out in a row
+(`REVIEW_FAILED_PARTS_LIMIT`) end the review. When no connection can be
+reached, the review stops at once and the rest is left out with reason
+`unreachable`; it never throws the outage, so the job neither waits nor counts
+a connection loss. The review also has a time limit, `reviewTimeLimitMs`:
+`REVIEW_TIME_PER_LINE_MS` (2 s) a line, at least one request timeout
+(`request_timeout_s`, 300 s by default) plus `REVIEW_TIME_MARGIN_MS` (1 min),
+since a single request may take the whole timeout, and at most
+`REVIEW_TIME_MAX_MS` (20 min), or that floor when it is longer. With the
+default timeout that is 6 to 20 minutes. When it runs out, the request in
+flight is stopped, the flags so far are kept, and the rest is left out with
+reason `out_of_time`, so a server that answers `/models` but hangs holds the
+file for the limit at most. The file is published after the review in both
+modes: the queue skips a pending job whose output exists, so a review that had
+already published would end as `skipped` after a stop or restart. The outcome
+is `reviewed`, with a `gap` of
+`{ lines, of, reason }` when lines were left out, or `skipped` with the reason
+when no line was reviewed. Usage counts the requests as `review`.
+
+The review saves its progress in `<output>.part.json` under the job's work key,
+with a key of its own that hashes the mode and every reviewed line: the cue it
+reached, the flags so far and the lines left out. A job stopped during the
+review goes on from that cue. When the review key no longer matches, the review
+starts over. A fix is applied once, at the end, onto the text the checkpoint
+holds, so a stop never applies one twice. While the review runs, the job row
+in `GET /api/jobs` carries `reviewing_since` (SSE `job:reviewing`), and the
+queue band and the job details say "Reviewing translation…".
+
+Before it marks the job done, `settleJob` writes the outcome to the job row's
+`review_pass` (JSON) and the flags to `job_review_flags`, one row per flagged
+cue (`queue/review-pass.ts`, `saveJobReview` in `review-flags.ts`), and logs
+one line with stage `review`. The claim of a run deletes the job's rows, and
+every reset that clears `transcript_cleanup` clears `review_pass`. The preview
+reads the rows only while `review_pass` says the last run reviewed, so an
+earlier run's flags never show, and returns them as `review` with one query by
+job id.
+
+Apply is `POST /api/jobs/:id/review-flags/:index/apply` (`routes/job-cues.ts`).
+The request carries no text: the server writes the flag's stored suggestion,
+after the same guard (422 `review_suggestion_unsafe`), and only while the line
+still holds the text the review read (409 `review_line_changed`); the preview
+hides Apply on a line that changed and says so once. Apply and every manual
+edit, `PUT /api/jobs/:id/cues`, share the owner check (409 `output_in_use`) and
+the write. A manual edit makes CR line ends plain and drops blank lines at
+either end of the text, so a text cleared to nothing saves an empty cue
+(`cueTextForEdit` in `translator/cue-edits.ts`). The same rule decides for the
+review's suggestions, through `isSafeReplacement`. It follows what standard
+players read, ffmpeg and browsers among them, and refuses an SRT or VTT edit
+with a blank or whitespace-only line inside the text (`edit_blank_line`: most
+players end the cue there), or with a line a lenient player reads as a timing
+line (`edit_timing_line`: two clocks around `-->`, with or without spaces,
+`,` or `.` before the milliseconds, hours optional; the pattern is
+`LENIENT_TIMING_LINE`, apart from the parser's stricter `TIMING_RE`). A VTT
+edit is also refused when its text holds `-->` anywhere (`edit_vtt_arrow`: the
+WebVTT spec forbids it); in SRT, `A --> B` as ordinary text is saved. Neither
+rule applies to ASS, where a cue is one `Dialogue:` line. Every edit must then
+read back as the same cues (`edit_breaks_cue`): the text is written into the
+middle cue of a small file of the output's format and parsed again, and the cue
+count, every timing and the other cues must stay as they were and the cue must
+read as the text written (ASS keeps no spaces at a line's ends). Where a cue
+ends depends only on its own text, so the small file answers for any file. A
+refused edit is a 400 with the `line` it names, a code per reason, and a
+message that says the reason. Either marks a
+flag applied exactly when its line then holds the suggestion. Turning the
+setting on does not run finished jobs again; Re-translate reviews them. Convert
+has no job row and is never reviewed.
 
 ### Transcription
 
@@ -904,7 +1045,7 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 34 settings with their kind (string,
+`src/shared/settings.ts` lists all 35 settings with their kind (string,
 secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.

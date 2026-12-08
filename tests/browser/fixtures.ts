@@ -8,6 +8,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
+import type { JobReview } from "../../src/shared/review";
+import { caseKey } from "../../src/server/media-paths";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -32,6 +34,8 @@ export interface AppFixture {
   jobs: () => Promise<BrowserJob[]>;
   settings: () => Promise<Record<string, string>>;
   completeWhileStopped: (jobId: number) => void;
+  reviewWhileStopped: (jobId: number, review: JobReview) => void;
+  claimOutputWhileStopped: (jobId: number, outputPath: string) => void;
   /** What the fake yt-dlp lists for any playlist from now on. */
   youtubeListing: (listing: object) => void;
 }
@@ -199,6 +203,16 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
     throw new Error(`Browser test server did not become healthy.\n${logs}`);
   };
 
+  const editStoppedDatabase = (edit: (database: Database.Database) => void) => {
+    if (child) throw new Error("Stop the browser test server before editing its recovery fixture");
+    const database = new Database(path.join(dataDirectory, "subsmelt.db"));
+    try {
+      edit(database);
+    } finally {
+      database.close();
+    }
+  };
+
   const get = async <T>(route: string): Promise<T> => {
     const response = await fetch(`${url}${route}`);
     if (!response.ok) throw new Error(`${route} returned ${response.status}`);
@@ -230,15 +244,27 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
       return ((await response.json()) as { jobId: number }).jobId;
     },
     youtubeListing: (listing) => fs.writeFileSync(listingFile, JSON.stringify(listing)),
-    completeWhileStopped: (jobId) => {
-      if (child) throw new Error("Stop the browser test server before editing its recovery fixture");
-      const database = new Database(path.join(dataDirectory, "subsmelt.db"));
-      try {
+    completeWhileStopped: (jobId) =>
+      editStoppedDatabase((database) => {
         database.prepare("UPDATE jobs SET status = 'done', completed_cues = 1, total_cues = 1 WHERE id = ?").run(jobId);
-      } finally {
-        database.close();
-      }
-    },
+      }),
+    reviewWhileStopped: (jobId, review) =>
+      editStoppedDatabase((database) => {
+        const insert = database.prepare(
+          "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        );
+        for (const flag of review.flags) {
+          const applied = flag.applied ? 1 : 0;
+          insert.run(jobId, flag.index, flag.issue, flag.note, flag.suggestion ?? null, flag.translation, applied);
+        }
+        database.prepare("UPDATE jobs SET review_pass = ? WHERE id = ?").run(JSON.stringify(review.outcome), jobId);
+      }),
+    claimOutputWhileStopped: (jobId, outputPath) =>
+      editStoppedDatabase((database) => {
+        database
+          .prepare("UPDATE jobs SET output_path = ?, output_claim = ? WHERE id = ?")
+          .run(outputPath, caseKey(outputPath), jobId);
+      }),
   };
 
   const dispose = async () => {

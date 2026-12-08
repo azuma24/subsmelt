@@ -132,6 +132,7 @@
       "copyTSV": "Tout copier (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lignes",
       "showOnlyChanged": "Afficher uniquement les modifications",
+      "showOnlyReviewFlags": "Afficher uniquement les signalements",
       "copyContext": "Copier le contexte",
       "copyPlot": "Copier le résumé de l’intrigue",
       "copyGlossary": "Copier le glossaire",
@@ -153,7 +154,11 @@
       "discardTitle": "Abandonner vos modifications ?",
       "discardMessage": "Vos modifications de ce sous-titre ne sont pas encore enregistrées. Fermer l'aperçu les fait perdre.",
       "discardConfirm": "Abandonner",
-      "keepEditing": "Continuer"
+      "keepEditing": "Continuer",
+      "editBreaksCue": "La ligne {{line}} couperait son sous-titre ou en ajouterait un à la relecture du fichier. Modifiez-la et enregistrez de nouveau.",
+      "editBlankLine": "La ligne {{line}} contient une ligne vide, et la plupart des lecteurs y terminent le sous-titre. Supprimez la ligne vide et enregistrez de nouveau.",
+      "editTimingLine": "La ligne {{line}} contient une ligne que les lecteurs lisent comme un minutage, ce qui commencerait un nouveau sous-titre. Modifiez-la et enregistrez de nouveau.",
+      "editVttArrow": "La ligne {{line}} contient -->, qui ne peut pas figurer dans un texte WebVTT. Modifiez-la et enregistrez de nouveau."
     },
     "noJobsEmpty": "Aucune tâche pour l’instant.",
     "noJobsHint": "Cliquez sur <strong>Analyser les dossiers</strong> pour découvrir les fichiers de sous-titres.",
@@ -267,7 +272,8 @@
       "done": "Rien n'a encore été traduit",
       "all": "Rien ici pour l'instant",
       "queue": "Rien en attente ni en cours de traduction"
-    }
+    },
+    "reviewing": "Relecture de la traduction…"
   },
   "translation_languages": {
     "title": "Langues",
@@ -413,7 +419,14 @@
       "resetPromptTitle": "Réinitialiser le prompt système ?",
       "resetPromptMessage": "Votre prompt personnalisé sera remplacé par celui par défaut. Le prompt actuel ne sera pas conservé.",
       "qualityChecks": "Contrôles de qualité des sous-titres",
-      "qualityChecksHint": "Après chaque traduction, signale les lignes qui défilent trop vite pour être lues, chevauchent la suivante, restent trop peu de temps à l'écran ou sont trop longues pour une rangée. « Corriger » dans les détails de la tâche ne modifie que le minutage et les retours à la ligne, jamais les mots. S'applique aux sorties SRT et VTT. Désactivé par défaut."
+      "qualityChecksHint": "Après chaque traduction, signale les lignes qui défilent trop vite pour être lues, chevauchent la suivante, restent trop peu de temps à l'écran ou sont trop longues pour une rangée. « Corriger » dans les détails de la tâche ne modifie que le minutage et les retours à la ligne, jamais les mots. S'applique aux sorties SRT et VTT. Désactivé par défaut.",
+      "reviewPass": "Relecture de la traduction",
+      "reviewPassHint": "Après chaque traduction, le LLM lit chaque ligne source à côté de sa traduction et signale les erreurs de sens : un contresens, du sens omis ou ajouté, un nom ou un nombre erroné, un mauvais locuteur, genre ou temps, ou une ligne dans la mauvaise langue. « Signaler » les liste dans les détails de la tâche et les marque dans l'aperçu, où « Appliquer » reprend une suggestion. « Signaler et corriger » écrit aussi les corrections, mais seulement celles qui gardent les retours à la ligne et ne sont plus dans la langue source. Coûte environ une passe de plus en jetons d'entrée par langue. Désactivé par défaut.",
+      "reviewPassModes": {
+        "off": "Désactivée",
+        "flag": "Signaler",
+        "fix": "Signaler et corriger"
+      }
     },
     "sources": {
       "title": "Sources et surveillance",
@@ -2198,7 +2211,8 @@
       "title": "Titre",
       "convert": "Conversion",
       "check": "Vérification des corrections",
-      "cleanup": "Nettoyage de transcription"
+      "cleanup": "Nettoyage de transcription",
+      "review": "Relecture de la traduction"
     },
     "topFiles": {
       "title": "Fichiers les plus utilisés"
@@ -2435,6 +2449,76 @@
       "overlap": "Chevauche la suivante de {{value}} s",
       "long_line": "Ligne de {{value}} caractères (max. {{limit}})",
       "short": "Trop courte · {{value}} s (min. {{limit}} s)"
+    }
+  },
+  "review": {
+    "title": "Relecture de la traduction",
+    "checking": "Chargement de la relecture…",
+    "loadFailed": "Impossible de lire la relecture de ce fichier.",
+    "none": "La relecture n'a trouvé aucune erreur de sens",
+    "skipped": {
+      "no_answer": "Relecture ignorée : le LLM n'a donné aucune réponse exploitable, la traduction reste telle quelle.",
+      "unreachable": "Relecture ignorée : le LLM était injoignable, la traduction reste telle quelle.",
+      "too_long": "Relecture ignorée : une requête de relecture ne tient pas dans la fenêtre de contexte du modèle, la traduction reste telle quelle. Chargez le modèle avec un contexte plus grand pour relire ce fichier.",
+      "out_of_time": "Relecture ignorée : le temps s'est écoulé avant qu'une ligne soit vérifiée, la traduction reste telle quelle."
+    },
+    "count": {
+      "meaning_one": "{{count}} erreur de sens",
+      "meaning_many": "{{count}} erreurs de sens",
+      "meaning_other": "{{count}} erreurs de sens",
+      "omission_one": "{{count}} omet du sens",
+      "omission_many": "{{count}} omettent du sens",
+      "omission_other": "{{count}} omettent du sens",
+      "addition_one": "{{count}} ajoute du sens",
+      "addition_many": "{{count}} ajoutent du sens",
+      "addition_other": "{{count}} ajoutent du sens",
+      "name_or_number_one": "{{count}} nom ou nombre erroné",
+      "name_or_number_many": "{{count}} noms ou nombres erronés",
+      "name_or_number_other": "{{count}} noms ou nombres erronés",
+      "untranslated_one": "{{count}} dans la mauvaise langue",
+      "untranslated_many": "{{count}} dans la mauvaise langue",
+      "untranslated_other": "{{count}} dans la mauvaise langue",
+      "other_one": "{{count}} autre problème",
+      "other_many": "{{count}} autres problèmes",
+      "other_other": "{{count}} autres problèmes"
+    },
+    "flaggedCount_one": "La relecture a signalé {{count}} ligne.",
+    "flaggedCount_many": "La relecture a signalé {{count}} lignes.",
+    "flaggedCount_other": "La relecture a signalé {{count}} lignes.",
+    "offerApply_one": "L'aperçu montre pourquoi elle a été signalée et propose toute suggestion avec « Appliquer ».",
+    "offerApply_many": "L'aperçu montre pourquoi chacune a été signalée et propose toute suggestion avec « Appliquer ».",
+    "offerApply_other": "L'aperçu montre pourquoi chacune a été signalée et propose toute suggestion avec « Appliquer ».",
+    "holdsSuggestion_one": "{{count}} contient désormais sa suggestion.",
+    "holdsSuggestion_many": "{{count}} contiennent désormais leur suggestion.",
+    "holdsSuggestion_other": "{{count}} contiennent désormais leur suggestion.",
+    "correctedCount_one": "{{count}} a été corrigée.",
+    "correctedCount_many": "{{count}} ont été corrigées.",
+    "correctedCount_other": "{{count}} ont été corrigées.",
+    "needsLook_one": "{{count}} reste à vérifier dans l'aperçu.",
+    "needsLook_many": "{{count}} restent à vérifier dans l'aperçu.",
+    "needsLook_other": "{{count}} restent à vérifier dans l'aperçu.",
+    "issue": {
+      "meaning": "Erreur de sens",
+      "omission": "Sens omis",
+      "addition": "Sens ajouté",
+      "name_or_number": "Nom ou nombre erroné",
+      "untranslated": "Mauvaise langue",
+      "other": "Autre problème"
+    },
+    "suggestion": "Suggestion :",
+    "apply": "Appliquer",
+    "applying": "Application…",
+    "applyLine": "à la ligne {{index}}",
+    "correctedLabel": "Corrigée",
+    "before": "Avant :",
+    "applyFailed": "Impossible d'appliquer la suggestion. Vérifiez la connexion à SubSmelt et réessayez.",
+    "ownerConflict": "Une autre tâche écrit ce fichier, ou il est en cours de traduction. Modifiez cette ligne depuis cette tâche une fois qu'elle est terminée.",
+    "lineChanged": "Cette ligne a changé depuis la relecture.",
+    "gap": {
+      "no_answer": "Lignes non relues : {{lines}} sur {{total}}. Le LLM n'a donné aucune réponse exploitable pour cette partie du fichier, ces lignes restent telles que traduites.",
+      "unreachable": "Lignes non relues : {{lines}} sur {{total}}. Le LLM est devenu injoignable avant la fin de la relecture, ces lignes restent telles que traduites.",
+      "too_long": "Lignes non relues : {{lines}} sur {{total}}. Cette partie du fichier ne tient pas dans la fenêtre de contexte du modèle ; chargé avec un contexte plus grand, le modèle peut la relire.",
+      "out_of_time": "Lignes non relues : {{lines}} sur {{total}}. Le temps de la relecture s'est écoulé avant de les atteindre, ces lignes restent telles que traduites."
     }
   }
 }

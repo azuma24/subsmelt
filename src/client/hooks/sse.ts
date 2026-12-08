@@ -10,6 +10,7 @@ export type SSEEventName =
   | "job:error"
   | "job:connection"
   | "job:analyzing"
+  | "job:reviewing"
   | "job:cancelled"
   | "queue:waiting"
   | "queue:finished"
@@ -40,6 +41,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "job:error",
   "job:connection",
   "job:analyzing",
+  "job:reviewing",
   "job:cancelled",
   "queue:waiting",
   "queue:finished",
@@ -82,6 +84,7 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       return [["queue-status"]];
     case "job:analysis":
     case "job:analyzing":
+    case "job:reviewing":
       return [];
     case "job:connection":
       // Parallel runs and fallbacks emit this per chunk.
@@ -199,10 +202,12 @@ function jobEventPatch(name: SSEEventName, data: Record<string, unknown>): Parti
     }
     case "job:analyzing":
       return typeof data.since === "number" || data.since === null ? { analyzing_since: data.since } : null;
+    case "job:reviewing":
+      return typeof data.since === "number" || data.since === null ? { reviewing_since: data.since } : null;
     case "job:analysis":
       return typeof data.analysis === "string" ? { analysis_context: data.analysis } : null;
     case "job:start":
-      return { status: "translating", analyzing_since: null };
+      return { status: "translating", analyzing_since: null, reviewing_since: null };
     case "job:done":
       return {
         status: "done",
