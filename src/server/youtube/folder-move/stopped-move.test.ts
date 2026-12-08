@@ -20,7 +20,9 @@ const { findPlaylist } = await import("../playlists.js");
 const { changingFiles, folderMoveRunning, untilNoFolderMove } = await import("../../folder-move-lock.js");
 const { finishFolderMove, folderMoveReport, folderReservedBy, forgetFolderMove, moveFolder, planFolderMove } =
   await import("./index.js");
-const { resumeFolderMove, stoppedMove } = await import("./index.js");
+const { resumeFolderMoves, stoppedMove } = await import("./index.js");
+/** A start with one stopped move: what became of it, or null when none waited. */
+const resumeFolderMove = async (given: typeof deps) => (await resumeFolderMoves(given))[0] ?? null;
 const { moveForward, viewOf } = await import("./steps.js");
 const { buildMove, rootsOf } = await import("./plan.js");
 
@@ -145,11 +147,15 @@ test("a move waits for work that is changing a file's time, and work that would 
   assert.equal(fs.statSync(path.join(SERENITY_DIR, "Talk serenity001 [serenity001].m4a")).mtimeMs, uploaded.getTime());
 });
 
-test("Forget this move is refused while Finish move can still complete the move", async () => {
+test("Forget this move is refused while the move's files are in the folder the records do not name, and names them", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   await stopAfterRenames();
-  assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "finishable");
-  assert.ok(intent.readIntent());
+  const outcome = await forgetFolderMove(deps, SERENITY);
+  assert.equal(outcome.kind, "unresolved");
+  const forget = outcome.kind === "unresolved" ? outcome.report.forget : null;
+  assert.deepEqual([forget?.allowed, forget?.reason, forget?.files.count], [false, "in_other_folder", 5]);
+  assert.equal(forget?.files.names[0], "YouTube/Serenity/Talk serenity001 [serenity001].en.srt");
+  assert.ok(intent.readIntent(SERENITY));
   assert.equal((await forgetFolderMove(deps, ANCHOR)).kind, "none");
 });
 
@@ -163,9 +169,15 @@ test("a move that cannot be proven is forgotten only when every file its records
   assert.equal(stopped.kind === "failed" && stopped.failure.cause, "is not the file the move listed");
   const report = await folderMoveReport(deps, SERENITY);
   assert.deepEqual(
-    [report?.canFinish, report?.files?.changed, report?.forget],
-    [false, 1, { resolved: 10, unresolved: [] }],
+    [report?.canFinish, report?.files?.changed_old, report?.forget],
+    [false, 1, { allowed: true, reason: null, files: { count: 0, names: [] } }],
   );
+  assert.deepEqual(report?.stoppedBy, [
+    {
+      state: "changed_old",
+      files: { count: 1, names: ["YouTube/Latest/Talk serenity002 [serenity002].m4a"] },
+    },
+  ]);
 
   const { move: _record, ...before } = state();
   assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "forgotten");
@@ -175,23 +187,31 @@ test("a move that cannot be proven is forgotten only when every file its records
   assert.equal(videoRow("serenity001").media_path, OLD_MEDIA);
 });
 
-test("Forget this move names the folder to restore when a file the records name is in neither place", async () => {
+test("a move none of whose files has moved is forgotten even after one was deleted for good", async () => {
   follow(SERENITY, "Latest", ["serenity001", "serenity002"]);
-  await stopAfterRenames();
-  fs.rmSync(path.join(SERENITY_DIR, "Talk serenity002 [serenity002].m4a"));
-  await resumeFolderMove(deps);
-  const before = state();
+  await recordMove();
+  fs.rmSync(path.join(LATEST, "Talk serenity002 [serenity002].m4a"));
+  assert.equal((await finishFolderMove(deps, SERENITY)).kind, "failed");
 
-  const outcome = await forgetFolderMove(deps, SERENITY);
-  assert.equal(outcome.kind, "unresolved");
-  assert.deepEqual(outcome.kind === "unresolved" && outcome.report.forget, {
-    resolved: 0,
-    unresolved: [
-      { tree: "media", folder: "YouTube/Latest", files: 8 },
-      { tree: "notes", folder: "Latest", files: 2 },
-    ],
-  });
-  assert.deepEqual(state(), before);
+  const { move: _record, ...before } = state();
+  assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "forgotten");
+  const { move: record, ...after } = state();
+  assert.deepEqual([after, record], [before, []]);
+});
+
+test("nothing is forgotten while the download folder is empty, as an unmounted volume is", async () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  await recordMove();
+  fs.renameSync(path.join(MEDIA, "YouTube"), path.join(MEDIA, "..", "youtube-away"));
+  fs.mkdirSync(path.join(MEDIA, "YouTube"));
+  try {
+    const outcome = await forgetFolderMove(deps, SERENITY);
+    assert.equal(outcome.kind === "unresolved" && outcome.report.forget.reason, "volume_away");
+    assert.ok(intent.readIntent(SERENITY));
+  } finally {
+    fs.rmdirSync(path.join(MEDIA, "YouTube"));
+    fs.renameSync(path.join(MEDIA, "..", "youtube-away"), path.join(MEDIA, "YouTube"));
+  }
 });
 
 test("a move whose record cannot be read is forgotten once the playlist's own rows all name files on disk", async () => {
@@ -203,9 +223,13 @@ test("a move whose record cannot be read is forgotten once the playlist's own ro
   fs.renameSync(video!.translation, `${video!.translation}.away`);
   const report = await folderMoveReport(deps, SERENITY);
   assert.deepEqual([report?.readable, report?.canFinish, report?.files], [false, false, null]);
-  assert.deepEqual(report?.forget, { resolved: 3, unresolved: [{ tree: null, folder: LATEST, files: 1 }] });
+  assert.deepEqual(report?.forget, {
+    allowed: false,
+    reason: "not_on_disk",
+    files: { count: 1, names: [video!.translation] },
+  });
   assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "unresolved");
-  assert.equal(intent.playlistWithPendingMove(), SERENITY);
+  assert.equal(intent.pendingMoves()[0]?.playlistId, SERENITY);
 
   fs.renameSync(`${video!.translation}.away`, video!.translation);
   const { move: _record, ...before } = state();

@@ -39,6 +39,12 @@ export type FolderMoveRefusal =
   | { code: "source_missing"; path: string }
   | { code: "backup_in_the_way"; path: string }
   | { code: "move_pending"; playlist: FollowRef }
+  /** Another playlist's unfinished move uses the folder, at either end. */
+  | { code: "folder_reserved"; playlist: FollowRef }
+  /** A link is where a file or folder of the move is; a move never follows one. */
+  | { code: "symlink"; path: string }
+  /** The download or notes folder is missing or empty, as an unmounted volume is. */
+  | { code: "volume_away"; tree: "media" | "notes"; path: string }
   | { code: "busy"; work: BusyWork[] };
 
 export interface BusyWork {
@@ -78,43 +84,77 @@ export interface StoppedFolderMove {
   to: string;
   /** Set while the move is renaming files in this process. */
   running: { done: number; total: number } | null;
-  /** What stopped it, when recorded. */
-  error: string | null;
 }
 
-/** How many of a move's listed files are where, as the disk shows them. */
-export interface FolderMoveFiles {
-  total: number;
-  /** Only where they were. */
-  old: number;
-  /** Only where they go. */
-  new: number;
-  /** The same file at both ends. */
-  both: number;
-  /** Not moved, with another file of the name where they go. */
-  blocked: number;
-  /** A file of the name is there, but not the one the move listed. */
-  changed: number;
+/** Where one listed file of a move is, by what holds its old path and its new one. */
+export type FolderMoveFileState =
+  /** Where it was, with its new path free. */
+  | "old"
+  /** Where it goes, with its old path free. */
+  | "new"
+  /** One file under both names: a rename cut short, which Finish move completes. */
+  | "linked"
+  /** The same file at both ends, as two files. */
+  | "both"
+  /** Where it was, with something else at its new path. */
+  | "blocked"
+  /** Where it goes, with something else at its old path. */
+  | "shadowed"
+  /** Its old path holds another file than the one listed; its new path is free. */
+  | "changed_old"
+  /** Its new path holds another file than the one listed; its old path is free. */
+  | "changed_new"
+  /** Both paths are held, neither by the file listed. */
+  | "conflict"
   /** At neither end. */
-  missing: number;
+  | "missing";
+
+/** How many of a move's listed files are in each state, as the disk shows them. */
+export type FolderMoveFiles = { total: number } & Record<FolderMoveFileState, number>;
+
+/** How many names a list shows before it only counts. */
+export const NAMED_FILES_SHOWN = 20;
+
+/** Files by name: the first NAMED_FILES_SHOWN of them, as paths below the media or notes folder, and how many there are. */
+export interface NamedFiles {
+  count: number;
+  names: string[];
 }
 
-/** The files the records name, checked on disk by name; forgetting a move needs every one of them there. */
-export interface ForgetSurvey {
-  resolved: number;
-  /** tree is null, and the folder a full path, when the move's record cannot be read. */
-  unresolved: { tree: FolderMoveTree | null; folder: string; files: number }[];
+/** What "Finish with what is there" would do, read from the disk. Each listed file is in exactly one list. */
+export interface FinishAsFoundPlan {
+  /** Sent back with the request, so the move does what this plan showed or nothing. */
+  token: string;
+  /** Still at their old path, as listed: they are moved. */
+  move: NamedFiles;
+  /** Not the files the move listed: kept, at the new folder (moved there when still at the old one). */
+  changed: NamedFiles;
+  /** At neither end: their videos show Files missing. */
+  missing: NamedFiles;
+  /** Two files hold one name between the folders: while any is listed here, nothing is done. */
+  competing: NamedFiles;
+  /** Why it cannot run now, apart from competing files. */
+  refusal: FolderMoveRefusal | null;
 }
 
-/** A stopped move read from the disk: what Finish move would find and what Forget this move would do. */
+/** A stopped move read from the disk now: what each of its three ways out would find. */
 export interface FolderMoveReport {
   /** False when the record of the move cannot be read: then only the playlist's own rows are known. */
   readable: boolean;
   files: FolderMoveFiles | null;
-  /** True when every listed file is provably at exactly one end, so the move can be completed. */
+  /** True when every listed file is at exactly one end with the other free, so Finish move completes it. */
   canFinish: boolean;
-  /** The folders in which files that keep the move from finishing were expected, with how many. */
-  unproven: { tree: FolderMoveTree; from: string; to: string; files: number }[];
-  forget: ForgetSurvey;
+  /** What keeps Finish move from completing it, by state, with the files by name. */
+  stoppedBy: { state: FolderMoveFileState; files: NamedFiles }[];
+  /** Null when the record cannot be read. */
+  asFound: FinishAsFoundPlan | null;
+  /** Forget this move: allowed when no file of the move is in the folder the records do not name. */
+  forget: {
+    allowed: boolean;
+    /** in_other_folder: listed files sit where the records do not point. not_on_disk: files the rows name are gone. */
+    reason: "in_other_folder" | "not_on_disk" | "volume_away" | null;
+    files: NamedFiles;
+  };
+  /** Why the record cannot be read; null for a readable one. */
   error: string | null;
 }

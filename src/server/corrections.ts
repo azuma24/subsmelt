@@ -14,6 +14,7 @@ import { MEDIA_DIR } from "./scanner.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
 import type { CueEdit } from "./translator/cue-edits.js";
 import { errorMessage } from "./errors.js";
+import { folderMoveHolding, heldMessage } from "./folder-move-lock.js";
 import { carryTranscriptMark, contentSha, markTranscript, type TranscriptMark } from "./transcript-marks.js";
 
 /**
@@ -276,6 +277,8 @@ export function rewriteSubtitleFile(
   rewrite: (content: string, ext: string) => string,
   mark?: TranscriptMark,
 ): FileRewrite {
+  const hold = folderMoveHolding(linkPath);
+  if (hold) return { error: heldMessage(hold) };
   try {
     // Renaming over a symlink would replace the link and leave its target as it was.
     const filePath = fs.realpathSync(linkPath);

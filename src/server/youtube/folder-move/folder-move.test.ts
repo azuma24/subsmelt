@@ -64,7 +64,7 @@ test("renaming the folder moves media, transcripts, translations and notes, and 
   assert.deepEqual(usage, [moved(video.transcript)]);
   const rules = JSON.parse(config.getSetting("correction_rule_sets"));
   assert.deepEqual(rules[0].paths, ["YouTube/Serenity - Latest"]);
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("each moved note reaches the change feed as an upsert naming its previous path", async () => {

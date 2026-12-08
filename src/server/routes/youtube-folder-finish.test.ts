@@ -85,7 +85,7 @@ test("a stopped move is shown on its playlist, keeps its folders, and finishes f
   fs.copyFileSync(moved, old);
   fs.utimesSync(old, fs.statSync(moved).atime, fs.statSync(moved).mtime);
 
-  assert.deepEqual((await summary()).folderMove, { from: "Latest", to: "Serenity", running: null, error: null });
+  assert.deepEqual((await summary()).folderMove, { from: "Latest", to: "Serenity", running: null });
   assert.deepEqual(
     [(await call("DELETE", `/api/youtube/playlists/${SERENITY}`)).status, (await summary())?.id],
     [409, SERENITY],
@@ -100,11 +100,11 @@ test("a stopped move is shown on its playlist, keeps its folders, and finishes f
 
   const report = await call("GET", route("move"));
   assert.deepEqual([report.status, report.body.canFinish, report.body.files.both], [200, false, 1]);
-  assert.deepEqual(report.body.unproven, [{ tree: "media", from: "YouTube/Latest", to: "YouTube/Serenity", files: 1 }]);
+  assert.deepEqual(report.body.stoppedBy, [{ state: "both", files: { count: 1, names: [`YouTube/Latest/${TALK}`] } }]);
 
   const blocked = await call("POST", route("finish"));
   assert.deepEqual([blocked.status, blocked.body.code, blocked.body.failure.state], [409, "move_failed", "pending"]);
-  assert.equal((await summary()).folderMove.error, `YouTube/Latest/${TALK}: is in both folders`);
+  assert.equal(blocked.body.failure.cause, "is in both folders");
   assert.ok(fs.existsSync(old) && fs.existsSync(moved), "nothing was moved or deleted");
 
   fs.rmSync(old);
@@ -116,21 +116,23 @@ test("a stopped move is shown on its playlist, keeps its folders, and finishes f
   assert.equal((await call("GET", route("move"))).status, 404);
 });
 
-test("Forget this move answers with the folder to restore, then drops the record once the files are back", async () => {
-  stoppedMove(old);
-  assert.deepEqual([(await call("DELETE", route("move"))).body.code], ["move_finishable"]);
-
-  // The file is gone from both folders: the move can neither finish nor be forgotten.
-  fs.renameSync(old, path.join(root, "elsewhere.m4a"));
+test("Forget this move names the files in the other folder, then drops the record once none is there", async () => {
+  stoppedMove(moved);
   const refused = await call("DELETE", route("move"));
   assert.deepEqual([refused.status, refused.body.code], [409, "move_unresolved"]);
   assert.deepEqual(refused.body.report.forget, {
-    resolved: 0,
-    unresolved: [{ tree: "media", folder: "YouTube/Latest", files: 1 }],
+    allowed: false,
+    reason: "in_other_folder",
+    files: { count: 1, names: [`YouTube/Serenity/${TALK}`] },
   });
-  assert.match(refused.body.error, /1 in YouTube\/Latest \(the media folder\)\. Put them back there/);
+  assert.match(
+    refused.body.error,
+    /1 of the move's files is in the folder the records do not name: YouTube\/Serenity\//,
+  );
 
   // Put back by a copy, it is not the file the move listed: Finish move refuses it, Forget this move does not.
+  fs.rmSync(moved);
+  fs.mkdirSync(path.dirname(old), { recursive: true });
   fs.writeFileSync(old, "a restored copy");
   assert.equal((await call("POST", route("finish"))).body.failure.cause, "is not the file the move listed");
   const forgotten = await call("DELETE", route("move"));
@@ -140,4 +142,40 @@ test("Forget this move answers with the folder to restore, then drops the record
   );
   assert.equal(fs.readFileSync(old, "utf8"), "a restored copy");
   assert.equal((await call("DELETE", route("move"))).status, 404);
+});
+
+test("Finish with what is there is confirmed with the token of the report, and a stale token gets the new report back", async () => {
+  stoppedMove(old);
+  fs.writeFileSync(old, "changed where it was, and longer than before");
+  const report = (await call("GET", route("move"))).body;
+  assert.deepEqual(
+    [report.canFinish, report.stoppedBy[0].state, report.asFound.changed],
+    [false, "changed_old", { count: 1, names: [`YouTube/Latest/${TALK}`] }],
+  );
+  const stale = await call("POST", route("finish-as-found"), { token: "an earlier reading" });
+  assert.deepEqual(
+    [stale.status, stale.body.code, stale.body.report.asFound.token],
+    [409, "move_changed", report.asFound.token],
+  );
+  assert.ok(fs.existsSync(old), "nothing was moved");
+
+  const finished = await call("POST", route("finish-as-found"), { token: report.asFound.token });
+  assert.deepEqual(
+    [finished.status, finished.body.playlist.folder, finished.body.playlist.folderMove],
+    [200, "Serenity", null],
+  );
+  assert.equal(fs.readFileSync(moved, "utf8"), "changed where it was, and longer than before");
+  assert.equal((await call("POST", route("finish-as-found"), { token: report.asFound.token })).status, 404);
+});
+
+test("Finish with what is there answers with the competing files when two hold one name", async () => {
+  stoppedMove(old);
+  fs.mkdirSync(path.dirname(moved), { recursive: true });
+  fs.writeFileSync(moved, "another file of the same name");
+  const { asFound } = (await call("GET", route("move"))).body;
+  const refused = await call("POST", route("finish-as-found"), { token: asFound.token });
+  assert.deepEqual([refused.status, refused.body.code], [409, "move_competing"]);
+  assert.match(refused.body.error, /Two different files hold one name.*Tide talk \[serenity001\]\.m4a/);
+  assert.equal(fs.readFileSync(old, "utf8"), "media");
+  assert.equal(fs.readFileSync(moved, "utf8"), "another file of the same name");
 });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { clearFinishedJobs, listOverJobsForOutput } from "./db.js";
+import { folderMoveHoldingAny } from "./folder-move-lock.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import { type LogCategory, logger } from "./logger.js";
 
@@ -19,9 +20,11 @@ export function jobIsOver(job: { status: string; source_track?: number | null })
  * many. Their translations, where still on disk, stay as files.
  */
 export function removeDeadJobs(
-  jobs: ReadonlyArray<{ id: number; srt_path: string; output_path: string }>,
+  over: ReadonlyArray<{ id: number; srt_path: string; output_path: string }>,
   category: LogCategory,
 ): number {
+  // A file of an unfinished folder move is in its other folder, not deleted.
+  const jobs = over.filter((job) => !folderMoveHoldingAny([job.srt_path, job.output_path]));
   if (jobs.length === 0) return 0;
   const removed = clearFinishedJobs(jobs.map((job) => job.id));
   for (const job of jobs) removeJobPartialOutput(job.output_path);

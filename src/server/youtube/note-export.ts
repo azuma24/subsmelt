@@ -19,6 +19,7 @@ import {
 } from "./note.js";
 import { findPlaylist, type YoutubePlaylist } from "./playlists.js";
 import type { SubtitlePlan, VideoRow, YoutubeStore } from "./store.js";
+import { folderMoveOfPlaylist, heldMessage } from "../folder-move-lock.js";
 import { mkdirShared, shareFile } from "../shared-files.js";
 
 export interface NotesFolderStatus {
@@ -42,7 +43,7 @@ export function notesFolderStatus(dir: string): NotesFolderStatus {
   }
 }
 
-export type NoteExportFailure = "unknown_video" | "no_media" | "no_transcript" | "notes_folder";
+export type NoteExportFailure = "unknown_video" | "no_media" | "no_transcript" | "notes_folder" | "folder_move";
 
 export class NoteExportError extends Error {
   constructor(
@@ -244,6 +245,9 @@ export async function exportNoteForVideo(
   const video = deps.store.getVideo(videoId);
   if (!video) throw new NoteExportError("unknown_video", `Unknown video ${videoId}`);
   if (!video.media_path) throw new NoteExportError("no_media", `Video ${videoId} has not been downloaded`);
+  // A note written now would go to a folder the unfinished move is leaving, or has not reached.
+  const hold = folderMoveOfPlaylist(video.playlist_id);
+  if (hold) throw new NoteExportError("folder_move", heldMessage(hold));
 
   const media = resolveMediaRelative(video.media_path);
   const dir = path.dirname(media);

@@ -1,5 +1,6 @@
 import type { Express, Response } from "express";
 import { countPendingJobs } from "../db.js";
+import { runQueueSafely } from "../queue.js";
 import { currentTranslationGate, gpuShared, translationHoldsGpu } from "../gpu-gate.js";
 import { logger } from "../logger.js";
 import { broadcast } from "../sse.js";
@@ -46,6 +47,7 @@ import { missingOutputs, type YoutubeWorker } from "../youtube/worker.js";
 import { playlistFolder } from "../youtube/playlist-folder.js";
 import {
   finishFolderMove,
+  finishFolderMoveAsFound,
   folderMoveReport,
   folderReservedBy,
   forgetFolderMove,
@@ -54,8 +56,15 @@ import {
   stoppedMove,
   type FolderMoveDeps,
 } from "../youtube/folder-move/index.js";
-import { failureAnswer, forgetAnswer, refusalAnswer, reservedAnswer } from "../youtube/folder-move/answers.js";
-import { playlistWithPendingMove } from "../youtube/folder-move/intent.js";
+import {
+  AS_FOUND_CHANGED,
+  competingAnswer,
+  failureAnswer,
+  forgetAnswer,
+  refusalAnswer,
+  reservedAnswer,
+} from "../youtube/folder-move/answers.js";
+import { pendingMove } from "../youtube/folder-move/intent.js";
 import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
@@ -71,6 +80,7 @@ const NOTE_ERROR_STATUS: Record<NoteExportFailure, number> = {
   no_media: 409,
   no_transcript: 409,
   notes_folder: 503,
+  folder_move: 409,
 };
 
 export async function youtubeStatus(notesRoot: string, worker?: YoutubeWorker): Promise<YoutubeStatus> {
@@ -141,7 +151,6 @@ const MAX_PICKED_VIDEOS = 1000;
 const FILTER_BUSY = "Another change to this playlist's filter is still being applied. Try again when it finishes.";
 const MOVE_BEFORE_UNFOLLOW = "A folder move of this playlist did not finish. Finish it before unfollowing.";
 const NO_MOVE = "No folder move of this playlist is waiting to finish";
-const FORGET_FINISHABLE = "This move can be finished: choose Finish move instead of forgetting it";
 const FOLDER_NOT_EDITABLE =
   "The folder changes only through PUT /api/youtube/playlists/:id/folder, which moves the files and notes with it";
 
@@ -170,9 +179,11 @@ export function registerYoutubeRoutes(
     transcribeInputs: options.transcribeInputs,
     announce: broadcast,
   };
+  // The downloads, subtitle steps and waiting translations a move held are taken up again.
   const afterMove = () => {
     worker.kick();
     worker.kickSubtitles();
+    if (countPendingJobs(null) > 0) runQueueSafely();
   };
 
   app.get("/api/youtube/pipeline", (_req, res) => {
@@ -433,14 +444,38 @@ export function registerYoutubeRoutes(
     res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
   });
 
+  // Finish with what is there: body { token } from the report the person confirmed.
+  app.post("/api/youtube/playlists/:id/folder/finish-as-found", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = await finishFolderMoveAsFound(moveDeps, playlist.id, req.body?.token).finally(afterMove);
+    if (outcome.kind === "none") return res.status(404).json({ error: NO_MOVE, code: "no_move" });
+    if (outcome.kind === "refused") {
+      const { status, error } = refusalAnswer(outcome.refusal);
+      return res.status(status).json({ error, code: outcome.refusal.code, refusal: outcome.refusal });
+    }
+    if (outcome.kind === "changed")
+      return res.status(409).json({ error: AS_FOUND_CHANGED, code: "move_changed", report: outcome.report });
+    if (outcome.kind === "competing")
+      return res
+        .status(409)
+        .json({ error: competingAnswer(outcome.report), code: "move_competing", report: outcome.report });
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    if (outcome.kind === "unreadable")
+      return res.status(409).json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable" });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
+  });
+
   // Forget this move: the record goes, no file moves and no stored path changes.
   app.delete("/api/youtube/playlists/:id/folder/move", async (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
     const outcome = await forgetFolderMove(moveDeps, playlist.id).finally(afterMove);
     if (outcome.kind === "none") return res.status(404).json({ error: NO_MOVE, code: "no_move" });
-    if (outcome.kind === "finishable")
-      return res.status(409).json({ error: FORGET_FINISHABLE, code: "move_finishable" });
     if (outcome.kind === "unresolved")
       return res
         .status(409)
@@ -452,9 +487,8 @@ export function registerYoutubeRoutes(
   app.delete("/api/youtube/playlists/:id", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
-    // Its banner is the way to finish the move; unfollowed, the move would hold every other one.
-    if (playlistWithPendingMove() === playlist.id)
-      return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
+    // Its banner is the way to finish the move, and the move's hold names the playlist.
+    if (pendingMove(playlist.id)) return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
     removePlaylist(playlist.id);
     store.deleteSyncState(playlist.id);
     logger.info("youtube", `Unfollowed playlist ${playlist.title} (${playlist.id}); files and video records kept`);
@@ -555,6 +589,8 @@ export function registerYoutubeRoutes(
   app.get("/api/youtube/playlists/:id/videos", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
+    // During an unfinished move a file may be in the other folder: its report says which are gone, not this list.
+    const moving = pendingMove(playlist.id) !== null;
     const videos = store.playlistVideos(playlist.id).map((row) => {
       const { subtitle_plan, ...video } = row;
       const pct =
@@ -562,7 +598,7 @@ export function registerYoutubeRoutes(
           ? worker.progressOf(video.video_id)
           : undefined;
       const subtitles = subtitle_plan ? JSON.parse(subtitle_plan) : null;
-      const missing = video.status === "done" ? missingOutputs(row) : null;
+      const missing = video.status === "done" && !moving ? missingOutputs(row) : null;
       return { ...video, subtitles, ...(pct === undefined ? {} : { pct }), ...(missing ? { missing } : {}) };
     });
     res.json({ videos });

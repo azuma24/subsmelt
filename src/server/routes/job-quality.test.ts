@@ -364,3 +364,31 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
   assert.equal(fs.readFileSync(ass.outputPath, "utf8"), "[Events]\n");
   assert.equal(fs.readFileSync(done.outputPath, "utf8"), TRANSLATED);
 });
+
+test("the editor and Fix refuse a translation that an unfinished folder move covers, by the playlist's name", async (t) => {
+  const { setRecordedHolds } = await import("../folder-move-lock.js");
+  const job = fixture("held-by-a-move");
+  const hold = { playlistId: "PLserenity000001", title: "Serenity", covers: (file: string) => file === job.outputPath };
+  setRecordedHolds(() => [hold]);
+  t.after(() => setRecordedHolds(() => []));
+  const before = fs.readFileSync(job.outputPath, "utf8");
+
+  for (const [method, url, body] of [
+    ["PUT", `${base}/${job.id}/cues`, { edits: [{ index: 1, text: "edited" }] }],
+    ["POST", `${base}/${job.id}/quality-fix`, { kinds: ["long_line"] }],
+  ] as const) {
+    const res = await fetch(url, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const answer = (await res.json()) as { code: string; error: string; playlistId: string };
+    assert.deepEqual(
+      [res.status, answer.code, answer.playlistId],
+      [409, "folder_move_pending", "PLserenity000001"],
+      url,
+    );
+    assert.match(answer.error, /The folder of the playlist Serenity is being moved/);
+  }
+  assert.equal(fs.readFileSync(job.outputPath, "utf8"), before);
+});

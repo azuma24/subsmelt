@@ -4,6 +4,7 @@ import {
   countPendingJobs,
   claimJobOutput,
   claimPendingJob,
+  nextPendingJob,
   forceJob,
   getJob,
   getJobOutputOwner,
@@ -44,7 +45,7 @@ import { recordUsage } from "./usage.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import type { DependencyUnavailableError } from "./dependency-unavailable.js";
 import type { Waiter } from "./dependency-wait.js";
-import { folderMoveRunning, untilNoFolderMove } from "./folder-move-lock.js";
+import { folderMoveHoldingAny } from "./folder-move-lock.js";
 import { llmWait } from "./llm-wait.js";
 import { DEFAULT_TEMPERATURE } from "../shared/llm.js";
 import type { QueueStartOutcome } from "../shared/jobs.js";
@@ -396,9 +397,13 @@ function resolvedOutputPath(job: JobRow): string {
  * same job. Returns null when the queue is drained (or stop was requested).
  * Skipped (output-exists) jobs are consumed here and the next one is tried.
  */
+// A job whose files an unfinished folder move covers stays waiting; the claim does not wait, so no move starts in between.
+const heldByFolderMove = (job: JobRow): boolean =>
+  folderMoveHoldingAny([job.srt_path, job.output_path, job.video_path]) !== null;
+
 function claimNextJob(filter: Set<number> | null): JobRow | null {
   while (!isStopRequested()) {
-    const claimed = claimPendingJob(filter);
+    const claimed = claimPendingJob(filter, heldByFolderMove);
     if (!claimed) return null;
     claimedJobs.add(claimed.id);
     const outputPath = resolvedOutputPath(claimed);
@@ -472,8 +477,9 @@ async function repairMissingTitles() {
   }
 }
 
+/** True while a job waits that the queue may take: one held by a folder move waits for the move, not for a slot. */
 function hasPendingJobs(filter: Set<number> | null): boolean {
-  return countPendingJobs(filter) > 0;
+  return nextPendingJob(filter, heldByFolderMove) !== null;
 }
 
 /**
@@ -504,11 +510,6 @@ async function adaptiveWorker(index: number, filter: Set<number> | null) {
   const IDLE_MAX_MS = 5_000;
   let idleWaitMs = IDLE_MIN_MS;
   while (!isStopRequested() && !noConnectionReachable) {
-    // A folder move renames the files a job would read. Nothing below waits before the claim, so no move can start in between.
-    if (folderMoveRunning()) {
-      await untilNoFolderMove();
-      continue;
-    }
     const { mode, pool: resolvedPool } = resolveConnectionPool(getAllSettings());
     const pool = availablePool(resolvedPool);
     const parallel = mode === "parallel" && pool.length > 1;

@@ -463,18 +463,26 @@ export function countPendingJobs(ids?: Set<number> | null): number {
   ).count;
 }
 
-export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
+/** The first waiting job in queue order that `held` does not keep back, without claiming it. */
+export function nextPendingJob(ids?: Set<number> | null, held: (job: JobRow) => boolean = () => false): JobRow | null {
   const values = ids && ids.size > 0 ? Array.from(ids) : [];
   const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
   // The Library shows each waiting job's place in this order (src/shared/queue-order.ts); routes/run-next.test.ts keeps the two in step.
   const select = db.prepare(
-    `SELECT * FROM jobs WHERE status = 'pending'${NOT_PAUSED}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
+    `SELECT * FROM jobs WHERE status = 'pending'${NOT_PAUSED}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1 OFFSET ?`,
   );
+  for (let passed = 0; ; passed++) {
+    const job = select.get(...values, passed) as JobRow | undefined;
+    if (!job || !held(job)) return job ?? null;
+  }
+}
+
+export function claimPendingJob(ids?: Set<number> | null, held?: (job: JobRow) => boolean): JobRow | null {
   const claim = db.prepare(
     "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
   return db.transaction(() => {
-    const job = select.get(...values) as JobRow | undefined;
+    const job = nextPendingJob(ids, held);
     if (!job || claim.run(job.id).changes !== 1) return null;
     return job;
   })();

@@ -33,7 +33,7 @@ import { registerUsageRoutes } from "./routes/usage.js";
 import { dateDownloadedMediaAtBoot } from "./youtube/media-dates.js";
 import { NOTES_ROOT, YoutubeStore } from "./youtube/store.js";
 import { YoutubeWorker } from "./youtube/worker.js";
-import { resumeFolderMove } from "./youtube/folder-move/index.js";
+import { resumeFolderMoves } from "./youtube/folder-move/index.js";
 import { registerTranscriptionRoutes } from "./routes/transcription.js";
 import { errorMessage } from "./errors.js";
 
@@ -179,7 +179,7 @@ app.get("/{*splat}", (_req, res) => {
 // ======== Start ========
 resetInterruptedJobs();
 try {
-  await resumeFolderMove({ store: youtubeStore, worker: youtubeWorker, transcribeInputs });
+  await resumeFolderMoves({ store: youtubeStore, worker: youtubeWorker, transcribeInputs });
 } catch (error) {
   // The record stays, so its playlist stays held; the rest of SubSmelt still starts.
   logger.error("youtube", `A stopped folder move could not be resumed: ${errorMessage(error)}`);

@@ -21,7 +21,11 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { findPlaylist, readPlaylists, removePlaylist } = await import("../playlists.js");
-const { finishFolderMove, folderMoveReport, moveFolder, planFolderMove, resumeFolderMove } = await import("./index.js");
+const { finishFolderMove, folderMoveReport, moveFolder, planFolderMove, resumeFolderMoves } = await import(
+  "./index.js"
+);
+/** A start with one stopped move: what became of it, or null when none waited. */
+const resumeFolderMove = async (given: typeof deps) => (await resumeFolderMoves(given))[0] ?? null;
 const { provesMoved } = await import("./classify.js");
 const { diskPath } = await import("./disk.js");
 const { moveForward, viewOf } = await import("./steps.js");
@@ -72,7 +76,7 @@ async function stopAfterRenames() {
 async function stoppedWith(pattern: RegExp) {
   const outcome = await resumeFolderMove(deps);
   assert.equal(outcome?.kind === "failed" && outcome.failure.state, "pending");
-  const kept = intent.readIntent();
+  const kept = intent.readIntent(SERENITY);
   assert.match(kept?.error ?? "", pattern);
   assert.equal(videoRow("serenity001").media_path, OLD_MEDIA, "no record names a folder its file is not in");
   assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
@@ -88,7 +92,7 @@ test("a move stopped after its renames is finished when Docker or a sync tool ha
   assert.equal(findPlaylist(SERENITY)?.folder, "Serenity");
   assert.equal(videoRow("serenity001").media_path, NEW_MEDIA);
   assert.ok(resolves("serenity001"));
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("a file that appears in the old folder while a move is stopped is not the move's: it stays, and the move finishes", async () => {
@@ -102,7 +106,7 @@ test("a file that appears in the old folder while a move is stopped is not the m
   assert.ok(fs.existsSync(stray));
   assert.equal(listing(SERENITY_DIR)?.includes("stray.txt"), false);
   assert.ok(resolves("serenity001"));
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("a download that arrives in the old folder while a move is stopped keeps its place and its record", async () => {
@@ -133,7 +137,9 @@ test("a shared-folder move whose new folder was deleted before the restart is st
   assert.deepEqual(everyFile(), left);
   const report = await folderMoveReport(deps, SERENITY);
   assert.deepEqual([report?.canFinish, report?.files?.missing, report?.files?.new], [false, 12, 3]);
-  assert.deepEqual(report?.unproven, [{ tree: "media", from: "YouTube/Latest", to: "YouTube/Serenity", files: 12 }]);
+  const [missing] = report?.stoppedBy ?? [];
+  assert.deepEqual([report?.stoppedBy.length, missing?.state, missing?.files.count], [1, "missing", 12]);
+  assert.equal(missing?.files.names[0], "YouTube/Latest/Talk serenity001 [serenity001].en.srt");
 });
 
 test("a whole-folder move whose new folder was deleted and whose old folder was made again empty is stopped", async () => {
@@ -201,13 +207,13 @@ test("a move stopped after its records were rewritten keeps its record until its
 
   const away = await resumeFolderMove(deps);
   assert.equal(away?.kind === "failed" && away.failure.state, "pending");
-  const kept = intent.readIntent();
+  const kept = intent.readIntent(SERENITY);
   assert.equal(kept?.kind === "readable" && kept.phase, "committed");
 
   fs.renameSync(path.join(tmp, "notes-away"), path.join(NOTES, "Serenity"));
   assert.equal((await resumeFolderMove(deps))?.kind, "moved");
   assert.ok(resolves("serenity001"));
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("a move cut short after any rename is finished by the next start, and finishing twice changes nothing", async () => {
@@ -261,7 +267,7 @@ test("a move whose rename fails puts every file back and leaves the records as t
   assert.equal(listing(SERENITY_DIR), null);
   assert.equal(videoRow("serenity001").media_path, OLD_MEDIA);
   assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("a stopped move whose folders are away at the next start waits for them instead of guessing", async () => {
@@ -277,7 +283,7 @@ test("a stopped move whose folders are away at the next start waits for them ins
   fs.renameSync(path.join(tmp, "unmounted"), MEDIA);
   assert.equal((await resumeFolderMove(deps))?.kind, "moved");
   assert.ok(resolves("serenity001"));
-  assert.equal(intent.readIntent(), null);
+  assert.equal(intent.readIntent(SERENITY), null);
 });
 
 test("a record of a move that cannot be read keeps its playlist held and refuses new moves, and does not stop the start", async () => {
@@ -288,10 +294,11 @@ test("a record of a move that cannot be read keeps its playlist held and refuses
 
   const resumed = await resumeFolderMove(deps);
   assert.equal(resumed?.kind, "unreadable");
-  assert.equal(intent.playlistWithPendingMove(), SERENITY);
-  assert.ok(intent.readIntent()?.error, "the record is kept and marked stopped");
-  for (const playlist of [SERENITY, ANCHOR])
-    assert.equal((await planFolderMove(deps, playlist, "Elsewhere")).refusal?.code, "move_pending", playlist);
+  assert.equal(intent.pendingMoves()[0]?.playlistId, SERENITY);
+  assert.ok(intent.readIntent(SERENITY)?.error, "the record is kept and marked stopped");
+  assert.equal((await planFolderMove(deps, SERENITY, "Elsewhere")).refusal?.code, "move_pending");
+  assert.equal((await planFolderMove(deps, ANCHOR, "Elsewhere")).refusal, null, "another playlist still moves");
+  assert.equal((await planFolderMove(deps, ANCHOR, "Serenity")).refusal?.code, "folder_reserved");
 });
 
 test("a record whose JSON is not a folder move this version knows is unreadable too", async () => {
@@ -300,5 +307,5 @@ test("a record whose JSON is not a folder move this version knows is unreadable 
   const earlier = { playlistId: SERENITY, steps: [{ tree: "media", kind: "dir", from: "a", to: "b" }] };
   db.prepare("UPDATE youtube_folder_moves SET move = ?").run(JSON.stringify(earlier));
   assert.equal((await resumeFolderMove(deps))?.kind, "unreadable");
-  assert.equal(intent.playlistWithPendingMove(), SERENITY);
+  assert.equal(intent.pendingMoves()[0]?.playlistId, SERENITY);
 });

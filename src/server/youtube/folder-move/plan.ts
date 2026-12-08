@@ -1,6 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import db from "../../db.js";
+import { getSetting } from "../../config.js";
 import { correctionOriginalsRoot } from "../../corrections.js";
+import { normalizeMediaSubfolder } from "../../media-paths.js";
 import { folderMoveRunning } from "../../folder-move-lock.js";
 import { MEDIA_DIR } from "../../scanner.js";
 import { inFlightTranscriptions } from "../../transcription/in-flight.js";
@@ -18,8 +21,12 @@ import { parseFolderName, readPlaylists, type YoutubePlaylist } from "../playlis
 import type { YoutubeStore } from "../store.js";
 import { standingOf } from "./classify.js";
 import { DiskReading, diskPath, eachLimited, readListing } from "./disk.js";
-import { playlistWithPendingMove } from "./intent.js";
-import { TREES, type ManifestEntry, type Roots, type Tree } from "./manifest.js";
+import { COMPETING } from "./classify.js";
+import { pendingMove, pendingMoves } from "./intent.js";
+import { OBSTACLE, TREES, type ManifestEntry, type Roots, type Tree } from "./manifest.js";
+import { movedPath, ownFile, treeOf, type StoredMove } from "./move.js";
+
+export { movedPath, treeOf, type StoredMove } from "./move.js";
 
 export interface FolderMoveDeps {
   store: YoutubeStore;
@@ -29,69 +36,11 @@ export interface FolderMoveDeps {
   announce?: (event: string, data: object) => void;
 }
 
-interface FolderPair {
-  from: string;
-  to: string;
-}
-
-export interface StoredMove {
-  playlistId: string;
-  mode: "whole" | "split";
-  folder: FolderPair;
-  media: FolderPair;
-  notes: FolderPair | null;
-  split: { media: boolean; notes: boolean };
-  videoIds: string[];
-  /** Every file the move relocates, written before the first one moves. */
-  entries: ManifestEntry[];
-}
-
 export const rootsOf = (store: YoutubeStore): Roots => ({
   media: MEDIA_DIR,
   notes: store.notesRoot,
   originals: correctionOriginalsRoot(),
 });
-
-/** The folders a tree's files move between, and whether only this follow's files in them move. */
-export function treeOf(move: StoredMove, tree: Tree): { folders: FolderPair | null; split: boolean } {
-  return tree === "notes"
-    ? { folders: move.notes, split: move.split.notes }
-    : { folders: move.media, split: move.split.media };
-}
-
-const isInside = (rel: string) =>
-  rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-
-// Downloads are named "<title> [<id>].<ext>"; notes "<title> (<id>).md", or "<id>.md" alone.
-const MEDIA_IDS = /\[([^[\]]+)\]\./g;
-const NOTE_ID = /\(([^()]+)\)\.md$/;
-const BARE_NOTE_ID = /^(.+)\.md$/;
-
-// Read once per move: a split move matches thousands of names and rows against its video ids.
-const idSets = new WeakMap<StoredMove, ReadonlySet<string>>();
-function idsOf(move: StoredMove): ReadonlySet<string> {
-  const known = idSets.get(move);
-  if (known) return known;
-  const ids = new Set(move.videoIds);
-  idSets.set(move, ids);
-  return ids;
-}
-
-function ownFile(tree: Tree, name: string, move: StoredMove): boolean {
-  const ids = idsOf(move);
-  if (tree !== "notes") return [...name.matchAll(MEDIA_IDS)].some((match) => ids.has(match[1]!));
-  return [NOTE_ID.exec(name)?.[1], BARE_NOTE_ID.exec(name)?.[1]].some((id) => id !== undefined && ids.has(id));
-}
-
-/** Where a stored path under the old folder belongs after the move; null when the move does not own it. */
-export function movedPath(move: StoredMove, roots: Roots, tree: Tree, file: string): string | null {
-  const { folders, split } = treeOf(move, tree);
-  if (!folders) return null;
-  const rel = path.relative(diskPath(roots, tree, folders.from), file);
-  if (!isInside(rel)) return null;
-  if (split && (rel.includes(path.sep) || !ownFile(tree, rel, move))) return null;
-  return path.join(diskPath(roots, tree, folders.to), rel);
-}
 
 const parentOf = (folder: string) => (path.posix.dirname(folder) === "." ? "" : path.posix.dirname(folder));
 const sharing = (folder: string, others: readonly YoutubePlaylist[]) =>
@@ -164,11 +113,30 @@ function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown)
   return { move, plan, others, insideRoot: Boolean(from && to) };
 }
 
+/**
+ * The playlist whose unfinished move uses one of these folders, at either end. Its move may still rename
+ * files there, so no other move and no new follow may use them until it is finished.
+ */
+export function reservedBy(exceptId: string | null, folders: readonly string[]): string | null {
+  const keys = folders.map((folder) => folderKey(folder.trim()));
+  const overlaps = (held: string) =>
+    keys.some((key) => folderWithin(key, folderKey(held)) || folderWithin(folderKey(held), key));
+  const holder = pendingMoves().find(
+    (pending) => pending.playlistId !== exceptId && [pending.source, pending.target].some(overlaps),
+  );
+  return holder?.playlistId ?? null;
+}
+
+/** The folders and video ids a move to this name would have, before the disk is read: enough to hold its files. */
+export const moveShape = (store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown): StoredMove =>
+  draftMove(store, playlist, raw).move;
+
 /** Why the name alone rules the move out, before the disk is read. */
 function namingRefusals(store: YoutubeStore, draft: Draft, holdsLock: boolean): FolderMoveRefusal[] {
   const { move, others, insideRoot } = draft;
   const refusals: FolderMoveRefusal[] = [];
-  const pending = playlistWithPendingMove() ?? (holdsLock ? null : folderMoveRunning()?.playlistId);
+  const running = holdsLock ? null : folderMoveRunning()?.playlistId;
+  const pending = pendingMove(move.playlistId)?.playlistId ?? running;
   if (pending) refusals.push({ code: "move_pending", playlist: followRefOf(store, pending) });
   if (!insideRoot) return [...refusals, { code: "download_root" }];
   const sameFolder =
@@ -177,24 +145,81 @@ function namingRefusals(store: YoutubeStore, draft: Draft, holdsLock: boolean): 
   if (sameFolder) return [...refusals, { code: "same_folder" }];
   const user = sharing(move.folder.to, others)[0] ?? (move.notes ? sharingNotes(move.notes.to, others)[0] : undefined);
   if (user) refusals.push({ code: "folder_in_use", by: followRef(store, user) });
+  const reserved = reservedBy(move.playlistId, [move.folder.from, move.folder.to]);
+  if (reserved) refusals.push({ code: "folder_reserved", playlist: followRefOf(store, reserved) });
   return refusals;
 }
 
-async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Promise<ManifestEntry[]> {
+interface Manifest {
+  entries: ManifestEntry[];
+  /** Links found where the move's files and folders are: a move never follows one, so it does not start. */
+  links: string[];
+}
+
+async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Promise<Manifest> {
   const entries: ManifestEntry[] = [];
+  const links: string[] = [];
   for (const tree of TREES) {
     const { folders, split } = treeOf(move, tree);
     if (!folders) continue;
+    for (const folder of [folders.from, folders.to]) {
+      const link = await disk.linkOnTheWay(roots[tree], diskPath(roots, tree, folder));
+      if (link) links.push(path.relative(roots[tree], link).split(path.sep).join("/"));
+    }
     const dir = diskPath(roots, tree, folders.from);
     const names = (await disk.filesBelow(roots[tree], dir, !split)).filter(
       (name) => !split || ownFile(tree, name, move),
     );
     await eachLimited(names, async (name) => {
-      const found = await disk.file(roots[tree], path.join(dir, ...name.split("/")));
-      if (found) entries.push({ tree, from: `${folders.from}/${name}`, to: `${folders.to}/${name}`, ...found });
+      const found = await disk.occupant(roots[tree], path.join(dir, ...name.split("/")));
+      if (found === OBSTACLE) links.push(`${folders.from}/${name}`);
+      else if (found) {
+        const { size, mtimeMs } = found;
+        entries.push({ tree, from: `${folders.from}/${name}`, to: `${folders.to}/${name}`, size, mtimeMs });
+      }
     });
   }
-  return entries.sort((a, b) => TREES.indexOf(a.tree) - TREES.indexOf(b.tree) || (a.from < b.from ? -1 : 1));
+  entries.sort((a, b) => TREES.indexOf(a.tree) - TREES.indexOf(b.tree) || (a.from < b.from ? -1 : 1));
+  return { entries, links: links.sort() };
+}
+
+const downloadRoot = (): string =>
+  path.join(MEDIA_DIR, ...(normalizeMediaSubfolder(getSetting("youtube_download_dir")) ?? "").split("/"));
+
+async function emptyOrGone(dir: string): Promise<boolean> {
+  const names = await fs.promises.readdir(dir).catch(() => null);
+  return !names || names.length === 0;
+}
+
+/** The first link on the way from the media folder to a playlist's folder, as a path below the media folder. */
+async function linkTo(disk: DiskReading, folder: string): Promise<string | null> {
+  const dir = path.join(downloadRoot(), ...folder.split("/"));
+  const link = await disk.linkOnTheWay(MEDIA_DIR, dir);
+  return link && path.relative(MEDIA_DIR, link).split(path.sep).join("/");
+}
+
+/**
+ * The root that looks unmounted while the move lists files below it: it is not a folder, or holds
+ * nothing. An unmounted share is an empty folder, and a reading of one takes every file for deleted.
+ */
+export async function volumeAway(move: StoredMove, roots: Roots): Promise<FolderMoveRefusal | null> {
+  const lists = (tree: Tree) => move.entries.some((entry) => entry.tree === tree);
+  if (lists("media") && (await emptyOrGone(downloadRoot())))
+    return { code: "volume_away", tree: "media", path: downloadRoot() };
+  if (lists("notes") && (await emptyOrGone(roots.notes)))
+    return { code: "volume_away", tree: "notes", path: roots.notes };
+  return null;
+}
+
+/** The same for the whole library: a root that holds nothing while the records name files below it. */
+export async function libraryVolumeAway(store: YoutubeStore): Promise<FolderMoveRefusal | null> {
+  const names = (column: "media_path" | "note_path") =>
+    store.db.prepare(`SELECT 1 FROM youtube_videos WHERE ${column} IS NOT NULL LIMIT 1`).get() !== undefined;
+  if (names("media_path") && (await emptyOrGone(downloadRoot())))
+    return { code: "volume_away", tree: "media", path: downloadRoot() };
+  if (names("note_path") && (await emptyOrGone(store.notesRoot)))
+    return { code: "volume_away", tree: "notes", path: store.notesRoot };
+  return null;
 }
 
 export const likePrefix = (prefix: string) => `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -249,13 +274,13 @@ async function diskRefusals(
     const stored = tree === "media" ? recordsUnder(store, folders.from) : notesUnder(store, from);
     if (stored && !(await disk.folder(roots[tree], from)))
       refusals.push({ code: "source_missing", path: folders.from });
-    const taken = (await disk.isFile(roots[tree], to)) || (await disk.folder(roots[tree], to))?.size;
+    const taken = (await disk.folder(roots[tree], to))?.size ?? (await disk.occupant(roots[tree], to));
     if (taken) refusals.push({ code: "target_exists", path: folders.to });
   }
   if (recordsUnder(store, move.media.to)) refusals.push({ code: "target_has_records", path: move.media.to });
   const standing = standingOf(move.entries, await readListing(move.entries, roots));
   const stateOf = (index: number) => standing.states[index]!;
-  const inTheWay = move.entries.filter((_, index) => stateOf(index) === "blocked" || stateOf(index) === "both");
+  const inTheWay = move.entries.filter((_, index) => COMPETING.includes(stateOf(index)));
   // A merge never replaces a backup: one of the same name at the new folder keeps the move from starting.
   const backup = inTheWay.find((entry) => entry.tree === "originals");
   if (backup) refusals.push({ code: "backup_in_the_way", path: backup.to });
@@ -263,7 +288,7 @@ async function diskRefusals(
   if (other && !refusals.some((refusal) => refusal.code === "target_exists"))
     refusals.push({ code: "target_exists", path: other.to });
   // A file that left or changed between the two readings is one something else is working on.
-  const unsettled = move.entries.find((_, index) => stateOf(index) === "missing" || stateOf(index) === "changed");
+  const unsettled = move.entries.find((_, index) => stateOf(index) !== "old" && !COMPETING.includes(stateOf(index)));
   if (unsettled) refusals.push({ code: "source_missing", path: unsettled.from });
   return refusals;
 }
@@ -301,11 +326,18 @@ export async function buildMove(
   const { move } = draft;
   if (draft.plan.refusal) return { plan: draft.plan, move: null };
   const naming = namingRefusals(deps.store, draft, holdsLock);
-  const unplaceable = naming.some((refusal) => refusal.code === "download_root" || refusal.code === "same_folder");
-  if (unplaceable) return { plan: { ...draft.plan, refusal: naming[0]!, refusals: naming }, move: null };
   const disk = new DiskReading();
-  move.entries = await manifestOf(move, roots, disk);
-  const onDisk = await diskRefusals(deps.store, move, roots, disk);
+  const unplaceable = naming.some((refusal) => refusal.code === "download_root" || refusal.code === "same_folder");
+  if (unplaceable) {
+    // A folder that is a link out of the media folder is not inside it: the link is the thing to name.
+    const link = (await linkTo(disk, move.folder.from)) ?? (await linkTo(disk, move.folder.to));
+    const refusals: FolderMoveRefusal[] = link ? [{ code: "symlink", path: link }] : naming;
+    return { plan: { ...draft.plan, refusal: refusals[0]!, refusals }, move: null };
+  }
+  const { entries, links } = await manifestOf(move, roots, disk);
+  move.entries = entries;
+  const linked: FolderMoveRefusal[] = links.slice(0, 1).map((link) => ({ code: "symlink", path: link }));
+  const onDisk = [...linked, ...(await diskRefusals(deps.store, move, roots, disk))];
   // Read last and without a wait after it, so no work on these files can start between this and the record.
   const busy = busyRefusal(deps, move, roots);
   const refusals = [...naming, ...onDisk, ...(busy ? [busy] : [])];

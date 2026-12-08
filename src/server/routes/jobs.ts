@@ -58,6 +58,7 @@ import { listActiveBatches } from "../translation-batches.js";
 import { parsePositiveInteger, parsePositiveIntegerArray } from "./validation.js";
 import { sanitizeLanguageName } from "../language-codes.js";
 import { errorMessage } from "../errors.js";
+import { folderMoveHolding, heldMessage } from "../folder-move-lock.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
@@ -114,6 +115,11 @@ function rejectUnchanged(res: Response, id: number) {
 }
 
 export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+  const hold = folderMoveHolding(job.output_path);
+  if (hold) {
+    res.status(409).json({ error: heldMessage(hold), code: "folder_move_pending", playlistId: hold.playlistId });
+    return true;
+  }
   const owner = getJobOutputOwner(job.output_path);
   if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
   res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });

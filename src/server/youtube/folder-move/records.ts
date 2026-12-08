@@ -5,7 +5,7 @@ import { caseKey } from "../../media-paths.js";
 import { MEDIA_DIR } from "../../scanner.js";
 import { findPlaylist, savePlaylist } from "../playlists.js";
 import type { YoutubeStore } from "../store.js";
-import type { MovedProof } from "./classify.js";
+import type { MovedProof, SettledProof } from "./classify.js";
 import { markCommitted } from "./intent.js";
 import type { Roots, Tree } from "./manifest.js";
 import { likePrefix, movedPath, type StoredMove } from "./plan.js";
@@ -98,14 +98,15 @@ function rewriteLibraryFolder(move: StoredMove): void {
 
 /**
  * Points every stored path of the move at the new folder, in one transaction with the move's own record.
- * It takes the proof that every listed file is there. A path whose file stayed in the old folder, because
- * the move never listed it, keeps naming the old folder.
+ * It takes the proof that no listed file is left at an old path. A path whose file stayed in the old folder,
+ * because the move never listed it, keeps naming the old folder; one whose file is gone names the new one,
+ * where its video shows Files missing.
  */
 export function rewriteRecords(
   store: YoutubeStore,
   move: StoredMove,
   roots: Roots,
-  proof: MovedProof,
+  proof: MovedProof | SettledProof,
   leftAtOld: ReadonlySet<string>,
   now: string,
 ): void {
@@ -116,6 +117,6 @@ export function rewriteRecords(
     rewriteLibraryFolder(move);
     const playlist = findPlaylist(move.playlistId);
     if (playlist) savePlaylist({ ...playlist, folder: move.folder.to });
-    markCommitted(proof);
+    markCommitted(move.playlistId, proof);
   })();
 }
