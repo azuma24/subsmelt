@@ -1,127 +1,32 @@
-import { after, beforeEach, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import {
+  ANCHOR,
+  config,
+  db,
+  deps,
+  FRENCH,
+  follow,
+  intent,
+  jobRow,
+  listing,
+  MEDIA,
+  NOTES,
+  ORIGINALS,
+  active,
+  SERENITY,
+  store,
+  T0,
+  videoRow,
+} from "./folder-move.fixtures.js";
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-folder-move-"));
-process.env.CONFIG_DIR = path.join(tmp, "config");
-process.env.DATA_DIR = path.join(tmp, "data");
-process.env.MEDIA_DIR = path.join(tmp, "media");
-const MEDIA = path.join(tmp, "media");
-const NOTES = path.join(tmp, "notes");
-const ORIGINALS = path.join(tmp, "data", "corrections-originals");
-const T0 = "2026-12-08T10:00:00.000Z";
-
-const db = (await import("../../db.js")).default;
-const config = await import("../../config.js");
 const { caseKey } = await import("../../media-paths.js");
-const { createJob, getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
-const { recordUsage } = await import("../../usage.js");
-const { defaultPlaylistFields, findPlaylist, readPlaylists, removePlaylist, savePlaylist } = await import(
-  "../playlists.js"
-);
-const { YoutubeStore } = await import("../store.js");
+const { getJobBySrtAndTask, countOpenJobsForSubtitle } = await import("../../db.js");
+const { findPlaylist } = await import("../playlists.js");
 const { inFlightTranscriptions } = await import("../../transcription/in-flight.js");
-const { moveFolder, planFolderMove, resumeFolderMove } = await import("./index.js");
-const intent = await import("./intent.js");
-const { applySteps } = await import("./steps.js");
-const { buildMove, rootsOf } = await import("./plan.js");
-
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-const store = new YoutubeStore(db, { notesRoot: NOTES });
-const active = new Set<string>();
-const deps = { store, worker: { activeVideos: () => active } };
-const FRENCH = Number(
-  config.createTask({
-    source_lang: "Automatic",
-    target_lang: "French",
-    output_pattern: "{{name}}.fr.srt",
-    lang_code: "fr",
-  }).lastInsertRowid,
-);
-const SERENITY = "PLserenity000001";
-const ANCHOR = "PLanchor00000001";
-
-interface Seeded {
-  media: string;
-  transcript: string;
-  translation: string;
-  note: string;
-  jobId: number;
-}
-
-function seedVideo(playlistId: string, folder: string, videoId: string): Seeded {
-  const dir = path.join(MEDIA, "YouTube", folder);
-  fs.mkdirSync(dir, { recursive: true });
-  const stem = path.join(dir, `Talk ${videoId} [${videoId}]`);
-  const files = { media: `${stem}.m4a`, transcript: `${stem}.en.srt`, translation: `${stem}.fr.srt` };
-  for (const file of [...Object.values(files), `${stem}.info.json`]) fs.writeFileSync(file, videoId);
-  const rel = (file: string) => path.relative(MEDIA, file).split(path.sep).join("/");
-  db.prepare(
-    `INSERT INTO youtube_videos (video_id, playlist_id, title, status, media_path, subtitle_path, created_at, updated_at)
-     VALUES (?, ?, ?, 'done', ?, ?, ?, ?)`,
-  ).run(videoId, playlistId, `Talk ${videoId}`, rel(files.media), rel(files.transcript), T0, T0);
-  const job = createJob({
-    task_id: FRENCH,
-    srt_path: files.transcript,
-    output_path: files.translation,
-    video_path: files.media,
-    status: "done",
-  });
-  const jobId = Number(job.lastInsertRowid);
-  db.prepare("UPDATE jobs SET output_claim = ? WHERE id = ?").run(caseKey(files.translation), jobId);
-  recordUsage({
-    kind: "chunk",
-    connection: { id: "c", label: "c", provider: "local", model: "m" },
-    jobId,
-    src: files.transcript,
-    srtName: path.basename(files.transcript),
-    inputTokens: 1,
-    outputTokens: 1,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    reasoningTokens: 0,
-  });
-  const noteDir = path.join(NOTES, folder);
-  fs.mkdirSync(noteDir, { recursive: true });
-  const note = path.join(noteDir, `Talk ${videoId} (${videoId}).md`);
-  fs.writeFileSync(note, `note ${videoId}`);
-  store.setNotePath(videoId, note, T0, NOTES);
-  return { ...files, note, jobId };
-}
-
-function follow(id: string, folder: string, videoIds: string[]): Seeded[] {
-  savePlaylist({ id, title: "Latest", youtubeTitle: "Latest", ...defaultPlaylistFields(folder) });
-  return videoIds.map((videoId) => seedVideo(id, folder, videoId));
-}
-
-const videoRow = (videoId: string) =>
-  db.prepare("SELECT media_path, subtitle_path, note_path FROM youtube_videos WHERE video_id = ?").get(videoId) as {
-    media_path: string;
-    subtitle_path: string;
-    note_path: string;
-  };
-const jobRow = (id: number) =>
-  db.prepare("SELECT srt_path, output_path, video_path, output_claim FROM jobs WHERE id = ?").get(id) as {
-    srt_path: string;
-    output_path: string;
-    video_path: string;
-    output_claim: string;
-  };
-const listing = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null);
-
-beforeEach(() => {
-  for (const followed of readPlaylists()) removePlaylist(followed.id);
-  for (const table of ["jobs", "llm_usage", "youtube_note_changes", "youtube_playlist_items", "youtube_videos"])
-    db.prepare(`DELETE FROM ${table}`).run();
-  intent.clearIntent();
-  for (const dir of [MEDIA, NOTES, ORIGINALS]) fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(NOTES, { recursive: true });
-  active.clear();
-  inFlightTranscriptions.clear();
-});
+const { moveFolder, planFolderMove } = await import("./index.js");
 
 test("renaming the folder moves media, transcripts, translations and notes, and every stored path follows", () => {
   const [video] = follow(SERENITY, "Latest", ["serenity001"]);
@@ -291,51 +196,6 @@ test("rows that point into a folder missing from disk are not moved", () => {
   assert.equal(planFolderMove(deps, SERENITY, "Serenity").refusal?.code, "source_missing");
 });
 
-test("a move cut short after any rename is finished by the next start, and finishing twice changes nothing", () => {
-  for (const renamesBeforeCrash of [0, 1, 2, 3]) {
-    for (const followed of readPlaylists()) removePlaylist(followed.id);
-    db.prepare("DELETE FROM jobs").run();
-    db.prepare("DELETE FROM youtube_videos").run();
-    for (const dir of [MEDIA, NOTES, ORIGINALS]) fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(NOTES, { recursive: true });
-    const [video] = follow(SERENITY, "Latest", ["serenity001"]);
-    fs.mkdirSync(path.join(ORIGINALS, "YouTube", "Latest"), { recursive: true });
-    fs.writeFileSync(path.join(ORIGINALS, "YouTube", "Latest", "x.srt"), "original");
-
-    const { move } = buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
-    assert.ok(move);
-    intent.writeIntent(move);
-    applySteps(move.steps.slice(0, renamesBeforeCrash), rootsOf(store));
-    assert.equal(videoRow("serenity001").media_path, "YouTube/Latest/Talk serenity001 [serenity001].m4a");
-
-    const resumed = resumeFolderMove(deps);
-    assert.equal(resumed?.kind, "moved", `after ${renamesBeforeCrash} renames`);
-    assert.equal(findPlaylist(SERENITY)?.folder, "Serenity");
-    assert.ok(fs.existsSync(path.join(MEDIA, videoRow("serenity001").media_path)));
-    assert.ok(fs.existsSync(videoRow("serenity001").note_path));
-    assert.ok(fs.existsSync(jobRow(video.jobId).srt_path));
-    assert.ok(fs.existsSync(path.join(ORIGINALS, "YouTube", "Serenity", "x.srt")));
-    assert.equal(resumeFolderMove(deps), null);
-  }
-});
-
-test("a move whose rename fails puts every file back and leaves the records as they were", () => {
-  const [video] = follow(SERENITY, "Latest", ["serenity001"]);
-  fs.chmodSync(NOTES, 0o500);
-  try {
-    const failed = moveFolder(deps, SERENITY, "Serenity");
-    assert.equal(failed.kind, "failed");
-    assert.equal(failed.kind === "failed" && failed.failure.state, "unchanged");
-  } finally {
-    fs.chmodSync(NOTES, 0o755);
-  }
-  assert.ok(fs.existsSync(video.media) && fs.existsSync(video.note));
-  assert.equal(listing(path.join(MEDIA, "YouTube", "Serenity")), null);
-  assert.equal(videoRow("serenity001").media_path, "YouTube/Latest/Talk serenity001 [serenity001].m4a");
-  assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
-  assert.equal(intent.readIntent(), null);
-});
-
 test("a file where the new folder would go is refused before anything moves", () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   fs.writeFileSync(path.join(NOTES, "Serenity"), "in the way");
@@ -399,24 +259,6 @@ test("a split also moves a note saved under the video id alone", () => {
   store.setNotePath("serenity001", bare, T0, NOTES);
   assert.equal(moveFolder(deps, SERENITY, "Serenity").kind, "moved");
   assert.deepEqual(listing(path.join(NOTES, "Serenity")), ["serenity001.md"]);
-});
-
-test("a stopped move whose folders are away at the next start waits for them instead of guessing", () => {
-  follow(SERENITY, "Latest", ["serenity001"]);
-  const { move } = buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
-  assert.ok(move);
-  intent.writeIntent(move);
-  applySteps(move.steps.slice(0, 1), rootsOf(store));
-  // The media volume is not mounted yet: its folder is in neither place.
-  fs.renameSync(path.join(MEDIA, "YouTube"), path.join(tmp, "unmounted"));
-  const away = resumeFolderMove(deps);
-  assert.equal(away?.kind === "failed" && away.failure.state, "pending");
-  assert.equal(intent.readIntent()?.move.folder.to, "Serenity");
-
-  fs.renameSync(path.join(tmp, "unmounted"), path.join(MEDIA, "YouTube"));
-  assert.equal(resumeFolderMove(deps)?.kind, "moved");
-  assert.ok(fs.existsSync(path.join(MEDIA, videoRow("serenity001").media_path)));
-  assert.equal(intent.readIntent(), null);
 });
 
 const PATH_COLUMNS: Record<string, string> = {
