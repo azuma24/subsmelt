@@ -535,6 +535,30 @@ test("a job stopped mid-review goes on from its finished batch: not asked again,
   ]);
 });
 
+test("lines a review left out before a stop still count as not reviewed once it goes on", async (t) => {
+  const firstBatch = (lines: Sent[]) => lines[0].index === 1;
+  const llm = useLlm(t, () => []);
+  llm.answer = (lines) => (firstBatch(lines) ? "No flags to report." : []);
+  llm.stall = (lines) => !firstBatch(lines);
+  const { job } = useJob(t, "flag", REVIEW_BATCH_CUES + 2);
+
+  const run = queue.processQueue();
+  await waitFor(() => llm.reviews.some((lines) => !firstBatch(lines)), "the second batch");
+  queue.requestStop();
+  await run;
+  assert.equal(status(job), "pending", failure(job));
+  llm.stall = undefined;
+
+  await queue.processQueue();
+
+  assert.equal(status(job), "done", failure(job));
+  assert.deepEqual(outcome(job), {
+    status: "reviewed",
+    mode: "flag",
+    gap: { lines: REVIEW_BATCH_CUES, of: REVIEW_BATCH_CUES + 2, reason: "no_answer" },
+  });
+});
+
 test("Re-translate clears the review: no outcome once it is queued, and no flags left after the next run claims the job", async (t) => {
   useLlm(t, flagCue2);
   const { job } = useJob(t, "flag");
