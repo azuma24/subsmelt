@@ -131,7 +131,6 @@ async function giveUp(deps: FolderMoveDeps, move: StoredMove, failure: StepFailu
   return unchanged(move, failure);
 }
 
-/** Rewrites the records on a proof, unless an earlier run already did, and removes the move's record. */
 async function commit(
   deps: FolderMoveDeps,
   move: StoredMove,
@@ -151,12 +150,6 @@ async function commit(
   return { kind: "moved", plan: planOf(move) };
 }
 
-/**
- * Takes a recorded move as far as the disk allows, from wherever an earlier run left it. Each file is
- * classified first; a file that is not provably at exactly one end stops the move with nothing touched.
- * The records are rewritten, and the move's record removed, only on a reading that shows every file moved.
- * A move that has only just been recorded renamed nothing yet, so one that stops there is dropped again.
- */
 async function carry(
   deps: FolderMoveDeps,
   move: StoredMove,
@@ -183,11 +176,6 @@ async function carry(
 
 const MOVABLE_AS_FOUND: Movable = ["old", "linked", "changed_old"];
 
-/**
- * Finishes a move with the files as they are: those still at their old path go to the new folder,
- * a changed file is kept, and a file that is gone is left gone. It renames only onto free paths, never
- * puts a file back, and rewrites the records only on a reading that shows no listed file at an old path.
- */
 async function carryAsFound(
   deps: FolderMoveDeps,
   intent: Readable,
@@ -210,10 +198,8 @@ async function locked<T>(
   hold: FolderMoveHold | null,
   work: (onProgress: Progress) => Promise<T>,
 ): Promise<T | null> {
-  const lock = takeFolderMoveLock(playlistId);
+  const lock = takeFolderMoveLock(playlistId, hold);
   if (!lock) return null;
-  // Set before the first wait, so no writer starts on the move's files while its manifest is read.
-  if (hold) lock.hold(hold);
   let told = 0;
   const onProgress: Progress = (done, total) => {
     lock.progress(done, total);
@@ -285,10 +271,6 @@ async function resume(deps: FolderMoveDeps, intent: Readable, onProgress: Progre
   return logResumed(intent.move, await carry(deps, intent.move, intent.phase, onProgress));
 }
 
-/**
- * At a start: takes every move a stopped process left as far as the disk allows, the oldest first.
- * One that stops keeps its record and its hold, and the next is tried all the same.
- */
 export async function resumeFolderMoves(deps: FolderMoveDeps): Promise<ResumeOutcome[]> {
   const outcomes: ResumeOutcome[] = [];
   for (const { playlistId } of pendingMoves()) {
@@ -331,7 +313,6 @@ export function folderReservedBy(deps: FolderMoveDeps, folder: string): FollowRe
 type Refused = { kind: "refused"; refusal: FolderMoveRefusal };
 export type FinishOutcome = ResumeOutcome | Refused | { kind: "none" };
 
-/** What a way out of a stopped move starts from, read with the lock held: the record, and nothing at work on its files. */
 function ready(deps: FolderMoveDeps, playlistId: string): Readable | Exclude<FinishOutcome, Finished> {
   const intent = readIntent(playlistId);
   if (!intent) return { kind: "none" };
@@ -360,10 +341,6 @@ export type FinishAsFoundOutcome =
   /** The disk is not as the confirmed plan showed it, or two files compete for a name: nothing was done. */
   | { kind: "changed" | "competing"; report: FolderMoveReport };
 
-/**
- * "Finish with what is there", for the plan the person confirmed. It runs only on a reading of the disk
- * that matches that plan's token, and never while two files hold one name between the folders.
- */
 export async function finishFolderMoveAsFound(
   deps: FolderMoveDeps,
   playlistId: string,
@@ -388,11 +365,6 @@ export async function finishFolderMoveAsFound(
 
 export type ForgetOutcome = { kind: "forgotten" } | { kind: "none" } | { kind: "unresolved"; report: FolderMoveReport };
 
-/**
- * Ends a move without moving a file or rewriting a record. It reads the disk again and goes ahead only
- * on a proof: no listed file is in the folder the records do not name, by the file's size and time and
- * not by its name; or, for a record that cannot be read, every file the playlist's rows name is on disk.
- */
 export async function forgetFolderMove(deps: FolderMoveDeps, playlistId: string): Promise<ForgetOutcome> {
   if (!pendingMove(playlistId)) return { kind: "none" };
   const outcome = await locked(deps, playlistId, null, async (): Promise<ForgetOutcome> => {
@@ -409,7 +381,7 @@ export async function forgetFolderMove(deps: FolderMoveDeps, playlistId: string)
       clearIntent(playlistId, survey);
       logger.warn(
         "youtube",
-        `Forgot the unfinished folder move of ${title}, whose record could not be read: the ${survey.resolved} files its rows name are on disk where they name them. No file was moved and no record changed.`,
+        `Forgot the unfinished folder move of ${title}, whose record could not be read: the ${survey.resolved} files its rows name are on disk where they name them. No file was moved and no stored path changed.`,
       );
       return { kind: "forgotten" };
     }
@@ -418,7 +390,6 @@ export async function forgetFolderMove(deps: FolderMoveDeps, playlistId: string)
     const { standing } = await viewOf(intent.move, roots);
     if (intent.phase === "committed") {
       if (!provesSettled(standing)) return unresolved();
-      // Records that already name the new folder keep it; the correction scopes follow them there.
       finish(intent.move, standing);
     } else {
       if (!provesUnmoved(standing)) return unresolved();
@@ -426,7 +397,7 @@ export async function forgetFolderMove(deps: FolderMoveDeps, playlistId: string)
     }
     logger.warn(
       "youtube",
-      `Forgot the unfinished folder move of ${title}: none of its ${standing.total} files is in the folder its records do not name. No file was moved and no record changed.`,
+      `Forgot the unfinished folder move of ${title}: none of its ${standing.total} files is in the folder its records do not name. No file was moved and no stored path changed.`,
     );
     return { kind: "forgotten" };
   });

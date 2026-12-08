@@ -1,19 +1,5 @@
 import { OBSTACLE, pathKey, type Found, type Listing, type ManifestEntry, type Occupant } from "./manifest.js";
 
-/**
- * Where one file of a move is, by what holds its old path and its new one:
- * - old: the file is where it was, and its new path is free.
- * - new: the file is where it goes, and its old path is free.
- * - linked: one file under both names. The move gives a file its new name before it takes the old one
- *   away, so this is a rename cut short between the two, and taking either name away finishes or undoes it.
- * - both: the file is at both ends as two files, so one is a copy the move did not make.
- * - blocked: the file is where it was, and something else has its new path.
- * - shadowed: the file is where it goes, and something else has taken its old path.
- * - changed_old: its old path holds something that is not the file the move listed; its new path is free.
- * - changed_new: its new path holds something that is not the file the move listed; its old path is free.
- * - conflict: both paths are held, and neither by the file the move listed.
- * - missing: both paths are free.
- */
 export const ENTRY_STATES = [
   "old",
   "new",
@@ -42,7 +28,6 @@ function endOf(entry: ManifestEntry, found: Occupant | undefined): End {
 }
 
 const STATES: Record<End, Record<End, EntryState>> = {
-  // [at the old path][at the new path]
   free: { free: "missing", ours: "new", other: "changed_new" },
   ours: { free: "old", ours: "both", other: "blocked" },
   other: { free: "changed_old", ours: "shadowed", other: "conflict" },
@@ -56,14 +41,11 @@ export function entryState(entry: ManifestEntry, listing: Listing): EntryState {
   return state === "both" && oneFile ? "linked" : state;
 }
 
-/** Still to move, with nothing in the way: a rename takes it forward, and one the other way takes it back. */
 const IN_PROGRESS: readonly EntryState[] = ["old", "linked"];
 
-/** Both of the file's paths are held: a rename either way would replace something. */
 export const COMPETING: readonly EntryState[] = ["both", "blocked", "shadowed", "conflict"];
 
 export interface Standing {
-  /** stopped: at least one file is not provably the move's own with nothing else at its other path, so nothing may be moved or recorded. */
   status: "not_started" | "partial" | "done" | "stopped";
   total: number;
   counts: Record<EntryState, number>;
@@ -89,16 +71,9 @@ export function standingOf(entries: readonly ManifestEntry[], listing: Listing):
 
 declare const proven: unique symbol;
 
-/** Every file is at its new path and its old path is free: what the records need before they name the new folder. */
 export type MovedProof = Standing & { readonly [proven]: "moved" };
-/** Every file is at its old path and its new path is free: the move left nothing behind. */
 export type BackProof = Standing & { readonly [proven]: "back" };
-/**
- * Nothing the move listed holds an old path: each file is where it goes, was changed there, or is gone
- * from both ends. What the records need when a person finishes a move with what is there.
- */
 export type SettledProof = Standing & { readonly [proven]: "settled" };
-/** Nothing the move listed holds a new path, so records that name the old folder name every file that is left. */
 export type UnmovedProof = Standing & { readonly [proven]: "unmoved" };
 
 const only = (standing: Standing, ...states: EntryState[]) =>

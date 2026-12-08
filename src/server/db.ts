@@ -463,7 +463,6 @@ export function countPendingJobs(ids?: Set<number> | null): number {
   ).count;
 }
 
-/** The first waiting job in queue order that `held` does not keep back, without claiming it. */
 export function nextPendingJob(ids?: Set<number> | null, held: (job: JobRow) => boolean = () => false): JobRow | null {
   const values = ids && ids.size > 0 ? Array.from(ids) : [];
   const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";

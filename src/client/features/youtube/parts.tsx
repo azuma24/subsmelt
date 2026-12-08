@@ -105,7 +105,6 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Files of a folder move by name: the names the server sent, then how many more it only counts. */
 export function NamedFileList({ label, files }: { label: string; files: YoutubeNamedFiles }) {
   const { t } = useTranslation();
   const labelId = useId();

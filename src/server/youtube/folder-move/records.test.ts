@@ -150,7 +150,6 @@ test("one stuck move keeps its own folders and no other playlist from moving", a
   assert.equal(findPlaylist(ANCHOR)?.folder, "AnKor");
   assert.ok(stoppedMove(SERENITY), "the stuck move is still there");
 
-  // A second playlist can be stuck at the same time, each with its own record.
   await recordMove(ANCHOR, "Anchor again");
   fs.rmSync(path.join(YOUTUBE, "AnKor", "Talk anchor00001 [anchor00001].m4a"));
   assert.deepEqual(

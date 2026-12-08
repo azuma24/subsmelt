@@ -12,7 +12,6 @@ import {
 } from "./classify.js";
 import { OBSTACLE, pathKey, type Found, type ManifestEntry, type Occupant } from "./manifest.js";
 
-/** What a test puts at a path: a file by its size and time, or an obstacle. Each path holds a file of its own. */
 type Put = Found | typeof OBSTACLE;
 
 const OURS: Found = { size: 1200, mtimeMs: 1_780_000_000_000 };

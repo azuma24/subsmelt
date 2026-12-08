@@ -24,7 +24,6 @@ const { findPlaylist, readPlaylists, removePlaylist } = await import("../playlis
 const { finishFolderMove, folderMoveReport, moveFolder, planFolderMove, resumeFolderMoves } = await import(
   "./index.js"
 );
-/** A start with one stopped move: what became of it, or null when none waited. */
 const resumeFolderMove = async (given: typeof deps) => (await resumeFolderMoves(given))[0] ?? null;
 const { provesMoved } = await import("./classify.js");
 const { diskPath } = await import("./disk.js");

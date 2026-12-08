@@ -10,7 +10,6 @@ interface ActionButtonProps {
   disabled?: boolean;
   busy?: boolean;
   autoFocus?: boolean;
-  /** The id of text that says what the button does, or why it cannot. */
   describedBy?: string;
 }
 

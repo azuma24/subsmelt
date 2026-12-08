@@ -167,7 +167,6 @@ export async function withTranscriptionRun<T>(
   signal: AbortSignal | undefined,
   body: (run: TranscriptionRun) => Promise<T>,
 ): Promise<T> {
-  // The run id is the file it reads; one that an unfinished folder move covers is refused by the playlist's name.
   assertNotHeld(runId);
   const controller = beginTranscriptionRun(runId);
   const onCallerAbort = () => controller.abort();

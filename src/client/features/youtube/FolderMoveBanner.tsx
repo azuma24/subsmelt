@@ -17,14 +17,12 @@ import { useFolderMoveProgress } from "./useFolderMoveProgress";
 
 interface FolderMoveBannerProps {
   playlist: YoutubePlaylist;
-  /** Called with the playlist's folder once the move ended by any way out, after the banner has gone. */
   onSettled?: (folder: string) => void;
 }
 
 type Stopped = NonNullable<YoutubePlaylist["folderMove"]>;
 type Ending = "finish" | "asFound" | "forget";
 
-/** Finish move, Finish with what is there and Forget this move: each request, what it tells the person, and where focus goes. */
 function useMoveEndings({ playlist, onSettled }: FolderMoveBannerProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
@@ -36,7 +34,6 @@ function useMoveEndings({ playlist, onSettled }: FolderMoveBannerProps) {
   const [settled, setSettled] = useState(false);
   const failureRef = useRef<HTMLParagraphElement>(null);
 
-  // A later move of this playlist that stops shows its own banner.
   useEffect(() => {
     if (!playlist.folderMove) setSettled(false);
   }, [playlist.folderMove]);
@@ -138,17 +135,11 @@ interface Choice {
   key: Ending | "check";
   label: string;
   variant: "primary" | "danger" | "ghost";
-  /** What it does, or why it cannot run now. */
   text: string;
   blocked: boolean;
   onClick: () => void;
 }
 
-/**
- * The ways out the report allows, each saying what it does. Finish move, when it can complete the move.
- * Otherwise Finish with what is there, Forget this move and Check again, each disabled with its reason
- * when the disk rules it out; Forget this move also stays beside Finish move when the disk allows it.
- */
 function choicesOf(
   t: TFunction,
   stopped: Stopped,
@@ -236,7 +227,6 @@ function ChoiceList({ choices, busy, checking }: { choices: Choice[]; busy: Endi
   );
 }
 
-/** Stands in for the report's lines and its first way out while the disk is read. */
 function ReportSkeleton() {
   const bar = "rounded-sm bg-danger-line motion-safe:animate-pulse";
   return (
@@ -248,7 +238,6 @@ function ReportSkeleton() {
   );
 }
 
-/** What keeps Finish move from completing the move: each state the disk shows, with its files by name. */
 function StoppedByList({ stopped, report }: { stopped: Stopped; report: YoutubeFolderMoveReport }) {
   const { t } = useTranslation();
   return (
@@ -278,11 +267,6 @@ function FailureMessage({ text, focusRef }: { text: string; focusRef: RefObject<
   );
 }
 
-/**
- * Says that a move of the playlist's folder has not finished and, read from the disk now, why and what each
- * way out would do: Finish move completes a move the disk proves; Finish with what is there ends it with the
- * files as they are; Forget this move ends it without moving a file.
- */
 export function FolderMoveBanner(props: FolderMoveBannerProps) {
   const { playlist } = props;
   const { t } = useTranslation();

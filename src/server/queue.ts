@@ -391,16 +391,15 @@ function resolvedOutputPath(job: JobRow): string {
   return owner && owner.id !== job.id && caseKey(existing) !== caseKey(standard) ? standard : existing;
 }
 
+const heldByFolderMove = (job: JobRow): boolean =>
+  folderMoveHoldingAny([job.srt_path, job.output_path, job.video_path]) !== null;
+
 /**
  * Atomically claim the next pending job. Synchronous on purpose: better-sqlite3
  * calls don't yield, so concurrent pool workers can never read-then-mark the
  * same job. Returns null when the queue is drained (or stop was requested).
  * Skipped (output-exists) jobs are consumed here and the next one is tried.
  */
-// A job whose files an unfinished folder move covers stays waiting; the claim does not wait, so no move starts in between.
-const heldByFolderMove = (job: JobRow): boolean =>
-  folderMoveHoldingAny([job.srt_path, job.output_path, job.video_path]) !== null;
-
 function claimNextJob(filter: Set<number> | null): JobRow | null {
   while (!isStopRequested()) {
     const claimed = claimPendingJob(filter, heldByFolderMove);
@@ -477,7 +476,6 @@ async function repairMissingTitles() {
   }
 }
 
-/** True while a job waits that the queue may take: one held by a folder move waits for the move, not for a slot. */
 function hasPendingJobs(filter: Set<number> | null): boolean {
   return nextPendingJob(filter, heldByFolderMove) !== null;
 }

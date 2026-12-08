@@ -12,8 +12,6 @@ import type { ResolvedProof } from "./forget.js";
 import { TREES, type ManifestEntry } from "./manifest.js";
 import { treeOf, type StoredMove } from "./move.js";
 
-// One record per playlist. The playlist and both folders have their own columns, so a move whose record
-// cannot be read still holds the right playlist and still keeps other moves and follows out of its folders.
 db.exec(`
   CREATE TABLE IF NOT EXISTS youtube_folder_moves (
     playlist_id TEXT PRIMARY KEY,
@@ -68,7 +66,6 @@ function toRecord(move: StoredMove): StoredRecord {
   return { version: RECORD_VERSION, ...rest, files };
 }
 
-/** A path that stays below the root it is joined to: relative, with no empty, "." or ".." part and no NUL. */
 export const staysInside = (rel: string): boolean =>
   !rel.includes("\0") &&
   !path.posix.isAbsolute(rel) &&
@@ -132,7 +129,6 @@ function intentOf(row: Row): Intent {
 
 const pathKeyOf = (file: string) => folderKey(path.resolve(file).split(path.sep).join("/"));
 
-/** Covers the files of a move in the media folder and the correction backups; its notes are held by playlist. */
 function coverOf(row: Row, intent: Intent): FolderMoveHold["covers"] {
   const move = intent.kind === "readable" ? intent.move : null;
   const rel = (folder: string) => playlistFolder({ folder })?.rel ?? null;
@@ -177,10 +173,6 @@ const selectStamps = db.prepare(
 );
 let held: { stamp: string; holds: readonly FolderMoveHold[] } = { stamp: "", holds: [] };
 
-/**
- * One hold for each record, read from the table each time it is asked: the holds are the records. A
- * record's manifest is parsed again only when the records are not the ones the last answer was built from.
- */
 function recordedHolds(): readonly FolderMoveHold[] {
   const stamp = (selectStamps.pluck().all() as string[]).join("\n\n");
   if (stamp === held.stamp) return held.holds;
@@ -205,7 +197,6 @@ export function writeIntent(move: StoredMove): void {
   );
 }
 
-/** The hold of a move that has the lock and no record yet. */
 export function holdOf(move: StoredMove): FolderMoveHold {
   const row: Row = {
     playlist_id: move.playlistId,
@@ -246,10 +237,6 @@ export function markStopped(playlistId: string, cause: string): void {
   stopped.run(cause, playlistId);
 }
 
-/**
- * The record goes only with a proof read from the disk: every file moved, every file back, nothing left
- * at an old path, nothing at a new one, or, for a record that cannot be read, every row naming a file.
- */
 export function clearIntent(
   playlistId: string,
   _proof: MovedProof | BackProof | SettledProof | UnmovedProof | ResolvedProof,

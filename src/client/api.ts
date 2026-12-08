@@ -598,7 +598,6 @@ export async function moveYoutubeFolder(playlistId: string, folder: string): Pro
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
 }
-/** What a request that ends a stopped folder move answered: the playlist, or why the move is still there. */
 export type YoutubeFolderMoveOutcome =
   | { ok: true; playlist: YoutubePlaylist }
   | {
@@ -607,7 +606,6 @@ export type YoutubeFolderMoveOutcome =
       code?: string;
       failure?: YoutubeFolderMoveFailure;
       refusal?: YoutubeFolderMoveRefusal;
-      /** The move read from the disk again, when the answer depends on where its files are. */
       report?: YoutubeFolderMoveReport;
     };
 
@@ -622,7 +620,6 @@ async function endYoutubeFolderMove(
 }
 export const finishYoutubeFolderMove = (playlistId: string) =>
   endYoutubeFolderMove(playlistId, "folder/finish", { method: "POST" });
-/** Finish with what is there; the token names the reading of the disk the person confirmed. */
 export const finishYoutubeFolderMoveAsFound = (playlistId: string, token: string) =>
   endYoutubeFolderMove(playlistId, "folder/finish-as-found", {
     method: "POST",

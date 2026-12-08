@@ -6,9 +6,7 @@ import { NamedFileList } from "./parts";
 
 interface FinishAsFoundDialogProps {
   plan: YoutubeFinishAsFoundPlan;
-  /** The folder the playlist uses once the move ends. */
   to: string;
-  /** The disk changed since the list the person last saw, so this one replaces it. */
   changed: boolean;
   busy: boolean;
   onConfirm: () => void;
@@ -17,7 +15,6 @@ interface FinishAsFoundDialogProps {
 
 const SECTIONS = ["move", "changed", "missing"] as const;
 
-/** Asks before Finish with what is there, listing what it will do to each file of the move. */
 export function FinishAsFoundDialog({ plan, to, changed, busy, onConfirm, onCancel }: FinishAsFoundDialogProps) {
   const { t } = useTranslation();
   const label = t("youtube.status.filesMissing");

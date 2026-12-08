@@ -179,7 +179,6 @@ export function registerYoutubeRoutes(
     transcribeInputs: options.transcribeInputs,
     announce: broadcast,
   };
-  // The downloads, subtitle steps and waiting translations a move held are taken up again.
   const afterMove = () => {
     worker.kick();
     worker.kickSubtitles();
@@ -444,7 +443,6 @@ export function registerYoutubeRoutes(
     res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
   });
 
-  // Finish with what is there: body { token } from the report the person confirmed.
   app.post("/api/youtube/playlists/:id/folder/finish-as-found", async (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
@@ -470,7 +468,6 @@ export function registerYoutubeRoutes(
     res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
   });
 
-  // Forget this move: the record goes, no file moves and no stored path changes.
   app.delete("/api/youtube/playlists/:id/folder/move", async (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
@@ -487,7 +484,6 @@ export function registerYoutubeRoutes(
   app.delete("/api/youtube/playlists/:id", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
-    // Its banner is the way to finish the move, and the move's hold names the playlist.
     if (pendingMove(playlist.id)) return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
     removePlaylist(playlist.id);
     store.deleteSyncState(playlist.id);
@@ -589,7 +585,6 @@ export function registerYoutubeRoutes(
   app.get("/api/youtube/playlists/:id/videos", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
-    // During an unfinished move a file may be in the other folder: its report says which are gone, not this list.
     const moving = pendingMove(playlist.id) !== null;
     const videos = store.playlistVideos(playlist.id).map((row) => {
       const { subtitle_plan, ...video } = row;

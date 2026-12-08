@@ -96,12 +96,6 @@ function rewriteLibraryFolder(move: StoredMove): void {
   ).run(to, from, from, from, from);
 }
 
-/**
- * Points every stored path of the move at the new folder, in one transaction with the move's own record.
- * It takes the proof that no listed file is left at an old path. A path whose file stayed in the old folder,
- * because the move never listed it, keeps naming the old folder; one whose file is gone names the new one,
- * where its video shows Files missing.
- */
 export function rewriteRecords(
   store: YoutubeStore,
   move: StoredMove,

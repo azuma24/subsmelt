@@ -9,25 +9,15 @@ export interface ProposedMove {
 
 export type BatchEntry =
   | { playlistId: string; folder: string; state: "moved" | "refused" | "failed"; outcome: FolderMoveOutcome }
-  /** A playlist that is no longer followed, or whose move threw. */
   | { playlistId: string; folder: string; state: "error"; error: string }
-  /** After the one that did not finish: nothing of it was read or changed. */
   | { playlistId: string; folder: string; state: "not_run" };
 
 export interface BatchReport {
-  /** Set when nothing was started: the download or notes folder looks unmounted or empty. */
   refusal: FolderMoveRefusal | null;
-  /** One entry for each proposed move, in the order given. */
   moves: BatchEntry[];
-  /** True when every proposed move finished. */
   finished: boolean;
 }
 
-/**
- * Runs the proposed moves one at a time, each exactly as a move asked for from its playlist, and stops
- * at the first that does not finish: the rest are left as they are. Nothing starts while the download
- * or notes folder looks unmounted.
- */
 export async function moveFolders(deps: FolderMoveDeps, proposed: readonly ProposedMove[]): Promise<BatchReport> {
   const notRun = (rest: readonly ProposedMove[]): BatchEntry[] => rest.map((move) => ({ ...move, state: "not_run" }));
   const refusal = await libraryVolumeAway(deps.store);

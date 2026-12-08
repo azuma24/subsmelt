@@ -245,7 +245,6 @@ export async function exportNoteForVideo(
   const video = deps.store.getVideo(videoId);
   if (!video) throw new NoteExportError("unknown_video", `Unknown video ${videoId}`);
   if (!video.media_path) throw new NoteExportError("no_media", `Video ${videoId} has not been downloaded`);
-  // A note written now would go to a folder the unfinished move is leaving, or has not reached.
   const hold = folderMoveOfPlaylist(video.playlist_id);
   if (hold) throw new NoteExportError("folder_move", heldMessage(hold));
 

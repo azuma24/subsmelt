@@ -21,7 +21,6 @@ const { changingFiles, folderMoveRunning, untilNoFolderMove } = await import("..
 const { finishFolderMove, folderMoveReport, folderReservedBy, forgetFolderMove, moveFolder, planFolderMove } =
   await import("./index.js");
 const { resumeFolderMoves, stoppedMove } = await import("./index.js");
-/** A start with one stopped move: what became of it, or null when none waited. */
 const resumeFolderMove = async (given: typeof deps) => (await resumeFolderMoves(given))[0] ?? null;
 const { moveForward, viewOf } = await import("./steps.js");
 const { buildMove, rootsOf } = await import("./plan.js");

@@ -6,7 +6,6 @@ import { ANCHOR, deps, follow, intent, MEDIA, NOTES, ORIGINALS, SERENITY, store 
 
 const { findPlaylist } = await import("../playlists.js");
 const { finishFolderMove, forgetFolderMove, moveFolder, resumeFolderMoves, stoppedMove } = await import("./index.js");
-/** A start with one stopped move: what became of it, or null when none waited. */
 const resumeFolderMove = async (given: typeof deps) => (await resumeFolderMoves(given))[0] ?? null;
 import type { ManifestEntry } from "./manifest.js";
 
@@ -19,7 +18,6 @@ const roots = rootsOf(store);
 const ids = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `${prefix}${String(i + 1).padStart(3, "0")}`);
 
-/** The text of every file under the three roots: a file that was replaced or deleted takes its text with it. */
 const everyText = () =>
   [MEDIA, NOTES, ORIGINALS]
     .flatMap((root) =>
@@ -32,7 +30,6 @@ const everyText = () =>
     )
     .sort();
 
-/** A recorded move of Latest to Serenity, killed after the renames of the files whose names are given. */
 async function killedAfterMoving(...names: string[]) {
   const { move } = await buildMove(deps, findPlaylist(SERENITY)!, "Serenity");
   assert.ok(move);
@@ -54,7 +51,6 @@ test("putting files back never replaces a newer file that took a moved file's ol
   await killedAfterMoving("[serenity001].fr.srt");
   const fresh = path.join(LATEST, "Talk serenity001 [serenity001].fr.srt");
   fs.writeFileSync(fresh, "a fresh translation written after the move was killed");
-  // Something that is not a file sits where a file that has not moved would go.
   fs.mkdirSync(path.join(SERENITY_DIR, "Talk serenity002 [serenity002].m4a"));
   const before = everyText();
 
@@ -122,7 +118,6 @@ test("a file that turns up where a file is about to go stops the move with both 
   follow(ANCHOR, "Latest", ["anchor00001"]);
   const arriving = path.join(SERENITY_DIR, path.basename(video!.translation));
   const link = fs.promises.link;
-  // Another program writes the file after the move read the disk and before it moves this one.
   fs.promises.link = async (from, to) => {
     if (to === arriving) fs.writeFileSync(arriving, "written by another program");
     return link(from, to);

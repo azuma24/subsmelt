@@ -69,7 +69,6 @@ interface FileStep {
   from: string;
   to: string;
   shown: string;
-  /** The file already has both names: only the one at `from` is taken away. */
   linked: boolean;
 }
 
@@ -95,7 +94,6 @@ async function renameEach(files: readonly FileStep[], moved: () => void): Promis
   return failure;
 }
 
-/** The files a move takes forward: at their old path with the new one free, changed there or not, or half renamed. */
 export type Movable = readonly ("old" | "linked" | "changed_old")[];
 const AS_LISTED: Movable = ["old", "linked"];
 
@@ -116,7 +114,6 @@ const stepsOf = (
     ];
   });
 
-/** Moves one tree's movable files: the folder in one rename when every file is as listed and it can, else file by file. */
 async function moveTree(
   move: StoredMove,
   view: View,
@@ -146,7 +143,6 @@ async function moveTree(
   return failure;
 }
 
-/** Moves every movable file the view shows. A file whose new path is held, or that is already there, is left alone. */
 export async function moveForward(
   move: StoredMove,
   view: View,
@@ -166,10 +162,6 @@ export async function moveForward(
   return null;
 }
 
-/**
- * Puts back every file the view shows at its new path with its old path free, or half renamed, and
- * removes the folders that leaves empty. A file whose old path something else has taken stays where it is.
- */
 export async function putBack(move: StoredMove, view: View, roots: Roots): Promise<void> {
   for (const tree of TREES) {
     const { folders } = treeOf(move, tree);

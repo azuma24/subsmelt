@@ -48,7 +48,6 @@ const moveByHand = (entry: ManifestEntry) => {
   fs.renameSync(diskPath(roots, entry.tree, entry.from), diskPath(roots, entry.tree, entry.to));
 };
 
-/** Three videos of Serenity in a folder shared with Anchor; the move is recorded and the first video's files have moved. */
 async function halfMoved() {
   follow(SERENITY, "Latest", ["serenity001", "serenity002", "serenity003"]);
   follow(ANCHOR, "Latest", ["anchor00001"]);
@@ -153,7 +152,6 @@ test("Finish with what is there, cut short at any rename, is finished by confirm
       db.prepare("DELETE FROM youtube_folder_moves").run();
       break;
     }
-    // What a process killed during "Finish with what is there" leaves: some more files moved, no record changed.
     for (const entry of left.slice(0, moved)) moveByHand(entry);
     const before = everyText();
     const at = `after ${moved} of ${left.length} renames`;
@@ -183,7 +181,6 @@ test("a move whose records were already rewritten is finished with what is there
   intent.writeIntent(move);
   for (const entry of move.entries) moveByHand(entry);
   assert.equal((await resumeFolderMoves(deps))[0]?.kind, "moved");
-  // The same move again, stopped after its records named the new folder, with a file deleted since.
   intent.writeIntent({ ...move, entries: move.entries });
   db.prepare("UPDATE youtube_folder_moves SET phase = 'committed'").run();
   fs.rmSync(path.join(SERENITY_DIR, name("serenity001", "fr.srt")));
@@ -234,7 +231,6 @@ test("Finish with what is there rewrites no record when a file it moved is still
   fs.rmSync(path.join(LATEST, name("serenity003", "m4a")));
   const stuck = path.join(LATEST, name("serenity002", "m4a"));
   const { link, unlink } = fs.promises;
-  // A disk that answers a move with success and leaves the file where it was.
   fs.promises.link = async (from, to) => (from === stuck ? undefined : link(from, to));
   fs.promises.unlink = async (file) => (file === stuck ? undefined : unlink(file));
   try {

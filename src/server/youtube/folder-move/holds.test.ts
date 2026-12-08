@@ -31,7 +31,6 @@ const { buildMove } = await import("./plan.js");
 const LATEST = path.join(MEDIA, "YouTube", "Latest");
 const SERENITY_DIR = path.join(MEDIA, "YouTube", "Serenity");
 
-/** A move of Serenity out of the folder it shares with Anchor, stopped before its first rename. */
 async function stoppedSplitMove() {
   const serenity = follow(SERENITY, "Latest", ["serenity001"]);
   const anchor = follow(ANCHOR, "Latest", ["anchor00001"]);
@@ -88,7 +87,6 @@ test("the queue leaves a waiting job on a held file alone and still runs the nex
 
   await queue.processQueue();
 
-  // Its translation is on disk, so a job the queue takes ends as skipped at once.
   assert.deepEqual([getJob(held)?.status, getJob(free)?.status], ["pending", "skipped"]);
   assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "forgotten");
   await queue.processQueue();
@@ -156,7 +154,6 @@ test("a scan that a move overlaps reads the library again, so it names files whe
     release = resolve;
   });
   let gate: Promise<void> | null = null;
-  // The scan has listed the folders and waits here, before it reads a single file's time.
   fs.promises.stat = (async (...args: Parameters<typeof stat>) => {
     gate ??= walked;
     await gate;

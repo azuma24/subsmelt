@@ -67,7 +67,6 @@ export class DiskReading {
     return this.names(dir);
   }
 
-  /** What holds the path: the file's size and time, an obstacle when it is not a plain file, null when it is free. */
   async occupant(root: string, file: string): Promise<Occupant | null> {
     const entry = (await this.folder(root, path.dirname(file)))?.get(path.basename(file));
     if (!entry) return null;
@@ -80,7 +79,6 @@ export class DiskReading {
     }
   }
 
-  /** The first link on the way from the root down to the folder, or null: a link is never followed. */
   async linkOnTheWay(root: string, dir: string): Promise<string | null> {
     if (dir === root || path.dirname(dir) === dir) return null;
     const above = await this.linkOnTheWay(root, path.dirname(dir));
@@ -89,7 +87,6 @@ export class DiskReading {
     return entry?.isSymbolicLink() ? dir : null;
   }
 
-  /** Everything below the folder that is not a folder, as paths relative to it; none when the folder is not on disk. */
   async filesBelow(root: string, dir: string, nested: boolean): Promise<string[]> {
     const entries = await this.folder(root, dir);
     if (!entries) return [];
@@ -149,8 +146,7 @@ export async function renameFolderOntoFree(from: string, to: string): Promise<vo
   await fs.promises.rename(from, to);
 }
 
-// What link() answers on a disk that has no second names for a file.
-const NO_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EMLINK", "EACCES"]);
+const LINKS_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 
 /**
  * Moves a file only onto a free path, whoever else writes there: the file gets its new name first,
@@ -164,7 +160,7 @@ export async function renameOntoFree(from: string, to: string): Promise<void> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "";
     if (code === "EEXIST") throw new PathTaken(to);
-    if (!NO_LINKS.has(code)) throw error;
+    if (!LINKS_UNSUPPORTED.has(code)) throw error;
     if (await fs.promises.lstat(to).catch(() => null)) throw new PathTaken(to);
     await fs.promises.rename(from, to);
     return;
@@ -172,7 +168,6 @@ export async function renameOntoFree(from: string, to: string): Promise<void> {
   await fs.promises.unlink(from);
 }
 
-/** Takes one name away from a file that has both, and nothing else: read again first, it must still be one file under the two. */
 export async function dropName(drop: string, keep: string): Promise<void> {
   if (!(await sameFileTwice(drop, keep))) throw new Error("is no longer one file under both names");
   await fs.promises.unlink(drop);
@@ -183,10 +178,6 @@ const within = (root: string, dir: string): boolean => {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 };
 
-/**
- * Removes the folder and the folders in it where they hold nothing. It never removes a file, never
- * follows a link, and never touches the root or anything outside it.
- */
 export async function pruneEmpty(root: string, dir: string): Promise<void> {
   if (!within(root, dir)) return;
   const self = await fs.promises.lstat(dir).catch(() => null);

@@ -59,7 +59,6 @@ const report = (over: Partial<YoutubeFolderMoveReport>): YoutubeFolderMoveReport
 const banner = (seed?: YoutubeFolderMoveReport | SeededError) =>
   renderPage(<FolderMoveBanner playlist={playlist} />, seed ? [[["youtube", "folder-move", ID], seed]] : []);
 
-/** The opening tag of the button whose text is the label. */
 function buttonTag(html: string, label: string): string {
   const match = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(
     ([, , inner]) => inner.replace(/<[^>]+>/g, "").trim() === label,

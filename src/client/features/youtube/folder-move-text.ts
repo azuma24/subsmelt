@@ -19,7 +19,6 @@ function followLabel(t: TFunction, follow: YoutubeFollowRef): string {
 export const sharedWithText = (t: TFunction, follows: readonly YoutubeFollowRef[]): string =>
   follows.map((follow) => followLabel(t, follow)).join(", ");
 
-/** The names a list carries, and how many more it only counts. */
 function namesText(t: TFunction, names: readonly string[], count: number): string {
   const named = names.join(", ");
   return count > names.length ? t("youtube.folderMove.andMore", { titles: named, more: count - names.length }) : named;
@@ -64,7 +63,6 @@ export function failureText(t: TFunction, failure: YoutubeFolderMoveFailure): st
     : t("youtube.folderMove.failedPending", values);
 }
 
-/** Why Finish with what is there cannot run now, or null when it can. */
 export function asFoundBlockedText(t: TFunction, plan: YoutubeFinishAsFoundPlan): string | null {
   if (plan.competing.count > 0)
     return t("youtube.folderMove.stopped.choice.asFoundCompeting", {
@@ -74,7 +72,6 @@ export function asFoundBlockedText(t: TFunction, plan: YoutubeFinishAsFoundPlan)
   return plan.refusal ? refusalText(t, plan.refusal) : null;
 }
 
-/** Why Forget this move cannot run now; null when it can, as the report gives a reason only then. */
 export function forgetBlockedText(t: TFunction, forget: YoutubeFolderMoveReport["forget"]): string | null {
   const values = { count: forget.files.count, files: namedFilesText(t, forget.files) };
   switch (forget.reason) {
@@ -89,7 +86,6 @@ export function forgetBlockedText(t: TFunction, forget: YoutubeFolderMoveReport[
   }
 }
 
-/** What to tell the person when a request to end a stopped move was refused or failed. */
 export function outcomeErrorText(t: TFunction, outcome: Extract<YoutubeFolderMoveOutcome, { ok: false }>): string {
   if (outcome.failure) return failureText(t, outcome.failure);
   if (outcome.refusal) return refusalText(t, outcome.refusal);

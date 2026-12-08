@@ -112,7 +112,6 @@ export function applyCueEdits(content: string, ext: string, edits: CueEdit[]): {
 }
 
 /** Write a finished, partial, or edited subtitle with shared-file permissions. */
-/** Throws HeldByFolderMove for a file an unfinished folder move covers: the move lists each file as it was. */
 export function writeSubtitleFile(outputPath: string, content: string, mediaDir?: string): void {
   assertNotHeld(outputPath);
   const parent = path.dirname(outputPath);

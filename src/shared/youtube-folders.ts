@@ -41,7 +41,6 @@ export type FolderMoveRefusal =
   | { code: "move_pending"; playlist: FollowRef }
   /** Another playlist's unfinished move uses the folder, at either end. */
   | { code: "folder_reserved"; playlist: FollowRef }
-  /** A link is where a file or folder of the move is; a move never follows one. */
   | { code: "symlink"; path: string }
   /** The download or notes folder is missing or empty, as an unmounted volume is. */
   | { code: "volume_away"; tree: "media" | "notes"; path: string }
@@ -86,7 +85,6 @@ export interface StoppedFolderMove {
   running: { done: number; total: number } | null;
 }
 
-/** Where one listed file of a move is, by what holds its old path and its new one. */
 export type FolderMoveFileState =
   /** Where it was, with its new path free. */
   | "old"
@@ -109,10 +107,8 @@ export type FolderMoveFileState =
   /** At neither end. */
   | "missing";
 
-/** How many of a move's listed files are in each state, as the disk shows them. */
 export type FolderMoveFiles = { total: number } & Record<FolderMoveFileState, number>;
 
-/** How many names a list shows before it only counts. */
 export const NAMED_FILES_SHOWN = 20;
 
 /** Files by name: the first NAMED_FILES_SHOWN of them, as paths below the media or notes folder, and how many there are. */
@@ -137,14 +133,12 @@ export interface FinishAsFoundPlan {
   refusal: FolderMoveRefusal | null;
 }
 
-/** A stopped move read from the disk now: what each of its three ways out would find. */
 export interface FolderMoveReport {
   /** False when the record of the move cannot be read: then only the playlist's own rows are known. */
   readable: boolean;
   files: FolderMoveFiles | null;
   /** True when every listed file is at exactly one end with the other free, so Finish move completes it. */
   canFinish: boolean;
-  /** What keeps Finish move from completing it, by state, with the files by name. */
   stoppedBy: { state: FolderMoveFileState; files: NamedFiles }[];
   /** Null when the record cannot be read. */
   asFound: FinishAsFoundPlan | null;

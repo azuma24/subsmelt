@@ -23,7 +23,6 @@ export function removeDeadJobs(
   over: ReadonlyArray<{ id: number; srt_path: string; output_path: string }>,
   category: LogCategory,
 ): number {
-  // A file of an unfinished folder move is in its other folder, not deleted.
   const jobs = over.filter((job) => !folderMoveHoldingAny([job.srt_path, job.output_path]));
   if (jobs.length === 0) return 0;
   const removed = clearFinishedJobs(jobs.map((job) => job.id));

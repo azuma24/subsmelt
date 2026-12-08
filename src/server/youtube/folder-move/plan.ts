@@ -113,10 +113,6 @@ function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown)
   return { move, plan, others, insideRoot: Boolean(from && to) };
 }
 
-/**
- * The playlist whose unfinished move uses one of these folders, at either end. Its move may still rename
- * files there, so no other move and no new follow may use them until it is finished.
- */
 export function reservedBy(exceptId: string | null, folders: readonly string[]): string | null {
   const keys = folders.map((folder) => folderKey(folder.trim()));
   const overlaps = (held: string) =>
@@ -127,7 +123,6 @@ export function reservedBy(exceptId: string | null, folders: readonly string[]):
   return holder?.playlistId ?? null;
 }
 
-/** The folders and video ids a move to this name would have, before the disk is read: enough to hold its files. */
 export const moveShape = (store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown): StoredMove =>
   draftMove(store, playlist, raw).move;
 
@@ -152,7 +147,6 @@ function namingRefusals(store: YoutubeStore, draft: Draft, holdsLock: boolean): 
 
 interface Manifest {
   entries: ManifestEntry[];
-  /** Links found where the move's files and folders are: a move never follows one, so it does not start. */
   links: string[];
 }
 
@@ -191,7 +185,6 @@ async function emptyOrGone(dir: string): Promise<boolean> {
   return !names || names.length === 0;
 }
 
-/** The first link on the way from the media folder to a playlist's folder, as a path below the media folder. */
 async function linkTo(disk: DiskReading, folder: string): Promise<string | null> {
   const dir = path.join(downloadRoot(), ...folder.split("/"));
   const link = await disk.linkOnTheWay(MEDIA_DIR, dir);
@@ -211,7 +204,6 @@ export async function volumeAway(move: StoredMove, roots: Roots): Promise<Folder
   return null;
 }
 
-/** The same for the whole library: a root that holds nothing while the records name files below it. */
 export async function libraryVolumeAway(store: YoutubeStore): Promise<FolderMoveRefusal | null> {
   const names = (column: "media_path" | "note_path") =>
     store.db.prepare(`SELECT 1 FROM youtube_videos WHERE ${column} IS NOT NULL LIMIT 1`).get() !== undefined;
@@ -329,7 +321,6 @@ export async function buildMove(
   const disk = new DiskReading();
   const unplaceable = naming.some((refusal) => refusal.code === "download_root" || refusal.code === "same_folder");
   if (unplaceable) {
-    // A folder that is a link out of the media folder is not inside it: the link is the thing to name.
     const link = (await linkTo(disk, move.folder.from)) ?? (await linkTo(disk, move.folder.to));
     const refusals: FolderMoveRefusal[] = link ? [{ code: "symlink", path: link }] : naming;
     return { plan: { ...draft.plan, refusal: refusals[0]!, refusals }, move: null };

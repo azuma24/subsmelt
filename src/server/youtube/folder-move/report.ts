@@ -19,7 +19,6 @@ export function named(all: readonly string[]): NamedFiles {
   return { count: all.length, names: all.slice(0, NAMED_FILES_SHOWN) };
 }
 
-/** The listed files in any of the states, each by the path it is at: its new one where something is there, else its old. */
 function filesIn(move: StoredMove, standing: Standing, states: readonly EntryState[]): NamedFiles {
   const atNew: readonly EntryState[] = ["new", "changed_new", "shadowed"];
   return named(
@@ -30,7 +29,6 @@ function filesIn(move: StoredMove, standing: Standing, states: readonly EntrySta
   );
 }
 
-/** Names one reading of the disk, so a confirmed plan runs only on the reading the person saw. */
 export const tokenOf = (phase: Phase, standing: Standing): string =>
   crypto
     .createHash("sha256")
@@ -64,7 +62,6 @@ const STOPPING: readonly EntryState[] = [
   "conflict",
 ];
 
-/** What keeps Forget this move from going ahead: listed files in the folder the records do not name. */
 function forgetOf(intent: Readable, standing: Standing, away: boolean): FolderMoveReport["forget"] {
   if (away) return { allowed: false, reason: "volume_away", files: named([]) };
   const elsewhere: readonly EntryState[] =
@@ -78,7 +75,6 @@ function forgetOf(intent: Readable, standing: Standing, away: boolean): FolderMo
   return { allowed: files.count === 0, reason: files.count === 0 ? null : "in_other_folder", files };
 }
 
-/** A stopped move as the disk shows it now: what Finish move, Finish with what is there and Forget this move would find. */
 export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string): Promise<FolderMoveReport | null> {
   const intent = readIntent(playlistId);
   if (!intent) return null;

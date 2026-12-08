@@ -5,15 +5,12 @@ import { MEDIA_DIR } from "../../scanner.js";
 import type { YoutubeStore } from "../store.js";
 import { eachLimited } from "./disk.js";
 
-/** The files a playlist's rows name, checked on disk by name: all a move leaves to go by when its record cannot be read. */
 export interface RowSurvey {
   resolved: number;
-  /** Full paths of the files the rows name that are not on disk. */
   gone: string[];
 }
 
 declare const resolved: unique symbol;
-/** Every file the rows name is on disk where they name it, so an unreadable record may go with nothing rewritten. */
 export type ResolvedProof = RowSurvey & { readonly [resolved]: true };
 export const provesResolved = (survey: RowSurvey): survey is ResolvedProof => survey.gone.length === 0;
 
