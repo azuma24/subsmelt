@@ -44,10 +44,25 @@ export const rootsOf = (store: YoutubeStore): Roots => ({
 const isInside = (rel: string) =>
   rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 
-function ownFile(tree: Tree, name: string, videoIds: readonly string[]): boolean {
-  return videoIds.some((id) =>
-    tree === "notes" ? name.endsWith(`(${id}).md`) || name === `${id}.md` : name.includes(`[${id}].`),
-  );
+// Downloads are named "<title> [<id>].<ext>"; notes "<title> (<id>).md", or "<id>.md" alone.
+const MEDIA_IDS = /\[([^[\]]+)\]\./g;
+const NOTE_ID = /\(([^()]+)\)\.md$/;
+const BARE_NOTE_ID = /^(.+)\.md$/;
+
+// Read once per move: a split move matches thousands of names and rows against its video ids.
+const idSets = new WeakMap<StoredMove, ReadonlySet<string>>();
+function idsOf(move: StoredMove): ReadonlySet<string> {
+  const known = idSets.get(move);
+  if (known) return known;
+  const ids = new Set(move.videoIds);
+  idSets.set(move, ids);
+  return ids;
+}
+
+function ownFile(tree: Tree, name: string, move: StoredMove): boolean {
+  const ids = idsOf(move);
+  if (tree !== "notes") return [...name.matchAll(MEDIA_IDS)].some((match) => ids.has(match[1]!));
+  return [NOTE_ID.exec(name)?.[1], BARE_NOTE_ID.exec(name)?.[1]].some((id) => id !== undefined && ids.has(id));
 }
 
 export function movedPath(move: StoredMove, roots: Roots, tree: Tree, file: string): string | null {
@@ -56,7 +71,7 @@ export function movedPath(move: StoredMove, roots: Roots, tree: Tree, file: stri
   const rel = path.relative(stepPath(roots, tree, folders.from), file);
   if (!isInside(rel)) return null;
   const split = tree === "notes" ? move.split.notes : move.split.media;
-  if (split && (rel.includes(path.sep) || !ownFile(tree, rel, move.videoIds))) return null;
+  if (split && (rel.includes(path.sep) || !ownFile(tree, rel, move))) return null;
   return path.join(stepPath(roots, tree, folders.to), rel);
 }
 
@@ -144,7 +159,7 @@ function stepsFor(move: StoredMove, roots: Roots): MoveStep[] {
     if (tree === "originals" && entries(stepPath(roots, tree, folders.to)).length > 0) return [];
     if (!split) return [{ tree, kind: "dir", ...folders }];
     return entries(stepPath(roots, tree, folders.from))
-      .filter((name) => ownFile(tree, name, move.videoIds))
+      .filter((name) => ownFile(tree, name, move))
       .map((name) => ({ tree, kind: "file", from: `${folders.from}/${name}`, to: `${folders.to}/${name}` }));
   });
 }
