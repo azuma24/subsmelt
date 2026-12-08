@@ -31,7 +31,7 @@ excluded.
 
 - [ ] **First-run flow is signposting, not a guided path.** Settings shows
       which steps are outstanding and the Library has a checklist, but no
-      wizard walks a new operator through the 34 settings.
+      wizard walks a new operator through the 35 settings.
 
 ## YouTube
 
@@ -149,6 +149,20 @@ Not scheduled for a release yet.
       built, because a split changes the cue count and the start times, and the
       preview, a manual edit and the bilingual download pair output cues with
       source cues by start time.
+- [ ] **The translation review runs only inside a translation job.** Not
+      built: the Convert page, whose batches have no job row to keep flags on;
+      a per-folder or per-task choice (`review_pass` is global); and a review
+      of files translated before the option was on, short of Re-translate.
+- [ ] **A review the LLM keeps failing on is paid for again by every
+      Re-translate.** The review is all or nothing, so one part of the file
+      that never gets a usable answer skips the whole review, and the parts
+      that did answer are paid for again next time.
+- [ ] **A job shows 100% while its review runs.** The review reports no
+      progress and the job has no "reviewing" state, so a long review looks
+      like a stalled finish. The transcript cleanup has the same gap at 0%.
+- [ ] **An ASS correction that moves an override tag stays a suggestion.**
+      Fix mode writes a correction only when it keeps the line's `{...}` and
+      `<...>` tags in the same order; Apply in the preview writes it anyway.
 
 ### Storage
 

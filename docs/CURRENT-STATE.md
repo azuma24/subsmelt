@@ -95,6 +95,7 @@ state.
 | Convert batches | `DATA_DIR/convert-batches` or `CONVERT_BATCH_DIR` |
 | Partial translations | `<output>.part` and `<output>.part.json` beside the output |
 | Subtitles as they were before Corrections or the transcript cleanup first rewrote them | `DATA_DIR/corrections-originals/<path in the media folder>` (`corrections.ts`) |
+| Review flags of each job's last run (`job_review_flags`) | `DATA_DIR/subsmelt.db` (`src/server/review-flags.ts`) |
 | Which subtitle contents SubSmelt's Whisper wrote, and which were cleaned (`transcript_marks`, by SHA-256) | `DATA_DIR/subsmelt.db` (`src/server/transcript-marks.ts`) |
 
 A translation task is one target language with its output pattern, for example
@@ -199,8 +200,10 @@ file:
    (`codeShare`), such as `npm install react`, or, in a file mostly in another
    script, a line already in the target's script. A sentence that only
    mentions a program, a site or a flag still counts.
-6. Give each leftover cue one more try (`translateLeftovers`), apply output
-   corrections, and publish.
+6. Give each leftover cue one more try (`translateLeftovers`) and apply output
+   corrections.
+7. With `review_pass` on, review the translation (see Translation review
+   below), then publish.
 
 Chunk size (20 lines) and the analysis sample (500 lines) are constants, not
 settings (`CHUNK` and `ANALYSIS_MAX_LINES` in `translator/plan.ts`). Each
@@ -218,7 +221,8 @@ finished. `<output>.part.json`
 (`cue-progress.ts`) records which cues are really translated, under a work key
 (`work-key.ts`). The key hashes the source bytes, the languages, the prompt, and
 the refine setting. A job resumes only from progress saved under a matching
-key.
+key. The key leaves out `review_pass`, because the review never changes the
+text the chunks saved.
 
 **Transcript cleanup.** With `transcript_cleanup` on, the LLM fixes recognition
 errors in the job's source before the work key is taken, so the key names the
@@ -322,6 +326,63 @@ time alone. The bilingual file ends each cue where the translation ends it.
 
 ASS and SSA outputs are not checked. Their layered and positioned events
 overlap on purpose, and the renderer wraps their lines.
+
+#### Translation review
+
+With `review_pass` set to `flag` or `fix`, a translation job reviews its
+translation once, after the output corrections and before it publishes the file
+(`translator/review-job.ts`, `translator/review-pass.ts`). It reads the text
+that will be published, so it also runs after the Refinement Pass. Each request
+holds 40 cues (`REVIEW_BATCH_CUES`), each as its number, its source and its
+translation, with 2 cues on each side to read only, the job's notes (its
+additional instructions, the series glossary and the context analysis, at most
+4000 characters) and up to 50 glossary terms that occur in the batch. The
+reply is a sparse list of `{ index, issue, note, suggestion }` flags. The issues
+are `meaning` (a wrong speaker, gender or tense included), `omission`,
+`addition`, `name_or_number`, `untranslated` and `other` (`shared/review.ts`).
+A flag counts only for a line of the batch whose source and translation both
+have text, once per line, with a known issue and a note. The note is cut to 300
+characters. A suggestion that is blank or longer than 500 characters is
+dropped, and its flag stays. A line every connection declined, which kept its
+source text, keeps only an `untranslated` flag.
+
+The plain output rules run on every suggestion, so a suggestion that Apply
+writes later follows them too. `flag` records the flags and publishes the
+translation byte for byte as it would be without the review. `fix` also writes
+a flag's suggestion into its line when the suggestion differs from the line, keeps its line breaks (`keepsLineStructure`, the guard the transcript
+cleanup uses), keeps its `<...>` and `{...}` tags in the same order, and does
+not read as the source sent back (`untranslatedLineCheck`) unless source and
+target are the same language. A corrected line no longer counts as kept source
+or untranslated. Timings and the number of cues never change.
+
+The review is all or nothing, with the cleanup's retry rule. A reply that is
+not a flag list is asked again up to `REVIEW_RETRIES` (2) times, each at a
+temperature 0.2 higher, and a request no connection answers ends the review at
+once. Either way the translation is published as it is, no flag is recorded,
+the outcome is `skipped` with reason `no_answer`, and the job still ends done.
+When every connection is down, the job waits like a translation does
+(`throwWhenEveryConnectionIsDown`). Usage counts the requests as `review`.
+
+The review saves its progress in `<output>.part.json` under the job's work key,
+with a key of its own that hashes the mode, the batch size and every reviewed
+line. A job
+stopped during the review asks only the batches it had not finished, and keeps
+the flags of the others. When the review key no longer matches, the review
+starts over. A fix is applied once, at the end, onto the text the checkpoint
+holds, so a stop never applies one twice.
+
+Before it marks the job done, `settleJob` writes the outcome to the job row's
+`review_pass` (JSON) and the flags to `job_review_flags`, one row per flagged
+cue (`queue/review-pass.ts`, `saveJobReview` in `review-flags.ts`), and logs
+one line with stage `review`. The claim of a run deletes the job's rows, and every reset
+that clears `transcript_cleanup` clears `review_pass`. The preview reads the
+rows only while `review_pass` says the last run reviewed, so an earlier run's
+flags never show, and returns them as `review` with one query by job id. A
+manual edit through `PUT /api/jobs/:id/cues`, Apply in the preview included,
+marks a flag applied exactly when its line then holds the suggestion, under the
+same owner check (409) as any edit. Turning the setting on does not run
+finished jobs again; Re-translate reviews them. Convert has no job row and is
+never reviewed.
 
 ### Transcription
 
@@ -672,7 +733,7 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 34 settings with their kind (string,
+`src/shared/settings.ts` lists all 35 settings with their kind (string,
 secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.
