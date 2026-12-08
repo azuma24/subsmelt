@@ -48,14 +48,12 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
       logger.info("translate", message, job.id, { stage: "transcript_cleanup" });
     }
     const edits = reapplyPlainRules(proposal.edits, texts, step.plainSourceRules);
-    let cleanedSha = sha;
     if (edits.length) {
       const saved = saveEdits(job.srt_path, content, edits);
       if (saved.error) throw new Error(saved.error);
-      cleanedSha = saved.after ?? sha;
     }
+    // After the rename: a crash before it leaves these bytes on disk, to clean on the next run.
     markTranscript(sha, "cleaned");
-    markTranscript(cleanedSha, "cleaned");
     return { status: "cleaned", lines: edits.length };
   } catch (error) {
     if (isAbort(error) || error instanceof DependencyUnavailableError) throw error;
@@ -83,10 +81,14 @@ function reapplyPlainRules(
 }
 
 function saveEdits(srtPath: string, read: string, edits: readonly CueEdit[]) {
-  return rewriteSubtitleFile(srtPath, (content, ext) => {
-    if (content !== read) throw new Error("the transcript changed while it was being cleaned");
-    return editCueTexts(content, ext, edits);
-  });
+  return rewriteSubtitleFile(
+    srtPath,
+    (content, ext) => {
+      if (content !== read) throw new Error("the transcript changed while it was being cleaned");
+      return editCueTexts(content, ext, edits);
+    },
+    "cleaned",
+  );
 }
 
 const formatOf = (filePath: string) => path.extname(filePath).toLowerCase().replace(/^\./, "");

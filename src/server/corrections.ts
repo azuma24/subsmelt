@@ -14,7 +14,7 @@ import { MEDIA_DIR } from "./scanner.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
 import type { CueEdit } from "./translator/cue-edits.js";
 import { errorMessage } from "./errors.js";
-import { carryTranscriptMark, contentSha } from "./transcript-marks.js";
+import { carryTranscriptMark, contentSha, markTranscript, type TranscriptMark } from "./transcript-marks.js";
 
 /**
  * Rewrites subtitle FILES (correction rules, transcript cleanup) without
@@ -250,10 +250,6 @@ export function correctSubtitleFile(linkPath: string, rules: readonly CompiledCo
 }
 
 export interface FileRewrite {
-  /** SHA-256 of the bytes read. */
-  before?: string;
-  /** SHA-256 of the bytes written; unset when `rewrite` changed nothing. */
-  after?: string;
   /** Set when the file could not be rewritten; the file is then left untouched. */
   error?: string;
 }
@@ -267,11 +263,15 @@ export interface FileRewrite {
  * roles with its own translation — and never re-encodes: a file that is not
  * UTF-8 is reported and left as it is. The rewrite also keeps the file's
  * permissions and (as far as the process may) its owner, goes through a
- * symlink to its target rather than replacing the link, and copies a transcript
- * mark to the new bytes. The first rewrite keeps the file as it was at
- * `correctionOriginalPath`. Never throws.
+ * symlink to its target rather than replacing the link, and gives the new bytes
+ * the transcript mark `mark`, or else the old bytes' mark. The first rewrite
+ * keeps the file as it was at `correctionOriginalPath`. Never throws.
  */
-export function rewriteSubtitleFile(linkPath: string, rewrite: (content: string, ext: string) => string): FileRewrite {
+export function rewriteSubtitleFile(
+  linkPath: string,
+  rewrite: (content: string, ext: string) => string,
+  mark?: TranscriptMark,
+): FileRewrite {
   try {
     // Renaming over a symlink would replace the link and leave its target as it was.
     const filePath = fs.realpathSync(linkPath);
@@ -283,18 +283,18 @@ export function rewriteSubtitleFile(linkPath: string, rewrite: (content: string,
       return { error: "the file is not UTF-8, so it was not rewritten" };
     }
     const output = rewrite(content, path.extname(filePath));
-    const before = contentSha(bytes);
-    if (output === content) return { before };
+    if (output === content) return {};
     // ignoreBOM kept the BOM in `content`; written back as UTF-8 it is the same three bytes.
     const out = Buffer.from(output, "utf8");
     if (bytes.subarray(0, 3).equals(UTF8_BOM) && !out.subarray(0, 3).equals(UTF8_BOM)) {
       throw new Error("the byte-order mark was lost");
     }
-    const after = contentSha(out);
-    // Before the rename, so a failed mark write leaves the file untouched, as `error` promises.
-    carryTranscriptMark(before, after);
+    // Before the rename, so the new bytes are never on disk with the wrong mark,
+    // and a failed mark write leaves the file untouched, as `error` promises.
+    if (mark) markTranscript(contentSha(out), mark);
+    else carryTranscriptMark(contentSha(bytes), contentSha(out));
     replaceKeepingAttributes(linkPath, filePath, bytes, out);
-    return { before, after };
+    return {};
   } catch (error) {
     return { error: errorMessage(error) || String(error) };
   }
