@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import { useTranslation } from "../../i18n";
 import { FORM_CONTROL_CLS, FORM_LABEL_CLS } from "../../ui/form-classes";
 import { Icon } from "../../ui/Icon";
@@ -12,6 +12,7 @@ interface PlaylistNameFieldsProps {
   onFolder: (folder: string) => void;
   folderHint: string;
   folderError: string | null;
+  folderRef?: Ref<HTMLInputElement>;
 }
 
 const hintCls = "text-xs leading-5 text-faint";
@@ -25,6 +26,7 @@ export function PlaylistNameFields({
   onFolder,
   folderHint,
   folderError,
+  folderRef,
 }: PlaylistNameFieldsProps) {
   const { t } = useTranslation();
   const nameId = useId();
@@ -63,10 +65,11 @@ export function PlaylistNameFields({
           <span className="-ml-1 font-mono text-xs text-faint">/</span>
           <input
             id={folderId}
+            ref={folderRef}
             value={folder}
             onChange={(e) => onFolder(e.target.value)}
             aria-invalid={folderError ? true : undefined}
-            aria-describedby={`${folderId}-hint`}
+            aria-describedby={folderError ? `${folderId}-hint ${folderId}-error` : `${folderId}-hint`}
             className={`${FORM_CONTROL_CLS} min-h-touch min-w-0 flex-1`}
           />
         </div>
@@ -74,7 +77,11 @@ export function PlaylistNameFields({
           {folderHint}
         </p>
         {folderError && (
-          <p role="alert" className="mt-1 flex items-center gap-1 text-xs leading-5 text-danger">
+          <p
+            id={`${folderId}-error`}
+            role="alert"
+            className="mt-1 flex items-center gap-1 text-xs leading-5 text-danger"
+          >
             <Icon name="error" />
             {folderError}
           </p>

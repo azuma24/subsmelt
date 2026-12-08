@@ -9,6 +9,7 @@ interface ActionButtonProps {
   size?: "sm" | "md";
   disabled?: boolean;
   busy?: boolean;
+  autoFocus?: boolean;
 }
 
 // A held Enter repeats its keydown, and a button that keeps focus would take
@@ -25,6 +26,7 @@ export function ActionButton({
   size = "md",
   disabled = false,
   busy = false,
+  autoFocus,
 }: ActionButtonProps) {
   const cls = {
     primary: "bg-accent hover:brightness-110 text-accent-text",
@@ -42,6 +44,8 @@ export function ActionButton({
       type="button"
       onClick={busy ? undefined : onClick}
       onKeyDown={ignoreHeldEnter}
+      // biome-ignore lint/a11y/noAutofocus: a step that replaces the one holding focus hands it to its own action
+      autoFocus={autoFocus}
       disabled={disabled}
       aria-disabled={busy || undefined}
       className={`inline-flex min-h-touch items-center justify-center gap-2 rounded-sm text-center font-medium leading-6 transition-colors disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${sizeCls} ${cls} ${className}`}

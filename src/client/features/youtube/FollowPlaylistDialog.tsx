@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
@@ -156,6 +157,12 @@ export function FollowPlaylistDialog({
   const autoNameRef = useRef<string | null>(null);
   const follows = useYoutubePlaylistsQuery().data?.playlists ?? [];
   const move = useFolderMove(playlist?.id ?? null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  const backToForm = () => {
+    // The form shows again before focus moves, or the field would still be hidden.
+    flushSync(move.back);
+    folderRef.current?.focus();
+  };
   const urlRef = useRef(url);
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -262,8 +269,10 @@ export function FollowPlaylistDialog({
     setSaving(true);
     setSaveError(null);
     if (folderChanged) {
-      await move.review(folder.trim());
+      const confirming = await move.review(folder.trim());
       setSaving(false);
+      // Save held focus and was disabled while it asked; a refusal is read at the field it is about.
+      if (!confirming) folderRef.current?.focus();
       return;
     }
     await save();
@@ -295,7 +304,7 @@ export function FollowPlaylistDialog({
     void queryClient.invalidateQueries({ queryKey: ["youtube"] });
     if (!moved) return;
     setMovedTo(target);
-    move.back();
+    backToForm();
     setSaving(true);
     await save(true);
   };
@@ -424,6 +433,7 @@ export function FollowPlaylistDialog({
             }}
             folderHint={t(editing ? "youtube.dialog.folderMoveHint" : "youtube.dialog.folderHint")}
             folderError={folderError}
+            folderRef={folderRef}
           />
         )}
 
@@ -675,13 +685,13 @@ export function FollowPlaylistDialog({
         <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
           <button
             type="button"
-            onClick={move.back}
+            onClick={backToForm}
             disabled={move.moving}
             className="min-h-touch rounded-sm px-4 text-sm font-medium text-muted hover:bg-surface-raised hover:text-text disabled:opacity-45"
           >
             {t("youtube.folderMove.back")}
           </button>
-          <ActionButton onClick={() => void confirmMove()} busy={move.moving}>
+          <ActionButton onClick={() => void confirmMove()} busy={move.moving} autoFocus>
             {move.moving ? t("youtube.folderMove.moving") : t("youtube.folderMove.confirm")}
           </ActionButton>
         </div>

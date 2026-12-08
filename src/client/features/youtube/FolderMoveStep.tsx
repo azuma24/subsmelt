@@ -14,18 +14,22 @@ export function useFolderMove(playlistId: string | null) {
   const [error, setError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
 
-  const review = async (folder: string): Promise<void> => {
-    if (!playlistId) return;
+  /** Asks what the move would do: true when it can go ahead, so the confirm step shows. */
+  const review = async (folder: string): Promise<boolean> => {
+    if (!playlistId) return false;
     setRefusal(null);
     try {
       const next = await api.previewYoutubeFolderMove(playlistId, folder);
-      if (next.refusal) setRefusal(refusalText(t, next.refusal));
-      else {
-        setPlan(next);
-        setName(folder);
+      if (next.refusal) {
+        setRefusal(refusalText(t, next.refusal));
+        return false;
       }
+      setPlan(next);
+      setName(folder);
+      return true;
     } catch (failure) {
       setRefusal(getErrorMessage(failure));
+      return false;
     }
   };
 

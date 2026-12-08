@@ -112,9 +112,15 @@ export function ModalShell({
   );
 }
 
+// The cycle's ends must be controls Tab can reach: a hidden step of a dialog, or a control inside a
+// closed or inert part, takes no focus, and Tab from the last reachable one would leave the dialog.
 function getFocusableElements(root: HTMLElement | null): HTMLElement[] {
   if (!root) return [];
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((element) => {
-    return !element.hasAttribute("disabled") && element.getAttribute("aria-hidden") !== "true";
-  });
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) =>
+      !element.matches(":disabled") &&
+      element.getAttribute("aria-hidden") !== "true" &&
+      !element.closest("[hidden], [inert]") &&
+      element.checkVisibility?.() !== false,
+  );
 }
