@@ -411,7 +411,9 @@
       "transcriptCleanup": "Limpeza de transcrições",
       "transcriptCleanupHint": "Antes de traduzir uma transcrição que o SubSmelt fez com o Whisper, o LLM corrige no arquivo os erros de reconhecimento de fala: palavras mal ouvidas, nomes, homófonos e pontuação. O número de legendas e seus tempos nunca mudam, e uma edição que muda demais uma linha é recusada. O primeiro original é guardado na pasta de dados. Legendas que o SubSmelt não transcreveu nunca são alteradas. Custa uma requisição ao LLM a cada 50 linhas. Desativado por padrão.",
       "resetPromptTitle": "Redefinir o prompt do sistema?",
-      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido."
+      "resetPromptMessage": "Seu prompt personalizado será substituído pelo padrão. O prompt atual não será mantido.",
+      "qualityChecks": "Verificações de qualidade das legendas",
+      "qualityChecksHint": "Após cada tradução, marca as linhas que passam rápido demais para ler, sobrepõem a seguinte, ficam pouco tempo na tela ou são longas demais para uma linha. \"Corrigir\" nos detalhes do trabalho altera apenas os tempos e as quebras de linha, nunca as palavras. Vale para saídas SRT e VTT. Desativado por padrão."
     },
     "sources": {
       "title": "Fontes e monitoramento",
@@ -774,7 +776,8 @@
       "cookiesRemoved": "Cookies removidos",
       "cookiesFailed": "Não foi possível salvar os cookies: {{error}}",
       "cookiesRemoveTitle": "Remover os cookies enviados?",
-      "cookiesRemoveMessage": "Playlists particulares param de baixar até você enviar novos cookies. Playlists não listadas e públicas continuam funcionando."
+      "cookiesRemoveMessage": "Playlists particulares param de baixar até você enviar novos cookies. Playlists não listadas e públicas continuam funcionando.",
+      "sharedHint": "Ferramentas externas que perguntam ao SubSmelt quais notas ler recebem as notas destas playlists. Ative ou desative o compartilhamento na janela Editar de cada playlist."
     },
     "rejectedKeys": "Não salvo: {{keys}}. Este servidor não usa essas configurações.",
     "configLoadError": {
@@ -1403,8 +1406,6 @@
       "routeCaptions": "O criador enviou legendas nesse idioma: o SubSmelt as baixa.",
       "routeTranslate": "Caso contrário: transcrever e depois traduzir.",
       "languagesHint": "Os idiomas vêm da sua lista de Traduções. A transcrição no idioma falado é sempre mantida para as suas notas.",
-      "secondBrain": "Ativar para a base de conhecimento",
-      "secondBrainHint": "As notas são escritas para cada vídeo de qualquer forma. Isto só permite que um espelho do segundo cérebro copie a pasta de notas desta playlist. Desativar não apaga nada já escrito ou copiado.",
       "more": "Mais opções: momento do download e legendas",
       "modeLabel": "Baixar novos vídeos",
       "modeAuto": "Automaticamente",
@@ -1470,7 +1471,6 @@
     },
     "followChannel": "Adicionar canal",
     "channelTag": "Canal",
-    "secondBrainTag": "Base de conhecimento",
     "contentOff": {
       "video": "Vídeo, não seguido",
       "short": "Short, não seguido",
@@ -1489,10 +1489,9 @@
       "title": "Notas",
       "search": "Buscar notas",
       "searchPlaylists": "Buscar playlists",
-      "selectedOnly": "Selecionadas para a base de conhecimento",
       "all": "Todas",
       "saved": "Salvas",
-      "blocked": "Exportação bloqueada",
+      "blocked": "Não salvas",
       "previous": "Anterior",
       "next": "Próximo",
       "back": "Voltar",
@@ -1501,16 +1500,22 @@
       "loading": "Carregando",
       "healthTitle": "Pasta de notas indisponível",
       "healthFix": "Monte uma pasta de notas gravável no servidor SubSmelt.",
-      "description": "Buscar notas · Todas",
       "playlist": "Playlists",
       "allPlaylists": "Todas · Playlists",
       "filter": "Todas / Salvas / Exportação bloqueada",
-      "mirrorEligible": "Selecionadas para o segundo cérebro",
       "healthBody": "Pasta de notas indisponível ({{path}}).",
-      "blockedCount": "Exportação bloqueada: {{count}}",
       "results": "{{count}} · Notas",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "Salvas · Notas"
+      "readOnly": "Nota gerada · somente leitura; uma nova exportação pode substituí-la.",
+      "summary_one": "Cada vídeo concluído ganha uma nota em Markdown em {{path}}. Ferramentas externas podem ler as notas de {{count}} playlist compartilhada.",
+      "summary_many": "Cada vídeo concluído ganha uma nota em Markdown em {{path}}. Ferramentas externas podem ler as notas de {{count}} playlists compartilhadas.",
+      "summary_other": "Cada vídeo concluído ganha uma nota em Markdown em {{path}}. Ferramentas externas podem ler as notas de {{count}} playlists compartilhadas.",
+      "summaryNone": "Cada vídeo concluído ganha uma nota em Markdown em {{path}}. Nenhuma playlist está compartilhada com ferramentas externas ainda.",
+      "blockedFix": "Verificar a pasta de notas em Configurações",
+      "blockedCount_one": "{{count}} nota não salva",
+      "blockedCount_many": "{{count}} notas não salvas",
+      "blockedCount_other": "{{count}} notas não salvas",
+      "filterHint": "As notas salvas ficam na pasta de notas. Uma nota não é salva quando a pasta está ausente ou somente leitura, ou quando a gravação falhou, e o SubSmelt continua tentando até conseguir. Uma nota apagada ou movida fora do SubSmelt também aparece como não salva. Escolha Executar novamente no vídeo para gravá-la de novo."
     },
     "undo": {
       "title_one": "{{count}} vídeo está na fila porque “Vídeos que já estão na playlist” mudou para {{choice}}.",
@@ -1533,6 +1538,53 @@
     "missing": {
       "mediaNote": "O arquivo baixado não está mais na pasta. “Executar novamente” baixa de novo.",
       "translationNote": "Uma tradução nunca foi gravada. “Executar novamente” a traduz."
+    },
+    "knowledgeBase": {
+      "switch": "Compartilhar com a base de conhecimento",
+      "switchHint": "As notas são gravadas para todas as playlists de qualquer forma. Ativado, a playlist aparece como compartilhada, e as ferramentas externas que perguntam ao SubSmelt quais notas ler a incluem. Desativado, essas ferramentas param de lê-la. Nada é apagado em nenhum dos lados, e o próprio SubSmelt nunca copia nem indexa notas.",
+      "shared": "Compartilhada com a base de conhecimento",
+      "guideOpen": "Como ler as notas de fora",
+      "noteCount_one": "{{count}} nota",
+      "noteCount_many": "{{count}} notas",
+      "noteCount_other": "{{count}} notas",
+      "noPlaylists": "Você ainda não segue nenhuma playlist. Adicione primeiro uma playlist ou um canal e depois compartilhe.",
+      "noneShared": "Nenhuma playlist está compartilhada ainda. Abra uma playlist, escolha Editar e ative Compartilhar com a base de conhecimento.",
+      "openYoutube": "Abrir playlists do YouTube",
+      "guide": {
+        "title": "Como outras ferramentas leem as notas compartilhadas",
+        "intro": "O SubSmelt grava uma nota em Markdown para cada vídeo concluído em todas as playlists seguidas. Compartilhar uma playlist a coloca em uma lista que as ferramentas externas consultam para decidir quais notas pegar, por exemplo um vault do Obsidian, um índice de busca, um servidor MCP ou um script seu. O próprio SubSmelt nunca copia, envia nem indexa nada.",
+        "nowTitle": "Compartilhado agora",
+        "filesTitle": "A. Ler os arquivos",
+        "filesBody": "Aponte sua ferramenta para a pasta de notas. O SubSmelt grava as notas em `{{path}}`. No Docker esse caminho fica dentro do contêiner, e no host é a pasta que seu volume monta ali, por exemplo `./notes`. Cada playlist compartilhada grava na própria subpasta, listada acima.",
+        "filesWarn": "Leia só essas subpastas. A pasta de notas também guarda notas de playlists que não estão compartilhadas.",
+        "filesFits": "Serve para um vault do Obsidian, uma sincronização de pastas ou um indexador que observa arquivos.",
+        "apiTitle": "B. Consultar a API HTTP",
+        "apiBody": "Envie as requisições para este servidor. As respostas são JSON, e todo caminho nelas é relativo à pasta de notas.",
+        "apiFits": "Serve para um script, um servidor MCP ou um índice de busca que mantém a própria cópia.",
+        "baseUrl": "URL base",
+        "example": {
+          "syncState": "Quais playlists estão compartilhadas e onde está o feed de mudanças",
+          "changes": "O que mudou, do mais antigo ao mais recente, até 100 eventos por página",
+          "note": "Uma nota, com o Markdown em `content`. Troque `VIDEO_ID` por um `videoId` do feed.",
+          "folders": "As pastas que uma cópia de pastas inteiras pode pegar"
+        },
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyFailed": "Não foi possível copiar. Selecione o texto e copie manualmente.",
+        "syncTitle": "Manter uma cópia sincronizada",
+        "step1": "Leia `sync-state`. Guarde `selection`, a lista de playlists compartilhadas, e `selectionRevision`.",
+        "step2": "Leia `changes` desde o início até `hasMore` ser `false`, passando `after=nextCursor` a cada vez. Registre cada evento pelo `videoId`.",
+        "step3": "Para cada vídeo cujo evento mais recente seja um `upsert` e cujo `playlistId` esteja em `selection`, busque a nota.",
+        "step4": "Salve `nextCursor`. Depois, a cada poucos minutos, leia `sync-state` e `changes?after=` com o cursor salvo. Quando `selectionRevision` mudar, compare `selection` de novo.",
+        "offTitle": "Ao desativar uma playlist",
+        "offBody": "Ela sai de `selection`, e `selectionRevision` muda. As ferramentas que respeitam a lista param de pegar as notas dela. Nada é apagado. As notas ficam na pasta de notas, e as cópias que uma ferramenta já fez ficam até essa ferramenta removê-las.",
+        "securityTitle": "O SubSmelt não tem login.",
+        "securityBody": "Qualquer pessoa que alcance este endereço pode ler todas as notas, compartilhadas ou não, e alterar configurações. Compartilhar é uma lista que as ferramentas aceitam seguir, não uma trava. Mantenha o SubSmelt em uma rede privada ou atrás de um proxy reverso que exija login. Se você definir `SUBSMELT_ALLOWED_HOSTS`, inclua cada host e porta que você e suas ferramentas usam, inclusive endereços IP.",
+        "reference": "Referência completa no GitHub: cada campo, cursor e erro",
+        "loadFailed": "Não foi possível carregar o que está compartilhado: {{message}}",
+        "refreshFailed": "Não foi possível atualizar o que está compartilhado: {{message}}"
+      },
+      "folderWithheld": "Esta pasta também guarda notas de uma playlist que não está compartilhada. Dê a esta playlist uma pasta própria em Editar, Mais opções, Pasta antes que uma ferramenta leia os arquivos."
     },
     "onYoutube": "No YouTube: {{title}}",
     "folderMove": {
@@ -2256,6 +2308,66 @@
     "scan": {
       "hint": "Salva na hora. Uma pasta ignorada ignora tudo o que há dentro dela.",
       "skippedBy": "Não é escaneada porque {{folder}} é ignorada. Reative a varredura nela."
+    }
+  },
+  "qualityChecks": {
+    "title": "Qualidade das legendas",
+    "checking": "Verificando a qualidade das legendas…",
+    "loadFailed": "Não foi possível ler a verificação de qualidade deste arquivo.",
+    "notApplicable": "As verificações de qualidade valem para arquivos SRT e VTT.",
+    "missingOutput": "O arquivo traduzido não foi encontrado, então não há nada para verificar.",
+    "none": "Nenhum problema de qualidade",
+    "fixableAll_one": "Corrigir resolve isso por regra.",
+    "fixableAll_many": "Corrigir resolve todos eles por regra.",
+    "fixableAll_other": "Corrigir resolve todos eles por regra.",
+    "noneFixable_one": "Corrigir não resolve isso por regra.",
+    "noneFixable_many": "Corrigir não resolve nenhum deles por regra.",
+    "noneFixable_other": "Corrigir não resolve nenhum deles por regra.",
+    "fixableSome": "Corrigir resolve {{fixable}} de {{total}} por regra.",
+    "manual": {
+      "cps_one": "{{count}} linha não consegue ficar na tela tempo suficiente para ser lida antes da próxima. Encurte a tradução dela na visualização.",
+      "cps_many": "{{count}} linhas não conseguem ficar na tela tempo suficiente para serem lidas antes da próxima. Encurte a tradução delas na visualização.",
+      "cps_other": "{{count}} linhas não conseguem ficar na tela tempo suficiente para serem lidas antes da próxima. Encurte a tradução delas na visualização.",
+      "overlap_one": "{{count}} linha começa junto com outra. Ajuste os tempos dela em um editor de legendas, pois a visualização só edita texto.",
+      "overlap_many": "{{count}} linhas começam junto com outra. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "overlap_other": "{{count}} linhas começam junto com outra. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "long_line_one": "{{count}} linha precisa de mais de duas fileiras. Encurte a tradução dela na visualização ou divida-a em um editor de legendas.",
+      "long_line_many": "{{count}} linhas precisam de mais de duas fileiras. Encurte a tradução delas na visualização ou divida-as em um editor de legendas.",
+      "long_line_other": "{{count}} linhas precisam de mais de duas fileiras. Encurte a tradução delas na visualização ou divida-as em um editor de legendas.",
+      "short_one": "{{count}} linha não consegue ficar na tela tempo suficiente antes da próxima. Ajuste os tempos dela em um editor de legendas, pois a visualização só edita texto.",
+      "short_many": "{{count}} linhas não conseguem ficar na tela tempo suficiente antes da próxima. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto.",
+      "short_other": "{{count}} linhas não conseguem ficar na tela tempo suficiente antes da próxima. Ajuste os tempos delas em um editor de legendas, pois a visualização só edita texto."
+    },
+    "count": {
+      "cps_one": "{{count}} rápida demais para ler",
+      "cps_many": "{{count}} rápidas demais para ler",
+      "cps_other": "{{count}} rápidas demais para ler",
+      "overlap_one": "{{count}} sobrepõe a linha seguinte",
+      "overlap_many": "{{count}} sobrepõem a linha seguinte",
+      "overlap_other": "{{count}} sobrepõem a linha seguinte",
+      "long_line_one": "{{count}} linha longa demais",
+      "long_line_many": "{{count}} linhas longas demais",
+      "long_line_other": "{{count}} linhas longas demais",
+      "short_one": "{{count}} curta demais",
+      "short_many": "{{count}} curtas demais",
+      "short_other": "{{count}} curtas demais"
+    },
+    "fix": "Corrigir",
+    "fixing": "Corrigindo…",
+    "confirmTitle": "Corrigir a qualidade das legendas?",
+    "confirmMessage": "Em {{file}} mudam apenas os tempos finais e as quebras de linha. As palavras e a legenda original ficam como estão.",
+    "fixed_one": "{{count}} linha corrigida.",
+    "fixed_many": "{{count}} linhas corrigidas.",
+    "fixed_other": "{{count}} linhas corrigidas.",
+    "nothingFixed": "Nada neste arquivo pode ser corrigido por regra.",
+    "fixFailed": "Não foi possível corrigir este arquivo. Verifique a conexão com o SubSmelt e tente novamente.",
+    "ownerConflict": "Outro trabalho grava este arquivo, ou ele está sendo traduzido. Corrija-o a partir desse trabalho quando ele terminar.",
+    "flagsLabel": "Problemas de qualidade",
+    "flag": {
+      "cps": "Rápida demais · {{value}} c/s (máx. {{limit}})",
+      "overlap": "Sobrepõe a seguinte em {{value}} s",
+      "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
+      "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
     }
   }
 }

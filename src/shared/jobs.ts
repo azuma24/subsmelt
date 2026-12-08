@@ -1,4 +1,5 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
+import type { QualityFlag, QualityReport } from "./quality.js";
 import type { TranslationBatch } from "./translation-batches.js";
 
 export type JobStatus = "pending" | "translating" | "done" | "error" | "skipped";
@@ -101,6 +102,7 @@ export interface PreviewLine {
   translated: string;
   start?: number;
   end?: number;
+  flags?: QualityFlag[];
 }
 
 export interface JobPreview {
@@ -111,6 +113,8 @@ export interface JobPreview {
   totalLines: number;
   lines: PreviewLine[];
   canDownloadBilingual?: boolean;
+  /** Present for a finished job while quality checks are on. */
+  quality?: QualityReport;
 }
 
 /** A `logs` row as stored in SQLite and returned by GET /api/logs. */

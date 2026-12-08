@@ -404,7 +404,9 @@
       "transcriptCleanup": "Transkript-Bereinigung",
       "transcriptCleanupHint": "Bevor ein Transkript, das SubSmelt mit Whisper erstellt hat, übersetzt wird, korrigiert das LLM in der Datei seine Spracherkennungsfehler: falsch verstandene Wörter, Namen, gleich klingende Wörter und Satzzeichen. Anzahl und Zeiten der Untertitel ändern sich nie, und eine Änderung, die zu viel an einer Zeile ändert, wird abgelehnt. Das erste Original bleibt im Datenordner erhalten. Untertitel, die SubSmelt nicht transkribiert hat, werden nie geändert. Kostet eine LLM-Anfrage je 50 Zeilen. Standardmäßig aus.",
       "resetPromptTitle": "System-Prompt zurücksetzen?",
-      "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt."
+      "resetPromptMessage": "Ihr eigener Prompt wird durch den Standard ersetzt. Der aktuelle Prompt wird nicht aufbewahrt.",
+      "qualityChecks": "Untertitel-Qualitätsprüfung",
+      "qualityChecksHint": "Markiert nach jeder Übersetzung Zeilen, die zu schnell zum Lesen sind, die nächste Zeile überlappen, zu kurz eingeblendet werden oder für eine Bildschirmzeile zu lang sind. „Korrigieren“ in den Auftragsdetails ändert nur Zeiten und Zeilenumbrüche, nie den Text. Gilt für SRT- und VTT-Ausgaben. Standardmäßig aus."
     },
     "sources": {
       "title": "Quellen & Überwachung",
@@ -763,7 +765,8 @@
       "cookiesRemoved": "Cookies entfernt",
       "cookiesFailed": "Cookies konnten nicht gespeichert werden: {{error}}",
       "cookiesRemoveTitle": "Hochgeladene Cookies entfernen?",
-      "cookiesRemoveMessage": "Private Playlists werden erst wieder heruntergeladen, wenn du neue Cookies hochlädst. Nicht gelistete und öffentliche Playlists funktionieren weiter."
+      "cookiesRemoveMessage": "Private Playlists werden erst wieder heruntergeladen, wenn du neue Cookies hochlädst. Nicht gelistete und öffentliche Playlists funktionieren weiter.",
+      "sharedHint": "Externe Tools, die SubSmelt fragen, welche Notizen sie lesen sollen, bekommen die Notizen dieser Playlists. Das Teilen schaltest du im Bearbeiten-Dialog einer Playlist ein oder aus."
     },
     "rejectedKeys": "Nicht gespeichert: {{keys}}. Dieser Server verwendet diese Einstellungen nicht.",
     "configLoadError": {
@@ -1383,8 +1386,6 @@
       "routeCaptions": "Der Ersteller hat Untertitel in dieser Sprache hochgeladen: SubSmelt lädt sie herunter.",
       "routeTranslate": "Sonst: transkribieren, dann übersetzen.",
       "languagesHint": "Die Sprachen stammen aus deiner Liste unter „Übersetzungen“. Das Transkript in der gesprochenen Sprache bleibt für deine Notizen immer erhalten.",
-      "secondBrain": "Für die Wissensdatenbank aktivieren",
-      "secondBrainHint": "Notizen werden für jede Playlist gespeichert. Diese Auswahl markiert die Playlist für eine spätere Synchronisierung mit der Wissensdatenbank; derzeit wird nichts kopiert oder indexiert. Ausschalten löscht keine Dateien.",
       "more": "Weitere Optionen: Download-Zeitpunkt und Untertitel",
       "modeLabel": "Neue Videos herunterladen",
       "modeAuto": "Automatisch",
@@ -1450,7 +1451,6 @@
     },
     "followChannel": "Kanal hinzufügen",
     "channelTag": "Kanal",
-    "secondBrainTag": "Wissensdatenbank",
     "contentOff": {
       "video": "Video, nicht gefolgt",
       "short": "Short, nicht gefolgt",
@@ -1469,10 +1469,9 @@
       "title": "Notizen",
       "search": "Notizen suchen",
       "searchPlaylists": "Playlists suchen",
-      "selectedOnly": "Für Wissensdatenbank ausgewählt",
       "all": "Alle",
       "saved": "Gespeichert",
-      "blocked": "Export blockiert",
+      "blocked": "Nicht gespeichert",
       "previous": "Zurück",
       "next": "Weiter",
       "back": "Zurück",
@@ -1481,16 +1480,20 @@
       "loading": "Wird geladen",
       "healthTitle": "Notizordner nicht verfügbar",
       "healthFix": "Einen beschreibbaren Notizordner auf dem SubSmelt-Server einbinden.",
-      "description": "Notizen suchen · Alle",
       "playlist": "Playlists",
       "allPlaylists": "Alle · Playlists",
       "filter": "Alle / Gespeichert / Export blockiert",
-      "mirrorEligible": "Derzeit werden keine Notizen kopiert",
       "healthBody": "Notizordner nicht verfügbar ({{path}}).",
-      "blockedCount": "Export blockiert: {{count}}",
       "results": "{{count}} · Notizen",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "Gespeichert · Notizen"
+      "readOnly": "Erzeugte Notiz · nur lesbar; ein erneuter Export kann sie ersetzen.",
+      "summary_one": "Jedes fertige Video bekommt eine Markdown-Notiz in {{path}}. Externe Tools können die Notizen der {{count}} geteilten Playlist lesen.",
+      "summary_other": "Jedes fertige Video bekommt eine Markdown-Notiz in {{path}}. Externe Tools können die Notizen der {{count}} geteilten Playlists lesen.",
+      "summaryNone": "Jedes fertige Video bekommt eine Markdown-Notiz in {{path}}. Noch ist keine Playlist mit externen Tools geteilt.",
+      "blockedFix": "Notizordner in den Einstellungen prüfen",
+      "blockedCount_one": "{{count}} Notiz nicht gespeichert",
+      "blockedCount_other": "{{count}} Notizen nicht gespeichert",
+      "filterHint": "Gespeicherte Notizen liegen im Notizordner. Eine Notiz wird nicht gespeichert, wenn der Ordner fehlt oder schreibgeschützt ist oder das Schreiben fehlgeschlagen ist, und SubSmelt versucht es weiter, bis es klappt. Eine außerhalb von SubSmelt gelöschte oder verschobene Notiz gilt ebenfalls als nicht gespeichert. Wähle beim Video Erneut ausführen, um sie neu zu schreiben."
     },
     "undo": {
       "title_one": "{{count}} Video ist eingereiht, weil „Videos, die schon in der Playlist sind“ auf {{choice}} geändert wurde.",
@@ -1510,6 +1513,52 @@
     "missing": {
       "mediaNote": "Die heruntergeladene Datei ist nicht mehr im Ordner. „Erneut ausführen“ lädt sie wieder herunter.",
       "translationNote": "Eine Übersetzung wurde nie geschrieben. „Erneut ausführen“ übersetzt sie."
+    },
+    "knowledgeBase": {
+      "switch": "Mit Wissensdatenbank teilen",
+      "switchHint": "Notizen werden in jedem Fall für jede Playlist geschrieben. Ist dies an, wird die Playlist als geteilt geführt, und externe Tools, die SubSmelt fragen, welche Notizen sie lesen sollen, nehmen sie auf. Ist es aus, lesen diese Tools sie nicht mehr. Auf keiner Seite wird etwas gelöscht, und SubSmelt selbst kopiert oder indexiert keine Notizen.",
+      "shared": "Mit Wissensdatenbank geteilt",
+      "guideOpen": "Wie andere Tools diese Notizen lesen",
+      "noteCount_one": "{{count}} Notiz",
+      "noteCount_other": "{{count}} Notizen",
+      "noPlaylists": "Du folgst noch keiner Playlist. Füge zuerst eine Playlist oder einen Kanal hinzu und teile sie dann.",
+      "noneShared": "Noch ist keine Playlist geteilt. Öffne eine Playlist, wähle Bearbeiten und schalte Mit Wissensdatenbank teilen ein.",
+      "openYoutube": "YouTube-Playlists öffnen",
+      "guide": {
+        "title": "Wie andere Tools geteilte Notizen lesen",
+        "intro": "SubSmelt schreibt für jedes fertige Video in jeder Playlist, der du folgst, eine Markdown-Notiz. Teilst du eine Playlist, kommt sie auf eine Liste, nach der externe Tools entscheiden, welche Notizen sie übernehmen, zum Beispiel ein Obsidian-Vault, ein Suchindex, ein MCP-Server oder ein eigenes Skript. SubSmelt selbst kopiert, sendet oder indexiert nichts.",
+        "nowTitle": "Gerade geteilt",
+        "filesTitle": "A. Die Dateien lesen",
+        "filesBody": "Richte dein Tool auf den Notizordner. SubSmelt schreibt Notizen nach `{{path}}`. In Docker liegt dieser Pfad im Container, und auf dem Host ist es der Ordner, den dein Volume dort einbindet, zum Beispiel `./notes`. Jede geteilte Playlist schreibt in einen eigenen Unterordner, oben aufgeführt.",
+        "filesWarn": "Lies nur diese Unterordner. Im Notizordner liegen auch Notizen von Playlists, die nicht geteilt sind.",
+        "filesFits": "Passt zu einem Obsidian-Vault, einer Ordnersynchronisierung oder einem Indexer, der Dateien beobachtet.",
+        "apiTitle": "B. Die HTTP-API fragen",
+        "apiBody": "Sende Anfragen an diesen Server. Die Antworten sind JSON, und jeder Pfad darin ist relativ zum Notizordner.",
+        "apiFits": "Passt zu einem Skript, einem MCP-Server oder einem Suchindex mit eigener Kopie.",
+        "baseUrl": "Basis-URL",
+        "example": {
+          "syncState": "Welche Playlists geteilt sind und wo der Änderungs-Feed steht",
+          "changes": "Was sich geändert hat, älteste zuerst, bis zu 100 Ereignisse pro Seite",
+          "note": "Eine Notiz, ihr Markdown steht in `content`. Ersetze `VIDEO_ID` durch eine `videoId` aus dem Feed.",
+          "folders": "Die Ordner, die eine Kopie ganzer Ordner übernehmen darf"
+        },
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "copyFailed": "Kopieren nicht möglich. Markiere den Text und kopiere ihn von Hand.",
+        "syncTitle": "Eine Kopie synchron halten",
+        "step1": "Lies `sync-state`. Merke dir `selection`, die Liste der geteilten Playlists, und `selectionRevision`.",
+        "step2": "Lies `changes` von Anfang an, bis `hasMore` `false` ist, und übergib jedes Mal `after=nextCursor`. Speichere jedes Ereignis unter seiner `videoId`.",
+        "step3": "Hole für jedes Video, dessen neuestes Ereignis ein `upsert` ist und dessen `playlistId` in `selection` steht, die Notiz.",
+        "step4": "Speichere `nextCursor`. Lies dann alle paar Minuten `sync-state` und `changes?after=` mit deinem gespeicherten Cursor. Ändert sich `selectionRevision`, vergleiche `selection` neu.",
+        "offTitle": "Wenn du eine Playlist ausschaltest",
+        "offBody": "Sie verlässt `selection`, und `selectionRevision` ändert sich. Tools, die sich an die Liste halten, übernehmen ihre Notizen nicht mehr. Gelöscht wird nichts. Die Notizen bleiben im Notizordner, und Kopien, die ein Tool schon angelegt hat, bleiben, bis dieses Tool sie entfernt.",
+        "securityTitle": "SubSmelt hat keine Anmeldung.",
+        "securityBody": "Wer diese Adresse erreicht, kann jede Notiz lesen, geteilt oder nicht, und Einstellungen ändern. Teilen ist eine Liste, an die sich Tools halten, kein Schloss. Betreibe SubSmelt in einem privaten Netz oder hinter einem Reverse-Proxy mit Anmeldung. Wenn du `SUBSMELT_ALLOWED_HOSTS` setzt, trage jeden Host mit Port ein, den du und deine Tools nutzen, auch IP-Adressen.",
+        "reference": "Vollständige Referenz auf GitHub: alle Felder, Cursor und Fehler",
+        "loadFailed": "Konnte nicht laden, was geteilt ist: {{message}}",
+        "refreshFailed": "Konnte nicht aktualisieren, was geteilt ist: {{message}}"
+      },
+      "folderWithheld": "In diesem Ordner liegen auch Notizen einer Playlist, die nicht geteilt ist. Gib dieser Playlist unter Bearbeiten, Weitere Optionen, Ordner einen eigenen Ordner, bevor ein Tool die Dateien liest."
     },
     "onYoutube": "Auf YouTube: {{title}}",
     "folderMove": {
@@ -2185,6 +2234,55 @@
     "scan": {
       "hint": "Wird sofort gespeichert. Ein übersprungener Ordner überspringt alles darin.",
       "skippedBy": "Nicht gescannt, weil {{folder}} übersprungen wird. Schalte das Scannen dort wieder ein."
+    }
+  },
+  "qualityChecks": {
+    "title": "Untertitelqualität",
+    "checking": "Untertitelqualität wird geprüft…",
+    "loadFailed": "Die Qualitätsprüfung für diese Datei konnte nicht gelesen werden.",
+    "notApplicable": "Die Qualitätsprüfung gilt für SRT- und VTT-Dateien.",
+    "missingOutput": "Die übersetzte Datei fehlt, daher gibt es nichts zu prüfen.",
+    "none": "Keine Qualitätsprobleme",
+    "fixableAll_one": "Korrigieren behebt es nach festen Regeln.",
+    "fixableAll_other": "Korrigieren behebt alle davon nach festen Regeln.",
+    "noneFixable_one": "Korrigieren kann es nicht nach festen Regeln beheben.",
+    "noneFixable_other": "Korrigieren kann keines davon nach festen Regeln beheben.",
+    "fixableSome": "Korrigieren behebt {{fixable}} von {{total}} nach festen Regeln.",
+    "manual": {
+      "cps_one": "{{count}} Zeile kann nicht lange genug zum Lesen stehen, bevor die nächste beginnt. Kürze ihre Übersetzung in der Vorschau.",
+      "cps_other": "{{count}} Zeilen können nicht lange genug zum Lesen stehen, bevor die nächste beginnt. Kürze ihre Übersetzung in der Vorschau.",
+      "overlap_one": "{{count}} Zeile beginnt gleichzeitig mit einer anderen. Ändere ihr Timing in einem Untertitel-Editor, denn die Vorschau bearbeitet nur Text.",
+      "overlap_other": "{{count}} Zeilen beginnen gleichzeitig mit einer anderen. Ändere ihr Timing in einem Untertitel-Editor, denn die Vorschau bearbeitet nur Text.",
+      "long_line_one": "{{count}} Zeile braucht mehr als zwei Reihen. Kürze ihre Übersetzung in der Vorschau oder teile sie in einem Untertitel-Editor.",
+      "long_line_other": "{{count}} Zeilen brauchen mehr als zwei Reihen. Kürze ihre Übersetzung in der Vorschau oder teile sie in einem Untertitel-Editor.",
+      "short_one": "{{count}} Zeile kann nicht lange genug stehen, bevor die nächste beginnt. Ändere ihr Timing in einem Untertitel-Editor, denn die Vorschau bearbeitet nur Text.",
+      "short_other": "{{count}} Zeilen können nicht lange genug stehen, bevor die nächste beginnt. Ändere ihr Timing in einem Untertitel-Editor, denn die Vorschau bearbeitet nur Text."
+    },
+    "count": {
+      "cps_one": "{{count}} zu schnell zum Lesen",
+      "cps_other": "{{count}} zu schnell zum Lesen",
+      "overlap_one": "{{count}} überlappt die nächste Zeile",
+      "overlap_other": "{{count}} überlappen die nächste Zeile",
+      "long_line_one": "{{count}} Zeile zu lang",
+      "long_line_other": "{{count}} Zeilen zu lang",
+      "short_one": "{{count}} zu kurz",
+      "short_other": "{{count}} zu kurz"
+    },
+    "fix": "Korrigieren",
+    "fixing": "Wird korrigiert…",
+    "confirmTitle": "Untertitelqualität korrigieren?",
+    "confirmMessage": "In {{file}} ändern sich nur Endzeiten und Zeilenumbrüche. Der Text und der Originaluntertitel bleiben, wie sie sind.",
+    "fixed_one": "{{count}} Zeile korrigiert.",
+    "fixed_other": "{{count}} Zeilen korrigiert.",
+    "nothingFixed": "In dieser Datei lässt sich nichts nach festen Regeln korrigieren.",
+    "fixFailed": "Diese Datei konnte nicht korrigiert werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+    "ownerConflict": "Ein anderer Auftrag schreibt diese Datei, oder sie wird gerade übersetzt. Korrigiere sie in jenem Auftrag, sobald er fertig ist.",
+    "flagsLabel": "Qualitätsprobleme",
+    "flag": {
+      "cps": "Zu schnell · {{value}} Z/s (max. {{limit}})",
+      "overlap": "Überlappt die nächste um {{value}} s",
+      "long_line": "Zeile {{value}} Zeichen (max. {{limit}})",
+      "short": "Zu kurz · {{value}} s (min. {{limit}} s)"
     }
   }
 }

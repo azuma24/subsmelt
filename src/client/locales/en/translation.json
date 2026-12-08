@@ -557,7 +557,9 @@
       "transcriptCleanup": "Transcript Cleanup",
       "transcriptCleanupHint": "Before a transcript SubSmelt made with Whisper is translated, the LLM fixes its speech-recognition errors in the file: misheard words, names, homophones and punctuation. The number of cues and their timings never change, and an edit that changes too much of a line is refused. The first original is kept in the data folder. Subtitles SubSmelt did not transcribe are never changed. Adds one LLM request per 50 lines. Default off.",
       "resetPromptTitle": "Reset the system prompt?",
-      "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept."
+      "resetPromptMessage": "This replaces your custom prompt with the default. Your current prompt is not kept.",
+      "qualityChecks": "Subtitle quality checks",
+      "qualityChecksHint": "After each translation, flags lines that go by too fast to read, overlap the next line, stay on screen too briefly, or run too long for one row. Fix in the job details changes only timing and line breaks, never the words. Covers SRT and VTT outputs. Default off."
     },
     "sources": {
       "title": "Sources & Monitoring",
@@ -916,7 +918,8 @@
       "cookiesRemoved": "Cookies removed",
       "cookiesFailed": "Could not save cookies: {{error}}",
       "cookiesRemoveTitle": "Remove the uploaded cookies?",
-      "cookiesRemoveMessage": "Private playlists stop downloading until you upload new cookies. Unlisted and public playlists keep working."
+      "cookiesRemoveMessage": "Private playlists stop downloading until you upload new cookies. Unlisted and public playlists keep working.",
+      "sharedHint": "Outside tools that ask SubSmelt which notes to read get the notes of these playlists. Turn sharing on or off in a playlist's Edit dialog."
     },
     "rejectedKeys": "Not saved: {{keys}}. This server does not use these settings.",
     "configLoadError": {
@@ -1383,8 +1386,6 @@
       "routeCaptions": "Creator uploaded captions in that language: SubSmelt downloads them.",
       "routeTranslate": "Otherwise: transcribe, then translate.",
       "languagesHint": "Languages come from your Translations list. The transcript in the spoken language is always kept for your notes.",
-      "secondBrain": "Enable for knowledge base",
-      "secondBrainHint": "Notes are saved for every playlist. This selects the playlist for a future knowledge-base sync; nothing is copied or indexed yet. Turning it off deletes nothing.",
       "more": "More options: download timing and subtitles",
       "modeLabel": "Download new videos",
       "modeAuto": "Automatically",
@@ -1450,7 +1451,6 @@
     },
     "followChannel": "Add channel",
     "channelTag": "Channel",
-    "secondBrainTag": "Knowledge base",
     "contentOff": {
       "video": "Video, not followed",
       "short": "Short, not followed",
@@ -1469,10 +1469,9 @@
       "title": "Notes",
       "search": "Search notes",
       "searchPlaylists": "Search playlists",
-      "selectedOnly": "Selected for knowledge base",
       "all": "All",
       "saved": "Saved",
-      "blocked": "Export blocked",
+      "blocked": "Not saved",
       "previous": "Previous",
       "next": "Next",
       "back": "Back",
@@ -1481,16 +1480,20 @@
       "loading": "Loading…",
       "healthTitle": "Notes folder unavailable",
       "healthFix": "Mount a writable notes folder on the SubSmelt server.",
-      "description": "Read and search generated notes across followed playlists",
       "playlist": "Playlists",
       "allPlaylists": "All playlists",
       "filter": "Filter notes",
-      "mirrorEligible": "Eligible for future mirror",
       "healthBody": "Notes at {{path}} cannot be saved.",
-      "blockedCount": "{{count}} note exports blocked",
       "results": "{{count}} results",
       "range": "{{from}}–{{to}} of {{total}}",
-      "readOnly": "Generated note · read only; re-export can replace it."
+      "readOnly": "Generated note · read only; re-export can replace it.",
+      "summary_one": "Each finished video gets a Markdown note in {{path}}. Outside tools can read the notes of the {{count}} shared playlist.",
+      "summary_other": "Each finished video gets a Markdown note in {{path}}. Outside tools can read the notes of the {{count}} shared playlists.",
+      "summaryNone": "Each finished video gets a Markdown note in {{path}}. No playlist is shared with outside tools yet.",
+      "blockedFix": "Check the notes folder in Settings",
+      "blockedCount_one": "{{count}} note not saved",
+      "blockedCount_other": "{{count}} notes not saved",
+      "filterHint": "Saved notes are in the notes folder. A note is not saved when the folder is missing or read-only, or when writing it failed, and SubSmelt keeps trying until it can. A note deleted or moved outside SubSmelt also shows as not saved. Choose Run again on its video to write it again."
     },
     "undo": {
       "title_one": "{{count}} video is queued because Videos already in the playlist changed to {{choice}}.",
@@ -1510,6 +1513,52 @@
     "missing": {
       "mediaNote": "The downloaded file is no longer in the folder. Run again downloads it again.",
       "translationNote": "A translation was never written. Run again translates it."
+    },
+    "knowledgeBase": {
+      "switch": "Share with knowledge base",
+      "switchHint": "Notes are written for every playlist either way. When this is on, the playlist is listed as shared, so outside tools that ask SubSmelt which notes to read include it. When it is off, those tools stop reading it. Nothing is deleted on either side, and SubSmelt itself never copies or indexes notes.",
+      "shared": "Shared with knowledge base",
+      "guideOpen": "How other tools read these notes",
+      "noteCount_one": "{{count}} note",
+      "noteCount_other": "{{count}} notes",
+      "noPlaylists": "No playlist is followed yet. Follow a playlist or channel first, then share it.",
+      "noneShared": "No playlist is shared yet. Open a playlist, choose Edit, and turn on Share with knowledge base.",
+      "openYoutube": "Open YouTube playlists",
+      "guide": {
+        "title": "How other tools read shared notes",
+        "intro": "SubSmelt writes a Markdown note for each finished video in every followed playlist. Sharing a playlist puts it on a list that outside tools read to decide which notes to take, for example an Obsidian vault, a search index, an MCP server or a script of your own. SubSmelt itself never copies, sends or indexes anything.",
+        "nowTitle": "Shared right now",
+        "filesTitle": "A. Read the files",
+        "filesBody": "Point your tool at the notes folder. SubSmelt writes notes to `{{path}}`. In Docker that path is inside the container, and on the host it is the folder your volume maps there, for example `./notes`. Each shared playlist writes into its own subfolder, listed above.",
+        "filesWarn": "Read only those subfolders. The notes folder also holds the notes of playlists that are not shared.",
+        "filesFits": "Suits an Obsidian vault, a folder sync or an indexer that watches files.",
+        "apiTitle": "B. Ask the HTTP API",
+        "apiBody": "Send requests to this server. Answers are JSON, and every path in them is relative to the notes folder.",
+        "apiFits": "Suits a script, an MCP server or a search index that keeps its own copy.",
+        "baseUrl": "Base URL",
+        "example": {
+          "syncState": "Which playlists are shared, and where the change feed stands",
+          "changes": "What changed, oldest first, up to 100 events per page",
+          "note": "One note, with its Markdown in `content`. Replace `VIDEO_ID` with a `videoId` from the feed.",
+          "folders": "The folders a whole-folder copy may take"
+        },
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy. Select the text and copy it by hand.",
+        "syncTitle": "Keep a copy in sync",
+        "step1": "Read `sync-state`. Keep `selection`, the list of shared playlists, and `selectionRevision`.",
+        "step2": "Read `changes` from the start until `hasMore` is `false`, passing `after=nextCursor` each time. Record every event by `videoId`.",
+        "step3": "For each video whose newest event is an `upsert` and whose `playlistId` is in `selection`, fetch the note.",
+        "step4": "Save `nextCursor`. Then, every few minutes, read `sync-state` and `changes?after=` with your saved cursor. When `selectionRevision` changes, compare `selection` again.",
+        "offTitle": "When you turn a playlist off",
+        "offBody": "It leaves `selection`, and `selectionRevision` changes. Tools that respect the list stop taking its notes. Nothing is deleted. The notes stay in the notes folder, and copies a tool already made stay until that tool removes them.",
+        "securityTitle": "SubSmelt has no sign-in.",
+        "securityBody": "Anyone who can reach this address can read every note, shared or not, and change settings. Sharing is a list that tools agree to follow, not a lock. Keep SubSmelt on a private network or behind a reverse proxy that asks for a sign-in. If you set `SUBSMELT_ALLOWED_HOSTS`, list every host and port that you and your tools use, IP addresses included.",
+        "reference": "Full reference on GitHub: every field, cursor and error",
+        "loadFailed": "Could not load what is shared: {{message}}",
+        "refreshFailed": "Could not refresh what is shared: {{message}}"
+      },
+      "folderWithheld": "This folder also holds notes of a playlist that is not shared. Give this playlist its own folder under Edit, More options, Folder before a tool reads the files."
     },
     "onYoutube": "On YouTube: {{title}}",
     "folderMove": {
@@ -2185,6 +2234,55 @@
     "scan": {
       "hint": "Saves right away. A skipped folder skips everything inside it.",
       "skippedBy": "Not scanned because {{folder}} is skipped. Turn scanning back on there."
+    }
+  },
+  "qualityChecks": {
+    "title": "Subtitle quality",
+    "checking": "Checking subtitle quality…",
+    "loadFailed": "Could not read the quality check for this file.",
+    "notApplicable": "Quality checks cover SRT and VTT files.",
+    "missingOutput": "The translated file is missing, so there is nothing to check.",
+    "none": "No quality issues",
+    "fixableAll_one": "Fix can correct it by rule.",
+    "fixableAll_other": "Fix can correct all of them by rule.",
+    "noneFixable_one": "Fix cannot correct it by rule.",
+    "noneFixable_other": "Fix cannot correct any of them by rule.",
+    "fixableSome": "Fix can correct {{fixable}} of {{total}} by rule.",
+    "manual": {
+      "cps_one": "{{count}} line cannot stay on screen long enough to read before the next one starts. Shorten its translation in the preview.",
+      "cps_other": "{{count}} lines cannot stay on screen long enough to read before the next one starts. Shorten their translation in the preview.",
+      "overlap_one": "{{count}} line starts together with another. Retime it in a subtitle editor, as the preview edits text only.",
+      "overlap_other": "{{count}} lines start together with another. Retime them in a subtitle editor, as the preview edits text only.",
+      "long_line_one": "{{count}} line needs more than two rows. Shorten its translation in the preview, or split it in a subtitle editor.",
+      "long_line_other": "{{count}} lines need more than two rows. Shorten their translation in the preview, or split them in a subtitle editor.",
+      "short_one": "{{count}} line cannot stay on screen long enough before the next one starts. Retime it in a subtitle editor, as the preview edits text only.",
+      "short_other": "{{count}} lines cannot stay on screen long enough before the next one starts. Retime them in a subtitle editor, as the preview edits text only."
+    },
+    "count": {
+      "cps_one": "{{count}} too fast to read",
+      "cps_other": "{{count}} too fast to read",
+      "overlap_one": "{{count}} overlaps the next line",
+      "overlap_other": "{{count}} overlap the next line",
+      "long_line_one": "{{count}} line too long",
+      "long_line_other": "{{count}} lines too long",
+      "short_one": "{{count}} too short",
+      "short_other": "{{count}} too short"
+    },
+    "fix": "Fix",
+    "fixing": "Fixing…",
+    "confirmTitle": "Fix subtitle quality?",
+    "confirmMessage": "Only cue end times and line breaks in {{file}} change. The words and the original subtitle stay as they are.",
+    "fixed_one": "Fixed {{count}} line.",
+    "fixed_other": "Fixed {{count}} lines.",
+    "nothingFixed": "Nothing in this file can be fixed by rule.",
+    "fixFailed": "Could not fix this file. Check the connection to SubSmelt and try again.",
+    "ownerConflict": "Another job writes this file, or it is being translated. Fix it from that job once it finishes.",
+    "flagsLabel": "Quality issues",
+    "flag": {
+      "cps": "Too fast · {{value}} cps (max {{limit}})",
+      "overlap": "Overlaps next by {{value}} s",
+      "long_line": "Line {{value}} characters (max {{limit}})",
+      "short": "Too short · {{value}} s (min {{limit}} s)"
     }
   }
 }

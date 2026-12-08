@@ -399,7 +399,9 @@
       "transcriptCleanup": "전사 자막 교정",
       "transcriptCleanupHint": "SubSmelt가 Whisper로 만든 전사 자막을 번역하기 전에, LLM이 파일에서 음성 인식 오류(잘못 들은 단어, 이름, 동음이의어, 문장 부호)를 고칩니다. 자막 수와 타이밍은 바뀌지 않으며, 한 줄을 너무 많이 바꾸는 수정은 거부됩니다. 첫 원본은 데이터 폴더에 보관됩니다. SubSmelt가 전사하지 않은 자막은 절대 바뀌지 않습니다. 50줄마다 LLM 요청이 1회 늘어납니다. 기본값은 꺼짐.",
       "resetPromptTitle": "시스템 프롬프트를 재설정할까요?",
-      "resetPromptMessage": "사용자 지정 프롬프트가 기본값으로 바뀝니다. 현재 프롬프트는 보관되지 않습니다."
+      "resetPromptMessage": "사용자 지정 프롬프트가 기본값으로 바뀝니다. 현재 프롬프트는 보관되지 않습니다.",
+      "qualityChecks": "자막 품질 검사",
+      "qualityChecksHint": "각 번역 후, 읽기에 너무 빨리 지나가는 줄, 다음 줄과 겹치는 줄, 화면에 너무 짧게 표시되는 줄, 한 줄에 담기에 너무 긴 줄을 표시합니다. 작업 세부정보의 ‘수정’은 타이밍과 줄바꿈만 바꾸며 단어는 바꾸지 않습니다. SRT 및 VTT 출력에 적용됩니다. 기본값은 꺼짐."
     },
     "sources": {
       "title": "소스 및 모니터링",
@@ -758,7 +760,8 @@
       "cookiesRemoved": "쿠키 제거됨",
       "cookiesFailed": "쿠키를 저장할 수 없습니다: {{error}}",
       "cookiesRemoveTitle": "업로드한 쿠키를 제거할까요?",
-      "cookiesRemoveMessage": "새 쿠키를 업로드할 때까지 비공개 재생목록은 다운로드되지 않습니다. 일부 공개 및 공개 재생목록은 계속 작동합니다."
+      "cookiesRemoveMessage": "새 쿠키를 업로드할 때까지 비공개 재생목록은 다운로드되지 않습니다. 일부 공개 및 공개 재생목록은 계속 작동합니다.",
+      "sharedHint": "어떤 노트를 읽을지 SubSmelt에 묻는 외부 도구는 이 재생목록들의 노트를 받습니다. 공유는 각 재생목록의 편집 대화상자에서 켜고 끕니다."
     },
     "rejectedKeys": "저장되지 않음: {{keys}}. 이 서버는 이 설정을 사용하지 않습니다.",
     "configLoadError": {
@@ -1374,8 +1377,6 @@
       "routeCaptions": "제작자가 해당 언어의 자막을 올린 경우: SubSmelt가 다운로드합니다.",
       "routeTranslate": "그 외: 전사한 뒤 번역합니다.",
       "languagesHint": "언어는 번역 목록에서 가져옵니다. 음성 언어의 전사본은 노트용으로 항상 보관됩니다.",
-      "secondBrain": "지식 베이스용으로 사용",
-      "secondBrainHint": "모든 재생목록의 노트는 저장됩니다. 이 재생목록을 향후 지식 베이스 동기화 대상으로 선택할 뿐, 지금은 복사하거나 색인하지 않습니다. 끄더라도 파일은 삭제되지 않습니다.",
       "more": "추가 옵션: 다운로드 시점과 자막",
       "modeLabel": "새 동영상 다운로드",
       "modeAuto": "자동으로",
@@ -1441,7 +1442,6 @@
     },
     "followChannel": "채널 추가",
     "channelTag": "채널",
-    "secondBrainTag": "지식 베이스",
     "contentOff": {
       "video": "동영상, 팔로우 안 함",
       "short": "Short, 팔로우 안 함",
@@ -1460,10 +1460,9 @@
       "title": "노트",
       "search": "노트 검색",
       "searchPlaylists": "재생목록 검색",
-      "selectedOnly": "지식 베이스용으로 선택",
       "all": "전체",
       "saved": "저장됨",
-      "blocked": "내보내기 차단",
+      "blocked": "저장 안 됨",
       "previous": "이전",
       "next": "다음",
       "back": "뒤로",
@@ -1472,16 +1471,18 @@
       "loading": "불러오는 중",
       "healthTitle": "노트 폴더를 사용할 수 없습니다",
       "healthFix": "SubSmelt 서버에 쓰기 가능한 노트 폴더를 마운트하세요.",
-      "description": "노트 검색 · 전체",
       "playlist": "재생목록",
       "allPlaylists": "전체 · 재생목록",
       "filter": "전체 / 저장됨 / 내보내기 차단",
-      "mirrorEligible": "현재 노트를 복사하지 않습니다",
       "healthBody": "노트 폴더를 사용할 수 없습니다 ({{path}}).",
-      "blockedCount": "내보내기 차단: {{count}}",
       "results": "{{count}} · 노트",
       "range": "{{from}}–{{to}} / {{total}}",
-      "readOnly": "저장됨 · 노트"
+      "readOnly": "생성된 노트 · 읽기 전용, 다시 내보내면 바뀔 수 있습니다.",
+      "summary_other": "완료된 동영상마다 {{path}}에 Markdown 노트가 저장됩니다. 외부 도구는 공유 중인 재생목록 {{count}}개의 노트를 읽을 수 있습니다.",
+      "summaryNone": "완료된 동영상마다 {{path}}에 Markdown 노트가 저장됩니다. 아직 외부 도구와 공유한 재생목록이 없습니다.",
+      "blockedFix": "설정에서 노트 폴더 확인",
+      "blockedCount_other": "노트 {{count}}개 저장 안 됨",
+      "filterHint": "저장된 노트는 노트 폴더에 있습니다. 폴더가 없거나 읽기 전용일 때, 또는 쓰기에 실패했을 때 노트가 저장되지 않으며, SubSmelt는 저장할 수 있을 때까지 계속 다시 시도합니다. SubSmelt 밖에서 삭제하거나 옮긴 노트도 저장 안 됨으로 표시됩니다. 해당 동영상에서 다시 실행을 선택하면 다시 씁니다."
     },
     "undo": {
       "title_other": "'재생목록에 이미 있는 동영상'이 {{choice}}(으)로 바뀌어 동영상 {{count}}개가 대기열에 있습니다.",
@@ -1498,6 +1499,51 @@
     "missing": {
       "mediaNote": "다운로드한 파일이 폴더에 없습니다. '다시 실행'하면 다시 다운로드합니다.",
       "translationNote": "번역이 저장되지 않았습니다. '다시 실행'하면 번역합니다."
+    },
+    "knowledgeBase": {
+      "switch": "지식 베이스와 공유",
+      "switchHint": "노트는 어느 쪽이든 모든 재생목록에 대해 작성됩니다. 켜면 이 재생목록이 공유 중으로 표시되어, 어떤 노트를 읽을지 SubSmelt에 묻는 외부 도구가 이를 포함합니다. 끄면 그 도구들은 더 이상 읽지 않습니다. 어느 쪽에서도 아무것도 삭제되지 않으며, SubSmelt 자체는 노트를 복사하거나 색인하지 않습니다.",
+      "shared": "지식 베이스와 공유 중",
+      "guideOpen": "다른 도구가 이 노트를 읽는 방법",
+      "noteCount_other": "노트 {{count}}개",
+      "noPlaylists": "아직 팔로우한 재생목록이 없습니다. 먼저 재생목록이나 채널을 추가한 다음 공유하세요.",
+      "noneShared": "아직 공유한 재생목록이 없습니다. 재생목록을 열고 편집을 선택한 뒤 지식 베이스와 공유를 켜세요.",
+      "openYoutube": "YouTube 재생목록 열기",
+      "guide": {
+        "title": "다른 도구가 공유된 노트를 읽는 방법",
+        "intro": "SubSmelt는 팔로우한 모든 재생목록에서 완료된 동영상마다 Markdown 노트를 작성합니다. 재생목록을 공유하면, 외부 도구가 어떤 노트를 가져갈지 정할 때 읽는 목록에 올라갑니다. 외부 도구의 예로는 Obsidian 보관함, 검색 색인, MCP 서버, 직접 만든 스크립트가 있습니다. SubSmelt 자체는 아무것도 복사, 전송, 색인하지 않습니다.",
+        "nowTitle": "현재 공유 중",
+        "filesTitle": "A. 파일 읽기",
+        "filesBody": "도구가 노트 폴더를 읽도록 지정하세요. SubSmelt는 노트를 `{{path}}`에 씁니다. Docker에서는 이 경로가 컨테이너 안에 있고, 호스트에서는 볼륨이 그 위치에 마운트한 폴더이며, 예를 들어 `./notes`입니다. 공유 중인 재생목록은 각각 위에 나온 자체 하위 폴더에 씁니다.",
+        "filesWarn": "그 하위 폴더만 읽으세요. 노트 폴더에는 공유하지 않은 재생목록의 노트도 있습니다.",
+        "filesFits": "Obsidian 보관함, 폴더 동기화, 파일을 감시하는 색인 도구에 적합합니다.",
+        "apiTitle": "B. HTTP API에 묻기",
+        "apiBody": "이 서버로 요청을 보내세요. 응답은 JSON이며, 그 안의 모든 경로는 노트 폴더 기준 상대 경로입니다.",
+        "apiFits": "스크립트, MCP 서버, 자체 사본을 두는 검색 색인에 적합합니다.",
+        "baseUrl": "기본 URL",
+        "example": {
+          "syncState": "공유 중인 재생목록과 변경 피드의 현재 위치",
+          "changes": "변경 사항, 오래된 순, 페이지당 최대 100개 이벤트",
+          "note": "노트 하나, Markdown은 `content`에 있습니다. `VIDEO_ID`를 피드의 `videoId`로 바꾸세요.",
+          "folders": "폴더 전체를 복사하는 도구가 가져가도 되는 폴더"
+        },
+        "copy": "복사",
+        "copied": "복사됨",
+        "copyFailed": "복사하지 못했습니다. 텍스트를 선택해 직접 복사하세요.",
+        "syncTitle": "사본을 동기화된 상태로 유지",
+        "step1": "`sync-state`를 읽습니다. `selection`(공유 중인 재생목록 목록)과 `selectionRevision`을 보관합니다.",
+        "step2": "`hasMore`가 `false`가 될 때까지 매번 `after=nextCursor`를 넘기며 `changes`를 처음부터 읽습니다. 모든 이벤트를 `videoId`별로 기록합니다.",
+        "step3": "최신 이벤트가 `upsert`이고 `playlistId`가 `selection`에 있는 동영상마다 노트를 가져옵니다.",
+        "step4": "`nextCursor`를 저장합니다. 그다음 몇 분마다 저장한 커서로 `sync-state`와 `changes?after=`를 읽습니다. `selectionRevision`이 바뀌면 `selection`을 다시 비교합니다.",
+        "offTitle": "재생목록을 끄면",
+        "offBody": "그 재생목록은 `selection`에서 빠지고 `selectionRevision`이 바뀝니다. 목록을 따르는 도구는 그 노트를 더 이상 가져가지 않습니다. 아무것도 삭제되지 않습니다. 노트는 노트 폴더에 남고, 도구가 이미 만든 사본은 그 도구가 지울 때까지 남습니다.",
+        "securityTitle": "SubSmelt에는 로그인이 없습니다.",
+        "securityBody": "이 주소에 접근할 수 있는 사람은 누구나 공유 여부와 상관없이 모든 노트를 읽고 설정을 바꿀 수 있습니다. 공유는 도구가 따르기로 한 목록일 뿐 잠금이 아닙니다. SubSmelt는 사설 네트워크 안이나 로그인을 요구하는 리버스 프록시 뒤에 두세요. `SUBSMELT_ALLOWED_HOSTS`를 설정한다면 나와 도구가 쓰는 모든 호스트와 포트를 IP 주소까지 포함해 등록하세요.",
+        "reference": "GitHub의 전체 참조: 모든 필드, 커서, 오류",
+        "loadFailed": "공유 상태를 불러오지 못했습니다: {{message}}",
+        "refreshFailed": "공유 상태를 새로 고치지 못했습니다: {{message}}"
+      },
+      "folderWithheld": "이 폴더에는 공유하지 않은 재생목록의 노트도 있습니다. 도구가 파일을 읽기 전에 편집, 추가 옵션, 폴더에서 이 재생목록에 별도 폴더를 지정하세요."
     },
     "onYoutube": "YouTube 제목: {{title}}",
     "folderMove": {
@@ -2157,6 +2203,44 @@
     "scan": {
       "hint": "바로 저장됩니다. 건너뛴 폴더는 그 안의 모든 항목도 건너뜁니다.",
       "skippedBy": "{{folder}}을(를) 건너뛰므로 스캔하지 않습니다. 그 폴더에서 스캔을 다시 켜세요."
+    }
+  },
+  "qualityChecks": {
+    "title": "자막 품질",
+    "checking": "자막 품질을 확인하는 중…",
+    "loadFailed": "이 파일의 품질 검사 결과를 읽을 수 없습니다.",
+    "notApplicable": "품질 검사는 SRT 및 VTT 파일에 적용됩니다.",
+    "missingOutput": "번역된 파일이 없어 검사할 내용이 없습니다.",
+    "none": "품질 문제 없음",
+    "fixableAll_other": "수정으로 모두 규칙에 따라 고칠 수 있습니다.",
+    "noneFixable_other": "수정으로 규칙에 따라 고칠 수 있는 항목이 없습니다.",
+    "fixableSome": "수정으로 {{total}}개 중 {{fixable}}개를 규칙에 따라 고칠 수 있습니다.",
+    "manual": {
+      "cps_other": "{{count}}줄은 다음 줄이 시작되기 전에 읽을 만큼 화면에 머물 수 없습니다. 미리보기에서 번역을 줄이세요.",
+      "overlap_other": "{{count}}줄은 다른 줄과 동시에 시작합니다. 미리보기는 텍스트만 편집하므로 자막 편집기에서 타이밍을 조정하세요.",
+      "long_line_other": "{{count}}줄은 두 행에 들어가지 않습니다. 미리보기에서 번역을 줄이거나 자막 편집기에서 나누세요.",
+      "short_other": "{{count}}줄은 다음 줄이 시작되기 전에 충분히 화면에 머물 수 없습니다. 미리보기는 텍스트만 편집하므로 자막 편집기에서 타이밍을 조정하세요."
+    },
+    "count": {
+      "cps_other": "읽기에 너무 빠름 {{count}}개",
+      "overlap_other": "다음 줄과 겹침 {{count}}개",
+      "long_line_other": "너무 긴 줄 {{count}}개",
+      "short_other": "너무 짧음 {{count}}개"
+    },
+    "fix": "수정",
+    "fixing": "수정 중…",
+    "confirmTitle": "자막 품질을 수정할까요?",
+    "confirmMessage": "{{file}}에서는 자막 종료 시간과 줄바꿈만 바뀝니다. 단어와 원본 자막은 그대로 유지됩니다.",
+    "fixed_other": "{{count}}줄을 수정했습니다.",
+    "nothingFixed": "이 파일에는 규칙으로 고칠 수 있는 항목이 없습니다.",
+    "fixFailed": "이 파일을 수정할 수 없습니다. SubSmelt 연결을 확인하고 다시 시도하세요.",
+    "ownerConflict": "다른 작업이 이 파일을 쓰고 있거나 번역 중입니다. 해당 작업이 끝나면 그 작업에서 수정하세요.",
+    "flagsLabel": "품질 문제",
+    "flag": {
+      "cps": "너무 빠름 · 초당 {{value}}자 (최대 {{limit}})",
+      "overlap": "다음 줄과 {{value}}초 겹침",
+      "long_line": "한 줄 {{value}}자 (최대 {{limit}})",
+      "short": "너무 짧음 · {{value}}초 (최소 {{limit}}초)"
     }
   }
 }

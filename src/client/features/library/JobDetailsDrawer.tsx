@@ -6,6 +6,7 @@ import type { Job } from "../../types";
 import { Drawer } from "../../ui/primitives";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { formatDur, formatTokens, formatCost } from "../../lib";
+import { QualitySection } from "./QualitySection";
 
 interface JobDetailsDrawerProps {
   job: Job | null;
@@ -95,6 +96,8 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
           ) : null}
           {cleanup ? <p className="mt-1 text-xs text-muted">{cleanupNote(cleanup, t)}</p> : null}
         </section>
+
+        <QualitySection job={job} />
 
         {/* Tokens + estimated cost */}
         <div className="grid grid-cols-2 gap-3">

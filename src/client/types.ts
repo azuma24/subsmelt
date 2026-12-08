@@ -54,6 +54,8 @@ export type {
   UserAction as YoutubeVideoAction,
   VideoStatus as YoutubeVideoStatus,
   YoutubeNotesFolder,
+  YoutubeNotesSyncState,
+  YoutubeSecondBrain,
   YoutubePipeline,
   YoutubePlaylistSummary as YoutubePlaylist,
   YoutubePreview,

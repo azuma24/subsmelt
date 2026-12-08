@@ -31,7 +31,7 @@ excluded.
 
 - [ ] **First-run flow is signposting, not a guided path.** Settings shows
       which steps are outstanding and the Library has a checklist, but no
-      wizard walks a new operator through the 46 settings.
+      wizard walks a new operator through the 34 settings.
 
 ## YouTube
 
@@ -147,6 +147,18 @@ Not scheduled for a release yet.
       still answers fails the job.** Only a probe that gets the proxy's page
       reads as an outage, so a gateway whose read timeout is shorter than a
       long reply looks like a failing server.
+
+- [ ] **Quality checks cover translated SRT and VTT outputs only.** Not built:
+      checks on raw transcripts before translation, on ASS and SSA outputs, and
+      on the Convert page, and limits the user can edit (they are constants per
+      language in `translator/quality-profile.ts`).
+- [ ] **Fix cannot split an over-long cue into two cues.** A cue whose text
+      needs more than two lines keeps it and stays flagged; on 40 Traditional
+      Chinese outputs measured on 2026-12-08 that was 12% of cues, since
+      Whisper-length cues often hold more than two lines of 16 characters. Not
+      built, because a split changes the cue count and the start times, and the
+      preview, a manual edit and the bilingual download pair output cues with
+      source cues by start time.
 
 ### Storage
 

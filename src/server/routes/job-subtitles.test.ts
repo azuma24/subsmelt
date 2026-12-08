@@ -80,10 +80,17 @@ test("bilingual export downloads completed matching cues on the original clock",
   assert.equal(fs.readFileSync(sourcePath, "utf8"), source);
   assert.equal(fs.readFileSync(outputPath, "utf8"), translated);
 
-  // Replacing the result with a same-count file is still a mismatch when its clocks differ.
-  fs.writeFileSync(outputPath, translated.replace("0:00:02.00", "0:00:03.00"));
+  // Replacing the result with a same-count file is still a mismatch when its start times differ.
+  fs.writeFileSync(outputPath, translated.replace("0:00:00.00", "0:00:01.00"));
   assert.equal(await preview(), false);
   assert.equal((await fetch(`${base}/${id}/download?format=bilingual`)).status, 409);
+  // An end time a quality fix moved keeps the pair, and the export ends the cue where the translation does.
+  fs.writeFileSync(outputPath, translated.replace("0:00:02.00", "0:00:03.00"));
+  assert.equal(await preview(), true);
+  assert.match(
+    await (await fetch(`${base}/${id}/download?format=bilingual`)).text(),
+    /^1\n00:00:00,009 --> 00:00:03,000\n/,
+  );
   fs.writeFileSync(outputPath, translated.replace("0:00:02.00", "0:00:00.00"));
   assert.equal(await preview(), false);
   assert.equal((await fetch(`${base}/${id}/download?format=bilingual`)).status, 409);

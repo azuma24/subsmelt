@@ -45,7 +45,7 @@ export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOp
           onClick={() => setSelectedOnly((v) => !v)}
           className={`min-h-touch rounded-sm border px-3 text-xs ${selectedOnly ? "border-accent text-accent" : "border-border text-muted"}`}
         >
-          {t("youtube.notes.selectedOnly")}
+          {t("youtube.knowledgeBase.shared")}
         </button>
       </div>
       {visible.length === 0 && (
@@ -108,7 +108,7 @@ function PlaylistRow({
           {availability && <Tag>{availability}</Tag>}
           <Tag>{profileLabel(playlist.media, t)}</Tag>
           <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
-          {playlist.secondBrainExport && <Tag>{t("youtube.notes.selectedOnly")}</Tag>}
+          {playlist.secondBrainExport && <Tag>{t("youtube.knowledgeBase.shared")}</Tag>}
         </div>
         {playlist.title !== playlist.youtubeTitle && (
           <p className="break-words text-xs leading-5 text-muted">

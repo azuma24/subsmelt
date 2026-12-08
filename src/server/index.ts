@@ -20,6 +20,7 @@ import { registerLogsRoutes } from "./routes/logs.js";
 import { registerSettingsTasksRoutes } from "./routes/settings-tasks.js";
 import { registerConvertBatchRoutes } from "./routes/convert-batches.js";
 import { registerJobsRoutes } from "./routes/jobs.js";
+import { registerJobQualityRoutes } from "./routes/job-quality.js";
 import { registerTranslationBatchRoutes } from "./routes/translation-batches.js";
 import { registerWatcherRoutes } from "./routes/watcher.js";
 import { registerEmbeddedSubtitleRoutes } from "./routes/embedded-subtitles.js";
@@ -133,6 +134,7 @@ app.get("/api/scan/preview", async (_req, res) => {
 });
 
 registerJobsRoutes(app);
+registerJobQualityRoutes(app);
 registerTranslationBatchRoutes(app);
 registerEmbeddedSubtitleRoutes(app);
 registerCorrectionsRoutes(app);

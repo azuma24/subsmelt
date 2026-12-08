@@ -9,6 +9,7 @@ import { str } from "../../../lib/settings-value";
 import { FORM_CONTROL_CLS, FORM_LABEL_CLS } from "../../../ui/form-classes";
 import { ActionButton } from "../../../ui/primitives";
 import { useCommittedInput } from "../committed-input";
+import { YoutubeSharedPlaylists } from "./YoutubeSharedPlaylists";
 
 type StatusState = { tone: "off" | "ok" | "warn" | "bad"; text: string };
 
@@ -88,7 +89,7 @@ export function YoutubeSection({ settings, updateAndSave }: YoutubeSectionProps)
 
       <div className="space-y-2 md:max-w-[420px]">
         <span className={FORM_LABEL_CLS}>{t("settings.youtube.notesFolder")}</span>
-        <p className="font-mono text-sm text-text">{notes?.path ?? "…"}</p>
+        <p className="font-mono text-sm text-text [overflow-wrap:anywhere]">{notes?.path ?? "…"}</p>
         {notes && (
           <StatusLine
             state={
@@ -102,6 +103,8 @@ export function YoutubeSection({ settings, updateAndSave }: YoutubeSectionProps)
           />
         )}
       </div>
+
+      <YoutubeSharedPlaylists />
 
       <CookiesRow present={cookies?.present} updatedAt={cookies?.updatedAt ?? null} />
 

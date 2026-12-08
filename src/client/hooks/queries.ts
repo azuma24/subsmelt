@@ -223,6 +223,13 @@ export function useJobPreview(jobId: number | null) {
   });
 }
 
+export function useFinishedJobPreview(jobId: number) {
+  return useQuery<JobPreview>({
+    queryKey: ["job-preview", jobId],
+    queryFn: ({ signal }) => api.getJobPreview(jobId, { signal }),
+  });
+}
+
 export function useYoutubePlaylistsQuery() {
   return useQuery({
     queryKey: ["youtube", "playlists"],
@@ -261,6 +268,20 @@ export function useYoutubeNoteQuery(videoId: string | null) {
     queryKey: ["youtube", "note", videoId],
     queryFn: ({ signal }) => api.getYoutubeNote(videoId as string, { signal }),
     enabled: Boolean(videoId),
+  });
+}
+
+export function useYoutubeNotesSyncStateQuery() {
+  return useQuery({
+    queryKey: ["youtube", "sync-state"],
+    queryFn: ({ signal }) => api.getYoutubeNotesSyncState({ signal }),
+  });
+}
+
+export function useYoutubeSecondBrainQuery() {
+  return useQuery({
+    queryKey: ["youtube", "second-brain"],
+    queryFn: ({ signal }) => api.getYoutubeSecondBrain({ signal }),
   });
 }
 

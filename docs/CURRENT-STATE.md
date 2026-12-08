@@ -279,6 +279,53 @@ which refuses a file that changed while the LLM read it. The job row's
 (`shared/transcript-cleanup.ts`) for the job details; every reset that clears
 `kept_source_lines`, the claim of a pending job included, clears it too.
 
+#### Quality checks
+
+With `quality_checks` on, a finished job also checks its output
+(`translator/quality.ts`). The check covers SRT and VTT outputs and flags four
+kinds of cue:
+
+- `cps`: more characters per second than the reading-speed limit.
+- `overlap`: still on screen when the next cue in time starts. A file need not
+  list its cues in time order, so every check and fix looks at the next cue by
+  start time, not the next one in the file.
+- `short`: on screen for less than the minimum duration.
+- `long_line`: a line wider than the line limit.
+
+The limits depend on the task's target language and come from the Netflix
+timed-text style guides (`translator/quality-profile.ts`): 42 characters per
+line and 20 per second for languages without a profile of their own, 17 per
+second for Russian, Hebrew and Vietnamese, 22 for Hindi, Thai 35 and 17 (tone
+marks and upper and lower vowels not counted), Chinese and Cantonese 16 and 9,
+Japanese 13 and 4, Korean 16 and 12. The minimum duration is 833 ms (500 ms for
+Japanese).
+
+Nothing about the flags is stored. The preview computes them from the output
+file each time, so a manual edit or a Fix shows at once, and gives each line
+its flags. Its `quality` field reports `missing_output`, `unsupported_format`,
+or `checked` with each kind's count and how many of those a Fix would clear
+(`assessCues` runs the fix of every kind and checks again). The job details
+show that number, say what the other flags need instead (a shorter
+translation, or new timing in a subtitle editor, since the preview edits text
+only), and offer Fix only when it would clear something.
+`POST /api/jobs/:id/quality-fix` fixes the kinds in its body and writes the output with the same owner check as a manual
+edit, so it refuses (409) a file that another job writes. The fixes change only
+end times and line breaks. An overlap ends at the next cue's start. A cue that
+is too fast or too short extends into the free time before the next cue, up to
+7 seconds long. A cue with an over-long line is broken into at most two lines
+(`maxLines` in `translator/quality-profile.ts`): after punctuation when both
+lines fit, else at the most balanced break. Chinese and Japanese break between
+two characters only where `Intl.Segmenter` ends a word, and never before a mark
+that may not start a line. A cue that fits in no two-line split keeps its text
+exactly, and so does a cue with two speakers, whose dash lines already fill both
+lines. A second fix changes nothing, and a cue the rules cannot fix stays
+flagged. Because a fix never moves a start time, the preview rows, a manual
+edit and the bilingual download pair output cues with source cues by start
+time alone. The bilingual file ends each cue where the translation ends it.
+
+ASS and SSA outputs are not checked. Their layered and positioned events
+overlap on purpose, and the renderer wraps their lines.
+
 ### Transcription
 
 The Whisper backend is a separate HTTP service. SubSmelt talks to it only by
@@ -498,8 +545,18 @@ An intent whose JSON cannot be read is marked stopped at start instead of
 stopping the start; it keeps its playlist held and refuses every new move.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
-[second-brain.md](second-brain.md) describes the mirror endpoint
-`GET /api/youtube/second-brain`.
+
+**Share with knowledge base** (`secondBrainExport` on a playlist) lists the
+playlist for outside readers. They ask `GET /api/youtube/notes/sync-state`
+which playlists are shared, follow the change journal through
+`GET /api/youtube/notes/changes` (`note-journal.ts`, `notes-sync.ts`), and
+fetch notes from `GET /api/youtube/notes/:videoId` or straight from the notes
+folder. `GET /api/youtube/second-brain` is the folder allowlist for tools that
+copy whole folders. The switch only changes those lists. SubSmelt copies and
+indexes nothing, and turning it off deletes nothing. The in-app guide
+(`features/youtube/KnowledgeBaseGuide.tsx`) opens from the Edit dialog, the
+Notes page and Settings → YouTube. [second-brain.md](second-brain.md) has the
+tutorial and the full reference.
 
 ### Convert
 
@@ -692,8 +749,8 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 46 settings with their kind (string,
-secret, flag, int, float, enum, or JSON) and bounds. The server validates a
+`src/shared/settings.ts` lists all 34 settings with their kind (string,
+secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.
 
@@ -767,6 +824,10 @@ folder.
    writable allow-list (`WRITABLE_SETTING_KEYS`) is built from
    `DEFAULT_SETTINGS`, so a key without a default cannot be saved, and
    `loadConfig` drops it.
+3. For a setting the UI shows, add it to `ClientSettings` in
+   `src/client/features/settings/settings-model.ts`, add its control to its
+   section in `src/client/features/settings/sections/`, and add its strings to
+   all 10 locales (`locale-coverage.test.ts` checks that they match).
 
 A list whose items other rows point at, as tasks and playlists are, belongs in
 a table with foreign keys, not in `config.json`.

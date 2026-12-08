@@ -1,41 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderPage } from "../../test-render";
-import type { YoutubePlaylist } from "../../types";
+import { makeYoutubePlaylist } from "../../test-fixtures";
 import { FollowPlaylistDialog } from "./FollowPlaylistDialog";
 import { PlaylistList } from "./PlaylistList";
 import type { usePlaylistActions } from "./usePlaylistActions";
 
-const playlist = (secondBrainExport: boolean): YoutubePlaylist => ({
-  id: "PL-Smx9IA029hG4XKsjwo6psQhtDfsosa8",
-  title: "AI",
-  youtubeTitle: "AI",
-  name: null,
-  folder: "AI",
-  enabled: true,
-  mode: "auto",
-  backfill: { kind: "none" },
-  media: { type: "audio", format: "m4a" },
-  captions: "prefer_youtube",
-  subtitleTaskIds: [],
-  checkEveryMinutes: 60,
-  include: { shorts: false, live: false },
-  secondBrainExport,
-  sync: {
-    lastCheckedAt: null,
-    lastError: null,
-    count: null,
-    availability: null,
-    checking: false,
-    nextCheckAt: null,
-    datesUnconfirmed: 0,
-  },
-  counts: { total: 0, removed: 0, byStatus: {}, byKind: {} },
-  undo: null,
-  folderMove: null,
-});
+const playlist = (secondBrainExport: boolean) =>
+  makeYoutubePlaylist({ id: "PL-Smx9IA029hG4XKsjwo6psQhtDfsosa8", title: "AI", secondBrainExport });
 
-const dialog = (edited?: YoutubePlaylist) =>
+const dialog = (edited?: ReturnType<typeof playlist>) =>
   renderPage(
     <FollowPlaylistDialog
       playlist={edited}
@@ -46,36 +20,39 @@ const dialog = (edited?: YoutubePlaylist) =>
     />,
   );
 
-const secondBrainBox = (html: string) => {
-  const label = html.indexOf("Enable for knowledge base");
+const shareBox = (html: string) => {
+  const label = html.indexOf("Share with knowledge base");
   const input = html.lastIndexOf("<input", label);
   return html.slice(input, html.indexOf(">", input) + 1);
 };
 
-test("the knowledge-base choice sits outside More, unchecked for a new follow, with its hint", () => {
-  const { html, text } = dialog();
-  assert.ok(html.indexOf("Enable for knowledge base") < html.indexOf("<details"));
-  assert.doesNotMatch(secondBrainBox(html), /checked/);
-  assert.match(text, /nothing is copied or indexed yet\./);
+test("the share switch sits outside More, off for a new follow, and says what on and off do", () => {
+  const { html, text, buttons } = dialog();
+  assert.ok(html.indexOf("Share with knowledge base") < html.indexOf("<details"));
+  assert.doesNotMatch(shareBox(html), /checked/);
+  assert.match(text, /Notes are written for every playlist either way\./);
+  assert.match(text, /When this is on, the playlist is listed as shared, so outside tools that ask SubSmelt/);
+  assert.match(text, /When it is off, those tools stop reading it\. Nothing is deleted on either side/);
+  assert.ok(buttons.includes("How other tools read these notes"));
 });
 
-test("editing shows the playlist's saved second-brain choice", () => {
-  assert.match(secondBrainBox(dialog(playlist(true)).html), /checked/);
-  assert.doesNotMatch(secondBrainBox(dialog(playlist(false)).html), /checked/);
+test("editing shows the playlist's saved share choice", () => {
+  assert.match(shareBox(dialog(playlist(true)).html), /checked/);
+  assert.doesNotMatch(shareBox(dialog(playlist(false)).html), /checked/);
 });
 
-test("the playlist list tags only playlists selected for the second brain", () => {
+test("the playlist list tags only shared playlists, with the same words as its filter", () => {
   const actions = { isChecking: () => false } as unknown as ReturnType<typeof usePlaylistActions>;
-  const list = (selected: boolean) =>
+  const list = (shared: boolean) =>
     renderPage(
       <PlaylistList
-        playlists={[playlist(selected)]}
+        playlists={[playlist(shared)]}
         downloadDir="YouTube"
         actions={actions}
         onOpen={() => undefined}
         onEdit={() => undefined}
       />,
     ).text;
-  assert.equal((list(true).match(/Selected for knowledge base/g) ?? []).length, 2);
-  assert.equal((list(false).match(/Selected for knowledge base/g) ?? []).length, 1);
+  assert.equal((list(true).match(/Shared with knowledge base/g) ?? []).length, 2);
+  assert.equal((list(false).match(/Shared with knowledge base/g) ?? []).length, 1);
 });

@@ -4,6 +4,7 @@ import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-
 import type { ScanHold } from "../shared/scan-hold";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
+import type { QualityFixRequest, QualityFixResult, QualityKind } from "../shared/quality";
 import type {
   UsageCleared,
   UsageRange,
@@ -25,6 +26,8 @@ import type {
   WhisperModelDeleteResult,
   WhisperModelDownloadOperation,
   WhisperModelDownloadResult,
+  YoutubeNotesSyncState,
+  YoutubeSecondBrain,
   YoutubePlaylist,
   YoutubePlaylistFields,
   YoutubePreview,
@@ -289,6 +292,12 @@ export const saveJobCues = (id: number, edits: CueEditInput[], opts?: FetchOpts)
     ...opts,
     method: "PUT",
     body: JSON.stringify({ edits }),
+  });
+export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts) =>
+  fetchJSON<QualityFixResult>(`/jobs/${id}/quality-fix`, {
+    ...opts,
+    method: "POST",
+    body: JSON.stringify({ kinds } satisfies QualityFixRequest),
   });
 // URL for an <a href download> that streams the translated output file.
 export const jobDownloadUrl = (id: number) => `${BASE}/jobs/${id}/download`;
@@ -558,6 +567,9 @@ export const getYoutubeNotes = (params: YoutubeNotesParams, opts?: FetchOpts) =>
 };
 export const getYoutubeNote = (videoId: string, opts?: FetchOpts) =>
   fetchJSON<{ note: YoutubeNote; content: string }>(`/youtube/notes/${encodeURIComponent(videoId)}`, opts);
+export const getYoutubeNotesSyncState = (opts?: FetchOpts) =>
+  fetchJSON<YoutubeNotesSyncState>("/youtube/notes/sync-state", opts);
+export const getYoutubeSecondBrain = (opts?: FetchOpts) => fetchJSON<YoutubeSecondBrain>("/youtube/second-brain", opts);
 export const getYoutubePipeline = (opts?: FetchOpts) => fetchJSON<YoutubePipeline>("/youtube/pipeline", opts);
 export const getYoutubePlaylists = (opts?: FetchOpts) =>
   fetchJSON<{ playlists: YoutubePlaylist[] }>("/youtube/playlists", opts);
