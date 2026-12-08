@@ -4,6 +4,12 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [Unreleased]
+
+### Added
+
+- **Transcript cleanup before translation, off by default.** Turn on Settings → Translation Engine → Advanced → Transcript Cleanup, and a translation job whose source is a transcript SubSmelt made with Whisper first has the LLM fix the transcript's speech-recognition errors in the file: misheard words, names, homophones and punctuation. The folder's Corrections terms, and the series glossary when Series-Wide Memory is on, go with each request as spellings to keep. The number of cues and their timings never change. An edit that changes more than about 40% of a line is refused, and a failed or unreadable reply keeps its lines as transcribed. The first original is kept in `DATA_DIR/corrections-originals/`. A subtitle SubSmelt did not transcribe, or a transcript edited since, is never changed. A transcript is cleaned once, so a second language and a resumed job translate the same text. The job details and the log say how many lines were fixed, or why the file was skipped, and Usage counts the requests as *Transcript cleanup*.
+
 ## [1.0.1] — 2026-12-08
 
 App only: keep using the Whisper backend **whisper-v1.0.0**.
