@@ -435,3 +435,60 @@ test("Review now runs the review alone on a translation made with the review off
     0,
   );
 });
+
+test("a setting changed to Flag and fix while the confirm is open still runs the Flag review the confirm named", async ({
+  page,
+  app,
+}) => {
+  app.answerReviews([
+    {
+      index: 1,
+      issue: "name_or_number",
+      note: "The source names Anchor, not Serenity.",
+      suggestion: "Cap sur Anchor.",
+    },
+  ]);
+  const { output } = await reviewedJob(app, "Serenity confirmed.srt", { outcome: null, flags: [] });
+  const before = fs.readFileSync(output, "utf8");
+  await openFile(page, app, /Serenity confirmed\.srt/);
+  const details = await openDetails(page);
+  await details.getByRole("button", { name: "Review now" }).click();
+  const confirm = page.getByRole("dialog", { name: "Review this translation?" });
+  await expect(confirm).toContainText("Nothing in the file changes.");
+
+  const saved = await fetch(`${app.url}/api/settings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ review_pass: "fix" }),
+  });
+  expect(saved.ok).toBe(true);
+  expect((await app.settings()).review_pass).toBe("fix");
+  await confirm.getByRole("button", { name: "Review now" }).click();
+
+  await expect(details.getByText("Review flagged 1 line.", { exact: false })).toBeVisible();
+  expect(fs.readFileSync(output, "utf8"), "the review the confirm called Flag wrote nothing").toBe(before);
+});
+
+test("Review now waits for the settings: while they fail to load it offers Retry, and no review can start", async ({
+  page,
+  app,
+}) => {
+  await reviewedJob(app, "Serenity unread.srt", { outcome: null, flags: [] });
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "down" }) });
+    } else await route.continue();
+  });
+  await openFile(page, app, /Serenity unread\.srt/);
+  const details = await openDetails(page);
+  const unread = details
+    .getByRole("alert")
+    .filter({ hasText: "Could not read the review mode from Settings, so a review cannot start." });
+  await expect(unread).toBeVisible();
+  await expect(details.getByRole("button", { name: "Review now" })).toHaveCount(0);
+
+  await page.unroute("**/api/settings");
+  await unread.getByRole("button", { name: "Retry" }).click();
+  await expect(details.getByText(/Translation review is off in Settings, so this runs in Flag mode/)).toBeVisible();
+  await expect(details.getByRole("button", { name: "Review now" })).toBeEnabled();
+});

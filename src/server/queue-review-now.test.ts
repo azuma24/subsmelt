@@ -80,6 +80,39 @@ test("Review now in fix mode corrects the file as it is on disk, keeping a manua
   );
 });
 
+test("Review now runs the mode it was sent, whatever the setting holds by then", async (t) => {
+  useLlm(t, flagCue2);
+  const { job, outputPath } = await useTranslatedJob(t);
+  const translatedBytes = fs.readFileSync(outputPath);
+
+  config.setSetting("review_pass", "fix");
+  assert.equal((await reviewNow(job, "flag")).body.mode, "flag");
+  await waitFor(() => db.getJob(job)?.requested_review === null && !queue.isQueueRunning(), "the review to finish");
+  assert.deepEqual(fs.readFileSync(outputPath), translatedBytes, "a review confirmed as Flag writes nothing");
+  assert.deepEqual(outcome(job), { status: "reviewed", mode: "flag" });
+
+  config.setSetting("review_pass", "off");
+  assert.equal((await reviewNow(job, "fix")).body.mode, "fix");
+  await waitFor(() => db.getJob(job)?.requested_review === null && !queue.isQueueRunning(), "the review to finish");
+  assert.deepEqual(srtCueTexts(fs.readFileSync(outputPath, "utf8")), ["Z-cue 1", CORRECTED, "Z-cue 3"]);
+  assert.deepEqual(outcome(job), { status: "reviewed", mode: "fix" });
+});
+
+test("Review now refuses a request that names no mode, or one it does not run, and queues nothing", async (t) => {
+  useLlm(t, flagCue2);
+  const { job } = await useTranslatedJob(t);
+  config.setSetting("review_pass", "fix");
+
+  const unnamed = await api<{ code?: string }>("POST", `/api/jobs/${job}/review`);
+  assert.deepEqual([unnamed.status, unnamed.body.code], [400, "review_mode_invalid"]);
+  for (const mode of ["off", "rewrite", "", null, ["fix"]]) {
+    const refused = await reviewNow(job, mode);
+    assert.deepEqual([refused.status, refused.body.code], [400, "review_mode_invalid"], JSON.stringify(mode));
+  }
+  assert.equal(db.getJob(job)?.requested_review, null);
+  assert.equal(outcome(job), null);
+});
+
 test("a new review replaces the earlier flags, a dismissed one included", async (t) => {
   let flagged = 2;
   useLlm(t, (lines) => lines.flatMap((line) => (line.index === flagged ? [flagLine(flagged)] : [])));
@@ -136,7 +169,7 @@ test("a cancelled review leaves the job done, with its file and earlier review a
   const bytes = fs.readFileSync(outputPath);
   llm.stall = () => true;
   config.setSetting("review_pass", "fix");
-  assert.equal((await reviewNow(job)).status, 200);
+  assert.equal((await reviewNow(job, "fix")).status, 200);
   await waitFor(() => db.getJob(job)?.status === "translating" && llm.reviews.length === 2, "the review to start");
 
   assert.equal((await api("POST", `/api/jobs/${job}/cancel`)).status, 200);

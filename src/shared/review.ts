@@ -77,7 +77,9 @@ export const REVIEWABLE_FORMATS = ["srt", "vtt", "ass", "ssa"] as const;
 export const isReviewableOutput = (outputPath: string): boolean =>
   (REVIEWABLE_FORMATS as readonly string[]).includes(outputPath.split(".").pop()?.toLowerCase() ?? "");
 
-/** The mode Review now runs in: the setting's, or flag when the setting is off, so it never writes unasked. */
+export const isActiveReviewMode = (value: unknown): value is ActiveReviewMode => value === "flag" || value === "fix";
+
+/** The mode Review now offers: the setting's, or flag when the setting is off, so it never writes unasked. */
 export const reviewNowMode = (setting: ReviewMode): ActiveReviewMode => (setting === "off" ? "flag" : setting);
 
 /** Why Apply all left a suggestion out: its line changed since the review, or the guard refuses it now. */
@@ -96,7 +98,7 @@ export function parseReviewOutcome(raw: string | null | undefined): ReviewOutcom
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as Partial<Record<string, unknown>>;
-    if (value.status === "reviewed" && (value.mode === "flag" || value.mode === "fix")) {
+    if (value.status === "reviewed" && isActiveReviewMode(value.mode)) {
       const gap = parseGap(value.gap);
       const retry = parseRefusal(value.retry);
       return { status: "reviewed", mode: value.mode, ...(gap && { gap }), ...(retry && { retry }) };

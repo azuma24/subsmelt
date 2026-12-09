@@ -17,7 +17,7 @@ import {
 } from "./queue-split-harness.js";
 import { streamable } from "./translator/streaming-chat-fixture.js";
 import type { JobPreview, JobsResponse } from "../shared/jobs.js";
-import { parseReviewOutcome, type ReviewMode } from "../shared/review.js";
+import { parseReviewOutcome, type ReviewMode, reviewNowMode } from "../shared/review.js";
 
 const { default: express } = await import("express");
 const { registerJobsRoutes } = await import("./routes/jobs.js");
@@ -46,7 +46,9 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   return { status: res.statusCode ?? 0, body: JSON.parse(text) as T };
 }
 export const preview = async (job: number) => (await api<JobPreview>("GET", `/api/jobs/${job}/preview`)).body;
-export const reviewNow = (job: number) => api<{ mode?: string; code?: string }>("POST", `/api/jobs/${job}/review`);
+/** Asks for a review in the mode the owner confirmed. */
+export const reviewNow = (job: number, mode: unknown = "flag") =>
+  api<{ mode?: string; code?: string }>("POST", `/api/jobs/${job}/review`, { mode });
 
 interface Sent {
   index: number;
@@ -135,7 +137,7 @@ export async function useTranslatedJob(t: TestContext, cues = 3) {
 
 export async function reviewed(job: number, mode: ReviewMode = "off") {
   config.setSetting("review_pass", mode);
-  const response = await reviewNow(job);
+  const response = await reviewNow(job, reviewNowMode(mode));
   assert.equal(response.status, 200, JSON.stringify(response.body));
   await waitFor(() => db.getJob(job)?.requested_review === null && !queue.isQueueRunning(), "the review to finish");
   return response.body;

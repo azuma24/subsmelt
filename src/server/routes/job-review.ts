@@ -10,7 +10,6 @@ import { requestJobCancel, runQueueSafely } from "../queue.js";
 import { announceReview } from "../queue/review-now.js";
 import { jobReview, jobReviewFlag, setReviewFlagDismissed } from "../review-flags.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { readSettings } from "../settings-schema.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 import { removeCueProgress } from "../translator/cue-progress.js";
 import { isSafeReplacement } from "../translator/review-pass.js";
@@ -18,10 +17,10 @@ import { reviewStateOf } from "../../shared/jobs.js";
 import {
   type ApplyAllResult,
   type ApplySkip,
+  isActiveReviewMode,
   isOpenReviewFlag,
   isReviewableOutput,
   type JobReviewFlag,
-  reviewNowMode,
 } from "../../shared/review.js";
 import { outputExt, refuseOutputInUse, writeJobEdits } from "./job-cues.js";
 import { parsePositiveInteger } from "./validation.js";
@@ -47,8 +46,12 @@ export function registerJobReviewRoutes(app: Express): void {
   app.post("/api/jobs/:id/review", (req, res) => {
     const job = getJob(parseInt(req.params.id, 10));
     if (!job) return res.status(404).json({ error: "Job not found" });
+    // The mode is the one the owner confirmed, never the setting as it stands now: Fix rewrites the file.
+    const mode = (req.body as { mode?: unknown } | undefined)?.mode;
+    if (!isActiveReviewMode(mode)) {
+      return res.status(400).json({ error: "mode must be flag or fix", code: "review_mode_invalid" });
+    }
     if (refuseReviewNow(res, job)) return;
-    const mode = reviewNowMode(readSettings().review_pass);
     if (requestJobReview(job.id, mode) === 0) {
       return res.status(409).json({ error: "Only a finished translation can be reviewed", code: "review_not_done" });
     }

@@ -465,9 +465,14 @@ setting on does not run finished jobs again; Re-translate reviews them, and so
 does Review now. Convert has no job row and is never reviewed.
 
 Review now (`POST /api/jobs/:id/review`, `routes/job-review.ts`) runs the
-review alone on a finished job's output, in the setting's mode, or in flag mode
-while the setting is off. It sets `jobs.requested_review` to that mode. The job
-is a finished translation the whole time:
+review alone on a finished job's output, in the mode the request names:
+`{ mode: "flag" | "fix" }`, and anything else is refused with
+`review_mode_invalid`. The client offers the setting's mode, or flag mode while
+the setting is off, names it in the confirm, and sends the mode the owner
+confirmed, so a setting changed in between cannot turn a Flag review into one
+that rewrites the file. It offers nothing until the settings have loaded. The
+route sets `jobs.requested_review` to that mode. The job is a finished
+translation the whole time:
 
 - While the review waits, the row's `status` stays `done`. The queue takes
   waiting translations and these rows (`QUEUED_WORK` in `db.ts`), so a batch's

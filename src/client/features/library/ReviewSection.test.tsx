@@ -47,8 +47,11 @@ const preview = (review?: JobReview): JobPreview => ({
 
 const seeded = (review?: JobReview): QuerySeed => [[["job-preview", 7], preview(review)]];
 
+const SETTINGS_OFF = [["settings"], { review_pass: "off" }] as const;
+
+/** Renders with the settings loaded, the review off, unless the seed says otherwise. */
 const render = (outcome: ReviewOutcome | null, seed: QuerySeed = [], extra: Partial<Job> = {}) =>
-  renderPage(<ReviewSection job={job(outcome, extra)} />, seed);
+  renderPage(<ReviewSection job={job(outcome, extra)} />, [SETTINGS_OFF, ...seed]);
 
 test("a finished translation its run did not review offers Review now, in flag mode while the setting is off", () => {
   const page = render(null, seeded());
@@ -59,6 +62,27 @@ test("a finished translation its run did not review offers Review now, in flag m
 test("Review now says it writes corrections when the setting is flag and fix", () => {
   const page = render(null, [...seeded(), [["settings"], { review_pass: "fix" }]]);
   assert.match(page.text, /Flag and fix mode: it also writes each correction it can make into the file\. Review now$/);
+});
+
+test("until the settings have loaded, Review now names no mode and its button cannot be used", () => {
+  const page = renderPage(<ReviewSection job={job(null)} />, seeded());
+  assert.equal(
+    page.text,
+    "Translation review This translation has not been reviewed. Reading the review mode from Settings… Review now",
+  );
+  assert.match(page.html, /<button\b[^>]*\sdisabled=""[^>]*>Review now<\/button>/);
+});
+
+test("settings that failed to load offer Retry in place of Review now", () => {
+  const page = renderPage(<ReviewSection job={job(null)} />, [
+    ...seeded(),
+    [["settings"], new SeededError("HTTP 500")],
+  ]);
+  assert.equal(
+    page.text,
+    "Translation review This translation has not been reviewed. Could not read the review mode from Settings, so a review cannot start. Retry",
+  );
+  assert.deepEqual(page.buttons, ["Retry"]);
 });
 
 test("no review is offered for a job still running, or for an output the review cannot read", () => {

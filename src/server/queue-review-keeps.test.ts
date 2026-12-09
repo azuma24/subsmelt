@@ -283,7 +283,7 @@ test("fix mode writes a correction only on a line that still reads what the revi
     release = resolve;
   });
   config.setSetting("review_pass", "fix");
-  assert.equal((await reviewNow(job)).status, 200);
+  assert.equal((await reviewNow(job, "fix")).status, 200);
   await waitFor(() => llm.reviews.length === 1, "the review to read the file");
   fs.writeFileSync(
     outputPath,
