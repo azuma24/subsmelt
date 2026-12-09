@@ -227,7 +227,6 @@ export function transcribeAgainInput(body: Record<string, unknown>, transcribing
     throw new AgainRefused(400, "replace_not_confirmed", "Confirm the files the new transcript replaces");
   }
   const replace: Replacement = {
-    confirmedAt: Date.now(),
     transcript: { path: plan.transcript.path, stamp: plan.transcript.stamp },
     translations: plan.translations.map(({ path: file, stamp }) => ({
       path: file,

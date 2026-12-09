@@ -23,7 +23,7 @@ import { embeddedVideoIdentity } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
 import type { TranscriptionTimings } from "../../shared/transcription.js";
 import type { TranscribeAgainOutcome } from "../../shared/transcribe-again.js";
-import { finishReplacement, mayOverwrite, replacementOf } from "./again-finish.js";
+import { finishReplacement, mayOverwrite, replacementOf, type WrittenTranscript } from "./again-finish.js";
 
 export type WorkStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export interface WorkInput {
@@ -51,6 +51,8 @@ export interface WorkItem extends WorkInput {
   uploadedBytes?: number;
   audioOnlyUploaded?: boolean;
   replaced?: TranscribeAgainOutcome;
+  /** What a replacement wrote, recorded before the file is there, so a later attempt knows its own file. */
+  written?: WrittenTranscript;
 }
 
 interface Submission {
@@ -307,6 +309,7 @@ export class WorkRunner {
       item: WorkItem,
       onProgress: (pct: number) => void,
       signal: AbortSignal,
+      onWrite: (written: WrittenTranscript) => void,
     ) => Promise<WorkResult> = executeWork,
     private readonly backendWait: DependencyWait = whisperWait,
   ) {}
@@ -363,7 +366,8 @@ export class WorkRunner {
       if (transcriptionMaxConcurrent() !== this.limit) this.fill();
     };
     try {
-      const result = await this.execute(item, onProgress, controller.signal);
+      const onWrite = (written: WrittenTranscript) => void this.store.update(item.id, { written });
+      const result = await this.execute(item, onProgress, controller.signal, onWrite);
       const cancelled = this.cancelled.has(item.id);
       this.store.update(
         item.id,
@@ -425,6 +429,7 @@ async function executeWork(
   item: WorkItem,
   onProgress: (pct: number) => void,
   signal: AbortSignal,
+  onWrite: (written: WrittenTranscript) => void,
 ): Promise<WorkResult> {
   const settings = { ...getAllSettings(), ...item.plan?.settings };
   assertMediaPathAllowed(item.input, MEDIA_DIR);
@@ -455,7 +460,8 @@ async function executeWork(
     settings,
     signal,
     overwrite: request.overwrite === true,
-    replaces: replacement && ((named) => mayOverwrite(replacement, named)),
+    replaces: replacement && ((named) => mayOverwrite(replacement, named, item.written)),
+    onWrite: replacement && onWrite,
     subtitleIntakeRevision:
       typeof request.subtitleIntakeRevision === "string" ? request.subtitleIntakeRevision : undefined,
     onProgress,

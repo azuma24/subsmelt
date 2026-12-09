@@ -553,6 +553,25 @@ test("transcribing again in the same language asks Whisper to listen afresh, not
   assert.match(fs.readFileSync(kor, "utf8"), /second hearing/);
 });
 
+test("the file a replacement records as its own is the corrected one left on disk", async () => {
+  const rule = { id: "hearing", find: "hearing", replace: "Hearing", stage: "source", match: "word" };
+  const list = { id: "caps", name: "Caps", enabled: true, paths: [""] };
+  const rules = [{ ...list, rules: [{ ...rule, caseSensitive: true, languages: [], enabled: true }] }];
+  const show = await transcribedFolder("Serenity Corrected", "ko");
+  const kor = show.file("Show.kor.srt");
+  config.setSettings({ correction_rule_sets: JSON.stringify(rules) });
+  try {
+    backend.answers.push({ language: "ja", text: "second hearing" });
+    const item = await transcribeAgain(show.video, kor, "ja", [kor]);
+
+    const bytes = fs.readFileSync(show.file("Show.jpn.srt"));
+    assert.match(bytes.toString("utf8"), /second Hearing/);
+    assert.deepEqual(item?.written, { path: show.file("Show.jpn.srt"), sha256: contentSha(bytes) });
+  } finally {
+    config.setSettings({ correction_rule_sets: "[]" });
+  }
+});
+
 test("once its transcript is written, a replacement cannot be stopped halfway", () => {
   const file = path.join(root, "stop-after-write.json");
   const store = new WorkStore(file);

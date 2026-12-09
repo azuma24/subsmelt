@@ -21,11 +21,6 @@ export function modifiedAfter(file: string, writtenAt: number): boolean {
   return mtime !== undefined && mtime > writtenAt + WRITE_SLACK_MS;
 }
 
-export function writtenSince(file: string, since: number): boolean {
-  const mtime = mtimeOf(file);
-  return mtime !== undefined && mtime >= since;
-}
-
 function hasTranscriptMark(file: string): boolean {
   try {
     return transcriptMark(contentSha(fs.readFileSync(file))) !== null;

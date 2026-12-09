@@ -25,7 +25,7 @@ import { broadcast } from "../sse.js";
 import { mkdirShared, shareFile } from "../shared-files.js";
 import { standardLangCode } from "../language-codes.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
-import { markTranscribed } from "../transcript-marks.js";
+import { contentSha, markTranscribed } from "../transcript-marks.js";
 import { logger } from "../logger.js";
 import { describeCorrections, splitChecked } from "../../shared/corrections.js";
 import type { TranscriptionHistoryEntry, TranscriptionTimings } from "../../shared/transcription.js";
@@ -317,6 +317,8 @@ export interface TranscriptionAttemptOptions {
    */
   overwrite?: boolean;
   replaces?: (named: string) => boolean;
+  /** Told the bytes a path is about to hold, before they are there, and again when corrections changed them. */
+  onWrite?: (written: { path: string; sha256: string }) => void;
   forceRecognition?: boolean;
   /** An unattended intake may only publish while this revision still lacks a sidecar. */
   subtitleIntakeRevision?: string;
@@ -466,8 +468,12 @@ class TranscriptionAttempt {
         },
       );
     } else {
+      const raw = contentSha(Buffer.from(content, "utf-8"));
+      opts.onWrite?.({ path: finalPath, sha256: raw });
       await writeAtomically(finalPath, content);
       applyTranscriptCorrections(finalPath, settings.correction_rule_sets);
+      const corrected = contentSha(fs.readFileSync(finalPath));
+      if (corrected !== raw) opts.onWrite?.({ path: finalPath, sha256: corrected });
     }
     markTranscribed(finalPath);
     return finalPath;

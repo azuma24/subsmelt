@@ -10,7 +10,8 @@ import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
 import { runQueueSafely } from "../queue.js";
 import { MEDIA_DIR, scanFolder } from "../scanner.js";
-import { fileStamp, transcriptState, writtenSince } from "./again-provenance.js";
+import { contentSha } from "../transcript-marks.js";
+import { fileStamp } from "./again-provenance.js";
 import type { TranscribeAgainOutcome } from "../../shared/transcribe-again.js";
 
 interface ConfirmedFile {
@@ -19,7 +20,6 @@ interface ConfirmedFile {
 }
 
 export interface Replacement {
-  confirmedAt: number;
   transcript: ConfirmedFile;
   translations: Array<ConfirmedFile & { remove: boolean }>;
 }
@@ -29,11 +29,11 @@ const isConfirmedFile = (value: unknown): value is ConfirmedFile =>
 
 export function replacementOf(request: Record<string, unknown>): Replacement | undefined {
   const value = request.replace as Partial<Replacement> | undefined;
-  if (!value || typeof value.confirmedAt !== "number" || !isConfirmedFile(value.transcript)) return undefined;
+  if (!value || !isConfirmedFile(value.transcript)) return undefined;
   const { translations } = value;
   if (!Array.isArray(translations)) return undefined;
   if (!translations.every((file) => isConfirmedFile(file) && typeof file.remove === "boolean")) return undefined;
-  return { confirmedAt: value.confirmedAt, transcript: value.transcript, translations };
+  return { transcript: value.transcript, translations };
 }
 
 const unchanged = (file: ConfirmedFile) => fileStamp(file.path) === file.stamp;
@@ -43,12 +43,25 @@ const agreedFile = (replacement: Replacement, named: string) =>
     (entry) => caseKey(entry.path) === caseKey(named),
   );
 
-const writtenByThisRun = (replacement: Replacement, named: string) =>
-  transcriptState(named) === "unedited" && writtenSince(named, replacement.confirmedAt);
+/** The bytes a run put, or was about to put, at a path. A crash can leave them there with the run unfinished. */
+export interface WrittenTranscript {
+  path: string;
+  sha256: string;
+}
 
-export function mayOverwrite(replacement: Replacement, named: string): boolean {
+function holds(named: string, written: WrittenTranscript): boolean {
+  if (caseKey(written.path) !== caseKey(named)) return false;
+  try {
+    return contentSha(fs.readFileSync(named)) === written.sha256;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the run may write over `named`: a file the person agreed to, unchanged, or the one this run wrote before. */
+export function mayOverwrite(replacement: Replacement, named: string, written?: WrittenTranscript): boolean {
   const agreed = agreedFile(replacement, named);
-  return (agreed !== undefined && unchanged(agreed)) || writtenByThisRun(replacement, named);
+  return (agreed !== undefined && unchanged(agreed)) || (written !== undefined && holds(named, written));
 }
 
 function deleteFile(file: string): boolean {
