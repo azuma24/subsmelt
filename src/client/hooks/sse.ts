@@ -19,6 +19,7 @@ export type SSEEventName =
   | "queue:failed"
   | "scan:complete"
   | "scan:hold"
+  | "quality:counted"
   | "watcher:status"
   | "job:stopped"
   | "transcription:progress"
@@ -51,6 +52,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "queue:failed",
   "scan:complete",
   "scan:hold",
+  "quality:counted",
   "watcher:status",
   "job:stopped",
   "transcription:progress",
@@ -132,6 +134,9 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       return [["watcher-status"], ["settings"]];
     case "scan:complete":
       return [["jobs"], ["queue-status"], ["logs"], ["settings"], ["transcription-history"], ["library"]];
+    case "quality:counted":
+      // Translations finished before counts were kept now have one for their row.
+      return [["jobs"]];
     case "scan:hold":
       return [["scan-hold"]];
     case "transcription:progress":

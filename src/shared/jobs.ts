@@ -1,6 +1,6 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
 import type { QualityOptions } from "./folder-settings.js";
-import type { QualityFlag, QualityReport } from "./quality.js";
+import type { QualityFlag, QualityReport, QualityTally } from "./quality.js";
 import type { ActiveReviewMode, JobReview } from "./review.js";
 import type { TranslationBatch } from "./translation-batches.js";
 
@@ -36,6 +36,12 @@ export interface JobRow {
    * translating while a worker holds it.
    */
   requested_review: ActiveReviewMode | null;
+  /**
+   * The finished output's quality flags as last counted (quality-tally.ts),
+   * written together with quality_fixable; both null when nothing counted it.
+   */
+  quality_flagged: number | null;
+  quality_fixable: number | null;
   duration_seconds: number | null;
   input_tokens: number | null;
   output_tokens: number | null;
@@ -75,7 +81,11 @@ export interface JobConnection {
  * task's languages, normalised token counts, an approximate cost and the live
  * connection. The list leaves out analysis_context, which can be large.
  */
-export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_key" | "input_tokens" | "output_tokens"> {
+export interface Job
+  extends Omit<
+    JobRow,
+    "analysis_context" | "analysis_work_key" | "input_tokens" | "output_tokens" | "quality_flagged" | "quality_fixable"
+  > {
   analysis_context?: string | null;
   input_tokens: number;
   output_tokens: number;
@@ -96,6 +106,10 @@ export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_ke
   review_state: ReviewState | null;
   /** The translation extras the folder of the job's source has now: what a run there would use, and what its details show. */
   quality_options: QualityOptions;
+  /** Review flags that still wait for the owner: neither applied nor dismissed. */
+  open_review_flags: number;
+  /** The finished output's quality flags as last counted; null while its folder's checks are off or before it is counted. */
+  quality_tally: QualityTally | null;
 }
 
 export interface JobsResponse {

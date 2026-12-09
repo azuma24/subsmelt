@@ -8,6 +8,7 @@ import { useConfirm } from "../../ui/ConfirmModal";
 import { useToast } from "../../ui/Toast";
 import type { FileRow } from "./file-rows";
 import { picksIn, type Picks, selectionJobs } from "./file-selection";
+import { useBulkQualityFix } from "./useBulkQualityFix";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -28,8 +29,9 @@ interface FileSelectionInput {
 
 /**
  * The files picked in the list, and Run, Run next, Retry and Remove from
- * queue on every waiting or failed language of them at once. Each action
- * clears the selection once the server takes it.
+ * queue on every waiting or failed language of them at once, and Fix quality
+ * on their finished ones. Each action clears the selection once the server
+ * takes it.
  */
 export function useFileSelection({ view, shown, jobsById, queue }: FileSelectionInput) {
   const { t } = useTranslation();
@@ -46,6 +48,7 @@ export function useFileSelection({ view, shown, jobsById, queue }: FileSelection
   const runNext = useMutationWithInvalidation((ids: number[]) => api.runJobsNext(ids));
   const retry = useMutationWithInvalidation((ids: number[]) => api.retryJobsApi(ids));
   const remove = useMutationWithInvalidation((ids: number[]) => api.deleteJobsApi(ids));
+  const qualityFix = useBulkQualityFix();
   const settle = async (action: () => Promise<string>) => {
     try {
       addToast(await action(), "info");
@@ -54,7 +57,7 @@ export function useFileSelection({ view, shown, jobsById, queue }: FileSelection
       addToast(e instanceof Error ? e.message : t("dashboard.toast.actionFailed"), "error");
     }
   };
-  const { waiting, failed } = selection;
+  const { waiting, failed, fixable } = selection;
 
   return {
     ...selection,
@@ -68,7 +71,10 @@ export function useFileSelection({ view, shown, jobsById, queue }: FileSelection
       }),
     pickAll: () => pick(new Set(shown.map((row) => row.item.key))),
     clear: () => pick(NONE),
-    busy: run.isPending || runNext.isPending || retry.isPending || remove.isPending,
+    busy: run.isPending || runNext.isPending || retry.isPending || remove.isPending || qualityFix.isPending,
+    fixQuality: async () => {
+      if (await qualityFix.run(fixable)) pick(NONE);
+    },
     run: () =>
       settle(async () => {
         const { outcome } = await run.mutateAsync(waiting);

@@ -283,7 +283,8 @@
       "copyTSV": "Copy All (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lines",
       "showOnlyChanged": "Show only changed",
-      "showOnlyReviewFlags": "Show only review flags",
+      "showOnlyFlagged_one": "Show only {{count}} flagged line",
+      "showOnlyFlagged_other": "Show only {{count}} flagged lines",
       "copyContext": "Copy context",
       "copyPlot": "Copy plot summary",
       "copyGlossary": "Copy glossary",
@@ -419,7 +420,10 @@
       "manual": "No files wait for you to start them",
       "done": "Nothing translated yet",
       "all": "Nothing here yet",
-      "queue": "Nothing is waiting or translating"
+      "queue": "Nothing is waiting or translating",
+      "needsLook": "No file needs a look",
+      "needsLookHint": "A file shows here while a finished translation has review flags you have not applied or dismissed, or subtitle quality flags.",
+      "needsLookOff": "Subtitle quality checks and Translation review are both off here. Turn either on under Settings → Translation Engine → Advanced, or in a folder's settings, and the files they flag show here."
     },
     "reviewing": "Reviewing translation…"
   },
@@ -1922,7 +1926,9 @@
       "clear": "Clear selection",
       "clearTitleFolder": "Clear finished jobs in {{folder}}",
       "clearTitleLibrary": "Clear finished jobs in the whole library",
-      "clearLanguage": "Only {{language}} jobs are cleared."
+      "clearLanguage": "Only {{language}} jobs are cleared.",
+      "fixQualityFolder": "Fix quality in this folder ({{count}})",
+      "fixQualityLibrary": "Fix quality in the whole library ({{count}})"
     },
     "corrections": {
       "title": "Corrections",
@@ -2059,7 +2065,8 @@
       "notQueued": "Not translated",
       "manual": "Manual only",
       "done": "Done",
-      "all": "All"
+      "all": "All",
+      "needsLook": "Needs a look"
     },
     "moreActions": "More actions",
     "language": {
@@ -2098,7 +2105,10 @@
       "retried_one": "Retrying {{count}} translation",
       "retried_other": "Retrying {{count}} translations",
       "removed_one": "Removed {{count}} translation from the queue",
-      "removed_other": "Removed {{count}} translations from the queue"
+      "removed_other": "Removed {{count}} translations from the queue",
+      "fixable_one": "{{count}} fixable by rule",
+      "fixable_other": "{{count}} fixable by rule",
+      "fixQuality": "Fix quality"
     },
     "view": {
       "files": "Files",
@@ -2107,6 +2117,13 @@
     "transcriptions": {
       "emptyBody": "A video with no subtitle can be transcribed from its row under Files. Each run shows here, newest first, with a Retry if it fails.",
       "showVideos": "Show videos without subtitles"
+    },
+    "flags": {
+      "review_one": "{{count}} review flag",
+      "review_other": "{{count}} review flags",
+      "quality_one": "{{count}} quality flag",
+      "quality_other": "{{count}} quality flags",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2471,6 +2488,32 @@
       "overlap": "Overlaps next by {{value}} s",
       "long_line": "Line {{value}} characters (max {{limit}})",
       "short": "Too short · {{value}} s (min {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "Fix subtitle quality in {{count}} file?",
+      "confirmTitle_other": "Fix subtitle quality in {{count}} files?",
+      "confirmMessage": "Only cue end times and line breaks change. The words and the original subtitles stay as they are. A file another job writes, or one being translated, is skipped.",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "fixed": "Fixed {{lines}} in {{files}}.",
+      "nothingFixed": "Nothing was left to fix by rule.",
+      "unchanged_one": "{{count}} file had nothing left to fix.",
+      "unchanged_other": "{{count}} files had nothing left to fix.",
+      "skipped": {
+        "not_finished_one": "{{count}} file skipped: it is no longer a finished translation.",
+        "not_finished_other": "{{count}} files skipped: they are no longer finished translations.",
+        "in_use_one": "{{count}} file skipped: another job writes it, or it is being translated.",
+        "in_use_other": "{{count}} files skipped: other jobs write them, or they are being translated.",
+        "missing_one": "{{count}} file skipped: the translated file is missing.",
+        "missing_other": "{{count}} files skipped: the translated files are missing.",
+        "unsupported_one": "{{count}} file skipped: quality fixes cover SRT and VTT files only.",
+        "unsupported_other": "{{count}} files skipped: quality fixes cover SRT and VTT files only.",
+        "failed_one": "{{count}} file skipped: it could not be read or written.",
+        "failed_other": "{{count}} files skipped: they could not be read or written."
+      },
+      "failed": "Could not fix these files. Check the connection to SubSmelt and try again."
     }
   },
   "review": {

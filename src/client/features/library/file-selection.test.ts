@@ -98,3 +98,11 @@ test("a waiting file's every source subtitle counts: both jobs of a language lis
   const shown = fileRows(libraryItems([twoSources], jobs, "/media"), jobsById);
   assert.deepEqual(actOn(shown, picked("Twice")).waiting, [4, 2]);
 });
+
+test("Fix quality in a selection reaches the picked files' finished translations that Fix can correct", () => {
+  const counted = jobs.map((job) => (job.id === 1 ? { ...job, quality_tally: { flagged: 4, fixable: 2 } } : job));
+  const byId = new Map(counted.map((job) => [job.id, job]));
+  const shown = fileRows(libraryItems(library, counted, "/media"), byId);
+  assert.deepEqual(selectionJobs(shown, picked("Halfway", "Broken"), byId, queue).fixable, [1]);
+  assert.deepEqual(selectionJobs(shown, picked("Broken"), byId, queue).fixable, []);
+});

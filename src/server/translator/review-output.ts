@@ -31,7 +31,7 @@ const progressKey = (key: string) => `review:${key}`;
  * reads what the review read; flag mode never writes the file.
  */
 export async function reviewFinishedOutput(
-  job: Pick<JobRow, "srt_path" | "output_path">,
+  job: Pick<JobRow, "id" | "task_id" | "srt_path" | "output_path">,
   mode: ActiveReviewMode,
   run: FinishedReview,
 ): Promise<ReviewReport> {

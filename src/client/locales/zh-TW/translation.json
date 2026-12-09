@@ -128,7 +128,7 @@
       "copyTSV": "全部複製（TSV）",
       "lines": "{{name}} → {{lang}} • {{count}} 行",
       "showOnlyChanged": "只顯示已變更",
-      "showOnlyReviewFlags": "只顯示審校標記",
+      "showOnlyFlagged_other": "只顯示 {{count}} 行有標記的字幕",
       "copyContext": "複製背景",
       "copyPlot": "複製劇情摘要",
       "copyGlossary": "複製詞彙表",
@@ -261,7 +261,10 @@
       "manual": "沒有等待你手動開始的檔案",
       "done": "尚未翻譯任何內容",
       "all": "這裡還沒有內容",
-      "queue": "沒有等待或正在翻譯的任務"
+      "queue": "沒有等待或正在翻譯的任務",
+      "needsLook": "沒有需要查看的檔案",
+      "needsLookHint": "已完成的翻譯中有未套用也未忽略的審校標記，或有字幕品質標記時，該檔案會顯示在這裡。",
+      "needsLookOff": "此處的字幕品質檢查和翻譯審校都已關閉。在 設定 → 翻譯引擎 → 進階 或資料夾設定中開啟任一項，被標記的檔案就會顯示在這裡。"
     },
     "reviewing": "正在審校譯文…"
   },
@@ -1887,7 +1890,9 @@
       "clear": "清除選取",
       "clearTitleFolder": "清除 {{folder}} 中已完成的任務",
       "clearTitleLibrary": "清除整個媒體庫中已完成的任務",
-      "clearLanguage": "只清除 {{language}} 的任務。"
+      "clearLanguage": "只清除 {{language}} 的任務。",
+      "fixQualityFolder": "修正此資料夾的品質 ({{count}})",
+      "fixQualityLibrary": "修正整個媒體庫的品質 ({{count}})"
     },
     "corrections": {
       "title": "字幕校正",
@@ -2024,7 +2029,8 @@
       "notQueued": "未翻譯",
       "manual": "僅手動",
       "done": "已完成",
-      "all": "全部"
+      "all": "全部",
+      "needsLook": "需要查看"
     },
     "moreActions": "更多動作",
     "language": {
@@ -2053,7 +2059,9 @@
       "movedNext_other": "已將 {{count}} 個任務移到佇列最前面。",
       "movedNextIgnored_other": "{{count}} 個已不在等待中，維持不變。",
       "retried_other": "正在重試 {{count}} 個翻譯",
-      "removed_other": "已將 {{count}} 個翻譯移出佇列"
+      "removed_other": "已將 {{count}} 個翻譯移出佇列",
+      "fixable_other": "可依規則修正 {{count}}",
+      "fixQuality": "修正品質"
     },
     "view": {
       "files": "檔案",
@@ -2062,6 +2070,11 @@
     "transcriptions": {
       "emptyBody": "沒有字幕的影片可以在「檔案」中從它所在的列開始轉錄。每次轉錄都會顯示在這裡，最新的在前，失敗的可以重試。",
       "showVideos": "顯示沒有字幕的影片"
+    },
+    "flags": {
+      "review_other": "{{count}} 個審校標記",
+      "quality_other": "{{count}} 個品質標記",
+      "both": "{{review}}，{{quality}}"
     }
   },
   "llmStatus": {
@@ -2406,6 +2419,23 @@
       "overlap": "與下一行重疊 {{value}} 秒",
       "long_line": "單行 {{value}} 字（上限 {{limit}}）",
       "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
+    },
+    "bulk": {
+      "confirmTitle_other": "修正 {{count}} 個檔案的字幕品質？",
+      "confirmMessage": "只會變更字幕的結束時間和換行。文字和原始字幕保持不變。另一個工作正在寫入或正在翻譯的檔案會被略過。",
+      "lines_other": "{{count}} 行",
+      "files_other": "{{count}} 個檔案",
+      "fixed": "已在 {{files}}中修正 {{lines}}。",
+      "nothingFixed": "沒有可以依規則修正的內容了。",
+      "unchanged_other": "{{count}} 個檔案沒有需要修正的內容了。",
+      "skipped": {
+        "not_finished_other": "已略過 {{count}} 個檔案：它們已不再是已完成的翻譯。",
+        "in_use_other": "已略過 {{count}} 個檔案：另一個工作正在寫入，或正在翻譯中。",
+        "missing_other": "已略過 {{count}} 個檔案：找不到翻譯後的檔案。",
+        "unsupported_other": "已略過 {{count}} 個檔案：品質修正僅適用於 SRT 和 VTT 檔案。",
+        "failed_other": "已略過 {{count}} 個檔案：無法讀取或寫入。"
+      },
+      "failed": "無法修正這些檔案。請檢查與 SubSmelt 的連線後再試一次。"
     }
   },
   "review": {

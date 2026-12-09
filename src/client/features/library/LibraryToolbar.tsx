@@ -21,6 +21,7 @@ const COUNT_TONE: Record<StatusFilter, string> = {
   notQueued: "text-muted",
   manual: "text-muted",
   done: "text-success",
+  needsLook: "text-warning",
   all: "text-muted",
 };
 

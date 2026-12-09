@@ -28,6 +28,7 @@ import { PreviewOverlay } from "./PreviewOverlay";
 import { JobDetailsDrawer } from "./JobDetailsDrawer";
 import { useManualTranscription } from "./useManualTranscription";
 import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
+import { useFolderSettings } from "../folders/folder-model";
 import { isScanned, parseFolders } from "../settings/media-sources/model";
 import {
   DEFAULT_FILE_SORT,
@@ -39,6 +40,7 @@ import {
 } from "./dashboard-params";
 import { rememberedFolderSort, rememberFolderSort } from "./folder-sort-memory";
 import { FileList, FileListSkeleton } from "./FileList";
+import { flagChecksOff } from "./flag-counts";
 import { FolderHeader } from "./FolderHeader";
 import { FolderTree } from "./FolderSidebar";
 import { findFolderNode, statsFor } from "./folder-scope";
@@ -78,6 +80,7 @@ export function LibraryPage() {
   const settingsQuery = useSettingsQuery();
   const queueStatusQuery = useQueueStatusQuery();
   const folderTree = useFolderTreeQuery();
+  const folders = useFolderSettings();
   const transcription = useManualTranscription();
   const scan = useScanFlow();
   const startQueueMutation = useMutationWithInvalidation(() => api.startQueue());
@@ -196,6 +199,11 @@ export function LibraryPage() {
     : scanned
       ? t(`dashboard.empty.${status}`)
       : t("library.folders.notScannedEmpty");
+  const flagsOff = settingsQuery.isSuccess && !folders.isLoading && flagChecksOff(folders.resolve(params.folder));
+  const emptySubtext =
+    status === "needsLook" && !query.trim()
+      ? t(flagsOff ? "dashboard.empty.needsLookOff" : "dashboard.empty.needsLookHint")
+      : undefined;
   // A link can name the Transcriptions view while transcription is off; until the settings say, it is kept.
   const transcriptionsShown = settingsQuery.isPending ? params.view === "transcriptions" : transcriptionEnabled;
   const view = transcriptionsShown ? params.view : "files";
@@ -386,6 +394,7 @@ export function LibraryPage() {
                       openKey={openKey}
                       onOpen={setOpenKey}
                       emptyText={emptyText}
+                      emptySubtext={emptySubtext}
                       statusesUnavailable={statusesUnavailable}
                       selection={picking ? selection : undefined}
                     />

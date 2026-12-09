@@ -14,8 +14,12 @@ fs.writeFileSync(path.join(process.env.CONFIG_DIR, "config.json"), JSON.stringif
 const db = await import("./db.js");
 const config = await import("./config.js");
 const { scanForCorrections, applyCorrections } = await import("./corrections-scan.js");
+const { shownTally } = await import("./quality-tally.js");
+const { assessDocument, jobQualityLanguage } = await import("./translator/quality-file.js");
 import type { ScanResult } from "../shared/scan.js";
 import type { CorrectionRule } from "../shared/corrections.js";
+import { tallyOf } from "../shared/quality.js";
+import { caseKey } from "./media-paths.js";
 
 const media = process.env.MEDIA_DIR;
 const write = (relative: string, text: string) => {
@@ -120,6 +124,20 @@ test("output rules look only at translations, filtered by language", () => {
     [["AnKor/Talk.chi.srt", "output", 2]],
   );
   assert.equal(scanForCorrections(library(), [{ ...out, languages: ["jpn"] }], { folders: [""] }).matches.length, 0);
+});
+
+test("an output rule applied to a finished translation recounts its quality flags", (t) => {
+  config.setSetting("quality_checks", "1");
+  t.after(() => config.setSetting("quality_checks", "0"));
+  db.default.prepare("UPDATE jobs SET output_claim = ? WHERE id = ?").run(caseKey(talkChi), job.id);
+  const longer = rule("賽瑞尼", "這個名字在這一行裡寫得太長了，一行放不下", { stage: "output", match: "phrase" });
+
+  applyCorrections(library(), [longer], [talkChi], false);
+
+  const language = jobQualityLanguage(config.getTask(task.id));
+  const expected = tallyOf(assessDocument(fs.readFileSync(talkChi, "utf8"), "SRT", language).counts);
+  assert.ok(expected.flagged > 0, "the corrected lines are too long for one row");
+  assert.deepEqual(shownTally(db.getJob(job.id)!, true), expected);
 });
 
 test("a case-insensitive rule also finds the ordinary word, so the person can untick it", () => {

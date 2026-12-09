@@ -118,7 +118,7 @@ test("a flagging review counts its flags in the details, and Apply in the previe
   await expect(line(page, 3).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
   await expect(line(page, 3)).not.toContainText("Suggestion:");
 
-  const onlyFlagged = page.getByRole("button", { name: "Show only review flags" });
+  const onlyFlagged = page.getByRole("button", { name: /^Show only \d+ flagged lines?$/ });
   await onlyFlagged.click();
   await expect(onlyFlagged).toHaveAttribute("aria-pressed", "true");
   await expect(line(page, 3)).toHaveCount(0);
@@ -291,7 +291,7 @@ test("Dismiss takes a flag out of the counts and its line's mark, with Undo in i
 
   await page.keyboard.press("Enter");
   await expect(undo).toBeFocused();
-  const onlyFlagged = page.getByRole("button", { name: "Show only review flags" });
+  const onlyFlagged = page.getByRole("button", { name: /^Show only \d+ flagged lines?$/ });
   await onlyFlagged.click();
   await expect(line(page, 1), "a line dismissed here stays listed with its Undo").toBeVisible();
   await onlyFlagged.click();
