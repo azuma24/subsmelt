@@ -407,6 +407,90 @@ function asFoundKilled(kill) {
   };
 }
 
+/**
+ * A folder of the move loses its permissions while the server is down, as a share does when its export
+ * changes. Nothing may be read out of that as "the folder is empty": the move stops and stays stopped,
+ * no way out goes ahead, and once the folder can be read again Finish move ends it.
+ */
+const unreadableFolder = {
+  stops: true,
+  disturb(r) {
+    if (process.getuid?.() === 0) return r.na("the harness runs as root, which no permission stops");
+    if (r.listed.length === 0) return r.na("no move was recorded");
+    const media = path.join(r.c.dirs.media, "YouTube");
+    const dir = [r.c.target, r.c.source].map((name) => path.join(media, name)).find((at) => fs.existsSync(at));
+    r.deny(dir);
+    r.subject = { shown: `YouTube/${path.basename(dir)}` };
+  },
+  async act(r) {
+    const { shown } = r.subject;
+    const report = await r.api(route(SERENITY, "/move"));
+    r.expect(
+      report.status === 200 && report.body?.blocked?.code === "unreadable" && report.body.blocked.path === shown,
+      `the report of a move with ${shown} unreadable says ${JSON.stringify(report.body?.blocked)}`,
+    );
+    r.expect(
+      report.body?.files === null && report.body?.asFound === null && report.body?.forget?.allowed === false,
+      `the report counts files it could not read: ${JSON.stringify(report.body?.files)}`,
+    );
+    for (const [label, rest, method] of [
+      ["Finish move", "/finish", "POST"],
+      ["Finish with what is there", "/finish-as-found", "POST"],
+      ["Forget this move", "/move", "DELETE"],
+    ]) {
+      const res = await r.finish(label, route(SERENITY, rest), method === "POST" ? {} : undefined, method);
+      const refused =
+        res.status === 409 &&
+        (label === "Forget this move"
+          ? res.body?.code === "move_unresolved"
+          : res.body?.code === "move_failed" && res.body.failure?.cause?.code === "unreadable");
+      r.expect(refused, `${label} with ${shown} unreadable answered ${said(res)}`);
+      r.expect(recordOf(r), `${label} with ${shown} unreadable dropped the move's record`);
+    }
+    r.allow();
+    const res = await r.finish("Finish move", route(SERENITY, "/finish"));
+    r.expect(res.status === 200, `Finish move, once ${shown} could be read again, answered ${said(res)}`);
+  },
+};
+
+/** Forget this move is killed as it drops the record; the next start keeps the move, and a second Forget ends it. */
+const forgetKilled = {
+  stops: true,
+  kills: {
+    whole: ["after_intent", "after_commit", "before_clear"],
+    split: ["after_intent", "after_commit", "before_clear"],
+    "split-nolinks": ["after_intent", "before_clear"],
+  },
+  disturb(r) {
+    const file = pick(r, ["old", "new"]);
+    if (!file) return r.na("no listed file is at one end only");
+    r.subject = { file, hash: r.change(whereIs(file) === "old" ? file.old : file.moved) };
+  },
+  async act(r) {
+    const phase = recordOf(r)?.phase;
+    const otherEnd = phase === "committed" ? "old" : "moved";
+    if (r.listed.some((file) => fs.lstatSync(file[otherEnd], { throwIfNoEntry: false })))
+      return r.na("files of the move are in the folder its records do not name, so it cannot be forgotten");
+    const folder = folderOf(r, SERENITY);
+    if (!(await r.restart("before_clear"))) return r.expect(false, "the start to kill Forget this move failed");
+    const first = await r.api(route(SERENITY, "/move"), "DELETE");
+    r.expect(
+      first.status === "dropped",
+      `Forget this move, to be killed as it drops the record, answered ${said(first)}`,
+    );
+    if (!(await r.restart())) return r.expect(false, "the start after the kill failed");
+    r.expect(recordOf(r)?.phase === phase, "the killed Forget this move changed the move's record");
+    r.expect(folderOf(r, SERENITY) === folder, "the killed Forget this move changed the playlist's folder");
+    const second = await r.api(route(SERENITY, "/move"), "DELETE");
+    r.expect(second.status === 200, `the second Forget this move answered ${said(second)}`);
+    r.expect(!recordOf(r), "the second Forget this move answered 200 and kept the record");
+    r.expect(folderOf(r, SERENITY) === folder, "Forget this move changed the playlist's folder");
+    const { file, hash } = r.subject;
+    const at = phase === "committed" ? file.moved : file.old;
+    r.expect(r.hashAt(at) === hash, `the changed ${file.name} is not where Forget this move found it`);
+  },
+};
+
 const old = Object.fromEntries(
   Object.entries(conditions).map(([name, disturb]) => [
     name,
@@ -422,6 +506,8 @@ export const scenarios = {
   datingWhileStopped,
   datingLinkedThenAsFound,
   ioErrorOnOneFile,
+  unreadableFolder,
+  forgetKilled,
   writerDuringMove: writerDuringMove(undefined),
   writerDuringMoveThenIoError: writerDuringMove(BAD_FILE),
   ...Object.fromEntries(

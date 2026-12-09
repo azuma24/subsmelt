@@ -200,6 +200,15 @@ const r = {
   obstruct(dir) {
     fs.mkdirSync(dir, { recursive: true });
   },
+  denied: null,
+  /** Takes every permission from the folder for the start that resumes the move, until allow() gives them back. */
+  deny(dir) {
+    r.denied = { dir, mode: fs.statSync(dir).mode };
+  },
+  allow() {
+    if (r.denied) fs.chmodSync(r.denied.dir, r.denied.mode);
+    r.denied = null;
+  },
   /** A file that must stay where it is written; everything else a disturbance changes is read from the disk. */
   write(file, text) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -309,6 +318,8 @@ async function down() {
   return snapshot(c);
 }
 
+// Taken only now, so the checks above could still read the folder.
+if (r.denied) fs.chmodSync(r.denied.dir, 0o000);
 await up("resume");
 if (away) {
   // With its volume away the move must wait: nothing is recorded as moved and nothing is forgotten.
@@ -335,6 +346,7 @@ if (scenario.finishes && listed.length > 0) {
 }
 const beforeAct = inventory(dirs);
 if (scenario.act && !r.skipped && starts.at(-1).ok) await scenario.act(r);
+r.allow();
 const madeByAct = inventory(dirs).filter((file) => !beforeAct.includes(file));
 const settled = await down();
 await up("again");
