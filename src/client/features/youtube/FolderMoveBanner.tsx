@@ -354,7 +354,9 @@ export function FolderMoveBanner(props: FolderMoveBannerProps) {
               {t("youtube.folderMove.stopped.detail", { error: recordFaultText(t, report.fault) })}
             </p>
           )}
-          {report?.readable && !report.canFinish && !running && <StoppedByList stopped={stopped} report={report} />}
+          {report?.readable && !report.blocked && !report.canFinish && !running && (
+            <StoppedByList stopped={stopped} report={report} />
+          )}
           {endings.failure && <FailureMessage text={endings.failure} focusRef={endings.failureRef} />}
           {choices.length > 0 && <ChoiceList choices={choices} busy={endings.busy} checking={query.isFetching} />}
         </div>
