@@ -23,6 +23,9 @@ import { markTranscribed } from "./transcript-marks.js";
 import { withSourceLock } from "./queue/transcript-cleanup.js";
 import { CLEANUP_RETRIES } from "./translator/transcript-cleanup.js";
 import { parseTranscriptCleanup } from "../shared/transcript-cleanup.js";
+import { emptyFolderSettings, type TriState } from "../shared/folder-settings.js";
+
+const { removeFolderSettings, saveFolderSettings } = await import("./folder-settings.js");
 
 type Edit = { index: number; text: string };
 
@@ -77,12 +80,25 @@ function useLlm(t: TestContext, answer: Llm["answer"]): Llm {
 const fixCue2: Llm["answer"] = (lines) =>
   lines.filter((line) => line.text === "cue 2").map(({ index }) => ({ index, text: "Cue 2." }));
 
-function useJob(t: TestContext, { transcribed = true } = {}) {
+let transcripts = 0;
+function jobIn(folder: string): number {
+  fs.mkdirSync(path.join(mediaDir, folder), { recursive: true });
+  const name = path.join(mediaDir, folder, `transcript-${++transcripts}`);
+  const created = db.createJob({
+    task_id: taskId,
+    srt_path: `${name}.srt`,
+    output_path: `${name}.spa.srt`,
+    video_path: null,
+  });
+  return Number(created.lastInsertRowid);
+}
+
+function useJob(t: TestContext, { transcribed = true, folder = "" } = {}) {
   config.setSetting("transcript_cleanup", "1");
   useConnections("single", [
     { id: "a", label: "Serenity", provider: "local", model: "m", endpoint: "http://serenity.test/v1", order: 0 },
   ]);
-  const job = addJob({ srtExists: false, outputExists: false });
+  const job = folder ? jobIn(folder) : addJob({ srtExists: false, outputExists: false });
   const srtPath = db.getJob(job)!.srt_path;
   const uniqueLine = `cue 3 of job ${job}`;
   const transcript = splitSrt(3).replace("cue 3", uniqueLine);
@@ -153,6 +169,32 @@ test("a job run again with the cleanup off shows no cleanup result", async (t) =
 
   assert.equal(db.getJob(job)?.status, "done", db.getJob(job)?.error ?? "");
   assert.equal(outcome(job), null);
+});
+
+async function useFolderCleanup(t: TestContext, folder: string, transcriptCleanup: TriState) {
+  await saveFolderSettings({ ...emptyFolderSettings(folder), transcriptCleanup }, mediaDir);
+  t.after(() => removeFolderSettings(folder));
+}
+
+test("the folder of a transcript decides its cleanup over the global setting, down to its subfolders", async (t) => {
+  const llm = useLlm(t, fixCue2);
+  await useFolderCleanup(t, "YouTube", "off");
+  await useFolderCleanup(t, "Movies", "on");
+  const talk = useJob(t, { folder: "YouTube/Talks" });
+
+  await queue.processQueue();
+
+  assert.equal(db.getJob(talk.job)?.status, "done", db.getJob(talk.job)?.error ?? "");
+  assert.deepEqual(llm.cleanups, [], "off in YouTube while the global setting is on");
+  assert.equal(source(talk.srtPath), talk.transcript);
+  assert.equal(outcome(talk.job), null);
+
+  const movie = useJob(t, { folder: "Movies" });
+  config.setSetting("transcript_cleanup", "0");
+  await queue.processQueue();
+
+  assert.equal(source(movie.srtPath), movie.cleaned, "on in Movies while the global setting is off");
+  assert.deepEqual(outcome(movie.job), { status: "cleaned", lines: 1 });
 });
 
 test("a subtitle SubSmelt did not transcribe is never sent for cleanup or rewritten", async (t) => {

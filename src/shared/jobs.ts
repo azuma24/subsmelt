@@ -1,4 +1,5 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
+import type { QualityOptions } from "./folder-settings.js";
 import type { QualityFlag, QualityReport } from "./quality.js";
 import type { ActiveReviewMode, JobReview } from "./review.js";
 import type { TranslationBatch } from "./translation-batches.js";
@@ -93,6 +94,8 @@ export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_ke
    * the while: the file is a finished translation with a review on top.
    */
   review_state: ReviewState | null;
+  /** The translation extras the folder of the job's source has now: what a run there would use, and what its details show. */
+  quality_options: QualityOptions;
 }
 
 export interface JobsResponse {

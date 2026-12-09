@@ -212,6 +212,13 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_logs_level ON logs (level, id)");
 
 // --- Schema: Folder settings ---
 
+// A folder's own choice of each translation extra; a record saved before these existed inherits them.
+const FOLDER_QUALITY_COLUMNS = [
+  "transcript_cleanup TEXT NOT NULL DEFAULT 'inherit' CHECK (transcript_cleanup IN ('inherit', 'on', 'off'))",
+  "quality_checks TEXT NOT NULL DEFAULT 'inherit' CHECK (quality_checks IN ('inherit', 'on', 'off'))",
+  "review_pass TEXT NOT NULL DEFAULT 'inherit' CHECK (review_pass IN ('inherit', 'off', 'flag', 'fix'))",
+];
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS folder_settings (
     path TEXT PRIMARY KEY,
@@ -222,10 +229,16 @@ db.exec(`
     other_languages INTEGER NOT NULL DEFAULT 0,
     no_subtitle TEXT NOT NULL CHECK (no_subtitle IN ('inherit', 'ask', 'transcribe', 'transcribe_and_translate')),
     without_video TEXT NOT NULL CHECK (without_video IN ('inherit', 'on', 'off')),
+    ${FOLDER_QUALITY_COLUMNS.join(",\n    ")},
     CHECK ((automation = 'new_only') = (new_only_since IS NOT NULL)),
     CHECK ((source_kind = 'language') = (source_language IS NOT NULL))
   )
 `);
+const folderColumns = db.prepare("PRAGMA table_info(folder_settings)").all() as Array<{ name: string }>;
+const folderColumnNames = new Set(folderColumns.map((c) => c.name));
+for (const column of FOLDER_QUALITY_COLUMNS) {
+  if (!folderColumnNames.has(column.split(" ")[0])) db.exec(`ALTER TABLE folder_settings ADD COLUMN ${column}`);
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS folder_baseline (
     folder TEXT NOT NULL REFERENCES folder_settings (path) ON DELETE CASCADE,

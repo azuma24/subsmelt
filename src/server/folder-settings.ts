@@ -2,21 +2,23 @@ import { writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
-  globalNoSubtitle,
+  folderDefaultsFrom,
   inheritsEverything,
+  qualityOptionsOf,
   resolveFolderSettings,
   type AutomationMode,
-  type FolderDefaults,
   type FolderSettings,
   type FolderSettingsEntry,
   type FolderSettingsInput,
   type NoSubtitleChoice,
+  type QualityOptions,
   type ResolvedFolderSettings,
+  type ReviewChoice,
   type SourceSubtitle,
   type TriState,
 } from "../shared/folder-settings.js";
 import type { LeftAlone } from "../shared/scan.js";
-import { getConfigFilePath, getSetting, getTasks, removeSettings } from "./config.js";
+import { getAllSettings, getConfigFilePath, getSetting, getTasks, removeSettings } from "./config.js";
 import db from "./db.js";
 import { foldLegacyRules, RETIRED_FOLDER_RULE_KEYS } from "./folder-settings-migration.js";
 import { errorMessage } from "./errors.js";
@@ -33,10 +35,12 @@ interface FolderSettingsRow {
   no_subtitle: NoSubtitleChoice;
   extra_task_ids: string;
   without_video: TriState;
-  baseline_videos: number;
+  transcript_cleanup: TriState;
+  quality_checks: TriState;
+  review_pass: ReviewChoice;
 }
 
-function fromRow(row: FolderSettingsRow): FolderSettingsEntry {
+function fromRow(row: FolderSettingsRow): FolderSettings {
   const source: SourceSubtitle =
     row.source_kind === "language" && row.source_language
       ? { kind: "language", language: row.source_language, otherLanguages: row.other_languages === 1 }
@@ -49,26 +53,28 @@ function fromRow(row: FolderSettingsRow): FolderSettingsEntry {
     noSubtitle: row.no_subtitle,
     extraTaskIds: JSON.parse(row.extra_task_ids) as number[],
     withoutVideo: row.without_video,
-    baselineVideos: row.baseline_videos,
+    transcriptCleanup: row.transcript_cleanup,
+    qualityChecks: row.quality_checks,
+    reviewPass: row.review_pass,
   };
 }
 
-const COLUMNS = `path, automation, new_only_since, source_kind, source_language, other_languages, no_subtitle, without_video,
+const STORED = `path, automation, new_only_since, source_kind, source_language, other_languages, no_subtitle, without_video,
+  transcript_cleanup, quality_checks, review_pass`;
+const COLUMNS = `${STORED},
   (SELECT json_group_array(task_id) FROM (SELECT task_id FROM folder_tasks t WHERE t.folder = s.path ORDER BY task_id)) AS extra_task_ids`;
+const VALUES = `@path, @automation, @new_only_since, @source_kind, @source_language, @other_languages, @no_subtitle, @without_video,
+  @transcript_cleanup, @quality_checks, @review_pass`;
 const upsertRecord = db.prepare(`
-  INSERT INTO folder_settings
-    (path, automation, new_only_since, source_kind, source_language, other_languages, no_subtitle, without_video)
-  VALUES (@path, @automation, @new_only_since, @source_kind, @source_language, @other_languages, @no_subtitle, @without_video)
+  INSERT INTO folder_settings (${STORED}) VALUES (${VALUES})
   ON CONFLICT (path) DO UPDATE SET
     automation = excluded.automation, new_only_since = excluded.new_only_since, source_kind = excluded.source_kind,
     source_language = excluded.source_language, other_languages = excluded.other_languages,
-    no_subtitle = excluded.no_subtitle, without_video = excluded.without_video
+    no_subtitle = excluded.no_subtitle, without_video = excluded.without_video,
+    transcript_cleanup = excluded.transcript_cleanup, quality_checks = excluded.quality_checks,
+    review_pass = excluded.review_pass
 `);
-const insertRecordIfAbsent = db.prepare(`
-  INSERT OR IGNORE INTO folder_settings
-    (path, automation, new_only_since, source_kind, source_language, other_languages, no_subtitle, without_video)
-  VALUES (@path, @automation, @new_only_since, @source_kind, @source_language, @other_languages, @no_subtitle, @without_video)
-`);
+const insertRecordIfAbsent = db.prepare(`INSERT OR IGNORE INTO folder_settings (${STORED}) VALUES (${VALUES})`);
 const deleteTaskLinks = db.prepare("DELETE FROM folder_tasks WHERE folder = ?");
 // A task id with no task is left out, as deleting a task takes it off.
 const insertTaskLink = db.prepare(
@@ -104,6 +110,9 @@ function toRow(settings: FolderSettings) {
     other_languages: settings.source.kind === "language" && settings.source.otherLanguages ? 1 : 0,
     no_subtitle: settings.noSubtitle,
     without_video: settings.withoutVideo,
+    transcript_cleanup: settings.transcriptCleanup,
+    quality_checks: settings.qualityChecks,
+    review_pass: settings.reviewPass,
   };
 }
 
@@ -121,13 +130,15 @@ export function listFolderSettings(): FolderSettingsEntry[] {
       `SELECT ${COLUMNS}, (SELECT COUNT(*) FROM folder_baseline b WHERE b.folder = s.path AND (${isVideo})) AS baseline_videos
        FROM folder_settings s ORDER BY s.path`,
     )
-    .all(...videoExtensions.map((ext) => `%${ext}`)) as FolderSettingsRow[];
-  return rows.map(fromRow);
+    .all(...videoExtensions.map((ext) => `%${ext}`)) as (FolderSettingsRow & { baseline_videos: number })[];
+  return rows.map((row) => ({ ...fromRow(row), baselineVideos: row.baseline_videos }));
 }
 
+const selectRecords = db.prepare(`SELECT ${COLUMNS} FROM folder_settings s`);
+
 function ownSettings(folder: string): FolderSettings | undefined {
-  const row = selectRecord.get(folder) as Omit<FolderSettingsRow, "baseline_videos"> | undefined;
-  return row ? fromRow({ ...row, baseline_videos: 0 }) : undefined;
+  const row = selectRecord.get(folder) as FolderSettingsRow | undefined;
+  return row ? fromRow(row) : undefined;
 }
 
 export class FolderOutsideMedia extends Error {}
@@ -169,24 +180,26 @@ export function removeFolderSettings(folder: string): void {
   if (deleteRecord.run(folder).changes > 0) revision++;
 }
 
-function folderDefaults(): FolderDefaults {
-  return {
-    noSubtitle: globalNoSubtitle(getSetting("transcription_missing_subtitle_behavior")),
-    withoutVideo: getSetting("translate_without_video") === "on",
-  };
-}
-
 export interface FolderPolicy {
   at(folder: string): ResolvedFolderSettings;
   leftAlone(item: string): LeftAlone | undefined;
+  /**
+   * The translation extras in force for a media file: those of the folder it
+   * is in, else of the nearest parent that sets them, else the global ones.
+   * Every server reader of the three asks here.
+   */
+  qualityOptions(file: string): QualityOptions;
 }
 
 export function folderPolicy(mediaDir: string): FolderPolicy {
-  const records = new Map(listFolderSettings().map((entry) => [entry.path, entry]));
-  const defaults = folderDefaults();
+  const records = new Map((selectRecords.all() as FolderSettingsRow[]).map((row) => [row.path, fromRow(row)]));
+  const defaults = folderDefaultsFrom(getAllSettings());
   const resolved = new Map<string, ResolvedFolderSettings>();
   const baselines = new Map<string, Set<string>>();
   const root = path.resolve(mediaDir);
+  const relative = (item: string) => path.relative(root, path.resolve(item)).split(path.sep).join("/");
+  const folderOf = (relativeItem: string) =>
+    path.posix.dirname(relativeItem) === "." ? "" : path.posix.dirname(relativeItem);
   const at = (folder: string) => {
     let settings = resolved.get(folder);
     if (!settings) {
@@ -206,16 +219,17 @@ export function folderPolicy(mediaDir: string): FolderPolicy {
   return {
     at,
     leftAlone(item) {
-      const relative = path.relative(root, path.resolve(item)).split(path.sep).join("/");
-      const automation = at(path.posix.dirname(relative) === "." ? "" : path.posix.dirname(relative)).automation;
+      const itemPath = relative(item);
+      const automation = at(folderOf(itemPath)).automation;
       const mode = automation.value;
       const folder = automation.origin.from === "folder" ? automation.origin.path : "";
       if (mode.mode === "manual") return { reason: "manual", folder };
-      if (mode.mode === "new_only" && baseline(mode.baselineFolder).has(caseKey(relative))) {
+      if (mode.mode === "new_only" && baseline(mode.baselineFolder).has(caseKey(itemPath))) {
         return { reason: "before_new_only", folder };
       }
       return undefined;
     },
+    qualityOptions: (file) => qualityOptionsOf(at(folderOf(relative(file)))),
   };
 }
 

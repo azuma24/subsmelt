@@ -7,6 +7,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import express from "express";
+import { emptyFolderSettings } from "../../shared/folder-settings.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-folder-settings-"));
 const media = path.join(root, "media");
@@ -88,8 +89,7 @@ test("saved directory and subtitle source rules move into folder settings at sta
   assert.equal(config.getSetting("directory_rules"), "");
   assert.equal(config.getSetting("subtitle_intake_rules"), "");
   assert.deepEqual(await settingsOf("Serenity/Extras"), {
-    ...inherit,
-    path: "Serenity/Extras",
+    ...emptyFolderSettings("Serenity/Extras"),
     withoutVideo: "on",
     newOnlySince: null,
     baselineVideos: 0,
@@ -127,6 +127,26 @@ test("the drawer saves automation and subtitle settings in one request, and remo
 
   assert.equal((await send("DELETE", "/folder-settings?path=Drawer")).status, 200);
   assert.equal(await settingsOf("Drawer"), undefined);
+});
+
+test("a save without the translation extras, as an older page sends it, inherits them", async () => {
+  const extras = async () => {
+    const record = await settingsOf("Anchor/Talks");
+    return [record.transcriptCleanup, record.qualityChecks, record.reviewPass];
+  };
+  assert.equal(
+    (await send("PUT", "/folder-settings", { ...inherit, path: "Anchor/Talks", automation: "manual" })).status,
+    200,
+  );
+  assert.deepEqual(await extras(), ["inherit", "inherit", "inherit"]);
+
+  const fix = { ...inherit, path: "Anchor/Talks", qualityChecks: "off", reviewPass: "fix" };
+  assert.equal((await send("PUT", "/folder-settings", fix)).status, 200);
+  assert.deepEqual(await extras(), ["inherit", "off", "fix"]);
+  assert.equal((await send("PUT", "/folder-settings", { ...fix, reviewPass: "always" })).status, 400);
+  assert.deepEqual(await extras(), ["inherit", "off", "fix"]);
+
+  await send("DELETE", "/folder-settings?path=Anchor%2FTalks");
 });
 
 test("a save for an unsafe folder is refused, and one naming a missing task saves without it", async () => {

@@ -529,6 +529,19 @@ function toInput({
   noSubtitle,
   extraTaskIds,
   withoutVideo,
+  transcriptCleanup,
+  qualityChecks,
+  reviewPass,
 }: FolderSettingsInput): FolderSettingsInput {
-  return { path, automation, source, noSubtitle, extraTaskIds, withoutVideo };
+  return {
+    path,
+    automation,
+    source,
+    noSubtitle,
+    extraTaskIds,
+    withoutVideo,
+    transcriptCleanup,
+    qualityChecks,
+    reviewPass,
+  };
 }

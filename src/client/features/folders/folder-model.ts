@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import {
-  globalNoSubtitle,
+  folderDefaultsFrom,
   resolveFolderSettings,
   type FolderDefaults,
   type FolderSettingsEntry,
@@ -13,13 +13,6 @@ import type { TFunction } from "../../i18n";
 import { languageName } from "../../lib/language-name";
 import type { Task } from "../../types";
 import { getTranslationPresetByLangCode } from "../tasks/translation-defaults";
-
-export function folderDefaults(settings: Record<string, unknown> | undefined): FolderDefaults {
-  return {
-    noSubtitle: globalNoSubtitle(String(settings?.transcription_missing_subtitle_behavior ?? "ask")),
-    withoutVideo: settings?.translate_without_video === "on",
-  };
-}
 
 export interface FolderSettingsView {
   entries: FolderSettingsEntry[];
@@ -38,7 +31,7 @@ export function useFolderSettings(): FolderSettingsView {
   return useMemo(() => {
     const entries = query.data?.folders ?? [];
     const records = new Map(entries.map((entry) => [entry.path, entry]));
-    const defaults = folderDefaults(settings);
+    const defaults = folderDefaultsFrom(settings);
     return {
       entries,
       defaults,
