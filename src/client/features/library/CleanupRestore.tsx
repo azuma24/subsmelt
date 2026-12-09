@@ -29,7 +29,7 @@ function restoreError(t: TFunction, error: Error): string {
 // Refusals after which the list on screen is out of date and is read again.
 const STALE = new Set(["cleanup_changed", "nothing_to_restore"]);
 
-function useCleanupRestore(jobId: number, lines: readonly CleanupLine[], onListChanged: () => void) {
+function useCleanupRestore({ jobId, revision, lines, onListChanged }: CleanupRestoreBarProps) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
   const { addToast } = useToast();
@@ -43,7 +43,7 @@ function useCleanupRestore(jobId: number, lines: readonly CleanupLine[], onListC
     void queryClient.invalidateQueries({ queryKey: ["job-preview"] });
   };
   const mutation = useMutation({
-    mutationFn: () => restoreTranscriptCleanup(jobId, restorable),
+    mutationFn: () => restoreTranscriptCleanup(jobId, { revision, lines: restorable }),
     onSuccess: (result) => {
       addToast(t("cleanupChanges.restored", { count: result.restored }), "success");
       reload();
@@ -66,14 +66,16 @@ function useCleanupRestore(jobId: number, lines: readonly CleanupLine[], onListC
 
 interface CleanupRestoreBarProps {
   jobId: number;
+  /** The `revision` of the list `lines` came from. */
+  revision: string;
   lines: readonly CleanupLine[];
   /** Called before the list is read again, which can take this bar away. */
   onListChanged: () => void;
 }
 
-export function CleanupRestoreBar({ jobId, lines, onListChanged }: CleanupRestoreBarProps) {
+export function CleanupRestoreBar(props: CleanupRestoreBarProps) {
   const { t } = useTranslation();
-  const restore = useCleanupRestore(jobId, lines, onListChanged);
+  const restore = useCleanupRestore(props);
   return (
     <div className="space-y-2 border-t border-border px-4 py-3 md:px-6">
       {restore.error && <InlineError message={restoreError(t, restore.error)} />}

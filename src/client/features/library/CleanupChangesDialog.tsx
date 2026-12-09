@@ -70,6 +70,7 @@ export function CleanupChangesDialog({ jobId, srtPath, onClose }: CleanupChanges
       {changes?.status === "cleaned" && changes.lines.length > 0 && (
         <CleanupRestoreBar
           jobId={jobId}
+          revision={changes.revision}
           lines={changes.lines}
           // Restore can go away once the list is read again; focus on it would drop out of the dialog.
           onListChanged={() => scroller.current?.focus({ preventScroll: true })}

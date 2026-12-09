@@ -11,7 +11,7 @@ import type { CleanupRestoreResult } from "../../shared/transcript-cleanup.js";
 const REFUSALS: Record<CleanupRestoreRefusal, string> = {
   transcript_in_use: "A job is translating from this transcript",
   nothing_to_restore: "No line of the transcript still reads what the cleanup wrote",
-  cleanup_changed: "The transcript changed since its cleanup changes were listed",
+  cleanup_changed: "The transcript or its cleanup changed since the cleanup changes were listed",
 };
 
 /** The job's transcript, or null once a 404 or 400 is sent. */
@@ -35,21 +35,24 @@ export function registerJobCleanupRoutes(app: Express): void {
     const job = jobTranscript(req.params.id, res);
     if (!job) return;
     try {
-      res.json(cleanupChanges(job.srt_path));
+      res.json(cleanupChanges(job));
     } catch (error) {
       res.status(500).json({ error: errorMessage(error) || String(error) });
     }
   });
 
-  // Body: { lines: number[] }, the cues the confirm said would go back.
+  // Body: { revision: string, lines: number[] }, the list the confirm was read from and the cues it said would go back.
   app.post("/api/jobs/:id/transcript-cleanup/restore", (req, res) => {
-    const lines = (req.body as { lines?: unknown } | undefined)?.lines;
+    const { revision, lines } = (req.body ?? {}) as { revision?: unknown; lines?: unknown };
+    if (typeof revision !== "string" || !revision) {
+      return res.status(400).json({ error: "revision must be the revision of the listed cleanup" });
+    }
     if (!Array.isArray(lines) || !lines.every((line) => Number.isInteger(line))) {
       return res.status(400).json({ error: "lines must be an array of cue numbers" });
     }
     const job = jobTranscript(req.params.id, res);
     if (!job) return;
-    const outcome = restoreCleanup(job.srt_path, lines);
+    const outcome = restoreCleanup(job.srt_path, { revision, lines });
     if (outcome.status === "refused") {
       return res.status(409).json({ error: REFUSALS[outcome.refusal], code: outcome.refusal });
     }

@@ -43,12 +43,14 @@ export type CleanupChanges =
   | { status: "retranscribed" }
   | { status: "cues_changed" }
   | { status: "restored"; restoredAt: string }
-  | { status: "cleaned"; cleanedAt: string; lines: CleanupLine[] };
+  | { status: "cleaned"; revision: string; cleanedAt: string; lines: CleanupLine[] };
 
 /** Restore puts a line back only while it still reads what the cleanup wrote. */
 export const isRestorable = (line: CleanupLine): boolean => line.now === line.after;
 
 export interface CleanupRestoreRequest {
+  /** The `revision` of the list the confirm was read from; the server refuses when the transcript was cleaned again since. */
+  revision: string;
   /** The cues the confirm said would go back; the server refuses when they are no longer the ones it would restore. */
   lines: number[];
 }

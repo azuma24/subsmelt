@@ -27,6 +27,7 @@ const line = (index: number, before: string, after: string, now = after): Cleanu
 });
 const cleaned = (...lines: CleanupLine[]): CleanupChanges => ({
   status: "cleaned",
+  revision: "r1",
   cleanedAt: "2026-12-09 10:00:00",
   lines,
 });

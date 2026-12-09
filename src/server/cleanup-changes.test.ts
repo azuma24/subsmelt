@@ -295,12 +295,13 @@ test("a transcript Whisper wrote again holds none of the cleanup's changes, and 
   useLlm(t, fix(["cue 2", "Cue 2."]));
   const { job, srtPath, transcript } = useTranscript(t);
   await translate(job);
+  const listed = await changesOf(job);
   const again = transcript.replace("cue 2", "Cue 2.");
   fs.writeFileSync(srtPath, again, "utf8");
   markTranscribed(srtPath);
 
   assert.deepEqual(await changesOf(job), { status: "retranscribed" });
-  const refused = await restore(job, [2]);
+  const refused = await restore(job, [2], listed);
   assert.equal(refused.status, 409);
   assert.equal(refused.body.code, "nothing_to_restore");
   assert.equal(source(srtPath), again);
@@ -345,7 +346,8 @@ test("a transcript Whisper wrote again and that was then edited by hand takes no
     db.deleteJob(job);
   });
   await translate(job);
-  assert.equal((await changesOf(job)).status, "cleaned");
+  const listed = await changesOf(job);
+  assert.equal(listed.status, "cleaned");
 
   // The new transcript happens to say in cue 2 what the old cleanup wrote there.
   const second = splitSrt(3).replace("cue 1", "another take").replace("cue 2", "Cue 2.");
@@ -357,11 +359,12 @@ test("a transcript Whisper wrote again and that was then edited by hand takes no
     settings: useWhisper(t, second),
   });
   assert.equal(run.outputPath, srtPath);
+  assert.deepEqual(await changesOf(job), { status: "retranscribed" });
   const edited = second.replace("cue 3", "cue 3, by hand");
   fs.writeFileSync(srtPath, edited, "utf8");
 
   assert.deepEqual(await changesOf(job), { status: "unrecorded" });
-  const refused = await restore(job, [2]);
+  const refused = await restore(job, [2], listed);
   assert.equal(refused.status, 409);
   assert.equal(refused.body.code, "nothing_to_restore");
   assert.equal(source(srtPath), edited, "no text of the earlier transcript is written into this one");
@@ -391,4 +394,22 @@ test("restore is refused when the transcript was cleaned again after the list wa
   const now = await changesOf(job);
   assert.notEqual(revisionOf(now), revisionOf(listed));
   assert.deepEqual((await restore(job, [2], now)).body, { ok: true, restored: 1, kept: 0 });
+});
+
+test("a subtitle taken in at the path of a removed transcript takes nothing from that transcript's cleanup", async (t) => {
+  useLlm(t, fix(["cue 2", "Cue 2."]));
+  const { job, srtPath, transcript } = useTranscript(t);
+  await translate(job);
+  const listed = await changesOf(job);
+  const video = path.join(mediaDir, "intake.mkv");
+  fs.writeFileSync(video, "video");
+  fs.rmSync(srtPath);
+
+  const { embeddedVideoIdentity, publishSubtitleSidecar } = await import("./embedded-subtitles.js");
+  const imported = transcript.replace("cue 2", "Cue 2.");
+  await publishSubtitleSidecar(video, (await embeddedVideoIdentity(video)).revision, srtPath, imported);
+
+  assert.deepEqual(await changesOf(job), { status: "unrecorded" });
+  assert.equal((await restore(job, [2], listed)).body.code, "nothing_to_restore");
+  assert.equal(source(srtPath), imported);
 });

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { updateJob, type JobRow } from "../db.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
-import { cleanupRestored, recordCleanup } from "../cleanup-changes.js";
+import { cleanupRestored, recordCleanup } from "../cleanup-records.js";
 import { editCueTexts, rewriteSubtitleFile } from "../corrections.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";

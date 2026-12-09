@@ -330,12 +330,12 @@ export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts
   });
 export const getTranscriptCleanup = (id: number, opts?: FetchOpts) =>
   fetchJSON<CleanupChanges>(`/jobs/${id}/transcript-cleanup`, opts);
-/** Puts back the cues in `lines`, the ones the confirm named; refused when the server would restore others. */
-export const restoreTranscriptCleanup = (id: number, lines: number[], opts?: FetchOpts) =>
+/** Puts back the cues the confirm named, from the list it was read from; refused when the server would restore others. */
+export const restoreTranscriptCleanup = (id: number, confirmed: CleanupRestoreRequest, opts?: FetchOpts) =>
   fetchJSON<CleanupRestoreResult>(`/jobs/${id}/transcript-cleanup/restore`, {
     ...opts,
     method: "POST",
-    body: JSON.stringify({ lines } satisfies CleanupRestoreRequest),
+    body: JSON.stringify(confirmed),
   });
 // URL for an <a href download> that streams the translated output file.
 export const jobDownloadUrl = (id: number) => `${BASE}/jobs/${id}/download`;
