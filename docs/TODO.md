@@ -81,6 +81,7 @@ excluded.
 
 ## Open questions
 
+- [ ] **Vocal separation before transcription: which model?** Planned for 1.0.3. A prototype with UVR-MDX-NET Voc_FT on onnxruntime cut the word error rate 3 to 6 times under loud instrumental music (0.54 to 0.12 at -10 dB with Whisper small), did no harm on clean speech and kept timing sample-exact. It keeps a singer's voice, so song lyrics still reach the transcript. Voc_FT has no licence that allows bundling. Candidates: MERL's MRX (MIT weights, separate dialogue, music and effects outputs; needs a one-time ONNX export and the same measurements) or Kim_Vocal_2 (its trainer permits any use; unmeasured). NVIDIA's public models do not fit: non-commercial weights trained on noise, or closed. Decided already: run on the CPU when the backend has no GPU (about 21 to 26 minutes for a two-hour film) and on the GPU when it has one (about 4 minutes with CoreML, batch size fixed to 1); 16 kHz input is enough.
 - [ ] **A resumed job can mix two models' wording in one file**, because the
       work key (`translator/work-key.ts`) leaves out the model. Add the model
       to the key, or leave it.

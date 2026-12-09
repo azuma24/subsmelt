@@ -4,7 +4,9 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
-## [Unreleased]
+## [1.0.2] — 2026-12-09
+
+App only: keep using the Whisper backend **whisper-v1.0.0**.
 
 ### Added
 
@@ -38,6 +40,7 @@ under `whisper-v<version>` with the same version number.
 - **Library: a deleted subtitle no longer leaves a translation behind that blocks the new one.** After you deleted a wrong transcript and its translation and transcribed again under another language (`Show.kor.srt` replaced by `Show.jpn.srt`), the Library still listed the deleted subtitle with its language Done, the new subtitle read Skipped, and Translate answered that another job owned the file. A scan now removes the finished or failed job of a deleted subtitle, so the new subtitle is translated under the folder's rule, or offers Translate in a folder that waits for you. The scan's message says how many jobs it removed. Refresh already shows this before the scan, and Translate works right after Refresh. A translation that is still on disk stays as a file and counts as the new subtitle's translation.
 - **A job is removed only when its subtitle is certainly deleted.** The scan must have read the subtitle's own folder, the folder must still hold something, and the disk must answer "no such file" for the subtitle. Nothing is removed while a folder is empty, which is what an unmounted share looks like, while a folder is absent, which is what a wrong or half-attached disk looks like, when the disk answers with an error, or when the scan could not read every folder. The scan removes no job in the YouTube download folder or in excluded folders. There, and before the next scan elsewhere, the job of a deleted subtitle goes only when a new job needs its output name and the translation is not on disk either.
 - **Library: each folder remembers its sort.** The sort you picked lasted only as long as the link in the address bar: it followed you into every other folder, and was gone once you left the Library or opened it in a new tab. Each folder, All files and the YouTube download folders included, now keeps the sort last picked in it and opens with it again, after a reload and in a new tab too. A folder you have not sorted opens A to Z. A link that names a sort still shows that sort, without changing what the folder remembers. The choice is kept in this browser, so another device has its own.
+- **SubSmelt exits with the reason when its port is already taken.** It used to log that it had started and then serve nothing. It now logs why it could not listen and exits with code 1, so Docker restarts it or shows it as failed.
 - **Copy buttons work when SubSmelt is opened over plain HTTP.** Browsers offer the clipboard API only on HTTPS and localhost, so copying in the subtitle preview failed at a LAN address such as `http://192.168.1.10:3000`. Copy now falls back to the browser's older copy command there.
 - **The read-only line under a note says what it means in every language.** In the nine translated locales it read "Saved · Notes" instead of saying that the note is generated, read only, and can be replaced by a re-export.
 
