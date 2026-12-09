@@ -5,6 +5,7 @@ import { gpuShared, setYoutubeBacklogSource, transcriptionMayStart, translationH
 import { logger } from "../logger.js";
 import { playlistFolder, type PlaylistFolder } from "./playlist-folder.js";
 import { folderMoveOfPlaylist } from "../folder-move-lock.js";
+import { learnChannel } from "./channels.js";
 import { runQueueSafely, startHeldQueue } from "../queue.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { broadcast } from "../sse.js";
@@ -668,6 +669,7 @@ export class YoutubeWorker {
       const current = findPlaylist(playlist.id);
       if (!current) this.store.deleteSyncState(playlist.id);
       else if (result.title && current.youtubeTitle !== result.title) setYoutubeTitle(current.id, result.title);
+      if (current) learnChannel(current.id, result);
       const shown = current?.name ?? result.title;
       const { lastCheckedAt } = this.store.getSyncState(playlist.id);
       logger.info(

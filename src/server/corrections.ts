@@ -353,8 +353,10 @@ export function correctionsForFile(
 
 export function retargetCorrectionFolders(from: string, to: string, keepFrom: boolean): void {
   const raw = getSetting("correction_rule_sets") || "[]";
+  const under = (folder: string, parent: string) => folder === parent || folder.startsWith(`${parent}/`);
+  // A folder already at the new place stays: when the new folder lies inside the old one, a second run would move it again.
   const moved = (folder: string) =>
-    folder === from || folder.startsWith(`${from}/`) ? to + folder.slice(from.length) : null;
+    under(folder, from) && !(under(to, from) && under(folder, to)) ? to + folder.slice(from.length) : null;
   const sets = parseCorrectionRuleSets(raw).map((set) => {
     const paths = set.paths.flatMap((folder) => {
       const target = moved(folder);

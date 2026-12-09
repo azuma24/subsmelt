@@ -60,6 +60,11 @@ export function refusalAnswer(refusal: FolderMoveRefusal): { status: number; err
         status: 409,
         error: `${refusal.path} is a link, or is reached through one. SubSmelt does not move files through links; replace it with the real folder or file first.`,
       };
+    case "spelled_otherwise":
+      return {
+        status: 409,
+        error: `The folder ${refusal.path} is already on disk, spelled differently from the folder this move would make. Rename one of them so the two are spelled the same.`,
+      };
     case "unreadable":
       return {
         status: 409,

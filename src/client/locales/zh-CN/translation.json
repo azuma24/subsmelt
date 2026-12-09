@@ -1436,7 +1436,7 @@
       "name": "名称",
       "nameHint": "留空则显示 YouTube 上的标题。",
       "nameHintRenamed": "YouTube 上的标题：{{title}}。清空名称即可重新显示这个标题。",
-      "folderHint": "下载内容和笔记会保存在这个文件夹。",
+      "folderHint": "下载内容和笔记会保存在这个文件夹：先是频道的文件夹，其中再是播放列表自己的文件夹。",
       "folderMoveHint": "重命名文件夹会把这个播放列表的下载内容和笔记移到新文件夹。同步你笔记的应用会将它们视为已移动。",
       "folderInUse": "{{title}} 已经保存到这个文件夹。请换个名称，让两者的文件和笔记分开存放。"
     },
@@ -1527,7 +1527,7 @@
       "guideOpen": "其他工具如何读取这些笔记",
       "noteCount_other": "{{count}} 篇笔记",
       "noPlaylists": "还没有关注任何播放列表。请先添加播放列表或频道，再共享它。",
-      "noneShared": "还没有共享任何播放列表。打开一个播放列表，选择“编辑”，然后开启“与知识库共享”。",
+      "noneShared": "还没有共享任何播放列表。在 YouTube 页面为某个频道开启“与知识库共享”，或者打开一个播放列表，选择“编辑”，然后在那里开启。",
       "openYoutube": "打开 YouTube 播放列表",
       "guide": {
         "title": "其他工具如何读取共享笔记",
@@ -1624,7 +1624,8 @@
         "volumeAway": {
           "media": "下载文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。",
           "notes": "笔记文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。"
-        }
+        },
+        "spelled_otherwise": "文件夹 {{path}} 已在磁盘上，但写法与这次移动要创建的文件夹不同。请重命名其中一个，让两者写法一致。"
       },
       "busy": {
         "download": "正在下载 {{titles}}",
@@ -1697,6 +1698,62 @@
         },
         "unfollowFirst": "{{title}} 的文件夹移动尚未完成。请先在播放列表中完成移动，再取消关注。"
       }
+    },
+    "channel": {
+      "playlists_other": "{{count}} 个播放列表",
+      "playlistsShown_other": "显示 {{shown}}/{{count}} 个播放列表",
+      "sharing": {
+        "all": "所有播放列表都已共享，之后关注的播放列表也会共享",
+        "none": "没有共享任何播放列表",
+        "mixed": "部分播放列表已共享。开启后全部共享。"
+      },
+      "sharedToast_other": "{{channel}} 的 {{count}} 个播放列表已与知识库共享",
+      "unsharedToast_other": "{{channel}} 的 {{count}} 个播放列表不再与知识库共享",
+      "renameFolder": "重命名频道文件夹",
+      "unknown": "频道尚未确定",
+      "unknownHint": "YouTube 会在下次检查播放列表时给出其频道。",
+      "folderDialog": {
+        "title": "重命名 {{channel}} 的文件夹",
+        "label": "频道文件夹",
+        "hint_other": "此文件夹中的 {{count}} 个播放列表会连同下载内容、字幕和笔记逐个移到新文件夹。同步你笔记的应用会将它们视为已移动。",
+        "action": "重命名并移动",
+        "started": "{{channel}} 的文件夹现在是 {{folder}}。它的播放列表正在移到那里。"
+      },
+      "oldFolder": "仍在原来的文件夹中",
+      "moveIntoFolder": "移到频道文件夹"
+    },
+    "placement": {
+      "label": "频道文件夹",
+      "title": {
+        "running": "正在把播放列表移到各自频道的文件夹",
+        "refused": "没有播放列表移到其频道的文件夹",
+        "waiting_other": "{{count}} 个播放列表还不在其频道的文件夹中",
+        "idle_other": "{{count}} 个播放列表仍在原来的文件夹中"
+      },
+      "body": {
+        "running_other": "目前已移动 {{count}} 个播放列表。下方播放列表的下载和翻译会等到各自移动完成后再进行。",
+        "waiting": "下面的每个播放列表都原样留在原来的文件夹中，并继续在那里工作。解决列出的问题后再移动。",
+        "idle": "将它们连同下载内容、字幕和笔记一起移到各自频道的文件夹。逐个移动，遇到第一个无法移动的播放列表时停止。"
+      },
+      "state": {
+        "moving": "正在移动",
+        "queued": "排队等候"
+      },
+      "wait": {
+        "channel_unknown": "YouTube 尚未给出此播放列表的频道。请先检查该播放列表，然后再移动。",
+        "not_run": "未尝试：在轮到此播放列表之前，运行已停止。",
+        "no_hard_links": "{{path}} 所在的磁盘无法给文件起第二个名称（硬链接），而 SubSmelt 正是靠它在移动文件时绝不替换其他文件。那里不会自动移动任何内容。",
+        "stopped": "它的移动已开始但没有完成。打开该播放列表查看停止的原因。",
+        "error": "它的移动没有运行：{{error}}"
+      },
+      "files_other": "{{count}} 个文件",
+      "more_other": "以及另外 {{count}} 个播放列表",
+      "withoutLinks": {
+        "title": "不使用硬链接移动？",
+        "message": "在这个磁盘上，SubSmelt 只能先检查文件的新路径是否空闲，再重命名文件。如果在这两步之间有其他程序向该路径写入文件，重命名会替换掉它。在此期间，SubSmelt 会暂停自己的下载和翻译。只有在此刻没有其他程序写入 YouTube 下载文件夹或笔记文件夹时才继续。",
+        "action": "不使用硬链接移动"
+      },
+      "moveAll": "全部移到频道文件夹"
     }
   },
   "stt": {

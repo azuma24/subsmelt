@@ -1446,7 +1446,7 @@
       "name": "Name",
       "nameHint": "Leer lassen, um den Titel von YouTube anzuzeigen.",
       "nameHintRenamed": "Auf YouTube: {{title}}. Lösche den Namen, um wieder diesen Titel anzuzeigen.",
-      "folderHint": "Downloads und Notizen werden in diesem Ordner gespeichert.",
+      "folderHint": "Downloads und Notizen werden in diesem Ordner gespeichert: zuerst im Ordner des Kanals, darin im eigenen Ordner der Playlist.",
       "folderMoveHint": "Beim Umbenennen des Ordners werden die Downloads und Notizen dieser Playlist in den neuen Ordner verschoben. Apps, die deine Notizen synchronisieren, sehen sie als verschoben.",
       "folderInUse": "{{title}} speichert bereits in diesem Ordner. Wähle einen anderen Namen, damit die Dateien und Notizen beider getrennt bleiben."
     },
@@ -1543,7 +1543,7 @@
       "noteCount_one": "{{count}} Notiz",
       "noteCount_other": "{{count}} Notizen",
       "noPlaylists": "Du folgst noch keiner Playlist. Füge zuerst eine Playlist oder einen Kanal hinzu und teile sie dann.",
-      "noneShared": "Noch ist keine Playlist geteilt. Öffne eine Playlist, wähle Bearbeiten und schalte Mit Wissensdatenbank teilen ein.",
+      "noneShared": "Noch ist keine Playlist geteilt. Schalte auf der YouTube-Seite für einen Kanal Mit Wissensdatenbank teilen ein, oder öffne eine Playlist, wähle Bearbeiten und schalte es dort ein.",
       "openYoutube": "YouTube-Playlists öffnen",
       "guide": {
         "title": "Wie andere Tools geteilte Notizen lesen",
@@ -1642,7 +1642,8 @@
         "volumeAway": {
           "media": "Der Download-Ordner {{path}} fehlt oder ist leer. Prüfe, ob das zugehörige Volume eingebunden ist.",
           "notes": "Der Notizordner {{path}} fehlt oder ist leer. Prüfe, ob das zugehörige Volume eingebunden ist."
-        }
+        },
+        "spelled_otherwise": "Der Ordner {{path}} liegt bereits auf dem Datenträger, aber anders geschrieben als der Ordner, den dieses Verschieben anlegen würde. Benenne einen der beiden um, damit beide gleich geschrieben sind."
       },
       "busy": {
         "download": "Download von {{titles}}",
@@ -1730,6 +1731,72 @@
         },
         "unfollowFirst": "Das Verschieben des Ordners von {{title}} wurde nicht abgeschlossen. Schließe es in der Playlist ab, bevor du ihr nicht mehr folgst."
       }
+    },
+    "channel": {
+      "playlists_one": "{{count}} Playlist",
+      "playlists_other": "{{count}} Playlists",
+      "playlistsShown_one": "{{shown}} von {{count}} Playlist angezeigt",
+      "playlistsShown_other": "{{shown}} von {{count}} Playlists angezeigt",
+      "sharing": {
+        "all": "Jede Playlist ist geteilt, auch eine, die du später hinzufügst",
+        "none": "Keine Playlist ist geteilt",
+        "mixed": "Einige Playlists sind geteilt. Einschalten, um alle zu teilen."
+      },
+      "sharedToast_one": "{{count}} Playlist von {{channel}} ist mit der Wissensdatenbank geteilt",
+      "sharedToast_other": "{{count}} Playlists von {{channel}} sind mit der Wissensdatenbank geteilt",
+      "unsharedToast_one": "{{count}} Playlist von {{channel}} ist nicht mehr mit der Wissensdatenbank geteilt",
+      "unsharedToast_other": "{{count}} Playlists von {{channel}} sind nicht mehr mit der Wissensdatenbank geteilt",
+      "renameFolder": "Kanalordner umbenennen",
+      "unknown": "Kanal noch unbekannt",
+      "unknownHint": "YouTube nennt den Kanal einer Playlist bei ihrer nächsten Prüfung.",
+      "folderDialog": {
+        "title": "Ordner von {{channel}} umbenennen",
+        "label": "Kanalordner",
+        "hint_one": "Die {{count}} Playlist in diesem Ordner zieht mit ihren Downloads, Untertiteln und Notizen in den neuen Ordner um. Apps, die deine Notizen synchronisieren, sehen sie als verschoben.",
+        "hint_other": "Die {{count}} Playlists in diesem Ordner ziehen mit ihren Downloads, Untertiteln und Notizen in den neuen Ordner um, eine Playlist nach der anderen. Apps, die deine Notizen synchronisieren, sehen sie als verschoben.",
+        "action": "Umbenennen und verschieben",
+        "started": "Der Ordner von {{channel}} heißt jetzt {{folder}}. Seine Playlists werden dorthin verschoben."
+      },
+      "oldFolder": "Noch im alten Ordner",
+      "moveIntoFolder": "In Kanalordner verschieben"
+    },
+    "placement": {
+      "label": "Kanalordner",
+      "title": {
+        "running": "Playlists werden in die Ordner ihrer Kanäle verschoben",
+        "refused": "Keine Playlist wurde in den Ordner ihres Kanals verschoben",
+        "waiting_one": "{{count}} Playlist liegt noch nicht im Ordner ihres Kanals",
+        "waiting_other": "{{count}} Playlists liegen noch nicht in den Ordnern ihrer Kanäle",
+        "idle_one": "{{count}} Playlist liegt noch in ihrem alten Ordner",
+        "idle_other": "{{count}} Playlists liegen noch in ihren alten Ordnern"
+      },
+      "body": {
+        "running_one": "Bisher wurde {{count}} Playlist verschoben. Downloads und Übersetzungen der Playlists unten warten, bis jede von ihnen verschoben ist.",
+        "running_other": "Bisher wurden {{count}} Playlists verschoben. Downloads und Übersetzungen der Playlists unten warten, bis jede von ihnen verschoben ist.",
+        "waiting": "Jede Playlist unten bleibt unverändert in ihrem alten Ordner und funktioniert dort weiter. Behebe, was genannt ist, und verschiebe dann erneut.",
+        "idle": "Verschiebe sie in die Ordner ihrer Kanäle, mit Downloads, Untertiteln und Notizen. Sie werden einzeln verschoben, und der Lauf hält bei der ersten Playlist an, die sich nicht verschieben lässt."
+      },
+      "state": {
+        "moving": "Wird gerade verschoben",
+        "queued": "Wartet, bis sie an der Reihe ist"
+      },
+      "wait": {
+        "channel_unknown": "YouTube hat den Kanal dieser Playlist noch nicht genannt. Prüfe die Playlist und verschiebe sie dann.",
+        "not_run": "Nicht versucht: Der Lauf stoppte, bevor diese Playlist an der Reihe war.",
+        "no_hard_links": "Der Datenträger unter {{path}} kann einer Datei keinen zweiten Namen geben (einen Hardlink). So verschiebt SubSmelt eine Datei, ohne je eine andere zu ersetzen. Dort wird nichts von selbst verschoben.",
+        "stopped": "Das Verschieben hat begonnen und wurde nicht abgeschlossen. Öffne die Playlist, um zu sehen, was es gestoppt hat.",
+        "error": "Das Verschieben lief nicht: {{error}}"
+      },
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "more_one": "und {{count}} weitere Playlist",
+      "more_other": "und {{count}} weitere Playlists",
+      "withoutLinks": {
+        "title": "Ohne Hardlinks verschieben?",
+        "message": "Auf diesem Datenträger kann SubSmelt nur prüfen, ob der neue Pfad einer Datei frei ist, und die Datei dann umbenennen. Schreibt ein anderes Programm genau dazwischen eine Datei an diesen Pfad, ersetzt das Umbenennen sie. SubSmelt hält seine eigenen Downloads und Übersetzungen so lange an. Fahre nur fort, wenn gerade nichts anderes in den YouTube-Download-Ordner oder den Notizordner schreibt.",
+        "action": "Ohne Hardlinks verschieben"
+      },
+      "moveAll": "Alle in Kanalordner verschieben"
     }
   },
   "stt": {

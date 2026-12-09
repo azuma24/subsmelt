@@ -1,5 +1,5 @@
 import path from "node:path";
-import { folderKey, folderWithin } from "../../../shared/youtube-folders.js";
+import { folderKey, folderWithin, type FolderNameRule } from "../../../shared/youtube-folders.js";
 import { noteFolderSegments } from "../note.js";
 import { downloadRel, playlistFolder } from "../playlist-folder.js";
 import { findPlaylist, parseFolderName, readPlaylists, type YoutubePlaylist } from "../playlists.js";
@@ -12,6 +12,48 @@ export const sharing = (folder: string, others: readonly YoutubePlaylist[]): You
   others.filter((other) => folderWithin(folderKey(other.folder), folderKey(folder)));
 export const sharingNotes = (notes: string, others: readonly YoutubePlaylist[]): YoutubePlaylist[] =>
   others.filter((other) => folderWithin(folderKey(notesFolderOf(other.folder)), folderKey(notes)));
+
+/** A channel folder and a playlist folder below it, straight under the YouTube download folder. */
+export interface PlaceTarget {
+  channel: string;
+  name: string;
+}
+
+const isPlace = (raw: unknown): raw is { channel: unknown; name: unknown } =>
+  typeof raw === "object" && raw !== null && "channel" in raw && "name" in raw;
+
+export type Destination = { ok: true; folder: string } | { ok: false; rule: FolderNameRule };
+
+/**
+ * Where a move takes a playlist folder: a new last part beside it, or, for a channel and a name, the
+ * two-part folder Channel/Playlist. Every part is one plain folder name, so the result cannot leave the root.
+ */
+export function destinationOf(from: string, raw: unknown): Destination {
+  const parts = isPlace(raw) ? [raw.channel, raw.name] : [raw];
+  const names: string[] = [];
+  for (const part of parts) {
+    const name = parseFolderName(part);
+    if (!name.ok) return { ok: false, rule: name.rule };
+    names.push(name.value);
+  }
+  const above = isPlace(raw) ? "" : parentOf(from);
+  return { ok: true, folder: [above, ...names].filter(Boolean).join("/") };
+}
+
+/** True when one folder lies inside the other, so a rename of the whole folder cannot carry the move. */
+export const nests = ({ from, to }: FolderPair): boolean =>
+  folderKey(from) !== folderKey(to) &&
+  (folderWithin(folderKey(to), folderKey(from)) || folderWithin(folderKey(from), folderKey(to)));
+
+/** True when the stored destination is one destinationOf can give: beside the source, or Channel/Playlist. */
+function ownDestination({ from, to }: FolderPair): boolean {
+  if (to === from) return false;
+  const parts = to.split("/");
+  const beside = destinationOf(from, parts.at(-1));
+  if (beside.ok && beside.folder === to) return true;
+  const placed = parts.length === 2 ? destinationOf(from, { channel: parts[0], name: parts[1] }) : null;
+  return placed?.ok === true && placed.folder === to;
+}
 
 /**
  * The folders in each tree that a move of a playlist folder to another name uses. A new move takes a
@@ -48,9 +90,7 @@ export function foreignFolder(
   // The stored paths, and the playlist with them, name the new folder once the move is committed.
   const own = filed.phase === "committed" ? move.folder.to : move.folder.from;
   if (playlist?.folder !== own) return own;
-  const name = parseFolderName(path.posix.basename(move.folder.to));
-  const beside = name.ok && [parentOf(move.folder.from), name.value].filter(Boolean).join("/") === move.folder.to;
-  if (!beside || move.folder.to === move.folder.from) return move.folder.to;
+  if (!ownDestination(move.folder)) return move.folder.to;
   const expected = foldersOf(move.folder, downloadRel);
   if (!expected.media || !samePair(expected.media, move.media)) return move.media.from;
   if (!samePair(expected.notes, move.notes)) return move.notes?.from ?? expected.notes!.from;
@@ -59,5 +99,8 @@ export function foreignFolder(
   if (!move.split.media && sharing(move.folder.from, others).length > 0) return move.media.from;
   if (move.notes && !move.split.notes && sharingNotes(move.notes.from, others).length > 0) return move.notes.from;
   if ((move.mode === "split") !== move.split.media) return move.media.from;
+  // A folder moved whole into itself would be renamed below its own name, and its files read as moved twice.
+  if (nests(move.folder) && !move.split.media) return move.folder.to;
+  if (move.notes && nests(move.notes) && !move.split.notes) return move.notes.to;
   return null;
 }

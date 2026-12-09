@@ -40,6 +40,7 @@ export function refusalText(t: TFunction, refusal: YoutubeFolderMoveRefusal): st
     case "source_missing":
     case "backup_in_the_way":
     case "symlink":
+    case "spelled_otherwise":
       return t(key, { path: refusal.path });
     case "unreadable":
       return t(key, { path: refusal.path, system: refusal.system });

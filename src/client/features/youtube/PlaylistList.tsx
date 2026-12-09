@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import { useTranslation } from "../../i18n";
-import type { YoutubePlaylist } from "../../types";
+import type { YoutubeChannelSummary, YoutubePlacementReport, YoutubePlaylist } from "../../types";
 import { ActionButton, RowActionsMenu } from "../../ui/primitives";
+import { ChannelHeader } from "./ChannelHeader";
+import { groupByChannel, matchesSearch } from "./channel-groups";
 import { CountChip, Tag } from "./parts";
+import { usePlacementMove, waitText } from "./PlacementBanner";
 import { availabilityLabel, followKind, profileLabel, relativeFromNow } from "./format";
 import { countByFilter } from "./video-status";
 import type { usePlaylistActions } from "./usePlaylistActions";
@@ -11,6 +14,10 @@ import { Icon } from "../../ui/Icon";
 
 interface PlaylistListProps {
   playlists: YoutubePlaylist[];
+  /** The channels the playlists belong to; a playlist in none of them has no known channel yet. */
+  channels: YoutubeChannelSummary[];
+  /** The playlists followed before channel folders that are still outside one; none on a new installation. */
+  placement?: YoutubePlacementReport | undefined;
   /** The YouTube download folder, relative to the media root as the Library names folders. */
   downloadDir: string;
   noteCounts?: Record<string, { saved: number; blocked: number }> | undefined;
@@ -19,15 +26,25 @@ interface PlaylistListProps {
   onEdit: (playlist: YoutubePlaylist) => void;
 }
 
-export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOpen, onEdit }: PlaylistListProps) {
+export function PlaylistList({
+  playlists,
+  channels,
+  placement,
+  downloadDir,
+  noteCounts,
+  actions,
+  onOpen,
+  onEdit,
+}: PlaylistListProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [selectedOnly, setSelectedOnly] = useState(false);
+  const channelName = (playlist: YoutubePlaylist) =>
+    channels.find((channel) => channel.playlistIds.includes(playlist.id))?.name;
   const visible = playlists.filter(
-    (p) =>
-      (!selectedOnly || p.secondBrainExport) &&
-      `${p.title} ${p.youtubeTitle} ${p.folder}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    (p) => (!selectedOnly || p.secondBrainExport) && matchesSearch(p, channelName(p), search),
   );
+  const groups = groupByChannel(visible, channels);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
@@ -53,31 +70,72 @@ export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOp
           {t("youtube.noMatch")}
         </p>
       )}
-      <ul data-testid="primary-content" className="space-y-3">
-        {visible.map((playlist) => (
-          <PlaylistRow
-            key={playlist.id}
-            playlist={playlist}
-            downloadDir={downloadDir}
-            noteCounts={noteCounts}
-            actions={actions}
-            onOpen={onOpen}
-            onEdit={onEdit}
-          />
+      <div data-testid="primary-content" className="space-y-6">
+        {groups.map(({ channel, playlists: own }) => (
+          <section key={channel?.key ?? ""} className="space-y-3">
+            {channel ? (
+              <ChannelHeader channel={channel} shown={own.length} downloadDir={downloadDir} />
+            ) : (
+              <div className="border-b border-border pb-2">
+                <h2 className="text-xl font-semibold leading-7 text-text">{t("youtube.channel.unknown")}</h2>
+                <p className="text-xs leading-5 text-faint">{t("youtube.channel.unknownHint")}</p>
+              </div>
+            )}
+            <ul className="space-y-3">
+              {own.map((playlist) => (
+                <PlaylistRow
+                  key={playlist.id}
+                  playlist={playlist}
+                  placement={placement}
+                  downloadDir={downloadDir}
+                  noteCounts={noteCounts}
+                  actions={actions}
+                  onOpen={onOpen}
+                  onEdit={onEdit}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
+    </div>
+  );
+}
+
+/** The mark and the move of a playlist still in the folder it had before channel folders. Nothing for any other. */
+function OldFolderLine({ playlist, placement }: { playlist: YoutubePlaylist; placement: YoutubePlacementReport }) {
+  const { t } = useTranslation();
+  const { busy, move } = usePlacementMove();
+  const pending = placement.pending.find((each) => each.playlistId === playlist.id);
+  if (!pending) return null;
+  const entry = placement.entries.find((each) => each.playlistId === playlist.id);
+  const why = entry?.wait
+    ? waitText(t, entry)
+    : pending.to === null
+      ? t("youtube.placement.wait.channel_unknown")
+      : null;
+  const movable = pending.to !== null && entry?.wait?.code !== "stopped" && !placement.running;
+  return (
+    <div className="space-y-1">
+      {why && <p className="break-words text-xs leading-5 text-warning">{why}</p>}
+      {movable && (
+        <ActionButton variant="ghost" size="sm" onClick={() => void move([playlist.id])} busy={busy}>
+          {t("youtube.channel.moveIntoFolder")}
+        </ActionButton>
+      )}
     </div>
   );
 }
 
 function PlaylistRow({
   playlist,
+  placement,
   downloadDir,
   noteCounts,
   actions,
   onOpen,
   onEdit,
-}: { playlist: YoutubePlaylist } & Omit<PlaylistListProps, "playlists">) {
+}: { playlist: YoutubePlaylist } & Omit<PlaylistListProps, "playlists" | "channels">) {
   const { t, i18n } = useTranslation();
   const counts = countByFilter(playlist.counts.byStatus);
   const notes = noteCounts?.[playlist.id];
@@ -109,6 +167,9 @@ function PlaylistRow({
           <Tag>{profileLabel(playlist.media, t)}</Tag>
           <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
           {playlist.secondBrainExport && <Tag>{t("youtube.knowledgeBase.shared")}</Tag>}
+          {placement?.pending.some((each) => each.playlistId === playlist.id) && (
+            <Tag>{t("youtube.channel.oldFolder")}</Tag>
+          )}
         </div>
         {playlist.title !== playlist.youtubeTitle && (
           <p className="break-words text-xs leading-5 text-muted">
@@ -116,6 +177,7 @@ function PlaylistRow({
           </p>
         )}
         <p className="break-words text-xs leading-5 text-faint">{meta.join(" · ")}</p>
+        {placement && <OldFolderLine playlist={playlist} placement={placement} />}
         {playlist.sync.lastError && (
           <p className="break-words text-xs leading-5 text-danger">
             <Icon name="error" />

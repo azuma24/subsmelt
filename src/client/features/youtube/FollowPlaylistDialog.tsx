@@ -172,6 +172,7 @@ export function FollowPlaylistDialog({
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
   const [include, setInclude] = useState(playlist?.include ?? { shorts: false, live: false });
   const [secondBrain, setSecondBrain] = useState(playlist?.secondBrainExport ?? false);
+  const sharingTouchedRef = useRef(false);
 
   // A saved cutoff in the middle of a month stays as it is until another month is picked.
   const sinceDate =
@@ -208,6 +209,8 @@ export function FollowPlaylistDialog({
         setFolder(result.folder);
         autoFolderRef.current = result.folder;
       }
+      // A channel whose playlists are all shared shares the next one too, until the switch is touched.
+      if (!sharingTouchedRef.current) setSecondBrain(result.shared);
     } catch (error) {
       if (urlRef.current !== requested) return;
       setPreview(null);
@@ -288,7 +291,8 @@ export function FollowPlaylistDialog({
           await api.changeYoutubeBackfill(playlist.id, nextBackfill);
         onSaved(playlist.id, name.trim() || playlist.youtubeTitle, false);
       } else if (preview) {
-        await api.followYoutubePlaylist({ url: preview.id, title: preview.title, ...fields });
+        const { channel, channelId } = preview;
+        await api.followYoutubePlaylist({ url: preview.id, title: preview.title, channel, channelId, ...fields });
         onSaved(preview.id, name.trim() || preview.title, true);
       }
     } catch (error) {
@@ -632,7 +636,10 @@ export function FollowPlaylistDialog({
               id={ids.secondBrain}
               type="checkbox"
               checked={secondBrain}
-              onChange={(e) => setSecondBrain(e.target.checked)}
+              onChange={(e) => {
+                sharingTouchedRef.current = true;
+                setSecondBrain(e.target.checked);
+              }}
               aria-describedby={`${ids.secondBrain}-hint`}
               className="accent-accent"
             />

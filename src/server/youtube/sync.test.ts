@@ -198,7 +198,15 @@ test("first sync with backfill None skips what is already there; private entries
   const store = new YoutubeStore(new Database(":memory:"));
   const result = await syncPlaylist(store, playlist(), deps([parseFlatListing(listingJson([DOTS, PRIVATE, PRIME]))]));
 
-  assert.deepEqual(result, { title: "AI", total: 3, added: 3, removed: 0, restored: 0 });
+  assert.deepEqual(result, {
+    title: "AI",
+    channel: "Ada",
+    channelId: null,
+    total: 3,
+    added: 3,
+    removed: 0,
+    restored: 0,
+  });
   assert.deepEqual(statuses(store), [
     ["uXspbC2srEQ", "skipped", "before_start", "listed"],
     ["LKsEieYbUz4", "unavailable", null, "listed"],

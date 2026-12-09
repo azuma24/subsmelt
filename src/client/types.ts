@@ -75,6 +75,13 @@ export type {
   NamedFiles as YoutubeNamedFiles,
 } from "../shared/youtube-folders";
 export type {
+  ChannelSharing as YoutubeChannelSharing,
+  PlacementEntry as YoutubePlacementEntry,
+  PlacementReport as YoutubePlacementReport,
+  PlacementWait as YoutubePlacementWait,
+  YoutubeChannelSummary,
+} from "../shared/youtube-channels";
+export type {
   UsageByKind,
   UsageByModel,
   UsageCall,

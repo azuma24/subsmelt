@@ -105,7 +105,7 @@ test("with no playlist shared, the guide says how to share one", () => {
   const playlists = [{ ...SERENITY, secondBrainExport: false }, COOKING];
   assert.match(
     guide(seed({ playlists })).text,
-    /No playlist is shared yet\. Open a playlist, choose Edit, and turn on Share with knowledge base\./,
+    /No playlist is shared yet\. On the YouTube page, turn on Share with knowledge base for a channel, or open a playlist, choose Edit, and turn it on there\./,
   );
 });
 

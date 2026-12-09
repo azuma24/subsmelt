@@ -1436,7 +1436,7 @@
       "name": "名稱",
       "nameHint": "留空則顯示 YouTube 上的標題。",
       "nameHintRenamed": "YouTube 上的標題：{{title}}。清空名稱即可再次顯示這個標題。",
-      "folderHint": "下載內容和筆記會儲存在這個資料夾。",
+      "folderHint": "下載內容和筆記會儲存在這個資料夾：先是頻道的資料夾，其中再是播放清單自己的資料夾。",
       "folderMoveHint": "重新命名資料夾會把這份播放清單的下載內容和筆記移到新資料夾。同步你筆記的應用程式會將它們視為已移動。",
       "folderInUse": "{{title}} 已經儲存到這個資料夾。請換個名稱，讓兩者的檔案和筆記分開存放。"
     },
@@ -1527,7 +1527,7 @@
       "guideOpen": "其他工具如何讀取這些筆記",
       "noteCount_other": "{{count}} 則筆記",
       "noPlaylists": "尚未追蹤任何播放清單。請先新增播放清單或頻道，再共享它。",
-      "noneShared": "尚未共享任何播放清單。開啟一個播放清單，選擇「編輯」，然後開啟「與知識庫共享」。",
+      "noneShared": "尚未共享任何播放清單。在 YouTube 頁面為某個頻道開啟「與知識庫共享」，或開啟一個播放清單，選擇「編輯」，然後在那裡開啟。",
       "openYoutube": "開啟 YouTube 播放清單",
       "guide": {
         "title": "其他工具如何讀取共享筆記",
@@ -1624,7 +1624,8 @@
         "volumeAway": {
           "media": "下載資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。",
           "notes": "筆記資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。"
-        }
+        },
+        "spelled_otherwise": "資料夾 {{path}} 已在磁碟上，但寫法與這次移動要建立的資料夾不同。請重新命名其中一個，讓兩者寫法一致。"
       },
       "busy": {
         "download": "正在下載 {{titles}}",
@@ -1697,6 +1698,62 @@
         },
         "unfollowFirst": "{{title}} 的資料夾移動尚未完成。請先在播放清單中完成移動，再取消追蹤。"
       }
+    },
+    "channel": {
+      "playlists_other": "{{count}} 份播放清單",
+      "playlistsShown_other": "顯示 {{shown}}/{{count}} 份播放清單",
+      "sharing": {
+        "all": "所有播放清單都已共享，之後追蹤的播放清單也會共享",
+        "none": "沒有共享任何播放清單",
+        "mixed": "部分播放清單已共享。開啟後全部共享。"
+      },
+      "sharedToast_other": "{{channel}} 的 {{count}} 份播放清單已與知識庫共享",
+      "unsharedToast_other": "{{channel}} 的 {{count}} 份播放清單不再與知識庫共享",
+      "renameFolder": "重新命名頻道資料夾",
+      "unknown": "頻道尚未確定",
+      "unknownHint": "YouTube 會在下次檢查播放清單時提供其頻道。",
+      "folderDialog": {
+        "title": "重新命名 {{channel}} 的資料夾",
+        "label": "頻道資料夾",
+        "hint_other": "此資料夾中的 {{count}} 份播放清單會連同下載內容、字幕和筆記逐一移到新資料夾。同步你筆記的應用程式會將它們視為已移動。",
+        "action": "重新命名並移動",
+        "started": "{{channel}} 的資料夾現在是 {{folder}}。它的播放清單正在移到那裡。"
+      },
+      "oldFolder": "仍在原本的資料夾中",
+      "moveIntoFolder": "移到頻道資料夾"
+    },
+    "placement": {
+      "label": "頻道資料夾",
+      "title": {
+        "running": "正在把播放清單移到各自頻道的資料夾",
+        "refused": "沒有播放清單移到其頻道的資料夾",
+        "waiting_other": "{{count}} 份播放清單還不在其頻道的資料夾中",
+        "idle_other": "{{count}} 份播放清單仍在原本的資料夾中"
+      },
+      "body": {
+        "running_other": "目前已移動 {{count}} 份播放清單。下方播放清單的下載和翻譯會等到各自移動完成後再進行。",
+        "waiting": "下方每份播放清單都原封不動留在原本的資料夾，並繼續在那裡運作。解決列出的問題後再移動。",
+        "idle": "將它們連同下載內容、字幕和筆記一起移到各自頻道的資料夾。逐一移動，遇到第一份無法移動的播放清單時停止。"
+      },
+      "state": {
+        "moving": "正在移動",
+        "queued": "排隊等候"
+      },
+      "wait": {
+        "channel_unknown": "YouTube 尚未提供此播放清單的頻道。請先檢查該播放清單，再移動。",
+        "not_run": "未嘗試：在輪到此播放清單之前，執行已停止。",
+        "no_hard_links": "{{path}} 所在的磁碟無法為檔案取第二個名稱（硬連結），而 SubSmelt 正是靠它在移動檔案時絕不取代其他檔案。那裡不會自動移動任何內容。",
+        "stopped": "它的移動已開始但沒有完成。開啟該播放清單查看停止的原因。",
+        "error": "它的移動沒有執行：{{error}}"
+      },
+      "files_other": "{{count}} 個檔案",
+      "more_other": "以及另外 {{count}} 份播放清單",
+      "withoutLinks": {
+        "title": "不使用硬連結移動？",
+        "message": "在這個磁碟上，SubSmelt 只能先檢查檔案的新路徑是否空著，再重新命名檔案。如果在這兩步之間有其他程式向該路徑寫入檔案，重新命名會取代它。在此期間，SubSmelt 會暫停自己的下載和翻譯。只有在此刻沒有其他程式寫入 YouTube 下載資料夾或筆記資料夾時才繼續。",
+        "action": "不使用硬連結移動"
+      },
+      "moveAll": "全部移到頻道資料夾"
     }
   },
   "stt": {
