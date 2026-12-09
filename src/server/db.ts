@@ -77,6 +77,8 @@ export function jobsTableSql(name: string): string {
     transcript_cleanup TEXT,
     review_pass TEXT,
     requested_review TEXT,
+    quality_flagged INTEGER,
+    quality_fixable INTEGER,
     UNIQUE(srt_path, task_id)
   )`;
 }
@@ -168,6 +170,10 @@ if (!jobColumns.some((c) => c.name === "review_pass")) {
 // The mode Review now asked for: the queue reviews the finished output instead of translating.
 if (!jobColumns.some((c) => c.name === "requested_review")) {
   db.exec("ALTER TABLE jobs ADD COLUMN requested_review TEXT");
+}
+// The finished output's quality flags as last counted, for the Library to show without reading every file.
+for (const column of ["quality_flagged", "quality_fixable"]) {
+  if (!jobColumns.some((c) => c.name === column)) db.exec(`ALTER TABLE jobs ADD COLUMN ${column} INTEGER`);
 }
 db.exec(`CREATE TABLE IF NOT EXISTS job_review_flags (
   job_id INTEGER NOT NULL REFERENCES jobs (id) ON DELETE CASCADE, cue_index INTEGER NOT NULL,
@@ -383,10 +389,22 @@ export function getJobs(status?: string): JobRow[] {
  *  KB-scale blob only the preview endpoint reads. Shipping it for every row
  *  of every poll inflated the payload for nothing. */
 const JOB_LIST_COLUMNS =
-  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, review_pass, requested_review, batch_id";
+  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, review_pass, requested_review, quality_flagged, quality_fixable, batch_id";
 
-export function getJobsForList(): JobRow[] {
-  return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
+/** Review flags neither applied nor dismissed, as isOpenReviewFlag (src/shared/review.ts) has them. */
+const OPEN_REVIEW_FLAGS =
+  "(SELECT COUNT(*) FROM job_review_flags AS flag WHERE flag.job_id = jobs.id AND flag.applied = 0 AND flag.dismissed = 0)";
+
+export type JobListRow = JobRow & { open_review_flags: number };
+
+/** Every job as the dashboard lists it, or only job `id`. */
+export function getJobsForList(id?: number): JobListRow[] {
+  const only = id === undefined ? [] : [id];
+  return db
+    .prepare(
+      `SELECT ${JOB_LIST_COLUMNS}, ${OPEN_REVIEW_FLAGS} AS open_review_flags FROM jobs${only.length > 0 ? " WHERE id = ?" : ""} ORDER BY priority DESC, created_at DESC`,
+    )
+    .all(...only) as JobListRow[];
 }
 
 export interface JobTaskStatus {
@@ -518,7 +536,7 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
     `SELECT * FROM jobs WHERE ${QUEUED_WORK}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
   );
   const claim = db.prepare(
-    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
+    "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, quality_flagged = NULL, quality_fixable = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
   // A review of a finished translation keeps what the translation left: its figures, and its last review until this one records its own.
   const claimReview = db.prepare(

@@ -37,3 +37,14 @@ export interface QualityFixResult {
   fixed: number;
   remaining: QualityKindCount[];
 }
+
+/** A finished translation's quality flags as last counted: every kind's together, and how many a Fix of every kind clears. */
+export interface QualityTally {
+  flagged: number;
+  fixable: number;
+}
+
+export const tallyOf = (counts: readonly QualityKindCount[]): QualityTally => ({
+  flagged: counts.reduce((sum, entry) => sum + entry.count, 0),
+  fixable: counts.reduce((sum, entry) => sum + entry.fixable, 0),
+});

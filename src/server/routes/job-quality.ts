@@ -4,11 +4,12 @@ import { QUALITY_KINDS, type QualityFixResult, type QualityKind } from "../../sh
 import { getTask } from "../config.js";
 import { getJob } from "../db.js";
 import { errorMessage } from "../errors.js";
+import { writeFinishedOutput } from "../finished-output.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 import { assessDocument, fixDocument, jobQualityLanguage, qualityFormat } from "../translator/quality-file.js";
-import { readSubtitleFileText, writeSubtitleFile } from "../translator/utils.js";
+import { readSubtitleFileText } from "../translator/utils.js";
 import { refuseOutputInUse } from "./job-cues.js";
 
 const isQualityKind = (value: unknown): value is QualityKind => (QUALITY_KINDS as readonly unknown[]).includes(value);
@@ -40,7 +41,7 @@ export function registerJobQualityRoutes(app: Express): void {
       const language = jobQualityLanguage(getTask(job.task_id));
       const content = readSubtitleFileText(job.output_path);
       const { output, fixed } = fixDocument(content, format, kinds, language);
-      if (fixed > 0) writeSubtitleFile(job.output_path, output, MEDIA_DIR);
+      if (fixed > 0) writeFinishedOutput(job, output);
       const remaining = assessDocument(fixed > 0 ? output : content, format, language).counts;
       const left = remaining.reduce((total, entry) => total + entry.count, 0);
       logger.info("translate", `Quality fix (${kinds.join(", ")}): ${fixed} cue(s) fixed, ${left} flag(s) left`, id);

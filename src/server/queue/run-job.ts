@@ -41,6 +41,7 @@ import { loadSeriesGlossary } from "../translator/context.js";
 import { idleFirst } from "../translator/translation-job.js";
 import { type CleanupStep, cleanJobTranscript, withSourceLock } from "./transcript-cleanup.js";
 import { recordJobReview } from "./review-pass.js";
+import { recountQuality } from "../quality-tally.js";
 import { abandonReview, announceReview, pauseReview, reviewFinishedJob, settleReview } from "./review-now.js";
 import type { AskLlm } from "../translator/json-ask.js";
 import type { UsageKind } from "../../shared/usage.js";
@@ -596,6 +597,7 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
     kept_source_lines: report.keptSource,
     untranslated_lines: report.untranslated,
   });
+  recountQuality(job);
   logReport(ctx, report);
   logger.info(
     "translate",
