@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { type Bundle, createI18n } from "../../i18n";
 import en from "../../locales/en/translation.json";
-import { fixedMessage } from "./QualitySection";
+import { renderPage } from "../../test-render";
+import { makeJob } from "../../test-fixtures";
+import { fixedMessage, QualitySection } from "./QualitySection";
 
 const t = createI18n({ language: "en", fallback: "en", bundles: { en: en as Bundle } }).t;
 
@@ -28,4 +30,14 @@ test("a Fix that changed nothing never leads with a count of zero", () => {
     "Nothing in this file can be fixed by rule. 2 lines cannot stay on screen long enough before the next one starts. Retime them in a subtitle editor, as the preview edits text only.",
   );
   assert.doesNotMatch(message, /Fixed 0/);
+});
+
+test("a finished job shows its quality check only while its folder has quality checks on", () => {
+  const job = (qualityChecks: boolean, status = "done") =>
+    makeJob({ id: 4, status, quality_options: { transcriptCleanup: false, qualityChecks, reviewPass: "off" } });
+  const globalOn = [["settings"], { quality_checks: "1" }] as const;
+
+  assert.equal(renderPage(<QualitySection job={job(false)} />, [globalOn]).text, "");
+  assert.match(renderPage(<QualitySection job={job(true)} />, []).text, /^Subtitle quality Checking subtitle quality/);
+  assert.equal(renderPage(<QualitySection job={job(true, "translating")} />, []).text, "");
 });

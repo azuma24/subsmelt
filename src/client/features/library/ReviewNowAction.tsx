@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ActiveReviewMode, reviewModeOf, reviewNowMode } from "../../../shared/review";
+import { type ActiveReviewMode, reviewNowMode } from "../../../shared/review";
 import { ApiError, reviewJobNow } from "../../api";
-import { useLoadState, useSettingsQuery } from "../../hooks";
 import { type TFunction, useTranslation } from "../../i18n";
 import type { Job } from "../../types";
 import { useConfirm } from "../../ui/ConfirmModal";
@@ -12,16 +11,14 @@ import { useToast } from "../../ui/Toast";
 /**
  * Runs the review alone on a finished translation, after a confirm that says
  * what it costs. `again` when an earlier review exists, which the new one replaces.
- * The confirm names a mode, and that mode is the one asked for: Fix rewrites
- * the file, so nothing is offered until the settings that hold the mode have loaded.
+ * The confirm names the review mode of the job's folder, Flag when that is off,
+ * and the mode it names is the one asked for: Fix rewrites the file.
  */
 export function ReviewNowAction({ job, again }: { job: Job; again: boolean }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
-  const settings = useSettingsQuery();
-  const settingsState = useLoadState(settings);
   const file = job.output_path.split("/").pop() || job.output_path;
   const mutation = useMutation({
     mutationFn: (mode: ActiveReviewMode) => reviewJobNow(job.id, mode),
@@ -42,34 +39,15 @@ export function ReviewNowAction({ job, again }: { job: Job; again: boolean }) {
     });
     if (confirmed) mutation.mutate(mode);
   };
-  if (settingsState.kind === "failed") {
-    return (
-      <div className="mt-2">
-        <InlineError
-          message={t("review.now.modeFailed")}
-          onRetry={() => void settings.refetch()}
-          retrying={settings.isFetching}
-        />
-      </div>
-    );
-  }
-  const setting = settingsState.kind === "ready" ? reviewModeOf(settings.data?.review_pass) : undefined;
-  const mode = setting && reviewNowMode(setting);
+  const setting = job.quality_options.reviewPass;
+  const mode = reviewNowMode(setting);
   return (
     <div className="mt-2 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 basis-48 text-xs text-muted">
-          {mode
-            ? t(setting === "off" ? "review.now.offNote" : `review.now.modeNote.${mode}`)
-            : t("review.now.modeLoading")}
+          {t(setting === "off" ? "review.now.offNote" : `review.now.modeNote.${mode}`)}
         </p>
-        <ActionButton
-          variant="ghost"
-          size="sm"
-          disabled={!mode}
-          busy={mutation.isPending}
-          onClick={() => mode && void run(mode)}
-        >
+        <ActionButton variant="ghost" size="sm" busy={mutation.isPending} onClick={() => void run(mode)}>
           {mutation.isPending ? t("review.now.queuing") : label}
         </ActionButton>
       </div>

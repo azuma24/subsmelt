@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import test, { after, type TestContext } from "node:test";
 import express from "express";
-import type { JobPreview } from "../../shared/jobs.js";
+import { emptyFolderSettings } from "../../shared/folder-settings.js";
+import type { JobPreview, JobsResponse } from "../../shared/jobs.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-job-quality-"));
 const media = path.join(root, "media");
@@ -19,6 +20,7 @@ const { claimJobOutput, createJob } = await import("../db.js");
 const { createTask, setSetting } = await import("../config.js");
 const { registerJobsRoutes } = await import("./jobs.js");
 const { registerJobQualityRoutes } = await import("./job-quality.js");
+const { removeFolderSettings, saveFolderSettings } = await import("../folder-settings.js");
 const app = express();
 app.use(express.json());
 registerJobsRoutes(app);
@@ -57,6 +59,7 @@ const TRANSLATED = srt(
 function fixture(name: string, options: { status?: string; source?: string; output?: string; ext?: string } = {}) {
   const sourcePath = path.join(media, `${name}.srt`);
   const outputPath = path.join(media, `${name}.eng.${options.ext ?? "srt"}`);
+  fs.mkdirSync(path.dirname(sourcePath), { recursive: true });
   fs.writeFileSync(sourcePath, options.source ?? SOURCE);
   fs.writeFileSync(outputPath, options.output ?? TRANSLATED);
   const { lastInsertRowid } = createJob({
@@ -396,4 +399,25 @@ test("the editor, a review suggestion and Fix refuse a translation that an unfin
     assert.match(answer.error, /The folder of the playlist Serenity is being moved/);
   }
   assert.equal(fs.readFileSync(job.outputPath, "utf8"), before);
+});
+
+test("quality checks follow the folder of the job's source, down to its subfolders", async (t) => {
+  await saveFolderSettings({ ...emptyFolderSettings("Movies"), qualityChecks: "on" }, media);
+  await saveFolderSettings({ ...emptyFolderSettings("YouTube"), qualityChecks: "off" }, media);
+  t.after(() => ["Movies", "YouTube"].forEach(removeFolderSettings));
+  const movie = fixture("Movies/Classics/Serenity");
+  const talk = fixture("YouTube/Anchor talk");
+  const listed = async () => {
+    const { jobs } = (await (await fetch(base)).json()) as JobsResponse;
+    return [movie.id, talk.id].map((id) => jobs.find((job) => job.id === id)?.quality_options.qualityChecks);
+  };
+
+  assert.equal((await preview(movie.id)).quality?.status, "checked", "on in Movies while the global setting is off");
+  assert.equal((await preview(talk.id)).quality, undefined);
+  assert.deepEqual(await listed(), [true, false]);
+
+  useQualityChecks(t);
+  assert.equal((await preview(talk.id)).quality, undefined, "off in YouTube while the global setting is on");
+  assert.equal((await preview(fixture("Serenity root").id)).quality?.status, "checked");
+  assert.deepEqual(await listed(), [true, false]);
 });

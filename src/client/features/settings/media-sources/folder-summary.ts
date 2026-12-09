@@ -1,7 +1,7 @@
 import type { FolderSettingsInput } from "../../../../shared/folder-settings";
 import type { TFunction } from "../../../i18n";
 import type { Task } from "../../../types";
-import { noSubtitleLabel, sourceLabel } from "../../folders/folder-model";
+import { noSubtitleLabel, QUALITY_OPTIONS, qualityChoiceLabel, sourceLabel } from "../../folders/folder-model";
 
 const NAMED_FOLDERS = 3;
 
@@ -37,6 +37,11 @@ export function ownFolderTags(
   if (record.withoutVideo !== "inherit") {
     const value = t(`folderSettings.withoutVideo.${record.withoutVideo}`);
     tags.push({ label: t("settings.sources.tags.withoutVideo", { value }), emphasis: false });
+  }
+  for (const option of QUALITY_OPTIONS) {
+    const choice = record[option.key];
+    if (choice === "inherit") continue;
+    tags.push({ label: t(option.tag, { value: qualityChoiceLabel(option.key, choice, t) }), emphasis: false });
   }
   return tags;
 }

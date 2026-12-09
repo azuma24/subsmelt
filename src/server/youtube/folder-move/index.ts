@@ -1,3 +1,4 @@
+import { moveCleanupRecords } from "../../cleanup-records.js";
 import { retargetCorrectionFolders } from "../../corrections.js";
 import { errorMessage } from "../../errors.js";
 import {
@@ -117,8 +118,9 @@ function unproven(move: StoredMove, standing: Standing): StepFailure {
 
 /**
  * What follows the folders outside the database: the folders the correction rules name, the transcription
- * history and the list of silent videos. Each can be saved again to the same end, so a move that cannot
- * save one keeps its record, with its stored paths already rewritten, and Finish move repeats all three.
+ * history, the list of silent videos and the records of what the transcript cleanup changed. Each can be
+ * saved again to the same end, so a move that cannot save one keeps its record, with its stored paths
+ * already rewritten, and Finish move repeats them all.
  */
 async function finish(
   deps: FolderMoveDeps,
@@ -132,6 +134,7 @@ async function finish(
     retargetCorrectionFolders(move.media.from, move.media.to, move.split.media);
     await transcriptionHistory.movePaths(moved);
     noSpeechVideos.movePaths(moved);
+    moveCleanupRecords(moved);
   } catch (error) {
     return { path: move.media.to, cause: { code: "unsaved", system: errorMessage(error) } };
   }

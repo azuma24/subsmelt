@@ -250,6 +250,7 @@
       "cleanupSkipped": {
         "not_transcript": "Limpeza ignorada: não é uma transcrição do SubSmelt, ou foi editada depois",
         "already_cleaned": "Limpeza ignorada: já foi limpa",
+        "restored": "Limpeza ignorada: a transcrição foi restaurada ao texto de antes da limpeza",
         "not_saved": "Limpeza não salva; o log diz por quê",
         "no_answer": "Limpeza ignorada: o LLM não deu resposta útil, então a transcrição fica como foi transcrita e a próxima execução tenta de novo"
       }
@@ -454,7 +455,10 @@
       "moreFolders_other": "mais {{count}}",
       "tags": {
         "alsoInto": "Também para: {{languages}}",
-        "withoutVideo": "Sem vídeo: {{value}}"
+        "withoutVideo": "Sem vídeo: {{value}}",
+        "transcriptCleanup": "Limpeza de transcrição: {{value}}",
+        "qualityChecks": "Verificações de qualidade: {{value}}",
+        "reviewPass": "Revisão: {{value}}"
       },
       "cards": {
         "title": "Pastas de mídia",
@@ -2449,6 +2453,12 @@
       "on": "Traduzir",
       "off": "Ignorar"
     },
+    "quality": {
+      "legend": "Qualidade da tradução",
+      "hint": "Cada tradução usa estes ajustes como estiverem quando ela começa.",
+      "on": "Ativado",
+      "off": "Desativado"
+    },
     "corrections": {
       "legend": "Correções",
       "none": "Nenhuma lista de correções.",
@@ -2464,6 +2474,51 @@
     "scan": {
       "hint": "Salva na hora. Uma pasta ignorada ignora tudo o que há dentro dela.",
       "skippedBy": "Não é escaneada porque {{folder}} é ignorada. Reative a varredura nela."
+    }
+  },
+  "cleanupChanges": {
+    "show": "Ver as linhas alteradas",
+    "title": "Limpeza da transcrição",
+    "summary_one": "{{count}} linha alterada em {{date}}",
+    "summary_many": "{{count}} linhas alteradas em {{date}}",
+    "summary_other": "{{count}} linhas alteradas em {{date}}",
+    "loading": "Carregando as linhas alteradas…",
+    "loadFailed": "Não foi possível carregar as linhas que a limpeza alterou.",
+    "none": "A limpeza não alterou nenhuma linha desta transcrição.",
+    "status": {
+      "unrecorded": "O SubSmelt não tem registro de quais linhas esta limpeza alterou.",
+      "missing": "O arquivo da transcrição não existe mais.",
+      "retranscribed": "O Whisper escreveu esta transcrição de novo depois da limpeza, então o arquivo não tem nenhuma das alterações dela.",
+      "cues_changed": "Legendas foram adicionadas à transcrição ou removidas depois da limpeza, então as alterações dela não correspondem mais às linhas do arquivo.",
+      "restored": "Restaurada em {{date}}: as alterações da limpeza foram desfeitas, exceto nas linhas alteradas de novo desde então. A limpeza não roda de novo nesta transcrição."
+    },
+    "before": "Antes",
+    "after": "Depois",
+    "now": "Agora",
+    "changedSince": "Alterada depois",
+    "changedSinceNote_one": "{{count}} linha foi alterada de novo depois da limpeza, à mão ou por uma regra de Correções. Restaurar a deixa como está agora.",
+    "changedSinceNote_many": "{{count}} linhas foram alteradas de novo depois da limpeza, à mão ou por uma regra de Correções. Restaurar as deixa como estão agora.",
+    "changedSinceNote_other": "{{count}} linhas foram alteradas de novo depois da limpeza, à mão ou por uma regra de Correções. Restaurar as deixa como estão agora.",
+    "nothingToRestore": "Todas as linhas aqui foram alteradas de novo depois da limpeza, então não há nada para restaurar.",
+    "restore": "Restaurar original",
+    "restoring": "Restaurando…",
+    "confirmTitle": "Restaurar a transcrição original?",
+    "confirmLines_one": "{{count}} linha volta ao texto de antes da limpeza, e a limpeza não roda de novo nesta transcrição.",
+    "confirmLines_many": "{{count}} linhas voltam ao texto de antes da limpeza, e a limpeza não roda de novo nesta transcrição.",
+    "confirmLines_other": "{{count}} linhas voltam ao texto de antes da limpeza, e a limpeza não roda de novo nesta transcrição.",
+    "confirmKept_one": "{{count}} linha alterada de novo depois da limpeza, à mão ou por uma regra de Correções, fica como está agora.",
+    "confirmKept_many": "{{count}} linhas alteradas de novo depois da limpeza, à mão ou por uma regra de Correções, ficam como estão agora.",
+    "confirmKept_other": "{{count}} linhas alteradas de novo depois da limpeza, à mão ou por uma regra de Correções, ficam como estão agora.",
+    "confirmTranslations": "As traduções já feitas a partir da transcrição limpa ficam como estão. Re-translate as faz de novo a partir da restaurada.",
+    "confirm": "Restaurar",
+    "restored_one": "{{count}} linha voltou ao texto de antes da limpeza.",
+    "restored_many": "{{count}} linhas voltaram ao texto de antes da limpeza.",
+    "restored_other": "{{count}} linhas voltaram ao texto de antes da limpeza.",
+    "error": {
+      "transcript_in_use": "Um trabalho está traduzindo a partir desta transcrição. Restaure-a quando esse trabalho terminar ou for parado.",
+      "cleanup_changed": "A transcrição mudou enquanto esta lista estava aberta. A lista já está atualizada; confira e restaure de novo.",
+      "nothing_to_restore": "Nenhuma linha diz mais o que a limpeza escreveu, então não há nada para restaurar.",
+      "failed": "Não foi possível restaurar a transcrição: {{message}}"
     }
   },
   "qualityChecks": {
@@ -2627,10 +2682,8 @@
       "button": "Revisar agora",
       "again": "Revisar de novo",
       "queuing": "Colocando na fila…",
-      "modeLoading": "Lendo o modo de revisão nas Configurações…",
-      "modeFailed": "Não foi possível ler o modo de revisão nas Configurações, então nenhuma revisão pode começar.",
       "notReviewed": "Esta tradução não foi revisada.",
-      "offNote": "A revisão de tradução está desligada nas Configurações, então isto roda no modo Marcar: marca linhas e não muda nada no arquivo.",
+      "offNote": "A revisão de tradução está desligada para esta pasta, então isto roda no modo Marcar: marca linhas e não muda nada no arquivo.",
       "modeNote": {
         "flag": "Modo Marcar: marca linhas e não muda nada no arquivo.",
         "fix": "Modo Marcar e corrigir: também grava no arquivo cada correção que conseguir fazer."

@@ -37,6 +37,7 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     connection: null,
     analyzing_since: null,
     reviewing_since: null,
+    quality_options: { transcriptCleanup: false, qualityChecks: false, reviewPass: "off" },
     ...partial,
   };
 }

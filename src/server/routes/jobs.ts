@@ -23,6 +23,7 @@ import {
   type JobRow,
 } from "../db.js";
 import { MEDIA_DIR } from "../scanner.js";
+import { folderPolicy } from "../folder-settings.js";
 import {
   runQueueSafely,
   isQueueRunning,
@@ -60,9 +61,9 @@ import { parsePositiveInteger, parsePositiveIntegerArray } from "./validation.js
 import { sanitizeLanguageName } from "../language-codes.js";
 import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
-import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 import { jobReview } from "../review-flags.js";
+import { registerJobCleanupRoutes } from "./job-cleanup.js";
 import { registerJobCueRoutes } from "./job-cues.js";
 import { registerJobReviewRoutes } from "./job-review.js";
 
@@ -78,6 +79,7 @@ function enrichJobs(jobs: JobRow[]): Job[] {
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const { pool } = resolveConnectionPool(getAllSettings());
   const primaryModel = pool[0]?.model || "";
+  const folders = folderPolicy(MEDIA_DIR);
   return jobs.map((job) => {
     const task = taskMap.get(job.task_id);
     const inputTokens = Number(job.input_tokens) || 0;
@@ -96,6 +98,7 @@ function enrichJobs(jobs: JobRow[]): Job[] {
       connection: job.status === "translating" ? getJobConnection(job.id) : null,
       analyzing_since: job.status === "translating" ? getJobAnalyzingSince(job.id) : null,
       reviewing_since: job.status === "translating" ? getJobReviewingSince(job.id) : null,
+      quality_options: folders.qualityOptions(job.srt_path),
     };
   });
 }
@@ -308,7 +311,7 @@ export function registerJobsRoutes(app: Express): void {
       let hasBilingualClocks = false;
       let flagsByRow: Map<number, QualityFlag[]> | undefined;
       let quality: QualityReport | undefined;
-      const checks = complete && readSettings().quality_checks;
+      const checks = complete && folderPolicy(MEDIA_DIR).qualityOptions(job.srt_path).qualityChecks;
       const hasTarget = Boolean(previewTarget) && fs.existsSync(previewTarget);
       if (hasTarget) {
         const trgExt = path.extname(job.output_path).slice(1).toLowerCase();
@@ -363,6 +366,7 @@ export function registerJobsRoutes(app: Express): void {
 
   registerJobCueRoutes(app);
   registerJobReviewRoutes(app);
+  registerJobCleanupRoutes(app);
 
   // Download the translated OUTPUT file as an attachment.
   app.get("/api/jobs/:id/download", (req, res) => {

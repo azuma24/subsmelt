@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveFolderSettings, type FolderDefaults } from "../shared/folder-settings.js";
+import { emptyFolderSettings, resolveFolderSettings, type FolderDefaults } from "../shared/folder-settings.js";
 import { foldLegacyRules } from "./folder-settings-migration.js";
 
 type Tri = "inherit" | "on" | "off";
@@ -82,6 +82,9 @@ for (const globals of [
     const defaults: FolderDefaults = {
       noSubtitle: globals.missing,
       withoutVideo: globals.withoutVideo,
+      transcriptCleanup: false,
+      qualityChecks: false,
+      reviewPass: "off",
     };
     for (const folder of folders) {
       const resolved = resolveFolderSettings(folder, records, defaults);
@@ -125,8 +128,7 @@ test("the fold drops disabled and duplicate rules, names them, and keeps no reco
   assert.deepEqual(
     migrated.find((record) => record.path === "Anime"),
     {
-      path: "Anime",
-      automation: "inherit",
+      ...emptyFolderSettings("Anime"),
       newOnlySince: null,
       source: { kind: "language", language: "ja", otherLanguages: false },
       noSubtitle: "ask",

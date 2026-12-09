@@ -239,6 +239,7 @@
       "cleanupSkipped": {
         "not_transcript": "전사 자막 교정 건너뜀: SubSmelt가 만든 전사 자막이 아니거나 이후 편집됨",
         "already_cleaned": "전사 자막 교정 건너뜀: 이미 교정됨",
+        "restored": "전사 자막 교정 건너뜀: 전사 자막이 교정 전 텍스트로 되돌려졌습니다",
         "not_saved": "전사 자막 교정이 저장되지 않았습니다. 이유는 로그에 있습니다",
         "no_answer": "전사 자막 교정 건너뜀: LLM이 쓸 만한 응답을 주지 않아 전사된 그대로 두었습니다. 다음 실행에서 다시 시도합니다"
       }
@@ -441,7 +442,10 @@
       "moreFolders_other": "외 {{count}}개",
       "tags": {
         "alsoInto": "추가 번역: {{languages}}",
-        "withoutVideo": "동영상 없음: {{value}}"
+        "withoutVideo": "동영상 없음: {{value}}",
+        "transcriptCleanup": "전사 자막 교정: {{value}}",
+        "qualityChecks": "품질 검사: {{value}}",
+        "reviewPass": "검토: {{value}}"
       },
       "cards": {
         "title": "미디어 폴더",
@@ -2308,6 +2312,12 @@
       "on": "번역",
       "off": "건너뛰기"
     },
+    "quality": {
+      "legend": "번역 품질",
+      "hint": "번역은 시작할 때의 이 설정을 사용합니다.",
+      "on": "켜기",
+      "off": "끄기"
+    },
     "corrections": {
       "legend": "교정",
       "none": "교정 목록이 없습니다.",
@@ -2323,6 +2333,41 @@
     "scan": {
       "hint": "바로 저장됩니다. 건너뛴 폴더는 그 안의 모든 항목도 건너뜁니다.",
       "skippedBy": "{{folder}}을(를) 건너뛰므로 스캔하지 않습니다. 그 폴더에서 스캔을 다시 켜세요."
+    }
+  },
+  "cleanupChanges": {
+    "show": "변경된 줄 보기",
+    "title": "전사 자막 교정",
+    "summary_other": "{{date}}에 {{count}}줄 변경",
+    "loading": "변경된 줄을 불러오는 중…",
+    "loadFailed": "교정으로 변경된 줄을 불러오지 못했습니다.",
+    "none": "교정이 이 전사 자막의 줄을 변경하지 않았습니다.",
+    "status": {
+      "unrecorded": "이 교정이 어떤 줄을 변경했는지 SubSmelt에 기록이 없습니다.",
+      "missing": "전사 자막 파일이 없습니다.",
+      "retranscribed": "교정 후 Whisper가 이 전사 자막을 다시 작성해서 파일에 교정의 변경 사항이 남아 있지 않습니다.",
+      "cues_changed": "교정 후 전사 자막에 자막이 추가되거나 삭제되어 교정의 변경 사항이 파일의 줄과 더 이상 맞지 않습니다.",
+      "restored": "{{date}}에 되돌렸습니다. 이후 다시 변경된 줄을 빼고 교정의 변경 사항을 취소했습니다. 이 전사 자막에는 교정이 다시 실행되지 않습니다."
+    },
+    "before": "이전",
+    "after": "이후",
+    "now": "현재",
+    "changedSince": "이후 변경됨",
+    "changedSinceNote_other": "{{count}}줄은 교정 후 직접 또는 교정 규칙으로 다시 변경되었습니다. 되돌려도 이 줄은 지금 그대로 둡니다.",
+    "nothingToRestore": "여기 있는 모든 줄이 교정 후 다시 변경되어 되돌릴 것이 없습니다.",
+    "restore": "원본으로 되돌리기",
+    "restoring": "되돌리는 중…",
+    "confirmTitle": "원본 전사 자막으로 되돌릴까요?",
+    "confirmLines_other": "{{count}}줄이 교정 전 텍스트로 돌아가고, 이 전사 자막에는 교정이 다시 실행되지 않습니다.",
+    "confirmKept_other": "교정 후 직접 또는 교정 규칙으로 다시 변경된 {{count}}줄은 지금 그대로 둡니다.",
+    "confirmTranslations": "교정된 전사 자막으로 이미 만든 번역은 그대로 남습니다. Re-translate를 누르면 되돌린 전사 자막으로 다시 만듭니다.",
+    "confirm": "되돌리기",
+    "restored_other": "{{count}}줄을 교정 전 텍스트로 되돌렸습니다.",
+    "error": {
+      "transcript_in_use": "이 전사 자막으로 번역 중인 작업이 있습니다. 작업이 끝나거나 중지된 뒤 되돌리세요.",
+      "cleanup_changed": "이 목록을 연 동안 전사 자막이 변경되었습니다. 목록이 최신으로 바뀌었으니 확인한 뒤 다시 되돌리세요.",
+      "nothing_to_restore": "교정이 쓴 그대로인 줄이 없어 되돌릴 것이 없습니다.",
+      "failed": "전사 자막을 되돌리지 못했습니다: {{message}}"
     }
   },
   "qualityChecks": {
@@ -2434,10 +2479,8 @@
       "button": "지금 검토",
       "again": "다시 검토",
       "queuing": "대기열에 추가 중…",
-      "modeLoading": "설정에서 검토 모드를 읽는 중…",
-      "modeFailed": "설정에서 검토 모드를 읽지 못해 검토를 시작할 수 없습니다.",
       "notReviewed": "이 번역은 검토되지 않았습니다.",
-      "offNote": "설정에서 번역 검토가 꺼져 있어 표시 모드로 실행합니다. 줄에 표시만 하고 파일은 바꾸지 않습니다.",
+      "offNote": "이 폴더에서 번역 검토가 꺼져 있어 표시 모드로 실행합니다. 줄에 표시만 하고 파일은 바꾸지 않습니다.",
       "modeNote": {
         "flag": "표시 모드: 줄에 표시만 하고 파일은 바꾸지 않습니다.",
         "fix": "표시 및 수정 모드: 가능한 수정을 파일에도 씁니다."

@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import express from "express";
+import { emptyFolderSettings } from "../shared/folder-settings.js";
 
 // config.ts and db.ts load from these folders at import, so set them first.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-list-keys-"));
@@ -54,17 +55,7 @@ function addJob(taskId: number, name: string, status: string): string {
 }
 
 const folder = (folderPath: string, extraTaskIds: number[]) =>
-  saveFolderSettings(
-    {
-      path: folderPath,
-      automation: "inherit",
-      source: { kind: "inherit" },
-      noSubtitle: "inherit",
-      extraTaskIds,
-      withoutVideo: "inherit",
-    },
-    process.env.MEDIA_DIR as string,
-  );
+  saveFolderSettings({ ...emptyFolderSettings(folderPath), extraTaskIds }, process.env.MEDIA_DIR as string);
 
 test("deleting a task removes its jobs, batches, partial files and every choice that names it", async () => {
   const spanish = addTask("Spanish", "spa");

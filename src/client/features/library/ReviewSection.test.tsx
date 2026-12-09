@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { JobReview, JobReviewFlag, ReviewIssue, ReviewOutcome } from "../../../shared/review";
+import type { JobReview, JobReviewFlag, ReviewIssue, ReviewMode, ReviewOutcome } from "../../../shared/review";
 import { type Bundle, createI18n } from "../../i18n";
 import en from "../../locales/en/translation.json";
 import { renderPage, SeededError, type QuerySeed } from "../../test-render";
@@ -34,7 +34,7 @@ const flag = (index: number, issue: ReviewIssue, applied = false, dismissed = fa
 });
 
 const OFF_NOTE =
-  "Translation review is off in Settings, so this runs in Flag mode: it marks lines and changes nothing in the file.";
+  "Translation review is off for this folder, so this runs in Flag mode: it marks lines and changes nothing in the file.";
 
 const preview = (review?: JobReview): JobPreview => ({
   targetLang: "French",
@@ -47,42 +47,27 @@ const preview = (review?: JobReview): JobPreview => ({
 
 const seeded = (review?: JobReview): QuerySeed => [[["job-preview", 7], preview(review)]];
 
-const SETTINGS_OFF = [["settings"], { review_pass: "off" }] as const;
-
-/** Renders with the settings loaded, the review off, unless the seed says otherwise. */
 const render = (outcome: ReviewOutcome | null, seed: QuerySeed = [], extra: Partial<Job> = {}) =>
-  renderPage(<ReviewSection job={job(outcome, extra)} />, [SETTINGS_OFF, ...seed]);
+  renderPage(<ReviewSection job={job(outcome, extra)} />, seed);
+const inFolderReviewing = (reviewPass: ReviewMode): Partial<Job> => ({
+  quality_options: { transcriptCleanup: false, qualityChecks: false, reviewPass },
+});
 
-test("a finished translation its run did not review offers Review now, in flag mode while the setting is off", () => {
+test("a finished translation its run did not review offers Review now, in flag mode while its folder's review is off", () => {
   const page = render(null, seeded());
   assert.equal(page.text, `Translation review This translation has not been reviewed. ${OFF_NOTE} Review now`);
   assert.deepEqual(page.buttons, ["Review now"]);
 });
 
-test("Review now says it writes corrections when the setting is flag and fix", () => {
-  const page = render(null, [...seeded(), [["settings"], { review_pass: "fix" }]]);
+test("Review now says it writes corrections when the job's folder reviews in flag and fix", () => {
+  const page = render(null, seeded(), inFolderReviewing("fix"));
   assert.match(page.text, /Flag and fix mode: it also writes each correction it can make into the file\. Review now$/);
+  assert.match(render(null, seeded(), inFolderReviewing("flag")).text, /Flag mode: it marks lines/);
 });
 
-test("until the settings have loaded, Review now names no mode and its button cannot be used", () => {
-  const page = renderPage(<ReviewSection job={job(null)} />, seeded());
-  assert.equal(
-    page.text,
-    "Translation review This translation has not been reviewed. Reading the review mode from Settings… Review now",
-  );
-  assert.match(page.html, /<button\b[^>]*\sdisabled=""[^>]*>Review now<\/button>/);
-});
-
-test("settings that failed to load offer Retry in place of Review now", () => {
-  const page = renderPage(<ReviewSection job={job(null)} />, [
-    ...seeded(),
-    [["settings"], new SeededError("HTTP 500")],
-  ]);
-  assert.equal(
-    page.text,
-    "Translation review This translation has not been reviewed. Could not read the review mode from Settings, so a review cannot start. Retry",
-  );
-  assert.deepEqual(page.buttons, ["Retry"]);
+test("Review now follows the job's folder, not the global setting", () => {
+  const page = render(null, [...seeded(), [["settings"], { review_pass: "fix" }]]);
+  assert.match(page.text, new RegExp(`${OFF_NOTE} Review now$`));
 });
 
 test("no review is offered for a job still running, or for an output the review cannot read", () => {

@@ -34,6 +34,7 @@ import { translationHoldsGpu, waitUntilTranscriptionMayStart } from "../gpu-gate
 import { beginTranscriptionRun, endTranscriptionRun, holdGpuForAbandonedRun } from "./in-flight.js";
 import { errorMessage } from "../errors.js";
 import { publishSubtitleSidecar } from "../embedded-subtitles.js";
+import { forgetCleanup } from "../cleanup-records.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
 import { assertNotHeld } from "../folder-move-lock.js";
 import { probeMediaSeconds } from "./audio-tracks.js";
@@ -472,6 +473,7 @@ class TranscriptionAttempt {
     } else {
       const raw = contentSha(Buffer.from(content, "utf-8"));
       opts.onWrite?.({ path: finalPath, sha256: raw });
+      forgetCleanup(finalPath);
       await writeAtomically(finalPath, content);
       applyTranscriptCorrections(finalPath, settings.correction_rule_sets);
       const corrected = contentSha(fs.readFileSync(finalPath));
