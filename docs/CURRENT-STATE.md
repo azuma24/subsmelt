@@ -679,6 +679,19 @@ files in the new folder, a stray file, a download that arrived. The disk is
 read by exact names and without following a link (`disk.ts`), so a change of
 case alone works on a disk that ignores case.
 
+**A path is free only when the disk says it is not there.** Of every error a
+reading can give, only `ENOENT` and `ENOTDIR` mean "nothing here". Any other
+one (a folder that lost its permissions, an I/O error, a stale share) is a
+`DiskFault`, and so is a link where a folder is expected. A fault ends the
+reading with no listing, so no state, no proof, no cleared record and no
+rewritten path can come from it. A new move answers the `unreadable` refusal
+(or `symlink`) with nothing changed; a recorded move stops with its record
+kept and the failure cause `unreadable` or `link`; the report of a stopped
+move sets `blocked`, counts no file and offers only Check again; Forget this
+move answers `move_unresolved`. The roots are read the same way: a download
+or notes folder that cannot be read refuses a move and a list of moves, as a
+missing or empty one does.
+
 Four proofs are types that only a reading of the disk can produce, and the
 functions that change records take one as an argument:
 
@@ -696,18 +709,33 @@ which fails if anything holds that name, and then losing its old name with
 file under both names, the `linked` state, which the next run finishes by
 taking the old name away after it has read that both names are still one
 file. On a disk without links the new path is read first and the file is
-renamed; another program has that moment to get in between. A whole folder
+renamed only if nothing is there and the reading did not fail; another
+program has the moment between the two to put a file there, which the rename
+would replace. That window is why "never replaces" is claimed for disks with
+links only: the proof after such a move says where each listed file is, not
+that nothing was written in between. A whole folder
 moves with one `rename` after its new path was read as free: a folder that
 turned up there in between is replaced only if it is empty, and a file there
 fails the rename. This holds in both directions: putting files back moves
 only files that are `new` or `linked`, so a file that took a moved file's old
-name stays, and the move stops with its record. `pruneEmpty` removes emptied
-folders only, checks each with `lstat`, and never leaves the tree's root.
+name stays, and the move stops with its record. Folders a move makes are
+made as the rest of SubSmelt makes folders on a share (`mkdirShared`).
+`pruneEmpty` removes emptied folders only, checks each with `lstat`, and
+never leaves the tree's root; a folder it cannot read or remove stays, which
+costs no file and is no failure of the move. Two names are one file when
+their device and file numbers match, read as whole numbers (`bigint`), since
+a share may number files past what a JavaScript number tells apart.
 
 **Links.** A move never follows a link. A playlist folder that is a link or
 is reached through one, a link among the playlist's files, and a link where
 the new folder would go are refused by the dry run and by the move with the
-`symlink` refusal, which names the link.
+`symlink` refusal, which names the link. The check is not only made when the
+move is planned. Every reading of a recorded move fails on a link at a folder
+it enters, and every step that makes or enters a folder (`makeFolder` and
+`assertNoLink` in `disk.ts`: each file's rename in either direction, and a
+whole folder's rename) reads the way there before and after it makes the
+folder. A link put at the new folder after the record was written therefore
+stops the move with the cause `link`, and no file passes through it.
 
 **The steps.** `carry` in `index.ts` runs every move, new or resumed:
 
@@ -740,20 +768,40 @@ the new folder would go are refused by the dry run and by the move with the
    translations (whole moves only), the follow's folder, and marks the intent
    committed. A stored path whose file stayed in the old folder because the
    manifest never listed it keeps naming the old folder.
-6. The correction scopes in `config.json` follow, and the intent is deleted.
+6. What is kept outside the database follows: the folders the correction
+   rules name in `config.json`, the paths in `transcription-history.json`,
+   and the paths in `transcription-no-speech.json` (a rename keeps the
+   modification time a silent video is told apart by). Each of the three can
+   be saved again to the same end. The intent is deleted only when all three
+   were saved. When one cannot be saved, the move answers `move_failed` with
+   the cause `unsaved`, the intent stays at `committed`, its files stay held,
+   and Finish move (or the next start) repeats the three.
 
 A rename or commit that fails puts every moved file back. The intent is then
 deleted only on a `BackProof`; otherwise it stays. A committed intent only
-goes forward. "Finished moving" is logged only after step 5's proof.
+goes forward: a rename that fails after the commit leaves every file where it
+is. "Finished moving" is logged only after step 6.
+
+A failure carries `path` and a `cause` object (`FolderMoveCause` in
+`shared/youtube-folders.ts`): a code the page says in the reader's language,
+with the operating system's or the database's own message in `system` where
+there is one. The `error` string beside it is the same in English.
 
 **The record is checked when it is read** (`intent.ts`). It carries a
 `version`; any other version is unreadable, and the message says which
 version the record has. Every folder and every file name must be a relative
 path with no empty, `.` or `..` part, no absolute form and no NUL, and the
-record must name the playlist it is filed under. A record that fails is
-unreadable: it is never carried out, it is marked stopped at start instead of
-stopping the start, and its columns still hold its playlist and reserve its
-folders.
+record must name the playlist it is filed under. Its folders must also be its
+playlist's own (`own-folders.ts`): the folder the playlist uses now (the old
+one before the commit, the new one after), a destination beside it whose last
+part is a valid folder name, the download and notes folders that follow from
+those two names by the settings, the same two names in its `source` and
+`target` columns, and a whole-folder mode only where no other follow saves
+into the folder. A record that fails is unreadable, with its reason as a code
+(`FolderMoveRecordFault`): it is never carried out, it is marked stopped at
+start instead of stopping the start, and its columns still hold its playlist
+and reserve its folders. So a record edited to name a film folder, or another
+playlist's folder, moves nothing.
 
 **What a move holds.** One move runs at a time (`folder-move-lock.ts`). It
 does not make other work wait. From the moment a move takes the lock until
@@ -762,7 +810,9 @@ file's old path (in a split, the files whose names carry one of the
 playlist's video ids) and everything under its new folder, in the media
 folder and in the correction backups; a record that cannot be read holds
 both folders whole. The holds are read from `youtube_folder_moves` each time
-one is asked for, so there is no second copy to fall out of step.
+one is asked for, so there is no second copy to fall out of step. The lock
+module imports that reading itself, so a writer that loads only the lock is
+told of a recorded move; no entry point has to load the move first.
 `folderMoveHolding(path)` and `folderMoveOfPlaylist(id)` are the two
 questions, and every writer asks one of them:
 
@@ -776,6 +826,7 @@ questions, and every writer asks one of them:
 | A note | `exportNoteForVideo` in `youtube/note-export.ts` | `NoteExportError` `folder_move`, 409 |
 | The YouTube download and subtitle steps | `youtube/worker.ts` | Videos of the playlist wait |
 | The removal of jobs whose subtitle is gone | `removeDeadJobs` in `dead-jobs.ts` | A held job is kept |
+| The removal of a job's `.part` and `.part.json`, by a job deleted, cleared, forced or moved to another output | `removeJobPartialOutput` in `job-output.ts` | The files stay and move with the folder, since the move lists them and stops if one is gone |
 
 Work that was already running when the move was asked for is caught by the
 busy refusal, read with no wait before the intent is written. The pass that
@@ -822,24 +873,34 @@ Edit show the report in a banner:
 - **Forget this move** (`DELETE …/folder/move`). It moves no file and
   rewrites no record. It deletes the intent only on a proof: an
   `UnmovedProof` before the records were rewritten, a `SettledProof` after,
-  so by each file's size and time and not by its name. For a record that
-  cannot be read it needs every file the playlist's rows name to be on disk.
-  Otherwise it answers 409 `move_unresolved` and names the files that are in
-  the folder the records do not name.
+  so by each file's size and time and not by its name. After the commit it
+  also runs step 6, and answers `move_failed` when that cannot be saved. For
+  a record that cannot be read (`forget.ts`) it needs every file the
+  playlist's rows name to be on disk, and no file of the playlist in any
+  other folder the record names: its `source` and `target` columns, and the
+  folders in its JSON as far as that can be read, in the media, notes and
+  backups trees. In a folder other follows use, the playlist's files are
+  those under its video ids; in any other, every file. A record that names
+  no folder that can be looked into is not forgotten (`unknown_folders`).
+  Otherwise it answers 409 `move_unresolved` and names the files, by their
+  paths below the media or notes folder.
 - **Check again**, which reads the disk again.
 
 **A list of moves.** `moveFolders` in `batch.ts` takes proposed moves, runs
 them one at a time through `moveFolder`, stops at the first that does not
 finish and returns a report with one entry for each: `moved`, `refused`,
 `failed`, `error` or `not_run`. It starts nothing while the download folder
-or the notes folder is missing or empty and the records name files there,
-which is what an unmounted volume looks like. Nothing calls it yet.
+or the notes folder is missing, empty or unreadable and the records name
+files there, which is what an unmounted volume looks like. Nothing calls it
+yet.
 
 `scripts/folder-move-crash/matrix.mjs` kills a built server with SIGKILL at
 each point of a whole-folder and a shared-folder move, changes the disk
 before the next start, and checks the result, including that the content of
 every file is still on disk by its hash; `scenarios.mjs` holds what is done
-to the disk and asked of the server after each kill, `harness-check.mjs`
+to the disk and asked of the server after each kill, among them a folder
+that loses its permissions before the next start (`unreadableFolder`) and a
+kill as Forget this move drops the record (`forgetKilled`); `harness-check.mjs`
 breaks a build to show the checks can fail, and `timing.mjs` times a large
 move and a claim of another playlist beside it. `mutants.mjs` breaks each
 guard of the move in a copy of the source and checks that the tests notice.

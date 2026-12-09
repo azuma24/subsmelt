@@ -56,9 +56,14 @@ excluded.
       a modification time may be rounded and links may not exist (the move
       then reads the new path and renames, which leaves another program a
       moment to write there); and a move interrupted by that volume going
-      away between two renames. A stopped move needs a person: Finish with
-      what is there is never chosen for them. A playlist that shares a folder
-      with a stuck one cannot move until the stuck move is finished.
+      away between two renames. A folder that cannot be read stops a move
+      and is never taken for an empty one, but that was tried with a folder
+      that lost its permissions on a local disk, not with a share that
+      answers with a stale handle or an I/O error. A stopped move needs a
+      person: Finish with what is there is never chosen for them. A playlist
+      that shares a folder with a stuck one cannot move until the stuck move
+      is finished. A record that cannot be read and names no folder that can
+      be looked into has no way out in the app.
 - [ ] **Folder move leftovers.** A translation that waited for a move starts
       again when the move ends, but a transcription or an edit that was
       refused is tried again by hand. Convert and embedded-subtitle
@@ -68,7 +73,11 @@ excluded.
       front matter until written again. The browser keeps its Library sort,
       open and pinned folders under the old path. Files a playlist left in
       older folders, through folder edits before moves existed, stay there.
-      `transcription-history.json` and the no-speech registry keep old paths.
+      A job deleted during a move leaves its `.part` files, which move with
+      the folder and stay until a translation of that output starts again.
+      A record that stops being its playlist's own because the YouTube
+      download folder was changed in Settings during the move is unreadable
+      until the setting is put back.
 
 ## Open questions
 
