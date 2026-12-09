@@ -128,7 +128,7 @@
       "copyTSV": "모두 복사 (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}}줄",
       "showOnlyChanged": "변경된 항목만 표시",
-      "showOnlyReviewFlags": "검토 표시만 보기",
+      "showOnlyFlagged_other": "표시된 {{count}}줄만 보기",
       "copyContext": "컨텍스트 복사",
       "copyPlot": "줄거리 요약 복사",
       "copyGlossary": "용어집 복사",

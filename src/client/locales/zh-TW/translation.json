@@ -128,7 +128,7 @@
       "copyTSV": "全部複製（TSV）",
       "lines": "{{name}} → {{lang}} • {{count}} 行",
       "showOnlyChanged": "只顯示已變更",
-      "showOnlyReviewFlags": "只顯示審校標記",
+      "showOnlyFlagged_other": "只顯示 {{count}} 行有標記的字幕",
       "copyContext": "複製背景",
       "copyPlot": "複製劇情摘要",
       "copyGlossary": "複製詞彙表",

@@ -128,7 +128,7 @@
       "copyTSV": "すべてコピー（TSV）",
       "lines": "{{name}} → {{lang}} • {{count}} 行",
       "showOnlyChanged": "変更箇所のみ表示",
-      "showOnlyReviewFlags": "レビューの指摘のみ表示",
+      "showOnlyFlagged_other": "指摘のある {{count}} 行のみ表示",
       "copyContext": "コンテキストをコピー",
       "copyPlot": "あらすじをコピー",
       "copyGlossary": "用語集をコピー",
