@@ -132,11 +132,10 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       // onEvent; it should not trigger query refetches on every tick.
       return [];
     case "transcription:work":
-      // A finished transcript is a new subtitle in the Library; queued, running
-      // and progress events leave the Library as it was.
-      return data.status === "succeeded"
-        ? [["transcription-work"], ["transcription-history"], ["library"]]
-        : [["transcription-work"], ["transcription-history"]];
+      if (data.status !== "succeeded") return [["transcription-work"], ["transcription-history"]];
+      return data.replacing
+        ? [["transcription-work"], ["transcription-history"], ["library"], ["jobs"], ["queue-status"]]
+        : [["transcription-work"], ["transcription-history"], ["library"]];
     case "model:download":
       // Per-model download progress is consumed directly by the Model Manager
       // via onEvent; it should not trigger query refetches on every tick.

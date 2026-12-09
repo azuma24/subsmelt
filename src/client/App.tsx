@@ -14,6 +14,7 @@ import { LANGUAGES } from "./app/constants";
 import { LibraryPage } from "./features/library/LibraryPage";
 import { dashboardHref } from "./features/library/dashboard-params";
 import { scanPartialMessage } from "./features/library/ScanWarning";
+import { againToast } from "./features/library/transcribe-again";
 import { LEGACY_REDIRECTS, LegacyRedirect } from "./app/redirects";
 import { SettingsLayout } from "./features/settings/SettingsLayout";
 
@@ -108,6 +109,8 @@ function AppInner() {
         },
       );
     }
+    const again = againToast(type, data, t);
+    if (again) addToast(again.message, again.tone);
     if (type === "queue:finished") addToast(t("dashboard.toast.queueFinished"), "success");
     if (type === "queue:stopped") addToast(t("dashboard.toast.queueStopped"), "info");
     if (type === "queue:failed")

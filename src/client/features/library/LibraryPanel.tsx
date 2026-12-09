@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import { useMutationWithInvalidation } from "../../hooks";
@@ -19,6 +20,16 @@ const INLINE_PANEL_QUERY = "(min-width: 1024px)";
 const FOCUSABLE =
   "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
+
+function useAgainTranscripts(item: LibraryItem, enabled: boolean) {
+  const video = item.kind === "video" ? item.file.videoPath : null;
+  const subtitles = item.file.subtitles.map((subtitle) => subtitle.srtPath);
+  return useQuery({
+    queryKey: ["transcribe-again", video, ...subtitles],
+    queryFn: ({ signal }) => api.listAgainTranscripts(video ?? "", { signal }),
+    enabled: enabled && video !== null && subtitles.length > 0,
+  }).data?.transcripts;
+}
 
 function useInlinePanel(): boolean {
   const [inline, setInline] = useState(() => window.matchMedia(INLINE_PANEL_QUERY).matches);
@@ -61,6 +72,7 @@ export function LibraryPanel({
   const closeRef = useRef<HTMLButtonElement>(null);
   const inline = useInlinePanel();
   const retryMutation = useMutationWithInvalidation((ids: number[]) => api.retryJobsApi(ids));
+  const againTranscripts = useAgainTranscripts(item, transcriptionEnabled);
 
   // Overlaying (drawer or sheet), the panel is modal, so focus moves into it.
   // Beside the list it is not, and focus stays on the row so j/k keep working.
@@ -109,6 +121,16 @@ export function LibraryPanel({
   const videoPath = item.file.videoPath;
   const needsTranscription = item.kind === "video" && item.file.subtitles.length === 0;
   const jobId = relevantJobId(item, jobsById);
+  const againFor = (srtPath: string) => {
+    const transcript = againTranscripts?.find((entry) => entry.path === srtPath);
+    if (!transcript || !videoPath) return undefined;
+    return {
+      video: videoPath,
+      transcript,
+      progress: transcription.transcriptionProgressByPath[videoPath],
+      onStop: () => void transcription.handleCancelTranscription(videoPath),
+    };
+  };
 
   return (
     <>
@@ -170,6 +192,7 @@ export function LibraryPanel({
               skippedWithoutVideo={skippedWithoutVideo}
               onOpenFolderSettings={() => onOpenFolderSettings(item.folder)}
               onPreview={onPreview}
+              again={againFor(subtitle.srtPath)}
             />
           ))}
           <FolderCorrections folder={item.folder} />

@@ -5,6 +5,7 @@ import type { ScanHold } from "../shared/scan-hold";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type { QualityFixRequest, QualityFixResult, QualityKind } from "../shared/quality";
+import type { TranscribeAgainPlan, TranscribeAgainRequest, TranscriptOnDisk } from "../shared/transcribe-again";
 import type {
   UsageCleared,
   UsageRange,
@@ -494,6 +495,17 @@ export const cancelTranscriptionWork = (id: string) =>
   fetchJSON<{ ok: boolean }>(`/transcribe/work/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 export const transcriptionWorkDownloadUrl = (id: string, note = false) =>
   `${BASE}/transcribe/work/${encodeURIComponent(id)}/download${note ? "?format=note" : ""}`;
+export const listAgainTranscripts = (video: string, opts?: FetchOpts) =>
+  fetchJSON<{ transcripts: TranscriptOnDisk[] }>(`/transcribe/again?${new URLSearchParams({ video })}`, opts);
+export const planTranscribeAgain = (
+  target: { video: string; transcript: string; language: string },
+  opts?: FetchOpts,
+) => fetchJSON<TranscribeAgainPlan>(`/transcribe/again/plan?${new URLSearchParams(target)}`, opts);
+export const transcribeAgain = (request: TranscribeAgainRequest) =>
+  fetchJSON<{ item: { id: string; input: string; status: string } }>("/transcribe/again", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 export const getTranscriptionHealth = (opts?: FetchOpts) => fetchJSON<TranscriptionHealth>("/transcribe/health", opts);
 export interface TranscriptionLogs {
   ok: boolean;

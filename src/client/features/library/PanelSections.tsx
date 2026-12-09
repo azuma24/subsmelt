@@ -19,6 +19,7 @@ import type { QueuePlace } from "../../../shared/queue-order";
 import { languageState } from "./library-model";
 import { getTaskStatus, languageStatusDisplay, stageText, stageTone } from "./task-status";
 import { LanguageChip } from "./LanguageChip";
+import { TranscribeAgainAction, type TranscribeAgainActionProps } from "./TranscribeAgainDialog";
 
 const SECONDARY =
   "inline-flex min-h-touch items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 text-sm font-medium text-text transition-colors duration-fast hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-45";
@@ -133,6 +134,7 @@ interface SubtitleLanguagesProps {
   skippedWithoutVideo?: boolean;
   onOpenFolderSettings?: () => void;
   onPreview: (jobId: number) => void;
+  again?: TranscribeAgainActionProps;
 }
 
 interface LanguageActionsProps {
@@ -235,6 +237,7 @@ export function SubtitleLanguages({
   skippedWithoutVideo = false,
   onOpenFolderSettings,
   onPreview,
+  again,
 }: SubtitleLanguagesProps) {
   const { t } = useTranslation();
   const [translating, setTranslating] = useState(false);
@@ -306,9 +309,12 @@ export function SubtitleLanguages({
           onCancel={() => setTranslating(false)}
         />
       ) : (
-        <button type="button" onClick={() => setTranslating(true)} className={SECONDARY}>
-          {t("library.panel.translateTo")}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setTranslating(true)} className={SECONDARY}>
+            {t("library.panel.translateTo")}
+          </button>
+          {again && <TranscribeAgainAction {...again} />}
+        </div>
       )}
     </section>
   );
