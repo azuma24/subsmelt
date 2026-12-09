@@ -107,8 +107,10 @@ test("putting files back leaves a moved file that has changed since where it is"
   const link = fs.promises.link;
   const first: { from?: string; to?: string } = {};
   const edited = "edited in the new folder after it moved there";
-  // The first file moves. Every other rename fails, after the moved file was edited where it now is.
+  // The first file moves. Every other move to the new folder fails, after the moved file was edited where
+  // it now is. A file can still be put back.
   fs.promises.link = (async (from: fs.PathLike, to: fs.PathLike) => {
+    if (!String(to).startsWith(SERENITY_DIR + path.sep)) return link(from, to);
     if (!first.from) {
       Object.assign(first, { from: String(from), to: String(to) });
       return link(from, to);
