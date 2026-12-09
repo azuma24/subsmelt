@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { ANCHOR, db, deps, follow, FRENCH, intent, MEDIA, SERENITY } from "./folder-move.fixtures.js";
 
-const { createJob, getJob } = await import("../../db.js");
+const { claimPendingJob, createJob, getJob, requestJobReview } = await import("../../db.js");
+const { folderMoveHoldingAny } = await import("../../folder-move-lock.js");
 const { removeJobPartialOutput } = await import("../../job-output.js");
 const queue = await import("../../queue.js");
 const { findPlaylist, savePlaylist } = await import("../playlists.js");
@@ -53,6 +54,21 @@ test("the queue leaves a job alone when only its video is in a folder a move hol
     ["pending", "skipped"],
     "the job whose video may be renamed under it waits; the other is taken",
   );
+});
+
+test("a review asked for by hand of a translation a move holds waits, and the move counts a running one as busy", async () => {
+  const { serenity, anchor } = await stoppedSplitMove();
+  assert.deepEqual([requestJobReview(serenity.jobId, "flag"), requestJobReview(anchor.jobId, "flag")], [1, 1]);
+  const held = (job: { srt_path: string; output_path: string; video_path: string | null }) =>
+    folderMoveHoldingAny([job.srt_path, job.output_path, job.video_path]) !== null;
+
+  assert.equal(claimPendingJob(null, held)?.id, anchor.jobId, "the other playlist's review is taken");
+  assert.equal(claimPendingJob(null, held), null, "the held one is not");
+  assert.equal(getJob(serenity.jobId)?.status, "done");
+
+  // The review of the other playlist's file runs now: a move of that playlist would be refused as busy.
+  const refusal = (await planFolderMove(deps, ANCHOR, "Anchor")).refusals.find((r) => r.code === "busy");
+  assert.deepEqual(refusal?.code === "busy" && refusal.work.map((work) => work.kind), ["translation"]);
 });
 
 test("a move is refused while one of its files waits on the Transcribe page", async () => {
