@@ -242,6 +242,14 @@ export function useFinishedJobPreview(jobId: number) {
   });
 }
 
+/** What the transcript cleanup changed in the job's source, judged against the file now. */
+export function useTranscriptCleanupQuery(jobId: number) {
+  return useQuery({
+    queryKey: ["transcript-cleanup", jobId],
+    queryFn: ({ signal }) => api.getTranscriptCleanup(jobId, { signal }),
+  });
+}
+
 export function useYoutubePlaylistsQuery() {
   return useQuery({
     queryKey: ["youtube", "playlists"],

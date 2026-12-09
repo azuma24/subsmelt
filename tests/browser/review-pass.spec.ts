@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import Database from "better-sqlite3";
 import type { ReviewFlag, ReviewOutcome } from "../../src/shared/review";
 import { test, expect, type AppFixture } from "./fixtures";
 
@@ -421,7 +422,7 @@ test("Review now runs the review alone on a translation made with the review off
   await openFile(page, app, /Serenity unreviewed\.srt/);
   const details = await openDetails(page);
   await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
-  await expect(details.getByText(/Translation review is off in Settings, so this runs in Flag mode/)).toBeVisible();
+  await expect(details.getByText(/Translation review is off for this folder, so this runs in Flag mode/)).toBeVisible();
 
   await details.getByRole("button", { name: "Review now" }).click();
   const confirm = page.getByRole("dialog", { name: "Review this translation?" });
@@ -469,26 +470,46 @@ test("a setting changed to Flag and fix while the confirm is open still runs the
   expect(fs.readFileSync(output, "utf8"), "the review the confirm called Flag wrote nothing").toBe(before);
 });
 
-test("Review now waits for the settings: while they fail to load it offers Retry, and no review can start", async ({
+test("Review now in a folder that reviews in Flag and fix names that mode and asks for it, the global review off", async ({
   page,
   app,
 }) => {
-  await reviewedJob(app, "Serenity unread.srt", { outcome: null, flags: [] });
-  await page.route("**/api/settings", async (route) => {
-    if (route.request().method() === "GET") {
-      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "down" }) });
-    } else await route.continue();
+  app.answerReviews([
+    {
+      index: 1,
+      issue: "name_or_number",
+      note: "The source names Anchor, not Serenity.",
+      suggestion: "Cap sur Anchor.",
+    },
+  ]);
+  fs.mkdirSync(path.join(app.directories.media, "Movies"), { recursive: true });
+  const { output } = await reviewedJob(app, "Movies/Serenity folder.srt", { outcome: null, flags: [] }, () => {
+    const database = new Database(path.join(app.directories.data, "subsmelt.db"));
+    database
+      .prepare(
+        "INSERT INTO folder_settings (path, automation, source_kind, no_subtitle, without_video, review_pass) VALUES ('Movies', 'inherit', 'inherit', 'inherit', 'inherit', 'fix')",
+      )
+      .run();
+    database.close();
   });
-  await openFile(page, app, /Serenity unread\.srt/);
+  expect((await app.settings()).review_pass).toBe("off");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=all&folder=Movies`);
+  await page
+    .getByRole("button", { name: /Serenity folder\.srt/ })
+    .first()
+    .click();
   const details = await openDetails(page);
-  const unread = details
-    .getByRole("alert")
-    .filter({ hasText: "Could not read the review mode from Settings, so a review cannot start." });
-  await expect(unread).toBeVisible();
-  await expect(details.getByRole("button", { name: "Review now" })).toHaveCount(0);
+  await expect(
+    details.getByText("Flag and fix mode: it also writes each correction it can make into the file."),
+  ).toBeVisible();
 
-  await page.unroute("**/api/settings");
-  await unread.getByRole("button", { name: "Retry" }).click();
-  await expect(details.getByText(/Translation review is off in Settings, so this runs in Flag mode/)).toBeVisible();
-  await expect(details.getByRole("button", { name: "Review now" })).toBeEnabled();
+  const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/review"));
+  await details.getByRole("button", { name: "Review now" }).click();
+  const confirm = page.getByRole("dialog", { name: "Review this translation?" });
+  await expect(confirm).toContainText("writes the corrections it can make into the file");
+  await confirm.getByRole("button", { name: "Review now" }).click();
+
+  expect((await asked).postDataJSON()).toEqual({ mode: "fix" });
+  await expect.poll(() => cueTexts(output)[0]).toEqual(["Cap sur Anchor."]);
 });

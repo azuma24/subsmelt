@@ -56,6 +56,14 @@ test("a manual folder and one that takes any subtitle read as such", () => {
   ]);
 });
 
+test("a folder that sets only its translation extras still says what it sets", () => {
+  assert.deepEqual(
+    labels({ ...emptyFolderSettings("YouTube"), transcriptCleanup: "on", qualityChecks: "off", reviewPass: "fix" }),
+    ["Transcript cleanup: On", "Quality checks: Off", "Review: Flag and fix"],
+  );
+  assert.deepEqual(labels({ ...emptyFolderSettings("YouTube"), reviewPass: "off" }), ["Review: Off"]);
+});
+
 test("folder lists name up to three folders, then say how many more", () => {
   assert.equal(folderList(["Movies"], t, "en"), "Movies");
   assert.equal(folderList(["japanese", "Serenity"], t, "en"), "japanese and Serenity");

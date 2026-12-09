@@ -17,6 +17,8 @@ import { broadcast } from "../sse.js";
 import { tryAcquireConnectionLock } from "../connection-lock.js";
 import { llmBusyWithTranscription } from "../gpu-gate.js";
 import { MEDIA_DIR } from "../scanner.js";
+import { folderPolicy } from "../folder-settings.js";
+import type { QualityOptions } from "../../shared/folder-settings.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 import { errorClassName, errorMessage, errorName, errorStatus } from "../errors.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
@@ -78,6 +80,8 @@ export interface JobContext {
   splitFile: boolean;
   settings: Record<string, string>;
   typed: TypedSettings;
+  /** The translation extras of the source's folder, as they stood when the job started. */
+  quality: QualityOptions;
   startTime: number;
   /** Aborted by a queue stop or a cancel of this job. */
   abort: AbortController;
@@ -210,6 +214,7 @@ function beginJob(
     splitFile,
     settings: getAllSettings(),
     typed: readSettings(),
+    quality: folderPolicy(MEDIA_DIR).qualityOptions(job.srt_path),
     startTime: Date.now(),
     abort,
     usedConnLabels: [],
@@ -357,7 +362,7 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
     lang: ctx.targetLang || "English",
     sourceLang: ctx.task?.source_lang || "Automatic",
     seriesMemory: typed.series_memory,
-    reviewPass: typed.review_pass,
+    reviewPass: ctx.quality.reviewPass,
     reviewInstructions: plan.prompt === defaultSetting("prompt") ? undefined : plan.prompt,
     reviewContextTokens: smallestWindow(plan.translation),
     onReviewPhase: (running) => setJobReviewing(job.id, running),
@@ -458,7 +463,7 @@ function prepareSource(ctx: JobContext, plan: JobPlan): Promise<JobCorrections> 
     ctx.job.srt_path,
     async () => {
       const corrections = prepareCorrections(ctx);
-      if (ctx.typed.transcript_cleanup) await cleanJobTranscript(cleanupStep(ctx, plan, corrections.source));
+      if (ctx.quality.transcriptCleanup) await cleanJobTranscript(cleanupStep(ctx, plan, corrections.source));
       return corrections;
     },
     ctx.abort.signal,

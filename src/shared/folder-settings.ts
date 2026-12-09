@@ -1,3 +1,4 @@
+import { REVIEW_MODES, type ReviewMode, reviewModeOf } from "./review.js";
 import { SUBTITLE_LANGUAGE_TAG } from "./subtitle-intake.js";
 
 export const AUTOMATION_MODES = ["inherit", "new_only", "manual"] as const;
@@ -9,6 +10,9 @@ export type NoSubtitleBehavior = Exclude<NoSubtitleChoice, "inherit">;
 
 export const TRI_STATES = ["inherit", "on", "off"] as const;
 export type TriState = (typeof TRI_STATES)[number];
+
+export const REVIEW_CHOICES = ["inherit", ...REVIEW_MODES] as const;
+export type ReviewChoice = (typeof REVIEW_CHOICES)[number];
 
 export type SourceSubtitle =
   | { kind: "inherit" }
@@ -22,6 +26,9 @@ export interface FolderSettingsInput {
   noSubtitle: NoSubtitleChoice;
   extraTaskIds: number[];
   withoutVideo: TriState;
+  transcriptCleanup: TriState;
+  qualityChecks: TriState;
+  reviewPass: ReviewChoice;
 }
 
 export interface FolderSettings extends FolderSettingsInput {
@@ -32,7 +39,14 @@ export interface FolderSettingsEntry extends FolderSettings {
   baselineVideos: number;
 }
 
-export interface FolderDefaults {
+/** The translation extras in force in one folder: what a job there runs with and what its details show. */
+export interface QualityOptions {
+  transcriptCleanup: boolean;
+  qualityChecks: boolean;
+  reviewPass: ReviewMode;
+}
+
+export interface FolderDefaults extends QualityOptions {
   noSubtitle: NoSubtitleBehavior;
   withoutVideo: boolean;
 }
@@ -56,6 +70,9 @@ export interface ResolvedFolderSettings {
   source: Sourced<ResolvedSource>;
   noSubtitle: Sourced<NoSubtitleBehavior>;
   withoutVideo: Sourced<boolean>;
+  transcriptCleanup: Sourced<boolean>;
+  qualityChecks: Sourced<boolean>;
+  reviewPass: Sourced<ReviewMode>;
   extraTasks: { taskId: number; folder: string }[];
 }
 
@@ -74,10 +91,21 @@ export function folderChain(folder: string): string[] {
   return chain;
 }
 
-export function globalNoSubtitle(setting: string): NoSubtitleBehavior {
+function globalNoSubtitle(setting: unknown): NoSubtitleBehavior {
   if (setting === "auto_transcribe") return "transcribe";
   if (setting === "auto_transcribe_and_translate") return "transcribe_and_translate";
   return "ask";
+}
+
+/** What a folder that sets nothing of its own follows: the global settings, as stored strings. */
+export function folderDefaultsFrom(settings: Readonly<Record<string, unknown>> | undefined): FolderDefaults {
+  return {
+    noSubtitle: globalNoSubtitle(settings?.transcription_missing_subtitle_behavior),
+    withoutVideo: settings?.translate_without_video === "on",
+    transcriptCleanup: settings?.transcript_cleanup === "1",
+    qualityChecks: settings?.quality_checks === "1",
+    reviewPass: reviewModeOf(settings?.review_pass),
+  };
 }
 
 function nearest<T>(
@@ -117,8 +145,10 @@ export function resolveFolderSettings(
   const noSubtitle = nearest<NoSubtitleBehavior>(chain, records, (record) =>
     record.noSubtitle === "inherit" ? null : record.noSubtitle,
   );
-  const withoutVideo = nearest<boolean>(chain, records, (record) =>
-    record.withoutVideo === "inherit" ? null : record.withoutVideo === "on",
+  const onOff = (key: "withoutVideo" | "transcriptCleanup" | "qualityChecks") =>
+    nearest<boolean>(chain, records, (record) => (record[key] === "inherit" ? null : record[key] === "on"));
+  const reviewPass = nearest<ReviewMode>(chain, records, (record) =>
+    record.reviewPass === "inherit" ? null : record.reviewPass,
   );
   const extraTasks: ResolvedFolderSettings["extraTasks"] = [];
   for (const path of chain) {
@@ -130,17 +160,31 @@ export function resolveFolderSettings(
     automation: sourced(automation, { mode: "follow" }),
     source: sourced(source, { kind: "any" }),
     noSubtitle: sourced(noSubtitle, defaults.noSubtitle),
-    withoutVideo: sourced(withoutVideo, defaults.withoutVideo),
+    withoutVideo: sourced(onOff("withoutVideo"), defaults.withoutVideo),
+    transcriptCleanup: sourced(onOff("transcriptCleanup"), defaults.transcriptCleanup),
+    qualityChecks: sourced(onOff("qualityChecks"), defaults.qualityChecks),
+    reviewPass: sourced(reviewPass, defaults.reviewPass),
     extraTasks,
   };
 }
 
-export function overridingFolders(records: Iterable<FolderSettings>): { automation: string[]; noSubtitle: string[] } {
-  const all = [...records];
+export function qualityOptionsOf(resolved: ResolvedFolderSettings): QualityOptions {
   return {
-    automation: all.filter((record) => record.automation !== "inherit").map((record) => record.path),
-    noSubtitle: all.filter((record) => record.noSubtitle !== "inherit").map((record) => record.path),
+    transcriptCleanup: resolved.transcriptCleanup.value,
+    qualityChecks: resolved.qualityChecks.value,
+    reviewPass: resolved.reviewPass.value,
   };
+}
+
+const OVERRIDABLE = ["automation", "noSubtitle", "transcriptCleanup", "qualityChecks", "reviewPass"] as const;
+type Overridable = (typeof OVERRIDABLE)[number];
+
+/** For each global setting a folder can override, the folders that do, in the order given. */
+export function overridingFolders(records: Iterable<FolderSettings>): Record<Overridable, string[]> {
+  const all = [...records];
+  return Object.fromEntries(
+    OVERRIDABLE.map((key) => [key, all.filter((record) => record[key] !== "inherit").map((record) => record.path)]),
+  ) as Record<Overridable, string[]>;
 }
 
 export function inheritsEverything(settings: FolderSettingsInput): boolean {
@@ -149,7 +193,10 @@ export function inheritsEverything(settings: FolderSettingsInput): boolean {
     settings.source.kind === "inherit" &&
     settings.noSubtitle === "inherit" &&
     settings.extraTaskIds.length === 0 &&
-    settings.withoutVideo === "inherit"
+    settings.withoutVideo === "inherit" &&
+    settings.transcriptCleanup === "inherit" &&
+    settings.qualityChecks === "inherit" &&
+    settings.reviewPass === "inherit"
   );
 }
 
@@ -161,6 +208,9 @@ export function emptyFolderSettings(path: string): FolderSettingsInput {
     noSubtitle: "inherit",
     extraTaskIds: [],
     withoutVideo: "inherit",
+    transcriptCleanup: "inherit",
+    qualityChecks: "inherit",
+    reviewPass: "inherit",
   };
 }
 
@@ -206,6 +256,11 @@ export function parseFolderSettingsInput(
   if (!Array.isArray(body.extraTaskIds) || !body.extraTaskIds.every((id) => Number.isInteger(id))) {
     return { ok: false, error: "Extra languages must be task ids." };
   }
+  // Settings saved before a folder could set these leave them out, and inherit them.
+  const { transcriptCleanup = "inherit", qualityChecks = "inherit", reviewPass = "inherit" } = body;
+  if (!isOneOf(TRI_STATES, transcriptCleanup) || !isOneOf(TRI_STATES, qualityChecks))
+    return { ok: false, error: "Transcript clean-up and quality checks are inherit, on or off." };
+  if (!isOneOf(REVIEW_CHOICES, reviewPass)) return { ok: false, error: "Unknown translation review mode." };
   return {
     ok: true,
     value: {
@@ -215,6 +270,9 @@ export function parseFolderSettingsInput(
       noSubtitle: body.noSubtitle,
       extraTaskIds: [...new Set(body.extraTaskIds as number[])],
       withoutVideo: body.withoutVideo,
+      transcriptCleanup,
+      qualityChecks,
+      reviewPass,
     },
   };
 }

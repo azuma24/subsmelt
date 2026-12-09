@@ -13,6 +13,7 @@ import type {
 } from "../shared/quality";
 import type { ActiveReviewMode, ApplyAllResult } from "../shared/review";
 import type { TranscribeAgainPlan, TranscribeAgainRequest, TranscriptOnDisk } from "../shared/transcribe-again";
+import type { CleanupChanges, CleanupRestoreRequest, CleanupRestoreResult } from "../shared/transcript-cleanup";
 import type {
   UsageCleared,
   UsageRange,
@@ -338,6 +339,15 @@ export const fixJobsQuality = (ids: number[]) =>
   fetchJSON<BulkQualityFixResult>("/jobs/quality-fix", {
     method: "POST",
     body: JSON.stringify({ ids } satisfies BulkQualityFixRequest),
+  });
+export const getTranscriptCleanup = (id: number, opts?: FetchOpts) =>
+  fetchJSON<CleanupChanges>(`/jobs/${id}/transcript-cleanup`, opts);
+/** Puts back the cues the confirm named, from the list it was read from; refused when the server would restore others. */
+export const restoreTranscriptCleanup = (id: number, confirmed: CleanupRestoreRequest, opts?: FetchOpts) =>
+  fetchJSON<CleanupRestoreResult>(`/jobs/${id}/transcript-cleanup/restore`, {
+    ...opts,
+    method: "POST",
+    body: JSON.stringify(confirmed),
   });
 // URL for an <a href download> that streams the translated output file.
 export const jobDownloadUrl = (id: number) => `${BASE}/jobs/${id}/download`;

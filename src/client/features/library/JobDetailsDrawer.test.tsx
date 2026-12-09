@@ -66,11 +66,12 @@ const checked = (...counts: [QualityKind, number, number][]): QualityReport => (
   counts: counts.map(([kind, count, fixable]) => ({ kind, count, fixable })),
 });
 
-const checksOn: QuerySeed[number] = [["settings"], { quality_checks: "1" }];
-const seeded = (quality?: QualityReport): QuerySeed => [checksOn, [["job-preview", 7], preview(quality)]];
+const checking = (lines: Partial<Job>) =>
+  finished({ ...lines, quality_options: { transcriptCleanup: false, qualityChecks: true, reviewPass: "off" } });
+const seeded = (quality?: QualityReport): QuerySeed => [[["job-preview", 7], preview(quality)]];
 
 test("with quality checks on, a finished job counts its flags by kind and offers one Fix for those a rule clears", () => {
-  const drawer = renderDrawer(finished({}), seeded(checked(["cps", 2, 2], ["overlap", 1, 1], ["short", 3, 3])));
+  const drawer = renderDrawer(checking({}), seeded(checked(["cps", 2, 2], ["overlap", 1, 1], ["short", 3, 3])));
   assert.match(drawer.text, /Subtitle quality 2 too fast to read 1 overlaps the next line 3 too short Fix/);
   assert.match(drawer.text, /Fix can correct all of them by rule\./);
   assert.deepEqual(
@@ -82,7 +83,7 @@ test("with quality checks on, a finished job counts its flags by kind and offers
 
 test("flags no rule clears are counted apart, with what each kind needs instead", () => {
   const drawer = renderDrawer(
-    finished({}),
+    checking({}),
     seeded(checked(["cps", 3, 1], ["overlap", 1, 0], ["long_line", 527, 415], ["short", 2, 1])),
   );
   assert.match(drawer.text, /Fix can correct 417 of 533 by rule\./);
@@ -98,47 +99,47 @@ test("flags no rule clears are counted apart, with what each kind needs instead"
 });
 
 test("when no rule clears any flag, the drawer says so and offers no Fix", () => {
-  const drawer = renderDrawer(finished({}), seeded(checked(["long_line", 4, 0])));
+  const drawer = renderDrawer(checking({}), seeded(checked(["long_line", 4, 0])));
   assert.match(
     drawer.text,
     /4 lines too long Fix cannot correct any of them by rule\. 4 lines need more than two rows\./,
   );
   assert.ok(!drawer.buttons.includes("Fix"));
-  const single = renderDrawer(finished({}), seeded(checked(["overlap", 1, 0])));
+  const single = renderDrawer(checking({}), seeded(checked(["overlap", 1, 0])));
   assert.match(single.text, /1 overlaps the next line Fix cannot correct it by rule\./);
 });
 
 test("a checked output without flags says it has no quality issues and offers no Fix", () => {
-  const drawer = renderDrawer(finished({}), seeded(checked()));
+  const drawer = renderDrawer(checking({}), seeded(checked()));
   assert.match(drawer.text, /Subtitle quality No quality issues/);
   assert.ok(!drawer.buttons.includes("Fix"));
 });
 
 test("an output that is not SRT or VTT says what the checks cover, and a missing one says it is missing", () => {
-  const styled = renderDrawer(finished({}), seeded({ status: "unsupported_format" }));
+  const styled = renderDrawer(checking({}), seeded({ status: "unsupported_format" }));
   assert.match(styled.text, /Subtitle quality Quality checks cover SRT and VTT files\./);
-  const missing = renderDrawer(finished({}), seeded({ status: "missing_output" }));
+  const missing = renderDrawer(checking({}), seeded({ status: "missing_output" }));
   assert.match(missing.text, /Subtitle quality The translated file is missing, so there is nothing to check\./);
   assert.doesNotMatch(missing.text, /SRT and VTT/);
 });
 
 test("while the check loads, the section is busy and shows no count yet", () => {
-  const loading = renderDrawer(finished({}), [checksOn]);
+  const loading = renderDrawer(checking({}), []);
   assert.match(loading.html, /aria-busy="true"/);
   assert.match(loading.text, /Subtitle quality Checking subtitle quality…/);
   assert.doesNotMatch(loading.text, /quality issue|too fast|too short|too long/);
 });
 
 test("a check that could not be read says so and offers Retry", () => {
-  const drawer = renderDrawer(finished({}), [checksOn, [["job-preview", 7], new SeededError("HTTP 500")]]);
+  const drawer = renderDrawer(checking({}), [[["job-preview", 7], new SeededError("HTTP 500")]]);
   assert.match(drawer.text, /Could not read the quality check for this file\./);
   assert.ok(drawer.buttons.includes("Retry"));
 });
 
-test("with quality checks off, or before the job finishes, the details show no quality section", () => {
+test("with quality checks off in the job's folder, or before the job finishes, the details show no quality section", () => {
   const flagged: QuerySeed[number] = [["job-preview", 7], preview(checked(["cps", 1, 1]))];
-  const off = renderDrawer(finished({}), [[["settings"], { quality_checks: "0" }], flagged]);
-  const translating = renderDrawer(finished({ status: "translating" }), [checksOn, flagged]);
+  const off = renderDrawer(finished({}), [[["settings"], { quality_checks: "1" }], flagged]);
+  const translating = renderDrawer(checking({ status: "translating" }), [flagged]);
   for (const drawer of [off, translating]) {
     assert.doesNotMatch(drawer.text, /Subtitle quality|too fast to read/);
   }
@@ -146,8 +147,7 @@ test("with quality checks off, or before the job finishes, the details show no q
 
 test("the translation review follows the quality section in a finished job's details", () => {
   const review = { outcome: { status: "reviewed", mode: "flag" }, flags: [] } as const;
-  const drawer = renderDrawer(finished({ review_pass: JSON.stringify(review.outcome) }), [
-    checksOn,
+  const drawer = renderDrawer(checking({ review_pass: JSON.stringify(review.outcome) }), [
     [["job-preview", 7], { ...preview(checked()), review }],
   ]);
   assert.match(

@@ -239,6 +239,7 @@
       "cleanupSkipped": {
         "not_transcript": "已跳过转录校正：不是 SubSmelt 生成的转录，或之后被编辑过",
         "already_cleaned": "已跳过转录校正：已校正过",
+        "restored": "已跳过转录校正：转录已恢复为校正前的文字",
         "not_saved": "转录校正未保存；原因见日志",
         "no_answer": "已跳过转录校正：LLM 没有给出可用回复，转录保持原样，下次运行会重试"
       }
@@ -444,7 +445,10 @@
       "moreFolders_other": "另外 {{count}} 个",
       "tags": {
         "alsoInto": "另译为：{{languages}}",
-        "withoutVideo": "无视频：{{value}}"
+        "withoutVideo": "无视频：{{value}}",
+        "transcriptCleanup": "转录校正：{{value}}",
+        "qualityChecks": "质量检查：{{value}}",
+        "reviewPass": "审校：{{value}}"
       },
       "cards": {
         "title": "媒体文件夹",
@@ -2182,6 +2186,12 @@
       "on": "翻译",
       "off": "跳过"
     },
+    "quality": {
+      "legend": "翻译质量",
+      "hint": "翻译开始时使用当时的这些设置。",
+      "on": "开启",
+      "off": "关闭"
+    },
     "corrections": {
       "legend": "字幕校正",
       "none": "没有校正清单。",
@@ -2197,6 +2207,41 @@
     "scan": {
       "hint": "立即保存。跳过某个文件夹会跳过其中的所有内容。",
       "skippedBy": "由于跳过了 {{folder}}，此文件夹不会被扫描。请在那里重新开启扫描。"
+    }
+  },
+  "cleanupChanges": {
+    "show": "查看更改的行",
+    "title": "转录校正",
+    "summary_other": "{{date}} 更改了 {{count}} 行",
+    "loading": "正在加载更改的行…",
+    "loadFailed": "无法加载校正更改的行。",
+    "none": "校正没有更改此转录中的任何行。",
+    "status": {
+      "unrecorded": "SubSmelt 没有记录此次校正更改了哪些行。",
+      "missing": "转录文件已不存在。",
+      "retranscribed": "校正之后 Whisper 重新写了此转录，文件中已没有校正的任何更改。",
+      "cues_changed": "校正之后转录中增加或删除了字幕，校正的更改已无法对应文件中的行。",
+      "restored": "已于 {{date}} 恢复：校正的更改已撤销，之后再次更改的行除外。此转录不会再次校正。"
+    },
+    "before": "之前",
+    "after": "之后",
+    "now": "现在",
+    "changedSince": "之后已更改",
+    "changedSinceNote_other": "{{count}} 行在校正之后被手动或字幕校正规则再次更改。恢复时这些行保持现在的内容。",
+    "nothingToRestore": "这里的每一行在校正之后都被再次更改，没有可恢复的内容。",
+    "restore": "恢复原文",
+    "restoring": "正在恢复…",
+    "confirmTitle": "恢复原始转录？",
+    "confirmLines_other": "{{count}} 行将恢复为校正前的文字，此转录也不会再次校正。",
+    "confirmKept_other": "校正之后被手动或字幕校正规则再次更改的 {{count}} 行保持现在的内容。",
+    "confirmTranslations": "已从校正后转录生成的翻译保持不变。重新翻译会从恢复后的转录重新生成。",
+    "confirm": "恢复",
+    "restored_other": "已将 {{count}} 行恢复为校正前的文字。",
+    "error": {
+      "transcript_in_use": "有任务正在翻译此转录。请在该任务完成或停止后再恢复。",
+      "cleanup_changed": "此列表打开期间转录发生了变化。列表现已更新，请检查后再次恢复。",
+      "nothing_to_restore": "没有哪一行还是校正写入的内容，没有可恢复的内容。",
+      "failed": "无法恢复转录：{{message}}"
     }
   },
   "qualityChecks": {
@@ -2325,10 +2370,8 @@
       "button": "立即审校",
       "again": "重新审校",
       "queuing": "正在加入队列…",
-      "modeLoading": "正在从设置中读取审校模式…",
-      "modeFailed": "无法从设置中读取审校模式，因此无法开始审校。",
       "notReviewed": "此翻译尚未审校。",
-      "offNote": "设置中的翻译审校已关闭，因此以“标记”模式运行：只标记行，不改动文件。",
+      "offNote": "此文件夹的翻译审校已关闭，因此以“标记”模式运行：只标记行，不改动文件。",
       "modeNote": {
         "flag": "“标记”模式：只标记行，不改动文件。",
         "fix": "“标记并修正”模式：还会把能做的修正写入文件。"

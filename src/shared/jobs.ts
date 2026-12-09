@@ -1,4 +1,5 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
+import type { QualityOptions } from "./folder-settings.js";
 import type { QualityFlag, QualityReport, QualityTally } from "./quality.js";
 import type { ActiveReviewMode, JobReview } from "./review.js";
 import type { TranslationBatch } from "./translation-batches.js";
@@ -103,9 +104,11 @@ export interface Job
    * the while: the file is a finished translation with a review on top.
    */
   review_state: ReviewState | null;
+  /** The translation extras the folder of the job's source has now: what a run there would use, and what its details show. */
+  quality_options: QualityOptions;
   /** Review flags that still wait for the owner: neither applied nor dismissed. */
   open_review_flags: number;
-  /** The finished output's quality flags as last counted; null while the checks are off or before it is counted. */
+  /** The finished output's quality flags as last counted; null while its folder's checks are off or before it is counted. */
   quality_tally: QualityTally | null;
 }
 

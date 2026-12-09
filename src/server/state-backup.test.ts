@@ -67,6 +67,8 @@ function fixture() {
   db.prepare(
     "INSERT INTO jobs (id, task_id, srt_path, output_path, video_path, status, completed_cues, output_claim) VALUES (1, 1, ?, ?, NULL, 'translating', 42, ?)",
   ).run(source, output, output);
+  db.exec("CREATE TABLE transcript_cleanups (srt_path TEXT PRIMARY KEY, cues INTEGER NOT NULL, edits TEXT NOT NULL);");
+  db.prepare("INSERT INTO transcript_cleanups (srt_path, cues, edits) VALUES (?, 1, '[]')").run(source);
   return { root, dirs, db, output, source, bundle: path.join(root, "bundle") };
 }
 function destinations(root: string, media?: string): StateDirectories {
@@ -92,6 +94,14 @@ function savedJob(dirs: StateDirectories) {
   const db = new Database(path.join(dirs.data, "subsmelt.db"), { readonly: true });
   try {
     return db.prepare("SELECT * FROM jobs WHERE id=1").get() as Record<string, unknown>;
+  } finally {
+    db.close();
+  }
+}
+function savedCleanupPath(dirs: StateDirectories): unknown {
+  const db = new Database(path.join(dirs.data, "subsmelt.db"), { readonly: true });
+  try {
+    return (db.prepare("SELECT srt_path FROM transcript_cleanups").get() as { srt_path: string }).srt_path;
   } finally {
     db.close();
   }
@@ -136,6 +146,11 @@ test("snapshot includes WAL, JSON, external batches and resume state; restore re
     assert.equal(savedJob(target).completed_cues, 42);
     assert.equal(savedJob(target).status, "translating");
     assert.equal(savedJob(target).srt_path, path.join(target.media, "show/episode.srt"));
+    assert.equal(
+      savedCleanupPath(target),
+      savedJob(target).srt_path,
+      "the cleanup record still names its job's transcript",
+    );
     assert.equal(savedJob(target).output_claim, path.join(target.media, "show/episode.eng.srt"));
     assert.deepEqual(
       fs.readFileSync(path.join(target.media, "show/episode.eng.srt.part.json")),
