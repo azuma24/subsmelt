@@ -319,6 +319,8 @@ export class NoSpeechRegistry {
    */
   movePaths(moved: (file: string) => string | null): number {
     const entries = this.read();
+    // A list that could not be read is not an empty one: its paths were not carried.
+    if (this.unread) throw this.unread;
     let changed = 0;
     for (const [videoPath, mtimeMs] of Object.entries(entries)) {
       const target = moved(videoPath);
@@ -335,6 +337,7 @@ export class NoSpeechRegistry {
   }
 
   private behind = false;
+  private unread: Error | null = null;
 
   private mtime(videoPath: string): number | null {
     try {
@@ -350,7 +353,9 @@ export class NoSpeechRegistry {
         const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as unknown;
         this.entries =
           parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, number>) : {};
-      } catch {
+      } catch (error) {
+        const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+        if (!missing && !(error instanceof SyntaxError)) this.unread = error as Error;
         this.entries = {};
       }
     }
