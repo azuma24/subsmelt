@@ -1851,7 +1851,95 @@
         "action": "Déplacer sans liens physiques"
       },
       "moveAll": "Tout déplacer dans les dossiers de chaîne"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Impossible de joindre le backend Whisper",
+          "next": "Vérifiez que le backend tourne et que son adresse dans les Paramètres est correcte, puis appuyez sur « Réessayer »."
+        },
+        "backend_lost": {
+          "title": "Le backend Whisper s’est arrêté pendant cette vidéo",
+          "next": "Il a décroché plusieurs fois sur ce fichier, peut-être trop lourd pour lui. Vérifiez la mémoire et les journaux du backend, puis appuyez sur « Réessayer »."
+        },
+        "transcription_failed": {
+          "title": "Whisper n’a pas pu transcrire cette vidéo",
+          "next": "Le backend a répondu par l’erreur ci-dessous. Consultez ses journaux, puis appuyez sur « Réessayer »."
+        },
+        "media_missing": {
+          "title": "Le fichier téléchargé est introuvable",
+          "next": "Il a été déplacé ou supprimé après le téléchargement. « Réessayer » le télécharge à nouveau."
+        },
+        "no_transcript": {
+          "title": "Aucune transcription n’a été produite",
+          "next": "Le fichier de sous-titres dont la note a besoin est introuvable. « Réessayer » refait la transcription."
+        },
+        "download_unavailable": {
+          "title": "La vidéo est privée ou a été supprimée",
+          "next": "SubSmelt ne peut pas la télécharger. Si elle redevient publique, appuyez sur « Réessayer » ; sinon, ignorez-la."
+        },
+        "download_restricted": {
+          "title": "YouTube restreint cette vidéo",
+          "next": "Elle est soumise à une limite d’âge, réservée aux membres ou bloquée dans votre région. Pour une limite d’âge, ajoutez des cookies YouTube dans les Paramètres, puis appuyez sur « Réessayer »."
+        },
+        "download_rate_limited": {
+          "title": "YouTube limite les téléchargements",
+          "next": "Attendez une heure ou ajoutez des cookies YouTube dans les Paramètres, puis appuyez sur « Réessayer »."
+        },
+        "download_format": {
+          "title": "Aucun téléchargement ne correspond aux réglages média de la playlist",
+          "next": "Choisissez une autre qualité ou un autre format avec « Modifier », puis appuyez sur « Réessayer »."
+        },
+        "download_folder": {
+          "title": "Le dossier de téléchargement est hors du dossier média",
+          "next": "Indiquez dans les Paramètres un dossier de téléchargement YouTube situé dans le dossier média, puis appuyez sur « Réessayer »."
+        },
+        "download_failed": {
+          "title": "Le téléchargement a échoué",
+          "next": "yt-dlp n’est peut-être plus à jour. Mettez-le à jour dans les Paramètres, puis appuyez sur « Réessayer »."
+        },
+        "translation_failed": {
+          "title": "La traduction a échoué",
+          "next": "La transcription est conservée. Vérifiez la connexion LLM dans les Paramètres, puis appuyez sur « Réessayer » pour traduire à nouveau."
+        },
+        "unknown": {
+          "title": "Échec",
+          "next": "SubSmelt ne reconnaît pas cette erreur. Le message ci-dessous indique ce qui s’est passé ; appuyez sur « Réessayer » pour recommencer."
+        }
+      },
+      "unknownAfter_one": "Échec après {{count}} tentative",
+      "unknownAfter_many": "Échec après {{count}} tentatives",
+      "unknownAfter_other": "Échec après {{count}} tentatives",
+      "stopped": "SubSmelt ne réessaiera plus de lui-même.",
+      "stoppedAfter_one": "Arrêté après {{count}} tentative. SubSmelt ne réessaiera plus de lui-même.",
+      "stoppedAfter_many": "Arrêté après {{count}} tentatives. SubSmelt ne réessaiera plus de lui-même.",
+      "stoppedAfter_other": "Arrêté après {{count}} tentatives. SubSmelt ne réessaiera plus de lui-même.",
+      "retrying": "SubSmelt réessaiera de lui-même {{time}}",
+      "retryingSoon": "SubSmelt réessaiera de lui-même sous peu",
+      "settings": {
+        "stt": "Ouvrir les réglages Speech-to-text",
+        "youtube": "Ouvrir les réglages YouTube",
+        "llm": "Ouvrir les réglages LLM"
+      }
+    },
+    "retryAll": {
+      "summary_one": "{{count}} vidéo a échoué. Corrigez ce qu’elle indique, puis réessayez.",
+      "summary_many": "{{count}} vidéos ont échoué. Corrigez ce que chacune indique, puis réessayez-les ensemble.",
+      "summary_other": "{{count}} vidéos ont échoué. Corrigez ce que chacune indique, puis réessayez-les ensemble.",
+      "button": "Tout réessayer ({{count}})",
+      "queued_one": "{{count}} vidéo remise en file pour un nouvel essai.",
+      "queued_many": "{{count}} vidéos remises en file pour un nouvel essai.",
+      "queued_other": "{{count}} vidéos remises en file pour un nouvel essai.",
+      "none": "Aucune vidéo en échec n’a été remise en file.",
+      "removed_one": "{{count}} est restée telle quelle : la playlist ne la contient plus.",
+      "removed_many": "{{count}} sont restées telles quelles : la playlist ne les contient plus.",
+      "removed_other": "{{count}} sont restées telles quelles : la playlist ne les contient plus.",
+      "otherPlaylist_one": "{{count}} est restée telle quelle : une autre playlist la télécharge, réessayez depuis celle-ci.",
+      "otherPlaylist_many": "{{count}} sont restées telles quelles : d’autres playlists les téléchargent, réessayez depuis celles-ci.",
+      "otherPlaylist_other": "{{count}} sont restées telles quelles : d’autres playlists les téléchargent, réessayez depuis celles-ci.",
+      "failed": "Impossible de réessayer : {{error}}"
+    },
+    "nothingNeedsAttention": "Rien n’est à vérifier. Une vidéo en échec apparaît ici avec la marche à suivre."
   },
   "stt": {
     "engineStrength": {

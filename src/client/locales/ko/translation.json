@@ -1754,7 +1754,83 @@
         "action": "하드 링크 없이 이동"
       },
       "moveAll": "모두 채널 폴더로 이동"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Whisper 백엔드에 연결할 수 없습니다",
+          "next": "백엔드가 실행 중인지, 설정의 주소가 맞는지 확인한 뒤 '다시 시도'를 누르세요."
+        },
+        "backend_lost": {
+          "title": "이 동영상을 처리하는 중 Whisper 백엔드가 멈췄습니다",
+          "next": "이 파일에서 여러 번 연결이 끊겼습니다. 파일이 백엔드에 너무 클 수 있습니다. 백엔드의 메모리와 로그를 확인한 뒤 '다시 시도'를 누르세요."
+        },
+        "transcription_failed": {
+          "title": "Whisper가 이 동영상을 받아쓰지 못했습니다",
+          "next": "백엔드가 아래 오류로 응답했습니다. 로그를 확인한 뒤 '다시 시도'를 누르세요."
+        },
+        "media_missing": {
+          "title": "다운로드한 파일이 없습니다",
+          "next": "다운로드 후 옮겨졌거나 삭제되었습니다. '다시 시도'하면 다시 다운로드합니다."
+        },
+        "no_transcript": {
+          "title": "받아쓰기가 만들어지지 않았습니다",
+          "next": "노트에 필요한 자막 파일이 없습니다. '다시 시도'하면 받아쓰기를 다시 만듭니다."
+        },
+        "download_unavailable": {
+          "title": "비공개이거나 삭제된 동영상입니다",
+          "next": "SubSmelt가 다운로드할 수 없습니다. 다시 공개되면 '다시 시도'를 누르고, 아니면 건너뛰세요."
+        },
+        "download_restricted": {
+          "title": "YouTube가 이 동영상을 제한합니다",
+          "next": "연령 제한, 회원 전용이거나 지역에서 차단되었습니다. 연령 제한이라면 설정에서 YouTube 쿠키를 추가한 뒤 '다시 시도'를 누르세요."
+        },
+        "download_rate_limited": {
+          "title": "YouTube가 다운로드를 제한하고 있습니다",
+          "next": "한 시간 기다리거나 설정에서 YouTube 쿠키를 추가한 뒤 '다시 시도'를 누르세요."
+        },
+        "download_format": {
+          "title": "재생목록의 미디어 설정에 맞는 다운로드가 없습니다",
+          "next": "'편집'에서 다른 화질이나 형식을 고른 뒤 '다시 시도'를 누르세요."
+        },
+        "download_folder": {
+          "title": "다운로드 폴더가 미디어 폴더 밖에 있습니다",
+          "next": "설정에서 미디어 폴더 안의 YouTube 다운로드 폴더를 지정한 뒤 '다시 시도'를 누르세요."
+        },
+        "download_failed": {
+          "title": "다운로드에 실패했습니다",
+          "next": "yt-dlp가 오래되었을 수 있습니다. 설정에서 업데이트한 뒤 '다시 시도'를 누르세요."
+        },
+        "translation_failed": {
+          "title": "번역에 실패했습니다",
+          "next": "받아쓰기는 그대로 있습니다. 설정에서 LLM 연결을 확인한 뒤 '다시 시도'를 누르면 다시 번역합니다."
+        },
+        "unknown": {
+          "title": "실패했습니다",
+          "next": "SubSmelt가 알지 못하는 오류입니다. 아래 메시지에 무엇이 잘못됐는지 나와 있습니다. '다시 시도'로 다시 시도할 수 있습니다."
+        }
+      },
+      "unknownAfter_other": "{{count}}번 시도 후 실패했습니다",
+      "stopped": "SubSmelt가 스스로 다시 시도하지 않습니다.",
+      "stoppedAfter_other": "{{count}}번 시도 후 멈췄습니다. SubSmelt가 스스로 다시 시도하지 않습니다.",
+      "retrying": "SubSmelt가 {{time}} 스스로 다시 시도합니다",
+      "retryingSoon": "SubSmelt가 곧 스스로 다시 시도합니다",
+      "settings": {
+        "stt": "Speech-to-text 설정 열기",
+        "youtube": "YouTube 설정 열기",
+        "llm": "LLM 설정 열기"
+      }
+    },
+    "retryAll": {
+      "summary_other": "동영상 {{count}}개가 실패했습니다. 각 동영상에 나온 문제를 고친 뒤 한꺼번에 다시 시도하세요.",
+      "button": "모두 다시 시도 ({{count}})",
+      "queued_other": "동영상 {{count}}개를 다시 시도하도록 대기열에 넣었습니다.",
+      "none": "대기열에 넣은 실패한 동영상이 없습니다.",
+      "removed_other": "{{count}}개는 그대로 두었습니다. 재생목록에 더 이상 없습니다.",
+      "otherPlaylist_other": "{{count}}개는 그대로 두었습니다. 다른 재생목록이 다운로드하므로 그곳에서 다시 시도하세요.",
+      "failed": "다시 시도할 수 없습니다: {{error}}"
+    },
+    "nothingNeedsAttention": "확인이 필요한 항목이 없습니다. 실패한 동영상은 다음에 할 일과 함께 여기에 표시됩니다."
   },
   "stt": {
     "engineStrength": {

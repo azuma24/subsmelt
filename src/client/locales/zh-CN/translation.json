@@ -1754,7 +1754,83 @@
         "action": "不使用硬链接移动"
       },
       "moveAll": "全部移到频道文件夹"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "无法连接 Whisper 后端",
+          "next": "请确认后端正在运行，且设置中的地址正确，然后点“重试”。"
+        },
+        "backend_lost": {
+          "title": "处理此视频时 Whisper 后端停止了",
+          "next": "它在这个文件上多次断开，可能是文件对它来说太大。请检查后端的内存和日志，然后点“重试”。"
+        },
+        "transcription_failed": {
+          "title": "Whisper 无法转写此视频",
+          "next": "后端返回了下面的错误。请查看它的日志，然后点“重试”。"
+        },
+        "media_missing": {
+          "title": "下载的文件不见了",
+          "next": "它在下载后被移动或删除。“重试”会重新下载。"
+        },
+        "no_transcript": {
+          "title": "没有生成转写",
+          "next": "笔记所需的字幕文件不见了。“重试”会重新生成转写。"
+        },
+        "download_unavailable": {
+          "title": "视频是私享的或已被删除",
+          "next": "SubSmelt 无法下载它。如果它重新公开，请点“重试”；否则请跳过它。"
+        },
+        "download_restricted": {
+          "title": "YouTube 限制了此视频",
+          "next": "它有年龄限制、仅限会员或在你的地区被屏蔽。若是年龄限制，请在设置中添加 YouTube Cookie，然后点“重试”。"
+        },
+        "download_rate_limited": {
+          "title": "YouTube 正在限制下载",
+          "next": "请等一小时，或在设置中添加 YouTube Cookie，然后点“重试”。"
+        },
+        "download_format": {
+          "title": "没有符合此播放列表媒体设置的下载",
+          "next": "请在“编辑”中选择其他画质或格式，然后点“重试”。"
+        },
+        "download_folder": {
+          "title": "下载文件夹不在媒体文件夹内",
+          "next": "请在设置中把 YouTube 下载文件夹设在媒体文件夹内，然后点“重试”。"
+        },
+        "download_failed": {
+          "title": "下载失败",
+          "next": "yt-dlp 可能已过时。请在设置中更新它，然后点“重试”。"
+        },
+        "translation_failed": {
+          "title": "翻译失败",
+          "next": "转写已保留。请在设置中检查 LLM 连接，然后点“重试”重新翻译。"
+        },
+        "unknown": {
+          "title": "失败",
+          "next": "SubSmelt 无法识别这个错误。下面的消息说明了出错原因；点“重试”可以再试一次。"
+        }
+      },
+      "unknownAfter_other": "尝试 {{count}} 次后失败",
+      "stopped": "SubSmelt 不会再自动重试。",
+      "stoppedAfter_other": "尝试 {{count}} 次后已停止。SubSmelt 不会再自动重试。",
+      "retrying": "SubSmelt 将在{{time}}自动重试",
+      "retryingSoon": "SubSmelt 将很快自动重试",
+      "settings": {
+        "stt": "打开语音转字幕设置",
+        "youtube": "打开 YouTube 设置",
+        "llm": "打开 LLM 设置"
+      }
+    },
+    "retryAll": {
+      "summary_other": "{{count}} 个视频失败。请按每个视频的提示处理，然后一起重试。",
+      "button": "全部重试（{{count}}）",
+      "queued_other": "已将 {{count}} 个视频加入队列重试。",
+      "none": "没有失败的视频加入队列。",
+      "removed_other": "{{count}} 个保持不变：播放列表已不再包含它们。",
+      "otherPlaylist_other": "{{count}} 个保持不变：由其他播放列表下载，请在那里重试。",
+      "failed": "无法重试：{{error}}"
+    },
+    "nothingNeedsAttention": "没有需要处理的内容。失败的视频会和下一步该做什么一起显示在这里。"
   },
   "stt": {
     "engineStrength": {

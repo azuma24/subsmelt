@@ -48,8 +48,10 @@ export type {
 export type {
   Backfill as YoutubeBackfill,
   ContentKind as YoutubeContentKind,
+  FailureCause as YoutubeFailureCause,
   MediaProfile as YoutubeMedia,
   PlaylistFields as YoutubePlaylistFields,
+  RetryAllResult as YoutubeRetryAllResult,
   SubtitlePlan as YoutubeSubtitlePlan,
   UserAction as YoutubeVideoAction,
   VideoStatus as YoutubeVideoStatus,

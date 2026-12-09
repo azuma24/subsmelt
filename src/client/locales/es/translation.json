@@ -1851,7 +1851,95 @@
         "action": "Mover sin enlaces duros"
       },
       "moveAll": "Mover todas a carpetas de canal"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "No se pudo conectar con el backend de Whisper",
+          "next": "Comprueba que el backend está en marcha y que su dirección en Ajustes es correcta, y pulsa «Reintentar»."
+        },
+        "backend_lost": {
+          "title": "El backend de Whisper se detuvo con este vídeo",
+          "next": "Se cayó varias veces con este archivo, quizá porque es demasiado para él. Revisa la memoria y los registros del backend y pulsa «Reintentar»."
+        },
+        "transcription_failed": {
+          "title": "Whisper no pudo transcribir este vídeo",
+          "next": "El backend respondió con el error de abajo. Revisa sus registros y pulsa «Reintentar»."
+        },
+        "media_missing": {
+          "title": "Falta el archivo descargado",
+          "next": "Se movió o se borró después de la descarga. «Reintentar» lo vuelve a descargar."
+        },
+        "no_transcript": {
+          "title": "No se generó ninguna transcripción",
+          "next": "Falta el archivo de subtítulos que necesita la nota. «Reintentar» vuelve a generar la transcripción."
+        },
+        "download_unavailable": {
+          "title": "El vídeo es privado o se eliminó",
+          "next": "SubSmelt no puede descargarlo. Si vuelve a ser público, pulsa «Reintentar»; si no, omítelo."
+        },
+        "download_restricted": {
+          "title": "YouTube restringe este vídeo",
+          "next": "Tiene restricción de edad, es solo para miembros o está bloqueado en tu región. Si es por edad, añade cookies de YouTube en Ajustes y pulsa «Reintentar»."
+        },
+        "download_rate_limited": {
+          "title": "YouTube está limitando las descargas",
+          "next": "Espera una hora o añade cookies de YouTube en Ajustes, y pulsa «Reintentar»."
+        },
+        "download_format": {
+          "title": "Ninguna descarga coincide con los ajustes de medios de la lista",
+          "next": "Elige otra calidad u otro formato con «Editar» y pulsa «Reintentar»."
+        },
+        "download_folder": {
+          "title": "La carpeta de descargas está fuera de la carpeta de medios",
+          "next": "Define en Ajustes una carpeta de descargas de YouTube dentro de la carpeta de medios y pulsa «Reintentar»."
+        },
+        "download_failed": {
+          "title": "La descarga falló",
+          "next": "Puede que yt-dlp esté desactualizado. Actualízalo en Ajustes y pulsa «Reintentar»."
+        },
+        "translation_failed": {
+          "title": "La traducción falló",
+          "next": "La transcripción se conserva. Revisa la conexión LLM en Ajustes y pulsa «Reintentar» para traducir de nuevo."
+        },
+        "unknown": {
+          "title": "Falló",
+          "next": "SubSmelt no reconoce este error. El mensaje de abajo dice qué salió mal; pulsa «Reintentar» para volver a intentarlo."
+        }
+      },
+      "unknownAfter_one": "Falló tras {{count}} intento",
+      "unknownAfter_many": "Falló tras {{count}} intentos",
+      "unknownAfter_other": "Falló tras {{count}} intentos",
+      "stopped": "SubSmelt no volverá a intentarlo por su cuenta.",
+      "stoppedAfter_one": "Se detuvo tras {{count}} intento. SubSmelt no volverá a intentarlo por su cuenta.",
+      "stoppedAfter_many": "Se detuvo tras {{count}} intentos. SubSmelt no volverá a intentarlo por su cuenta.",
+      "stoppedAfter_other": "Se detuvo tras {{count}} intentos. SubSmelt no volverá a intentarlo por su cuenta.",
+      "retrying": "SubSmelt lo volverá a intentar por su cuenta {{time}}",
+      "retryingSoon": "SubSmelt lo volverá a intentar por su cuenta en breve",
+      "settings": {
+        "stt": "Abrir ajustes de Speech-to-text",
+        "youtube": "Abrir ajustes de YouTube",
+        "llm": "Abrir ajustes de LLM"
+      }
+    },
+    "retryAll": {
+      "summary_one": "{{count}} vídeo falló. Corrige lo que indica y vuelve a intentarlo.",
+      "summary_many": "{{count}} vídeos fallaron. Corrige lo que indica cada uno y reinténtalos todos juntos.",
+      "summary_other": "{{count}} vídeos fallaron. Corrige lo que indica cada uno y reinténtalos todos juntos.",
+      "button": "Reintentar todos ({{count}})",
+      "queued_one": "{{count}} vídeo en cola para volver a intentarlo.",
+      "queued_many": "{{count}} vídeos en cola para volver a intentarlo.",
+      "queued_other": "{{count}} vídeos en cola para volver a intentarlo.",
+      "none": "No se puso en cola ningún vídeo fallido.",
+      "removed_one": "{{count}} quedó igual: la lista ya no lo incluye.",
+      "removed_many": "{{count}} quedaron igual: la lista ya no los incluye.",
+      "removed_other": "{{count}} quedaron igual: la lista ya no los incluye.",
+      "otherPlaylist_one": "{{count}} quedó igual: otra lista lo descarga, así que reinténtalo allí.",
+      "otherPlaylist_many": "{{count}} quedaron igual: otras listas los descargan, así que reinténtalos allí.",
+      "otherPlaylist_other": "{{count}} quedaron igual: otras listas los descargan, así que reinténtalos allí.",
+      "failed": "No se pudo reintentar: {{error}}"
+    },
+    "nothingNeedsAttention": "Nada requiere tu atención. Un vídeo que falle aparecerá aquí con el siguiente paso."
   },
   "stt": {
     "engineStrength": {

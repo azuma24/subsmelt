@@ -19,13 +19,27 @@ const COUNT_TONE: Record<CountTone, string> = {
   neutral: "border-border text-muted",
 };
 
-export function CountChip({ n, label, tone = "neutral" }: { n: number; label: string; tone?: CountTone }) {
-  return (
+interface CountChipProps {
+  n: number;
+  label: string;
+  tone?: CountTone;
+  /** Makes the chip a button, with a full-height hit target around the same pill. */
+  onClick?: () => void;
+}
+
+export function CountChip({ n, label, tone = "neutral", onClick }: CountChipProps) {
+  const chip = (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs leading-6 ${COUNT_TONE[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs leading-6 ${COUNT_TONE[tone]} ${onClick ? "transition-colors group-hover:bg-surface-raised" : ""}`}
     >
       <b className="font-semibold tabular-nums">{n}</b> {label}
     </span>
+  );
+  if (!onClick) return chip;
+  return (
+    <button type="button" onClick={onClick} className="group inline-flex min-h-touch items-center rounded-full">
+      {chip}
+    </button>
   );
 }
 

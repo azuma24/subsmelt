@@ -12,6 +12,15 @@ import type { StatusDescriptor, StatusTone } from "../../ui/primitives";
 export const VIDEO_FILTERS = ["run", "wait", "done", "bad", "off"] as const;
 export type VideoFilter = (typeof VIDEO_FILTERS)[number];
 
+/** A playlist page's tabs: the filters, All, and the notes that could not be written. Kept in the URL as `show`. */
+export type PlaylistTab = VideoFilter | "all" | "blockedNotes";
+const PLAYLIST_TABS: readonly string[] = ["all", "blockedNotes", ...VIDEO_FILTERS];
+
+/** The tab a `show` URL parameter names; All for none or one this version does not know. */
+export function playlistTabOf(show: string | null): PlaylistTab {
+  return show !== null && PLAYLIST_TABS.includes(show) ? (show as PlaylistTab) : "all";
+}
+
 /** One segment of the row's pipeline bar: Download, Subtitles, Translate, Note. */
 export type PipeStep = "" | "done" | "now" | "wait" | "fail";
 

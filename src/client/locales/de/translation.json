@@ -1797,7 +1797,89 @@
         "action": "Ohne Hardlinks verschieben"
       },
       "moveAll": "Alle in Kanalordner verschieben"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Whisper-Backend nicht erreichbar",
+          "next": "Prüfe, ob das Backend läuft und seine Adresse in den Einstellungen stimmt, und wähle dann „Erneut versuchen“."
+        },
+        "backend_lost": {
+          "title": "Das Whisper-Backend ist bei diesem Video ausgefallen",
+          "next": "Es ist bei dieser Datei mehrmals weggebrochen; vielleicht ist die Datei zu groß dafür. Prüfe Speicher und Logs des Backends und wähle dann „Erneut versuchen“."
+        },
+        "transcription_failed": {
+          "title": "Whisper konnte dieses Video nicht transkribieren",
+          "next": "Das Backend hat mit dem Fehler unten geantwortet. Prüfe seine Logs und wähle dann „Erneut versuchen“."
+        },
+        "media_missing": {
+          "title": "Die heruntergeladene Datei fehlt",
+          "next": "Sie wurde nach dem Download verschoben oder gelöscht. „Erneut versuchen“ lädt sie noch einmal herunter."
+        },
+        "no_transcript": {
+          "title": "Es wurde kein Transkript erstellt",
+          "next": "Die Untertiteldatei, die die Notiz braucht, fehlt. „Erneut versuchen“ erstellt das Transkript neu."
+        },
+        "download_unavailable": {
+          "title": "Das Video ist privat oder wurde entfernt",
+          "next": "SubSmelt kann es nicht herunterladen. Ist es wieder öffentlich, wähle „Erneut versuchen“, sonst überspringe es."
+        },
+        "download_restricted": {
+          "title": "YouTube schränkt dieses Video ein",
+          "next": "Es hat eine Altersgrenze, ist nur für Mitglieder oder in deiner Region gesperrt. Füge bei einer Altersgrenze YouTube-Cookies in den Einstellungen hinzu und wähle dann „Erneut versuchen“."
+        },
+        "download_rate_limited": {
+          "title": "YouTube drosselt Downloads",
+          "next": "Warte eine Stunde oder füge YouTube-Cookies in den Einstellungen hinzu und wähle dann „Erneut versuchen“."
+        },
+        "download_format": {
+          "title": "Kein Download passt zu den Medieneinstellungen der Playlist",
+          "next": "Wähle über „Bearbeiten“ eine andere Qualität oder ein anderes Format und dann „Erneut versuchen“."
+        },
+        "download_folder": {
+          "title": "Der Download-Ordner liegt außerhalb des Medienordners",
+          "next": "Lege in den Einstellungen einen YouTube-Download-Ordner im Medienordner fest und wähle dann „Erneut versuchen“."
+        },
+        "download_failed": {
+          "title": "Der Download ist fehlgeschlagen",
+          "next": "yt-dlp ist vielleicht veraltet. Aktualisiere es in den Einstellungen und wähle dann „Erneut versuchen“."
+        },
+        "translation_failed": {
+          "title": "Übersetzung fehlgeschlagen",
+          "next": "Das Transkript bleibt erhalten. Prüfe die LLM-Verbindung in den Einstellungen und wähle dann „Erneut versuchen“, um neu zu übersetzen."
+        },
+        "unknown": {
+          "title": "Fehlgeschlagen",
+          "next": "SubSmelt kennt diesen Fehler nicht. Die Meldung unten sagt, was schiefging; mit „Erneut versuchen“ startest du einen neuen Versuch."
+        }
+      },
+      "unknownAfter_one": "Nach {{count}} Versuch fehlgeschlagen",
+      "unknownAfter_other": "Nach {{count}} Versuchen fehlgeschlagen",
+      "stopped": "SubSmelt versucht es nicht mehr von selbst.",
+      "stoppedAfter_one": "Nach {{count}} Versuch aufgegeben. SubSmelt versucht es nicht mehr von selbst.",
+      "stoppedAfter_other": "Nach {{count}} Versuchen aufgegeben. SubSmelt versucht es nicht mehr von selbst.",
+      "retrying": "SubSmelt versucht es {{time}} von selbst erneut",
+      "retryingSoon": "SubSmelt versucht es gleich von selbst erneut",
+      "settings": {
+        "stt": "Speech-to-text-Einstellungen öffnen",
+        "youtube": "YouTube-Einstellungen öffnen",
+        "llm": "LLM-Einstellungen öffnen"
+      }
+    },
+    "retryAll": {
+      "summary_one": "{{count}} Video ist fehlgeschlagen. Behebe, was es nennt, und versuche es dann erneut.",
+      "summary_other": "{{count}} Videos sind fehlgeschlagen. Behebe, was jedes nennt, und versuche sie dann gemeinsam erneut.",
+      "button": "Alle erneut versuchen ({{count}})",
+      "queued_one": "{{count}} Video für einen neuen Versuch eingereiht.",
+      "queued_other": "{{count}} Videos für einen neuen Versuch eingereiht.",
+      "none": "Kein fehlgeschlagenes Video wurde eingereiht.",
+      "removed_one": "{{count}} blieb unverändert: Die Playlist enthält es nicht mehr.",
+      "removed_other": "{{count}} blieben unverändert: Die Playlist enthält sie nicht mehr.",
+      "otherPlaylist_one": "{{count}} blieb unverändert: Eine andere Playlist lädt es herunter, versuche es dort erneut.",
+      "otherPlaylist_other": "{{count}} blieben unverändert: Andere Playlists laden sie herunter, versuche sie dort erneut.",
+      "failed": "Erneuter Versuch nicht möglich: {{error}}"
+    },
+    "nothingNeedsAttention": "Nichts braucht deine Aufmerksamkeit. Ein fehlgeschlagenes Video erscheint hier mit dem nächsten Schritt."
   },
   "stt": {
     "engineStrength": {

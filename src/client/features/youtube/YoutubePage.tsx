@@ -25,6 +25,7 @@ import { PlaylistList } from "./PlaylistList";
 import { PlacementBanner } from "./PlacementBanner";
 import { NotesPage, NotesHealth } from "./NotesPage";
 import { usePlaylistActions } from "./usePlaylistActions";
+import type { PlaylistTab } from "./video-status";
 import { Icon } from "../../ui/Icon";
 
 type DialogState = { kind: "follow"; follow: FollowKind } | { kind: "edit"; playlist: YoutubePlaylist } | null;
@@ -59,11 +60,13 @@ export function YoutubePage() {
   const ytdlpMissing = statusQuery.data?.ytdlp.available === false;
   const unmountedFolders = statusQuery.data?.unmountedDownloadFolders ?? [];
 
-  const openPlaylist = (playlist: YoutubePlaylist | null) =>
+  const openPlaylist = (playlist: YoutubePlaylist | null, tab: PlaylistTab = "all") =>
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (playlist) next.set("playlist", playlist.id);
       else next.delete("playlist");
+      if (playlist && tab !== "all") next.set("show", tab);
+      else next.delete("show");
       next.delete("tab");
       return next;
     });
@@ -230,6 +233,7 @@ export function YoutubePage() {
                   } else {
                     next.delete("tab");
                     next.delete("playlist");
+                    next.delete("show");
                   }
                   return next;
                 })

@@ -1797,7 +1797,89 @@
         "action": "Move without hard links"
       },
       "moveAll": "Move all into channel folders"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Couldn't reach the Whisper backend",
+          "next": "Check that the backend is running and that its address in Settings is right, then press Retry."
+        },
+        "backend_lost": {
+          "title": "The Whisper backend stopped during this video",
+          "next": "It went away several times on this file, which can mean the file is too much for it. Check the backend's memory and logs, then press Retry."
+        },
+        "transcription_failed": {
+          "title": "Whisper couldn't transcribe this video",
+          "next": "The backend answered with the error below. Check its logs, then press Retry."
+        },
+        "media_missing": {
+          "title": "The downloaded file is missing",
+          "next": "It was moved or deleted after the download. Retry downloads it again."
+        },
+        "no_transcript": {
+          "title": "No transcript was made",
+          "next": "The subtitle file the note needs is missing. Retry makes the transcript again."
+        },
+        "download_unavailable": {
+          "title": "The video is private or was removed",
+          "next": "SubSmelt can't download it. If it is public again, press Retry; if not, skip it."
+        },
+        "download_restricted": {
+          "title": "YouTube restricts this video",
+          "next": "It is age-restricted, members-only or blocked in your region. For an age limit, add YouTube cookies in Settings, then press Retry."
+        },
+        "download_rate_limited": {
+          "title": "YouTube is limiting downloads",
+          "next": "Wait an hour, or add YouTube cookies in Settings, then press Retry."
+        },
+        "download_format": {
+          "title": "No download matches this playlist's media settings",
+          "next": "Pick another quality or format with Edit, then press Retry."
+        },
+        "download_folder": {
+          "title": "The download folder is outside the media folder",
+          "next": "Set a YouTube download folder inside the media folder in Settings, then press Retry."
+        },
+        "download_failed": {
+          "title": "The download failed",
+          "next": "yt-dlp may be out of date. Update it in Settings, then press Retry."
+        },
+        "translation_failed": {
+          "title": "Translation failed",
+          "next": "The transcript is kept. Check the LLM connection in Settings, then press Retry to translate again."
+        },
+        "unknown": {
+          "title": "Failed",
+          "next": "SubSmelt doesn't recognise this error. The message below says what went wrong; press Retry to try again."
+        }
+      },
+      "unknownAfter_one": "Failed after {{count}} attempt",
+      "unknownAfter_other": "Failed after {{count}} attempts",
+      "stopped": "SubSmelt won't try again on its own.",
+      "stoppedAfter_one": "Stopped after {{count}} attempt. SubSmelt won't try again on its own.",
+      "stoppedAfter_other": "Stopped after {{count}} attempts. SubSmelt won't try again on its own.",
+      "retrying": "SubSmelt tries again on its own {{time}}",
+      "retryingSoon": "SubSmelt tries again on its own shortly",
+      "settings": {
+        "stt": "Open Speech-to-text settings",
+        "youtube": "Open YouTube settings",
+        "llm": "Open LLM settings"
+      }
+    },
+    "retryAll": {
+      "summary_one": "{{count}} video failed. Fix what it names, then retry it.",
+      "summary_other": "{{count}} videos failed. Fix what each one names, then retry them together.",
+      "button": "Retry all ({{count}})",
+      "queued_one": "Queued {{count}} video to try again.",
+      "queued_other": "Queued {{count}} videos to try again.",
+      "none": "No failed video was queued.",
+      "removed_one": "{{count}} was left as it is: the playlist no longer lists it.",
+      "removed_other": "{{count}} were left as they are: the playlist no longer lists them.",
+      "otherPlaylist_one": "{{count}} was left as it is: another playlist downloads it, so retry it there.",
+      "otherPlaylist_other": "{{count}} were left as they are: other playlists download them, so retry them there.",
+      "failed": "Could not retry: {{error}}"
+    },
+    "nothingNeedsAttention": "Nothing needs your attention. A video that fails shows up here with what to do next."
   },
   "stt": {
     "engine": {

@@ -5,10 +5,10 @@ import type { YoutubeChannelSummary, YoutubePlacementReport, YoutubePlaylist } f
 import { ActionButton, RowActionsMenu } from "../../ui/primitives";
 import { ChannelHeader } from "./ChannelHeader";
 import { groupByChannel, matchesSearch } from "./channel-groups";
-import { CountChip, Tag } from "./parts";
+import { CountChip, Tag, type CountTone } from "./parts";
 import { usePlacementMove, waitText } from "./PlacementBanner";
 import { availabilityLabel, followKind, profileLabel, relativeFromNow } from "./format";
-import { countByFilter } from "./video-status";
+import { countByFilter, type PlaylistTab, type VideoFilter } from "./video-status";
 import type { usePlaylistActions } from "./usePlaylistActions";
 import { Icon } from "../../ui/Icon";
 
@@ -22,7 +22,8 @@ interface PlaylistListProps {
   downloadDir: string;
   noteCounts?: Record<string, { saved: number; blocked: number }> | undefined;
   actions: ReturnType<typeof usePlaylistActions>;
-  onOpen: (playlist: YoutubePlaylist) => void;
+  /** Opens the playlist, on the tab a count chip names when one was pressed. */
+  onOpen: (playlist: YoutubePlaylist, tab?: PlaylistTab) => void;
   onEdit: (playlist: YoutubePlaylist) => void;
 }
 
@@ -101,6 +102,15 @@ export function PlaylistList({
     </div>
   );
 }
+
+/** A card's count chips in order; each opens the playlist on its tab. */
+const CHIPS: { filter: VideoFilter; tone: CountTone }[] = [
+  { filter: "done", tone: "ok" },
+  { filter: "run", tone: "run" },
+  { filter: "wait", tone: "neutral" },
+  { filter: "bad", tone: "bad" },
+  { filter: "off", tone: "neutral" },
+];
 
 /** The mark and the move of a playlist still in the folder it had before channel folders. Nothing for any other. */
 function OldFolderLine({ playlist, placement }: { playlist: YoutubePlaylist; placement: YoutubePlacementReport }) {
@@ -184,14 +194,28 @@ function PlaylistRow({
             {t("youtube.toast.checkFailed", { error: playlist.sync.lastError })}
           </p>
         )}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {notes && notes.blocked > 0 && <CountChip n={notes.blocked} label={t("youtube.notes.blocked")} tone="bad" />}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {notes && notes.blocked > 0 && (
+            <CountChip
+              n={notes.blocked}
+              label={t("youtube.notes.blocked")}
+              tone="bad"
+              onClick={() => onOpen(playlist, "blockedNotes")}
+            />
+          )}
           {notes && notes.saved > 0 && <CountChip n={notes.saved} label={t("youtube.notes.saved")} tone="ok" />}
-          {counts.done > 0 && <CountChip n={counts.done} label={t("youtube.tabs.done")} tone="ok" />}
-          {counts.run > 0 && <CountChip n={counts.run} label={t("youtube.tabs.run")} tone="run" />}
-          {counts.wait > 0 && <CountChip n={counts.wait} label={t("youtube.tabs.wait")} />}
-          {counts.bad > 0 && <CountChip n={counts.bad} label={t("youtube.tabs.bad")} tone="bad" />}
-          {counts.off > 0 && <CountChip n={counts.off} label={t("youtube.tabs.off")} />}
+          {CHIPS.map(
+            ({ filter, tone }) =>
+              counts[filter] > 0 && (
+                <CountChip
+                  key={filter}
+                  n={counts[filter]}
+                  label={t(`youtube.tabs.${filter}`)}
+                  tone={tone}
+                  onClick={() => onOpen(playlist, filter)}
+                />
+              ),
+          )}
           {playlist.counts.removed > 0 && <CountChip n={playlist.counts.removed} label={t("youtube.removedCount")} />}
         </div>
       </div>

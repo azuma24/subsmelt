@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
@@ -13,6 +14,7 @@ import { Icon } from "../../ui/Icon";
 import { Banner, Tag } from "./parts";
 import { UndoFilterBanner } from "./UndoFilterBanner";
 import { FolderMoveBanner } from "./FolderMoveBanner";
+import { explainsFailure, FailureNote, RetryAllBar } from "./NeedsAttention";
 import {
   availabilityLabel,
   followKind,
@@ -29,6 +31,7 @@ import {
   filterVideos,
   gpuHold,
   pickableVideos,
+  playlistTabOf,
   subtitleSummary,
   videoActionLabelKey,
   videoActions,
@@ -38,6 +41,7 @@ import {
   displayStatusCounts,
   type GpuHold,
   type PipeStep,
+  type PlaylistTab,
   type VideoFilter,
 } from "./video-status";
 
@@ -86,11 +90,30 @@ export function PlaylistDetail({
     [tasksQuery.data],
   );
   const context: RowContext = { hold, langCodes };
-  const [filter, setFilter] = useState<VideoFilter | "all" | "blockedNotes">("all");
+  // The tab lives in the URL, so a count chip on the playlist list can open this page on it.
+  const [params, setParams] = useSearchParams();
+  const filter = playlistTabOf(params.get("show"));
+  const setFilter = (tab: PlaylistTab) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "all") next.delete("show");
+        else next.set("show", tab);
+        return next;
+      },
+      { replace: true },
+    );
   const [limit, setLimit] = useState(PAGE_SIZE);
   // Videos picked on the Skipped tab to download together; kept while searching, cleared with the tab.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const tabStripRef = useRef<HTMLDivElement>(null);
+  // A tab the link opens, such as Needs attention from a count chip, can sit past the strip's edge on a phone.
+  useEffect(() => {
+    tabStripRef.current
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []);
 
   const videos = videosQuery.data?.videos ?? [];
   // Every count includes removed videos, as the list and the server's counts do; Kept is counts.all.
@@ -118,6 +141,7 @@ export function PlaylistDetail({
   const notTranslated = videos.filter(
     (video) => video.status === "done" && video.missing && !video.missing.media,
   ).length;
+  const failedCount = videos.filter((video) => video.status === "failed").length;
 
   const tabs = [
     { key: "all", label: t("youtube.tabs.all"), count: counts.all },
@@ -125,7 +149,7 @@ export function PlaylistDetail({
     ...VIDEO_FILTERS.map((f) => ({ key: f, label: t(`youtube.tabs.${f}`), count: counts[f] })),
   ];
   const selectTab = (key: string) => {
-    setFilter(key as VideoFilter | "all" | "blockedNotes");
+    setFilter(playlistTabOf(key));
     setLimit(PAGE_SIZE);
     setPicked(new Set());
   };
@@ -230,7 +254,7 @@ export function PlaylistDetail({
       </section>
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div data-scroll-strip className="fade-overflow-x min-w-0 overflow-x-auto">
+        <div ref={tabStripRef} data-scroll-strip className="fade-overflow-x min-w-0 overflow-x-auto">
           <Tabs tabs={tabs} activeKey={filter} onSelect={selectTab} />
         </div>
         <input
@@ -308,6 +332,10 @@ export function PlaylistDetail({
             {t("youtube.tabs.off")} ({counts.off})
           </button>
         </div>
+      ) : visible.length === 0 && filter === "bad" && !query ? (
+        <p className="rounded-md border border-dashed border-border px-4 py-12 text-center text-sm leading-6 text-muted">
+          {t("youtube.nothingNeedsAttention")}
+        </p>
       ) : visible.length === 0 ? (
         <div className="rounded-md border border-dashed border-border px-4 py-12 text-center text-sm text-muted">
           {t("youtube.noMatch")}{" "}
@@ -340,6 +368,7 @@ export function PlaylistDetail({
               {picking && pickable.length > 0 && (
                 <PickBar playlistId={playlist.id} pickable={pickable} picked={picked} onChange={setPicked} />
               )}
+              {filter === "bad" && failedCount > 1 && <RetryAllBar playlistId={playlist.id} count={failedCount} />}
               <VideoRows
                 videos={shown}
                 context={context}
@@ -509,10 +538,13 @@ interface VideoRowProps {
 
 function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
   const { t, i18n } = useTranslation();
+  const titleId = useId();
   const dim = video.status === "skipped" || video.status === "unavailable";
   const title = video.title || t("youtube.privateOrDeleted");
-  const note =
-    video.status === "unavailable"
+  const explained = explainsFailure(video);
+  const note = explained
+    ? null
+    : video.status === "unavailable"
       ? video.title
         ? t("youtube.privateOrDeleted")
         : null
@@ -524,7 +556,7 @@ function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
             ? t(video.missing.media ? "youtube.missing.mediaNote" : "youtube.missing.translationNote")
             : video.reason;
   const retry =
-    video.retry_after && (video.status === "queued" || video.status === "waiting")
+    !explained && video.retry_after && (video.status === "queued" || video.status === "waiting")
       ? t("youtube.retryAt", { time: relativeFromNow(video.retry_after, i18n.language) })
       : null;
   const meta = [
@@ -562,7 +594,9 @@ function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
           </label>
         )}
         <div className="min-w-0">
-          <p className="text-sm font-medium leading-5 text-text [overflow-wrap:anywhere]">{title}</p>
+          <p id={titleId} className="text-sm font-medium leading-5 text-text [overflow-wrap:anywhere]">
+            {title}
+          </p>
           <p className="mt-1 text-xs leading-5 text-faint">
             <span className="block [overflow-wrap:anywhere]">
               {meta.join(" · ")}
@@ -582,6 +616,7 @@ function VideoRow({ video, context, onAction, pick }: VideoRowProps) {
               </span>
             )}
           </p>
+          {explained && <FailureNote video={video} onRetry={() => onAction("retry")} titleId={titleId} />}
         </div>
       </div>
       <div className="col-start-1 row-start-2 flex flex-col items-start gap-2 md:col-start-auto md:row-start-auto">

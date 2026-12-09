@@ -4,6 +4,12 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [Unreleased]
+
+### Changed
+
+- **YouTube: Needs attention says what went wrong and what to do.** The count chips on a playlist card are buttons now: **Needs attention** opens the playlist on that tab, and so do Done, In progress, Waiting, Skipped and blocked notes for theirs. Each failed video says in plain words what went wrong and the next step, with a link to the right part of Settings where that is where the fix is: the Whisper backend could not be reached (check it is running and its address), the backend stopped during the video, Whisper answered with an error, the downloaded file is missing (Retry downloads it again), no transcript was made, the video is private or removed, YouTube restricts it (age, members-only or region) or is limiting downloads, no download matches the playlist's media settings, the download folder is outside the media folder, the download failed (update yt-dlp), or the translation failed. Anything else reads "Failed after N attempts". Each row also says whether SubSmelt has stopped trying, or when it tries again on its own, and keeps the system's own message below in smaller, selectable text. **Retry** sits on every failed row instead of only in the ⋯ menu, and **Retry all (N)** at the top of the tab queues every failed video in one go; it leaves a video the playlist no longer lists, or that another playlist downloads, and says how many and why. It is refused while a folder move of the playlist has not finished. SubSmelt now records why a video failed when it fails; videos that failed before this version are read from their message.
+
 ## [1.0.2] — 2026-12-09
 
 App only: keep using the Whisper backend **whisper-v1.0.0**.

@@ -1851,7 +1851,95 @@
         "action": "Mover sem links físicos"
       },
       "moveAll": "Mover todas para pastas de canal"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Não foi possível conectar ao backend do Whisper",
+          "next": "Verifique se o backend está rodando e se o endereço dele nas Configurações está certo, depois toque em “Tentar novamente”."
+        },
+        "backend_lost": {
+          "title": "O backend do Whisper parou durante este vídeo",
+          "next": "Ele caiu várias vezes com este arquivo, o que pode indicar que o arquivo é demais para ele. Verifique a memória e os logs do backend, depois toque em “Tentar novamente”."
+        },
+        "transcription_failed": {
+          "title": "O Whisper não conseguiu transcrever este vídeo",
+          "next": "O backend respondeu com o erro abaixo. Verifique os logs dele, depois toque em “Tentar novamente”."
+        },
+        "media_missing": {
+          "title": "O arquivo baixado sumiu",
+          "next": "Ele foi movido ou apagado depois do download. “Tentar novamente” baixa de novo."
+        },
+        "no_transcript": {
+          "title": "Nenhuma transcrição foi gerada",
+          "next": "O arquivo de legenda de que a nota precisa sumiu. “Tentar novamente” gera a transcrição de novo."
+        },
+        "download_unavailable": {
+          "title": "O vídeo é privado ou foi removido",
+          "next": "O SubSmelt não consegue baixá-lo. Se ele voltar a ser público, toque em “Tentar novamente”; se não, ignore-o."
+        },
+        "download_restricted": {
+          "title": "O YouTube restringe este vídeo",
+          "next": "Ele tem restrição de idade, é só para membros ou está bloqueado na sua região. Para restrição de idade, adicione cookies do YouTube nas Configurações, depois toque em “Tentar novamente”."
+        },
+        "download_rate_limited": {
+          "title": "O YouTube está limitando os downloads",
+          "next": "Espere uma hora ou adicione cookies do YouTube nas Configurações, depois toque em “Tentar novamente”."
+        },
+        "download_format": {
+          "title": "Nenhum download corresponde às configurações de mídia da playlist",
+          "next": "Escolha outra qualidade ou outro formato em “Editar”, depois toque em “Tentar novamente”."
+        },
+        "download_folder": {
+          "title": "A pasta de download está fora da pasta de mídia",
+          "next": "Defina nas Configurações uma pasta de download do YouTube dentro da pasta de mídia, depois toque em “Tentar novamente”."
+        },
+        "download_failed": {
+          "title": "O download falhou",
+          "next": "O yt-dlp pode estar desatualizado. Atualize-o nas Configurações, depois toque em “Tentar novamente”."
+        },
+        "translation_failed": {
+          "title": "A tradução falhou",
+          "next": "A transcrição foi mantida. Verifique a conexão com o LLM nas Configurações, depois toque em “Tentar novamente” para traduzir de novo."
+        },
+        "unknown": {
+          "title": "Falhou",
+          "next": "O SubSmelt não reconhece este erro. A mensagem abaixo diz o que deu errado; toque em “Tentar novamente” para tentar de novo."
+        }
+      },
+      "unknownAfter_one": "Falhou após {{count}} tentativa",
+      "unknownAfter_many": "Falhou após {{count}} tentativas",
+      "unknownAfter_other": "Falhou após {{count}} tentativas",
+      "stopped": "O SubSmelt não vai tentar de novo sozinho.",
+      "stoppedAfter_one": "Parou após {{count}} tentativa. O SubSmelt não vai tentar de novo sozinho.",
+      "stoppedAfter_many": "Parou após {{count}} tentativas. O SubSmelt não vai tentar de novo sozinho.",
+      "stoppedAfter_other": "Parou após {{count}} tentativas. O SubSmelt não vai tentar de novo sozinho.",
+      "retrying": "O SubSmelt tenta de novo sozinho {{time}}",
+      "retryingSoon": "O SubSmelt tenta de novo sozinho em instantes",
+      "settings": {
+        "stt": "Abrir configurações de Speech-to-text",
+        "youtube": "Abrir configurações do YouTube",
+        "llm": "Abrir configurações do LLM"
+      }
+    },
+    "retryAll": {
+      "summary_one": "{{count}} vídeo falhou. Corrija o que ele indica e tente de novo.",
+      "summary_many": "{{count}} vídeos falharam. Corrija o que cada um indica e tente todos de novo juntos.",
+      "summary_other": "{{count}} vídeos falharam. Corrija o que cada um indica e tente todos de novo juntos.",
+      "button": "Tentar todos novamente ({{count}})",
+      "queued_one": "{{count}} vídeo na fila para tentar de novo.",
+      "queued_many": "{{count}} vídeos na fila para tentar de novo.",
+      "queued_other": "{{count}} vídeos na fila para tentar de novo.",
+      "none": "Nenhum vídeo com falha entrou na fila.",
+      "removed_one": "{{count}} ficou como estava: a playlist não o lista mais.",
+      "removed_many": "{{count}} ficaram como estavam: a playlist não os lista mais.",
+      "removed_other": "{{count}} ficaram como estavam: a playlist não os lista mais.",
+      "otherPlaylist_one": "{{count}} ficou como estava: outra playlist o baixa, então tente de novo por lá.",
+      "otherPlaylist_many": "{{count}} ficaram como estavam: outras playlists os baixam, então tente de novo por lá.",
+      "otherPlaylist_other": "{{count}} ficaram como estavam: outras playlists os baixam, então tente de novo por lá.",
+      "failed": "Não foi possível tentar de novo: {{error}}"
+    },
+    "nothingNeedsAttention": "Nada precisa da sua atenção. Um vídeo que falhar aparece aqui com o próximo passo."
   },
   "stt": {
     "engineStrength": {

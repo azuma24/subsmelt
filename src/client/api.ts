@@ -43,6 +43,7 @@ import type {
   YoutubePlaylistFields,
   YoutubePreview,
   YoutubePipeline,
+  YoutubeRetryAllResult,
   YoutubeStatus,
   YoutubeBackfill,
   YoutubeVideo,
@@ -744,6 +745,10 @@ export const downloadYoutubeVideos = (playlistId: string, videoIds: string[]) =>
     `/youtube/playlists/${encodeURIComponent(playlistId)}/videos/download`,
     { method: "POST", body: JSON.stringify({ videoIds }) },
   );
+export const retryFailedYoutubeVideos = (playlistId: string) =>
+  fetchJSON<YoutubeRetryAllResult>(`/youtube/playlists/${encodeURIComponent(playlistId)}/videos/retry`, {
+    method: "POST",
+  });
 export const youtubeVideoAction = (videoId: string, action: YoutubeVideoAction) =>
   fetchJSON<YoutubeVideo>(`/youtube/videos/${encodeURIComponent(videoId)}/${action}`, { method: "POST" });
 export const uploadYoutubeCookies = (content: string) =>

@@ -1754,7 +1754,83 @@
         "action": "ハードリンクなしで移動"
       },
       "moveAll": "すべてチャンネルのフォルダへ移動"
-    }
+    },
+    "failure": {
+      "cause": {
+        "backend_unreachable": {
+          "title": "Whisperバックエンドに接続できません",
+          "next": "バックエンドが起動していること、設定のアドレスが正しいことを確認してから「再試行」を押してください。"
+        },
+        "backend_lost": {
+          "title": "この動画の処理中にWhisperバックエンドが停止しました",
+          "next": "このファイルで何度も接続が切れました。ファイルが重すぎる可能性があります。バックエンドのメモリとログを確認してから「再試行」を押してください。"
+        },
+        "transcription_failed": {
+          "title": "Whisperがこの動画を文字起こしできませんでした",
+          "next": "バックエンドが下のエラーを返しました。ログを確認してから「再試行」を押してください。"
+        },
+        "media_missing": {
+          "title": "ダウンロードしたファイルが見つかりません",
+          "next": "ダウンロード後に移動または削除されました。「再試行」で再ダウンロードします。"
+        },
+        "no_transcript": {
+          "title": "文字起こしが作成されませんでした",
+          "next": "ノートに必要な字幕ファイルがありません。「再試行」で文字起こしを作り直します。"
+        },
+        "download_unavailable": {
+          "title": "動画が非公開か削除されています",
+          "next": "SubSmeltはダウンロードできません。再び公開されたら「再試行」を、そうでなければスキップしてください。"
+        },
+        "download_restricted": {
+          "title": "YouTubeがこの動画を制限しています",
+          "next": "年齢制限、メンバー限定、または地域でブロックされています。年齢制限の場合は設定でYouTubeのCookieを追加してから「再試行」を押してください。"
+        },
+        "download_rate_limited": {
+          "title": "YouTubeがダウンロードを制限しています",
+          "next": "1時間待つか、設定でYouTubeのCookieを追加してから「再試行」を押してください。"
+        },
+        "download_format": {
+          "title": "プレイリストのメディア設定に合うダウンロードがありません",
+          "next": "「編集」で別の画質や形式を選んでから「再試行」を押してください。"
+        },
+        "download_folder": {
+          "title": "ダウンロードフォルダーがメディアフォルダーの外にあります",
+          "next": "設定でメディアフォルダー内のYouTubeダウンロードフォルダーを指定してから「再試行」を押してください。"
+        },
+        "download_failed": {
+          "title": "ダウンロードに失敗しました",
+          "next": "yt-dlpが古い可能性があります。設定で更新してから「再試行」を押してください。"
+        },
+        "translation_failed": {
+          "title": "翻訳に失敗しました",
+          "next": "文字起こしは残っています。設定でLLM接続を確認してから「再試行」を押すと翻訳し直します。"
+        },
+        "unknown": {
+          "title": "失敗しました",
+          "next": "SubSmeltが認識できないエラーです。下のメッセージに原因が書かれています。「再試行」でもう一度試せます。"
+        }
+      },
+      "unknownAfter_other": "{{count}}回試して失敗しました",
+      "stopped": "SubSmeltは自動では再試行しません。",
+      "stoppedAfter_other": "{{count}}回試して停止しました。SubSmeltは自動では再試行しません。",
+      "retrying": "SubSmeltが{{time}}に自動で再試行します",
+      "retryingSoon": "SubSmeltがまもなく自動で再試行します",
+      "settings": {
+        "stt": "音声文字起こしの設定を開く",
+        "youtube": "YouTubeの設定を開く",
+        "llm": "LLMの設定を開く"
+      }
+    },
+    "retryAll": {
+      "summary_other": "{{count}}件の動画が失敗しました。それぞれに示された点を直してから、まとめて再試行してください。",
+      "button": "すべて再試行 ({{count}})",
+      "queued_other": "{{count}}件の動画を再試行の待ちに追加しました。",
+      "none": "失敗した動画は待ちに追加されませんでした。",
+      "removed_other": "{{count}}件はそのままです。プレイリストに含まれなくなりました。",
+      "otherPlaylist_other": "{{count}}件はそのままです。別のプレイリストがダウンロードするため、そちらで再試行してください。",
+      "failed": "再試行できませんでした: {{error}}"
+    },
+    "nothingNeedsAttention": "確認が必要なものはありません。失敗した動画は、次にすべきことと一緒にここに表示されます。"
   },
   "stt": {
     "engineStrength": {
