@@ -1461,6 +1461,15 @@ Component tests (`*.test.tsx`) server-render a page with seeded query data
 through `src/client/test-render.tsx`. They see only the first frame: no effects
 and no clicks. Anything that needs a click belongs in `tests/browser/`.
 
+Test files run in parallel, each in its own process. `db.ts`, `config.ts` and
+`logger.ts` read `DATA_DIR` and `CONFIG_DIR` once, at import, so a test file
+whose imports reach them imports `src/server/scratch-state.fixtures.ts` first,
+or sets both folders before a dynamic import. `npm test` fails when a run
+created or changed the checkout's own `./data` or `./config`. A test whose
+subject is logic rather than a timer moves a mocked clock (`t.mock.timers`)
+instead of waiting. Browser tests run on parallel workers, each test with its
+own server, port and scratch folders (`tests/browser/fixtures.ts`).
+
 For the backend, run these from `backend-whisper/`:
 
 ```bash
