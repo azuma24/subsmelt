@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BENCHMARK_LINES, createBenchmarkRequest, estimateTokens } from "./benchmark-request.js";

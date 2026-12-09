@@ -1,3 +1,4 @@
+import "./scratch-state.fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -5,8 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { compileCorrectionsFor, type CorrectionRule, type CorrectionRuleSet } from "../shared/corrections.js";
 import { correctSubtitleContent, correctSubtitleFile, editCueTexts, mediaRelativePath } from "./corrections.js";
-
-process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-corrections-data-"));
 
 function rule(find: string, replace: string): CorrectionRule {
   return { id: find, find, replace, stage: "both", match: "word", caseSensitive: true, languages: [], enabled: true };

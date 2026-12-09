@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { REVIEW_ISSUES, type ReviewFlag } from "../../shared/review.js";

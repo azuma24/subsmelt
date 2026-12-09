@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cuesOf, parseSubtitle } from "./convert.js";

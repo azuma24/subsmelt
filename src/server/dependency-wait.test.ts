@@ -1,3 +1,4 @@
+import "./scratch-state.fixtures.js";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { DEPENDENCY_NOTICE_AFTER_MS, type WaitCause, type WaitingEngine } from "../shared/dependency-wait.js";

@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import os from "node:os";

@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { translateChunk, translateSingle, type TokenUsage } from "./ai-client.js";

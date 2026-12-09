@@ -1,3 +1,4 @@
+import "../scratch-state.fixtures.js";
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { MockLanguageModelV4 } from "ai/test";

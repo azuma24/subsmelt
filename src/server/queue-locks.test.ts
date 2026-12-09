@@ -1,3 +1,4 @@
+import "./scratch-state.fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { acquireConnectionLock, resetConnectionLocks, tryAcquireConnectionLock } from "./connection-lock.js";
