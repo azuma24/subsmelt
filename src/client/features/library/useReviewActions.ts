@@ -11,7 +11,7 @@ export function useReviewActions(jobId: number, onApplied: (indexes: readonly nu
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [states, setStates] = useState<ReadonlyMap<number, FlagActionState>>(new Map());
-  // Lines dismissed while this preview is open keep an Undo in place of their note until it closes.
+  // Lines dismissed while this preview is open stay listed under the flags filter until it closes.
   const [dismissedNow, setDismissedNow] = useState<ReadonlySet<number>>(new Set());
   const setState = useCallback((index: number, state?: FlagActionState) => {
     setStates((prev) => {

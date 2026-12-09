@@ -1,7 +1,7 @@
 import { errorMessage } from "../errors.js";
 import { languageKey } from "../youtube/subtitle-routes.js";
 import { type CompiledCorrection, splitChecked } from "../../shared/corrections.js";
-import type { ActiveReviewMode, ReviewFlag, ReviewResult } from "../../shared/review.js";
+import type { ActiveReviewMode, ReviewFlag, ReviewRefusal, ReviewResult, UnreadLines } from "../../shared/review.js";
 import { controlledAbortError, REQUEST_TIMEOUT_MS } from "./ai-client.js";
 import type { TranslationContext } from "./job-context.js";
 import { type AskLlm, createJsonAsk } from "./json-ask.js";
@@ -23,7 +23,17 @@ import { untranslatedLineCheck } from "./untranslated-line.js";
 
 export interface ReviewReport extends ReviewResult {
   rejected: number;
+  /** Where the lines of the outcome's gap are; none for a review that read every line. */
+  unread: UnreadLines;
 }
+
+/** The report of a review that could not run at all. */
+export const refusedReview = (reason: ReviewRefusal): ReviewReport => ({
+  outcome: { status: "skipped", reason },
+  flags: [],
+  rejected: 0,
+  unread: [],
+});
 
 /** Where a review keeps the lines it has gone past, so a stopped review goes on from there. */
 export interface ReviewProgressStore {
@@ -61,10 +71,10 @@ export async function runReview(run: ReviewRun): Promise<ReviewReport> {
   try {
     const proposal = await proposeReview(lines, run.context, ask, run.progress.load(key), onBatch, deadline);
     const { gap } = proposal;
-    if (gap && gap.lines >= gap.of)
-      return { outcome: { status: "skipped", reason: gap.reason }, flags: [], rejected: 0 };
+    if (gap && gap.lines >= gap.of) return refusedReview(gap.reason);
     const flags = settleSuggestions(proposal.flags, lines, mode, run.guard);
-    return { outcome: { status: "reviewed", mode, ...(gap && { gap }) }, flags, rejected: proposal.rejected };
+    const { rejected, unread } = proposal;
+    return { outcome: { status: "reviewed", mode, ...(gap && { gap }) }, flags, rejected, unread };
   } finally {
     run.onPhase?.(false);
   }

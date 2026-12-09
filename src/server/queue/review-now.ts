@@ -1,13 +1,15 @@
 import path from "node:path";
 import { defaultSetting } from "../config.js";
 import { correctionsForFile } from "../corrections.js";
-import { endJobReview } from "../db.js";
+import { endJobReview, returnJobToQueue } from "../db.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import { fileLangCodes } from "../language-codes.js";
 import { logger } from "../logger.js";
 import { broadcast } from "../sse.js";
 import { correctionGlossaryTerms } from "../../shared/corrections.js";
-import type { ActiveReviewMode } from "../../shared/review.js";
+import type { ReviewState } from "../../shared/jobs.js";
+import type { ActiveReviewMode, ReviewRefusal } from "../../shared/review.js";
+import { removeCueProgress } from "../translator/cue-progress.js";
 import { savedTranslationContext } from "../translator/job-context.js";
 import type { AskLlm } from "../translator/json-ask.js";
 import { type ReviewReport, reviewContextFor } from "../translator/review-job.js";
@@ -67,25 +69,59 @@ export async function reviewFinishedJob(
   return report;
 }
 
-/** Records the review in place of the job's earlier one; the job is done again, as its translation is. */
+/** How a review asked for by hand ended, for the UI to say so: with the file's name and, when it gave nothing, why. */
+export type ReviewEnd =
+  | { result: "reviewed" | "failed"; file: string }
+  | { result: "skipped"; file: string; reason: ReviewRefusal };
+
+/** Tells the UI where a job's review asked for by hand stands: waiting, running, or over (null). */
+export function announceReview(jobId: number, state: ReviewState | null, end?: ReviewEnd): void {
+  broadcast("job:review", { jobId, state, ...end });
+}
+
+/** Records what the review found; the job asks for no review any more. */
 export function settleReview(ctx: JobContext, report: ReviewReport): void {
-  const { job, srtName, langCode } = ctx;
+  const { job, srtName } = ctx;
   if (isJobCancelled(job.id)) throw new Error("JOB_CANCELLED");
   recordJobReview(job.id, srtName, report);
   endJobReview(job.id);
-  broadcast("job:done", { jobId: job.id, srtName, langCode });
+  const file = path.basename(job.output_path);
+  const { outcome } = report;
+  announceReview(
+    job.id,
+    null,
+    outcome.status === "skipped" ? { result: "skipped", file, reason: outcome.reason } : { result: "reviewed", file },
+  );
 }
 
-/** Ends a review that will not finish: the job is done again, its file and earlier review as they were. */
-export function abandonReview(ctx: JobContext, why: string): JobEnd {
-  const { job, srtName, langCode } = ctx;
+/** Sends a review a stop or an outage interrupted back to wait, with the lines it read kept for its next run. */
+export function pauseReview(ctx: JobContext, why: string): JobEnd {
+  const { job, srtName } = ctx;
+  returnJobToQueue(job.id);
+  logger.info("queue", `Review of ${srtName} interrupted by ${why}: it waits to go on`, job.id, { stage: "review" });
+  announceReview(job.id, "queued");
+  return "stopped";
+}
+
+/** Why a review ended with nothing recorded: the person cancelled it, or it failed with this message. */
+export type ReviewAbandoned = { cancelled: true } | { error: string };
+
+/** Ends a review that will not finish: its file and earlier review stay as they were, and nothing is left to resume. */
+export function abandonReview(ctx: JobContext, cause: ReviewAbandoned): JobEnd {
+  const why = "error" in cause ? cause.error : "it was cancelled";
+  const { job, srtName } = ctx;
   endJobReview(job.id);
+  removeCueProgress(job.output_path);
   logger.warn(
     "translate",
     `Review of ${srtName} ended without a result: ${why}. The translation and its earlier review stay as they were`,
     job.id,
     { stage: "review" },
   );
-  broadcast("job:done", { jobId: job.id, srtName, langCode });
+  announceReview(
+    job.id,
+    null,
+    "error" in cause ? { result: "failed", file: path.basename(job.output_path) } : undefined,
+  );
   return "settled";
 }

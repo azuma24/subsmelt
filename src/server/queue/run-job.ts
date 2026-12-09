@@ -41,7 +41,7 @@ import { loadSeriesGlossary } from "../translator/context.js";
 import { idleFirst } from "../translator/translation-job.js";
 import { type CleanupStep, cleanJobTranscript, withSourceLock } from "./transcript-cleanup.js";
 import { recordJobReview } from "./review-pass.js";
-import { abandonReview, reviewFinishedJob, settleReview } from "./review-now.js";
+import { abandonReview, announceReview, pauseReview, reviewFinishedJob, settleReview } from "./review-now.js";
 import type { AskLlm } from "../translator/json-ask.js";
 import type { UsageKind } from "../../shared/usage.js";
 import { loadCueProgress } from "../translator/cue-progress.js";
@@ -186,8 +186,13 @@ function beginJob(
   const langCode = task?.lang_code || "?";
   const targetLang = task?.target_lang || "";
 
-  logger.info("queue", `Started: ${srtName} → ${langCode} (job #${job.id})`, job.id);
-  broadcast("job:start", { jobId: job.id, srtName, langCode });
+  if (job.requested_review) {
+    logger.info("queue", `Review started: ${srtName} → ${langCode} (job #${job.id})`, job.id);
+    announceReview(job.id, "running");
+  } else {
+    logger.info("queue", `Started: ${srtName} → ${langCode} (job #${job.id})`, job.id);
+    broadcast("job:start", { jobId: job.id, srtName, langCode });
+  }
 
   const abort = new AbortController();
   registerAbort(job.id, abort);
@@ -613,9 +618,13 @@ function logReport(ctx: JobContext, { keptSource, untranslated }: TranslationRep
   });
 }
 
-/** Counts one LLM call toward the job's live totals and the usage ledger. */
+/**
+ * Counts one LLM call toward the job's live totals and the usage ledger. A
+ * review asked for by hand counts in the ledger alone: the job's totals are
+ * its translation's, which the estimate calibrates from.
+ */
 function recordJobUsage(ctx: JobContext, usage: UsageEvent): void {
-  addJobUsage(ctx.job.id, usage.inputTokens, usage.outputTokens);
+  if (!ctx.job.requested_review) addJobUsage(ctx.job.id, usage.inputTokens, usage.outputTokens);
   recordUsage({ ...usage, jobId: ctx.job.id, src: ctx.job.srt_path, srtName: ctx.srtName });
 }
 
@@ -650,7 +659,7 @@ function failJob(ctx: JobContext, error: unknown): JobEnd {
   // A stop wins over a cancel: every interrupted job goes back to pending,
   // none gets picked out as "Cancelled by user".
   if (!isStopRequested() && (message === "JOB_CANCELLED" || isJobCancelled(job.id))) {
-    if (job.requested_review) return abandonReview(ctx, "it was cancelled");
+    if (job.requested_review) return abandonReview(ctx, { cancelled: true });
     // A user cancel is terminal: the job ends as a cancelled error (Retry is
     // offered from there) instead of returning to the queue. Its finished chunks
     // stay on disk, so a later retry continues from them.
@@ -660,6 +669,7 @@ function failJob(ctx: JobContext, error: unknown): JobEnd {
     return "settled";
   }
   if (message === "STOP_REQUESTED" || isStopRequested()) {
+    if (job.requested_review) return pauseReview(ctx, "a stop request");
     // Graceful stop — reset job to pending so it can be picked up later. The
     // next run reports the cues it kept, so a pending job shows no progress.
     updateJob(job.id, { status: "pending", completed_cues: 0, error: null, duration_seconds: durationSeconds });
@@ -672,6 +682,10 @@ function failJob(ctx: JobContext, error: unknown): JobEnd {
     if (count >= CONNECTION_LOSS_LIMIT) {
       const lost = `Every LLM connection went away ${CONNECTION_LOSS_LIMIT} times while translating this file`;
       return recordFailure(ctx, new Error(lost, { cause: error }), durationSeconds);
+    }
+    if (job.requested_review) {
+      pauseReview(ctx, message);
+      return { outage: error, afterChunk: savedChunk };
     }
     // Like a stop, the job keeps its finished chunks on disk and waits in the queue.
     updateJob(job.id, { status: "pending", completed_cues: 0, error: null, duration_seconds: durationSeconds });
@@ -716,7 +730,7 @@ const KEPT_CHUNKS_NOTE = "Finished chunks are kept, and Retry continues from the
 function recordFailure(ctx: JobContext, error: unknown, durationSeconds: number): JobEnd {
   const { job, srtName, langCode, typed } = ctx;
   const message = errorMessage(error);
-  if (job.requested_review) return abandonReview(ctx, message);
+  if (job.requested_review) return abandonReview(ctx, { error: message });
   // Log raw error shape to help debug "Unknown translation error" cases
   logger.info(
     "translate",

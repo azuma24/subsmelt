@@ -152,7 +152,12 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     });
   }, []);
   const review = useReviewActions(jobId, dropEdits);
-  // A flag dismissed before this preview opened marks nothing; one dismissed in it keeps its Undo.
+  // Every flag keeps a note on its line, a dismissed one muted with its Undo.
+  const reviewNotes = useMemo(
+    () => new Map((previewData?.review?.flags ?? []).map((flag) => [flag.index, flag])),
+    [previewData?.review],
+  );
+  // A flag dismissed before this preview opened counts toward nothing; one dismissed in it stays listed.
   const reviewFlags = useMemo(
     () =>
       new Map(
@@ -173,12 +178,12 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       onChange,
       placeholder: t("dashboard.preview.editPlaceholder"),
       editedLabel: t("dashboard.preview.edited"),
-      reviewFlag: (index: number) => reviewFlags.get(index),
+      reviewFlag: (index: number) => reviewNotes.get(index),
       applyState: review.stateOf,
       applySuggestion: (flag: JobReviewFlag) => void review.apply(flag),
       dismissFlag: (flag: JobReviewFlag, dismissed: boolean) => void review.setDismissed(flag, dismissed),
     }),
-    [getValue, isDirty, onChange, t, reviewFlags, review.stateOf, review.apply, review.setDismissed],
+    [getValue, isDirty, onChange, t, reviewNotes, review.stateOf, review.apply, review.setDismissed],
   );
 
   // The effective translated text for a line: edited value if present, else

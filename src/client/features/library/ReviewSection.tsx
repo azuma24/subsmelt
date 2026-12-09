@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   type ActiveReviewMode,
   countReviewFlags,
@@ -6,8 +6,12 @@ import {
   type JobReviewFlag,
   parseReviewOutcome,
   type ReviewGap,
-  type ReviewSkip,
+  type ReviewRefusal,
 } from "../../../shared/review";
+import type { ReviewState } from "../../../shared/jobs";
+import { useJobActions } from "../../hooks/useJobActions";
+import { ActionButton } from "../../ui/primitives";
+import { REVIEW_STATE_KEY } from "./task-status";
 import { useFinishedJobPreview } from "../../hooks";
 import { type TFunction, useTranslation } from "../../i18n";
 import type { Job } from "../../types";
@@ -25,12 +29,8 @@ const OUTCOME_KEYS: Record<ActiveReviewMode, { applied: string; open: string }> 
 };
 
 export function ReviewSection({ job }: { job: Job }) {
-  // Review now takes its own button away; focus on it would drop out of the drawer.
-  const region = useRef<HTMLElement>(null);
-  const keepFocus = () => {
-    if (region.current?.contains(document.activeElement)) region.current.focus({ preventScroll: true });
-  };
-  const body = reviewBody(job, keepFocus);
+  const region = useKeptFocus(`${job.review_state}:${job.review_pass}`);
+  const body = reviewBody(job);
   if (!body) return null;
   // A body with nothing to show, as while a rerun replaces the review, leaves the section empty and hidden.
   return (
@@ -40,45 +40,89 @@ export function ReviewSection({ job }: { job: Job }) {
   );
 }
 
+// Review now and Cancel review each take their own button away when the review moves on, and focus
+// on it would drop out of the drawer: it goes to the section instead.
+function useKeptFocus(shown: string) {
+  const region = useRef<HTMLElement>(null);
+  const wasShown = useRef(shown);
+  // Read while rendering: the button that held focus is still in the document then, and gone once committed.
+  const held = useRef(false);
+  held.current = region.current?.contains(document.activeElement) ?? false;
+  useLayoutEffect(() => {
+    if (shown !== wasShown.current && held.current && document.activeElement === document.body)
+      region.current?.focus({ preventScroll: true });
+    wasShown.current = shown;
+  }, [shown]);
+  return region;
+}
+
 function ReviewHeading() {
   const { t } = useTranslation();
   return <div className={HEADING}>{t("review.title")}</div>;
 }
 
-function reviewBody(job: Job, onQueued: () => void) {
-  if (job.requested_review) return <ReviewQueued job={job} />;
+// A review that waits or runs sits on top of what the last one found: the file is a finished translation throughout.
+function reviewBody(job: Job) {
   const outcome = parseReviewOutcome(job.review_pass);
-  const offered = job.status === "done" && isReviewableOutput(job.output_path);
-  if (!outcome) return offered ? <NotReviewed job={job} onQueued={onQueued} /> : null;
-  const again = offered && <ReviewNowAction job={job} again onQueued={onQueued} />;
-  if (outcome.status === "skipped") return <ReviewSkipped reason={outcome.reason} action={again} />;
-  return <ReviewFindings jobId={job.id} mode={outcome.mode} gap={outcome.gap} action={outcome.gap && again} />;
+  const active = job.review_state && <ReviewInProgress job={job} state={job.review_state} />;
+  const offered = !active && job.status === "done" && isReviewableOutput(job.output_path);
+  if (!outcome) {
+    if (active) return <Unreviewed>{active}</Unreviewed>;
+    return offered ? <NotReviewed job={job} /> : null;
+  }
+  const again = offered && <ReviewNowAction job={job} again />;
+  if (outcome.status === "skipped") return <ReviewSkipped reason={outcome.reason} action={active || again} />;
+  const { mode, gap, retry } = outcome;
+  return (
+    <ReviewFindings jobId={job.id} mode={mode} gap={gap} retry={retry} action={active || ((gap || retry) && again)} />
+  );
 }
 
-function NotReviewed({ job, onQueued }: { job: Job; onQueued: () => void }) {
+function Unreviewed({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <ReviewHeading />
+      {children}
+    </>
+  );
+}
+
+function NotReviewed({ job }: { job: Job }) {
   const { t } = useTranslation();
   return (
     <>
       <ReviewHeading />
       <p className="text-sm text-text">{t("review.now.notReviewed")}</p>
-      <ReviewNowAction job={job} again={false} onQueued={onQueued} />
+      <ReviewNowAction job={job} again={false} />
     </>
   );
 }
 
-function ReviewQueued({ job }: { job: Job }) {
+/** The review asked for by hand, while it waits or runs, with the way to call it off. */
+function ReviewInProgress({ job, state }: { job: Job; state: ReviewState }) {
   const { t } = useTranslation();
+  const actions = useJobActions();
   return (
-    <>
-      <ReviewHeading />
-      <p className="text-sm text-text" role="status">
-        {t(job.status === "translating" ? "review.now.running" : "review.now.waiting")}
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-text">
+        <span className={`mr-2 inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.accent}`}>
+          {t(REVIEW_STATE_KEY[state])}
+        </span>
+        {t(state === "running" ? "review.now.running" : "review.now.waiting")}
       </p>
-    </>
+      <ActionButton
+        variant="ghost"
+        size="sm"
+        busy={actions.isCancellingReview}
+        onClick={() => actions.cancelReview(job.id)}
+      >
+        {t("review.now.cancel")}
+      </ActionButton>
+    </div>
   );
 }
 
-function ReviewSkipped({ reason, action }: { reason: ReviewSkip; action: React.ReactNode }) {
+function ReviewSkipped({ reason, action }: { reason: ReviewRefusal; action: React.ReactNode }) {
   const { t } = useTranslation();
   return (
     <>
@@ -93,11 +137,13 @@ function ReviewFindings({
   jobId,
   mode,
   gap,
+  retry,
   action,
 }: {
   jobId: number;
   mode: ActiveReviewMode;
   gap?: ReviewGap;
+  retry?: ReviewRefusal;
   action: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -125,6 +171,9 @@ function ReviewFindings({
       )}
       {gap && !loading && (
         <p className="mt-2 text-sm text-muted">{t(`review.gap.${gap.reason}`, { lines: gap.lines, total: gap.of })}</p>
+      )}
+      {retry && !loading && (
+        <p className="mt-2 text-sm text-muted">{`${t(`review.skipped.${retry}`)} ${t("review.retryKept")}`}</p>
       )}
       {!loading && action}
     </div>

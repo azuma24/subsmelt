@@ -110,7 +110,10 @@ function DismissedFlag({ flag, state, onDismiss, undo }: ReviewFlagNoteProps & {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="min-w-0 flex-1 text-muted">{t("review.dismissed")}</p>
+      <p className="min-w-0 flex-1 basis-64 leading-5 text-muted">
+        <span className={`${CHIP} ${TONE.muted}`}>{t(`review.issue.${flag.issue}`)}</span>
+        {t("review.dismissed")}
+      </p>
       <ActionButton
         ref={undo}
         variant="quiet"

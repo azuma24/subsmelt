@@ -6,6 +6,7 @@ import {
   parseReviewOutcome,
   type ReviewOutcome,
   type ReviewResult,
+  type UnreadLines,
 } from "../shared/review.js";
 
 interface FlagRow {
@@ -18,13 +19,31 @@ interface FlagRow {
   dismissed: number;
 }
 
-/** Replaces the job's review with a new one, whose flags start undismissed. */
-export function saveJobReview(jobId: number, review: ReviewResult): void {
+/**
+ * Records a review of the job. It replaces the earlier review only where it
+ * read the lines: one that gave nothing leaves the earlier review standing and
+ * notes on it why, and one that read part of the file keeps the earlier flags,
+ * dismissed or not, on the lines in `unread`. New flags start undismissed.
+ */
+export function saveJobReview(jobId: number, review: ReviewResult, unread: UnreadLines = []): void {
+  const stored = db.prepare("SELECT review_pass FROM jobs WHERE id = ?").pluck().get(jobId) as
+    | string
+    | null
+    | undefined;
+  const earlier = parseReviewOutcome(stored);
+  const setOutcome = db.prepare("UPDATE jobs SET review_pass = ? WHERE id = ?");
+  if (review.outcome.status === "skipped" && earlier?.status === "reviewed") {
+    setOutcome.run(JSON.stringify({ ...earlier, retry: review.outcome.reason } satisfies ReviewOutcome), jobId);
+    return;
+  }
   const insert = db.prepare(
-    "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT OR REPLACE INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
+  const flagged = db.prepare("SELECT cue_index FROM job_review_flags WHERE job_id = ?").pluck();
+  const remove = db.prepare("DELETE FROM job_review_flags WHERE job_id = ? AND cue_index = ?");
+  const wasRead = (index: number) => !unread.some(([from, to]) => index > from && index <= to);
   db.transaction(() => {
-    db.prepare("DELETE FROM job_review_flags WHERE job_id = ?").run(jobId);
+    for (const index of flagged.all(jobId) as number[]) if (wasRead(index)) remove.run(jobId, index);
     for (const flag of review.flags) {
       insert.run(
         jobId,
@@ -36,7 +55,7 @@ export function saveJobReview(jobId: number, review: ReviewResult): void {
         flag.applied ? 1 : 0,
       );
     }
-    db.prepare("UPDATE jobs SET review_pass = ? WHERE id = ?").run(JSON.stringify(review.outcome), jobId);
+    setOutcome.run(JSON.stringify(review.outcome), jobId);
   })();
 }
 

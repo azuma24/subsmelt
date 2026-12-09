@@ -17,7 +17,7 @@ import {
 } from "./transcription-progress";
 import type { QueuePlace } from "../../../shared/queue-order";
 import { languageState } from "./library-model";
-import { getTaskStatus, languageStatusDisplay, stageText, stageTone } from "./task-status";
+import { getTaskStatus, languageStatusDisplay, REVIEW_STATE_KEY, stageText, stageTone } from "./task-status";
 import { LanguageChip } from "./LanguageChip";
 
 const SECONDARY =
@@ -206,6 +206,9 @@ function LanguageActions({ srtPath, task, status, job, onPreview }: LanguageActi
             ? { label: t("dashboard.action.translateAnyway"), onClick: () => actions.retranslate(job.id) }
             : { label: t("dashboard.action.retranslate"), onClick: () => actions.retranslate(job.id) },
           details,
+          ...(job.review_state
+            ? [{ label: t("review.now.cancel"), onClick: () => actions.cancelReview(job.id), danger: true }]
+            : []),
         ]
       : state === "queued"
         ? [
@@ -277,6 +280,7 @@ export function SubtitleLanguages({
                   : place === "paused"
                     ? t("library.batch.pausedTag")
                     : `${t(languageStatusDisplay(task, status).labelKey ?? status)}${progress}`;
+              const review = job?.review_state ? t(REVIEW_STATE_KEY[job.review_state]) : null;
               return (
                 <li key={task.taskId} className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   <LanguageChip task={task} status={status} />
@@ -285,6 +289,11 @@ export function SubtitleLanguages({
                     <span className={`block text-xs ${state === "error" ? "text-danger" : "text-muted"}`}>
                       {state === "error" ? t("library.panel.seeError") : statusText}
                     </span>
+                    {review && (
+                      <span role="status" className="block text-xs text-accent">
+                        {review}
+                      </span>
+                    )}
                   </span>
                   <LanguageActions
                     srtPath={subtitle.srtPath}

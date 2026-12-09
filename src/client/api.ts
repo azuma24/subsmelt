@@ -313,6 +313,8 @@ export const setReviewFlagDismissed = (id: number, index: number, dismissed: boo
   });
 export const reviewJobNow = (id: number, opts?: FetchOpts) =>
   fetchJSON<{ ok: boolean; mode: ActiveReviewMode }>(`/jobs/${id}/review`, { ...opts, method: "POST" });
+export const cancelJobReview = (id: number, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean }>(`/jobs/${id}/review`, { ...opts, method: "DELETE" });
 export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts) =>
   fetchJSON<QualityFixResult>(`/jobs/${id}/quality-fix`, {
     ...opts,

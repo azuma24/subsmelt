@@ -29,7 +29,11 @@ export interface JobRow {
   /** What the transcript cleanup did, as JSON (see transcript-cleanup.ts); null when it never ran for this job. */
   transcript_cleanup: string | null;
   review_pass: string | null;
-  /** The mode Review now asked for while the job waits for or runs that review; null for a translation. */
+  /**
+   * The mode Review now asked for while the finished job waits for or runs that
+   * review; null otherwise. The row's status is done while it waits and
+   * translating while a worker holds it.
+   */
   requested_review: ActiveReviewMode | null;
   duration_seconds: number | null;
   input_tokens: number | null;
@@ -41,6 +45,21 @@ export interface JobRow {
   created_at: string | null;
   updated_at: string | null;
 }
+
+/** Where a review asked for by hand stands while its finished job holds one: waiting for the queue, or running. */
+export type ReviewState = "queued" | "running";
+
+/**
+ * The state of the job's translation. A job under a review asked for by hand
+ * is a finished translation, whatever its row says while a worker holds it.
+ */
+export const translationStatus = (job: Pick<JobRow, "status" | "requested_review">): string =>
+  job.requested_review ? "done" : job.status;
+
+export const reviewStateOf = (job: Pick<JobRow, "status" | "requested_review">): ReviewState | null => {
+  if (!job.requested_review) return null;
+  return job.status === "translating" ? "running" : "queued";
+};
 
 /** The LLM connection ("machine") a translating job runs on. */
 export interface JobConnection {
@@ -69,6 +88,11 @@ export interface Job extends Omit<JobRow, "analysis_context" | "analysis_work_ke
   analyzing_since: number | null;
   /** When the running review started (ms since epoch), or null. It runs once every cue is translated. */
   reviewing_since: number | null;
+  /**
+   * Set while a review asked for by hand waits or runs. `status` is done all
+   * the while: the file is a finished translation with a review on top.
+   */
+  review_state: ReviewState | null;
 }
 
 export interface JobsResponse {

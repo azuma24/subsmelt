@@ -2,6 +2,13 @@ import type { Job, ManualTranscriptionStage, TaskStatus } from "../../types";
 import type { ManualTranscriptionProgress } from "./transcription-progress";
 import { STATUS_ICON, STATUS_LABEL_KEY } from "../../app/constants";
 import type { IconName } from "../../ui/Icon";
+import type { ReviewState } from "../../../shared/jobs";
+
+/** How a review asked for by hand reads beside the finished language it reviews. */
+export const REVIEW_STATE_KEY: Record<ReviewState, string> = {
+  queued: "review.state.queued",
+  running: "dashboard.reviewing",
+};
 
 export function getTaskStatus(task: TaskStatus, jobsById: Map<number, Job>): string {
   const liveJob = task.jobId === null ? null : jobsById.get(task.jobId);

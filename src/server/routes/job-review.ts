@@ -1,17 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Express, Response } from "express";
-import { getAllSettings } from "../config.js";
+import { getAllSettings, getTask, restoredTaskError } from "../config.js";
 import { resolveConnectionPool } from "../connections.js";
-import { getJob, type JobRow, requestJobReview } from "../db.js";
+import { dropQueuedReview, getJob, type JobRow, requestJobReview } from "../db.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
-import { runQueueSafely } from "../queue.js";
+import { requestJobCancel, runQueueSafely } from "../queue.js";
+import { announceReview } from "../queue/review-now.js";
 import { jobReview, jobReviewFlag, setReviewFlagDismissed } from "../review-flags.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { readSettings } from "../settings-schema.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
+import { removeCueProgress } from "../translator/cue-progress.js";
 import { isSafeReplacement } from "../translator/review-pass.js";
+import { reviewStateOf } from "../../shared/jobs.js";
 import {
   type ApplyAllResult,
   type ApplySkip,
@@ -50,8 +53,24 @@ export function registerJobReviewRoutes(app: Express): void {
       return res.status(409).json({ error: "Only a finished translation can be reviewed", code: "review_not_done" });
     }
     logger.info("queue", `Review queued for ${path.basename(job.output_path)} (${mode} mode)`, job.id);
+    announceReview(job.id, "queued");
     setTimeout(() => runQueueSafely([job.id]), 100);
     res.json({ ok: true, mode });
+  });
+
+  // Cancels a review asked for by hand: one that waits leaves the queue with
+  // nothing kept to resume, one that runs is aborted. The job stays done.
+  app.delete("/api/jobs/:id/review", (req, res) => {
+    const job = getJob(parseInt(req.params.id, 10));
+    if (!job) return res.status(404).json({ error: "Job not found" });
+    if (dropQueuedReview(job.id) > 0) {
+      removeCueProgress(job.output_path);
+      logger.info("queue", `Review of ${path.basename(job.output_path)} taken out of the queue`, job.id);
+      announceReview(job.id, null);
+      return res.json({ ok: true });
+    }
+    if (reviewStateOf(job) === "running" && requestJobCancel(job.id)) return res.json({ ok: true });
+    res.status(409).json({ error: "This job has no review waiting or running", code: "review_not_active" });
   });
 
   // Writes the suggestion the job's last review left on one line, as long as
@@ -116,6 +135,8 @@ function refuseReviewNow(res: Response, job: JobRow): boolean {
     return true;
   };
   if (job.status !== "done") return refuse(409, "review_not_done", "Only a finished translation can be reviewed");
+  const task = getTask(job.task_id);
+  if (task?.restored) return refuse(409, "task_restored", restoredTaskError(task));
   if (!isReviewableOutput(job.output_path))
     return refuse(409, "review_unsupported_format", "The review reads SRT, VTT and ASS files");
   try {
@@ -124,6 +145,7 @@ function refuseReviewNow(res: Response, job: JobRow): boolean {
     return refuse(400, "invalid_path", errorMessage(error) || "Invalid media path");
   }
   if (!fs.existsSync(job.output_path)) return refuse(404, "output_missing", "The translated file is not on disk");
+  if (!fs.existsSync(job.srt_path)) return refuse(404, "source_missing", "The source subtitle is not on disk");
   if (resolveConnectionPool(getAllSettings()).pool.length === 0)
     return refuse(409, "no_connection", "No LLM connection is set up");
   return refuseOutputInUse(res, job);

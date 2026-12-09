@@ -13,7 +13,7 @@ import { useToast } from "../../ui/Toast";
  * Runs the review alone on a finished translation, after a confirm that says
  * what it costs. `again` when an earlier review exists, which the new one replaces.
  */
-export function ReviewNowAction({ job, again, onQueued }: { job: Job; again: boolean; onQueued: () => void }) {
+export function ReviewNowAction({ job, again }: { job: Job; again: boolean }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
   const { addToast } = useToast();
@@ -24,7 +24,6 @@ export function ReviewNowAction({ job, again, onQueued }: { job: Job; again: boo
   const mutation = useMutation({
     mutationFn: () => reviewJobNow(job.id),
     onSuccess: () => {
-      onQueued();
       addToast(t("review.now.queued", { file }), "success");
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
       void queryClient.invalidateQueries({ queryKey: ["queue-status"] });

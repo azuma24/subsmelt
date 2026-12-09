@@ -30,9 +30,22 @@ export interface ReviewGap {
   reason: ReviewSkip;
 }
 
+/** Why a whole review gave nothing: a ReviewSkip, or a source that is no longer the file the translation was made from. */
+export const REVIEW_REFUSALS = [...REVIEW_SKIPS, "source_changed"] as const;
+export type ReviewRefusal = (typeof REVIEW_REFUSALS)[number];
+
+/** Lines a review went past without reading them, as offsets into the file's lines: from, and up to but not including. */
+export type UnreadLines = readonly (readonly [from: number, to: number])[];
+
 export type ReviewOutcome =
-  | { status: "reviewed"; mode: ActiveReviewMode; gap?: ReviewGap }
-  | { status: "skipped"; reason: ReviewSkip };
+  | {
+      status: "reviewed";
+      mode: ActiveReviewMode;
+      gap?: ReviewGap;
+      /** Why a later review of the same translation gave nothing, which left this one standing. */
+      retry?: ReviewRefusal;
+    }
+  | { status: "skipped"; reason: ReviewRefusal };
 
 /** What one review found, before the owner acts on any of it. */
 export interface ReviewResult {
@@ -85,15 +98,17 @@ export function parseReviewOutcome(raw: string | null | undefined): ReviewOutcom
     const value = JSON.parse(raw) as Partial<Record<string, unknown>>;
     if (value.status === "reviewed" && (value.mode === "flag" || value.mode === "fix")) {
       const gap = parseGap(value.gap);
-      return { status: "reviewed", mode: value.mode, ...(gap && { gap }) };
+      const retry = parseRefusal(value.retry);
+      return { status: "reviewed", mode: value.mode, ...(gap && { gap }), ...(retry && { retry }) };
     }
-    const reason = parseSkip(value.reason);
+    const reason = parseRefusal(value.reason);
     if (value.status === "skipped" && reason) return { status: "skipped", reason };
   } catch {}
   return null;
 }
 
 const parseSkip = (value: unknown): ReviewSkip | undefined => REVIEW_SKIPS.find((skip) => skip === value);
+const parseRefusal = (value: unknown): ReviewRefusal | undefined => REVIEW_REFUSALS.find((skip) => skip === value);
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 

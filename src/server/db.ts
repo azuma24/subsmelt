@@ -246,19 +246,37 @@ db.exec("CREATE TABLE IF NOT EXISTS seen_top_folders (name TEXT PRIMARY KEY, see
 // Wire up logger
 setLogDb(db);
 
-// Jobs the previous process left translating go back to pending. Their next run
-// reports the cues it kept, so their progress count goes back to zero until then.
+/**
+ * Takes a job a worker held back to where the queue finds it again. A
+ * translation goes back to pending: its next run reports the cues it kept, so
+ * its progress count is zero until then. A review asked for by hand goes back
+ * to its finished job, which still asks for it.
+ */
+const BACK_TO_QUEUE = `UPDATE jobs SET
+  status = CASE WHEN requested_review IS NULL THEN 'pending' ELSE 'done' END,
+  completed_cues = CASE WHEN requested_review IS NULL THEN 0 ELSE total_cues END,
+  error = NULL, updated_at = datetime('now') WHERE status = 'translating'`;
+
+/** Jobs the previous process left running wait for the queue again. */
 export function resetInterruptedJobs(): number {
-  return db
-    .prepare(
-      "UPDATE jobs SET status = 'pending', completed_cues = 0, updated_at = datetime('now') WHERE status = 'translating'",
-    )
-    .run().changes;
+  return db.prepare(BACK_TO_QUEUE).run().changes;
+}
+
+/** Sends one running job back to wait; a job that is not running stays as it is. */
+export function returnJobToQueue(id: number): number {
+  return db.prepare(`${BACK_TO_QUEUE} AND id = ?`).run(id).changes;
 }
 
 // --- Row types (src/shared/jobs.ts: the client reads the same shapes) ---
 
 export type { JobRow, LogRow };
+
+/**
+ * The state of a job's translation, as translationStatus (src/shared/jobs.ts)
+ * gives it: done while a review asked for by hand holds the row. For the
+ * queries that tell scans and translate requests what each file's job is.
+ */
+const TRANSLATION_STATUS = "CASE WHEN requested_review IS NOT NULL THEN 'done' ELSE status END AS status";
 
 // --- Jobs ---
 
@@ -387,7 +405,7 @@ export interface JobTaskStatus {
 export function listJobTaskStatuses(): JobTaskStatus[] {
   return db
     .prepare(
-      "SELECT id, srt_path, output_path, task_id, status, output_claim IS NOT NULL AS owns_output, updated_at, source_track FROM jobs",
+      `SELECT id, srt_path, output_path, task_id, ${TRANSLATION_STATUS}, output_claim IS NOT NULL AS owns_output, updated_at, source_track FROM jobs`,
     )
     .all() as JobTaskStatus[];
 }
@@ -436,9 +454,9 @@ export function findJobForTask(
   srtPath: string,
   taskId: number,
 ): { id: number; task_id: number; status: string } | undefined {
-  return db.prepare("SELECT id, task_id, status FROM jobs WHERE srt_path = ? AND task_id = ?").get(srtPath, taskId) as
-    | { id: number; task_id: number; status: string }
-    | undefined;
+  return db
+    .prepare(`SELECT id, task_id, ${TRANSLATION_STATUS} FROM jobs WHERE srt_path = ? AND task_id = ?`)
+    .get(srtPath, taskId) as { id: number; task_id: number; status: string } | undefined;
 }
 
 /**
@@ -457,7 +475,9 @@ export function listJobPathsAndStatuses(): Array<{
   status: string;
   batch_id: number | null;
 }> {
-  return db.prepare("SELECT srt_path, output_path, video_path, status, batch_id FROM jobs").all() as Array<{
+  return db
+    .prepare(`SELECT srt_path, output_path, video_path, ${TRANSLATION_STATUS}, batch_id FROM jobs`)
+    .all() as Array<{
     srt_path: string;
     output_path: string;
     video_path: string | null;
@@ -469,18 +489,24 @@ export function listJobPathsAndStatuses(): Array<{
 const NOT_PAUSED =
   " AND (batch_id IS NULL OR batch_id NOT IN (SELECT id FROM translation_batches WHERE state = 'paused'))";
 
+/**
+ * A review asked for by hand that waits for the queue. Its job stays done, so
+ * everything that reads status sees the finished translation it is: no pause,
+ * cancel, clean-up or rename of waiting translations reaches it. A task
+ * restored without its language runs nothing (see restored-task-triggers.ts).
+ */
+const QUEUED_REVIEW =
+  "status = 'done' AND requested_review IS NOT NULL AND task_id NOT IN (SELECT id FROM tasks WHERE restored = 1)";
+
+/** What the queue takes: waiting translations outside a paused folder translation, and queued reviews. */
+const QUEUED_WORK = `((status = 'pending'${NOT_PAUSED}) OR (${QUEUED_REVIEW}))`;
+
+/** Waiting translations and queued reviews the queue would take, of `ids` when given. */
 export function countPendingJobs(ids?: Set<number> | null): number {
-  if (!ids || ids.size === 0) {
-    return (
-      db.prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${NOT_PAUSED}`).get() as { count: number }
-    ).count;
-  }
-  const values = Array.from(ids);
-  const placeholders = values.map(() => "?").join(",");
+  const values = ids && ids.size > 0 ? Array.from(ids) : [];
+  const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
   return (
-    db
-      .prepare(`SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'${NOT_PAUSED} AND id IN (${placeholders})`)
-      .get(...values) as { count: number }
+    db.prepare(`SELECT COUNT(*) AS count FROM jobs WHERE ${QUEUED_WORK}${filter}`).get(...values) as { count: number }
   ).count;
 }
 
@@ -489,14 +515,14 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
   const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
   // The Library shows each waiting job's place in this order (src/shared/queue-order.ts); routes/run-next.test.ts keeps the two in step.
   const select = db.prepare(
-    `SELECT * FROM jobs WHERE status = 'pending'${NOT_PAUSED}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
+    `SELECT * FROM jobs WHERE ${QUEUED_WORK}${filter} ORDER BY priority DESC, created_at ASC, id ASC LIMIT 1`,
   );
   const claim = db.prepare(
     "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
-  // A review of a finished translation keeps what the translation left, its last review included, until it records its own.
+  // A review of a finished translation keeps what the translation left: its figures, and its last review until this one records its own.
   const claimReview = db.prepare(
-    "UPDATE jobs SET status = 'translating', error = NULL, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
+    `UPDATE jobs SET status = 'translating', updated_at = datetime('now') WHERE id = ? AND ${QUEUED_REVIEW}`,
   );
   const clearReviewFlags = db.prepare("DELETE FROM job_review_flags WHERE job_id = ?");
   return db.transaction(() => {
@@ -510,22 +536,30 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
 }
 
 /**
- * Queues Review now for a finished job: it waits in the queue like any job and
- * reviews the translation on disk instead of translating. Returns 0 unless the job is done.
+ * Queues Review now for a finished job: the queue reviews the translation on
+ * disk instead of translating, and the job stays done while it waits. Returns
+ * 0 unless the job is done.
  */
 export function requestJobReview(id: number, mode: ActiveReviewMode): number {
   return db
-    .prepare(
-      "UPDATE jobs SET status = 'pending', requested_review = ?, error = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'done'",
-    )
+    .prepare("UPDATE jobs SET requested_review = ?, updated_at = datetime('now') WHERE id = ? AND status = 'done'")
     .run(mode, id).changes;
 }
 
-/** Ends a review of a finished job, however it ended: the job is done again, as its translation is. */
+/** Ends a review of a finished job, however it ended: the job is done, as its translation is, and asks for no review. */
 export function endJobReview(id: number): void {
   db.prepare(
-    "UPDATE jobs SET status = 'done', requested_review = NULL, completed_cues = total_cues, updated_at = datetime('now') WHERE id = ?",
+    "UPDATE jobs SET status = 'done', requested_review = NULL, completed_cues = total_cues, updated_at = datetime('now') WHERE id = ? AND requested_review IS NOT NULL",
   ).run(id);
+}
+
+/** Takes back a review that still waits for the queue. Returns 0 when the job has none waiting. */
+export function dropQueuedReview(id: number): number {
+  return db
+    .prepare(
+      "UPDATE jobs SET requested_review = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'done' AND requested_review IS NOT NULL",
+    )
+    .run(id).changes;
 }
 
 /** Jobs translating `srtPath` that have not settled yet: pending or translating. */
@@ -650,12 +684,7 @@ export function unpinJob(id: number) {
   ).run(AUTOMATIC_PRIORITY, BATCH_PRIORITY, id);
 }
 
-// A queued Review now leaves the queue without the job: its translation is done, so removing it ends the review.
-const DROP_QUEUED_REVIEW =
-  "UPDATE jobs SET status = 'done', requested_review = NULL, completed_cues = total_cues, updated_at = datetime('now') WHERE id = ? AND status = 'pending' AND requested_review IS NOT NULL";
-
 export function deleteJob(id: number): number {
-  if (db.prepare(DROP_QUEUED_REVIEW).run(id).changes > 0) return 1;
   return db.prepare("DELETE FROM jobs WHERE id = ? AND status != 'translating'").run(id).changes;
 }
 
@@ -664,11 +693,10 @@ export function deleteJobs(ids: number[]) {
   if (cleanIds.length === 0) return 0;
 
   const stmt = db.prepare("DELETE FROM jobs WHERE id = ? AND status = 'pending'");
-  const dropReview = db.prepare(DROP_QUEUED_REVIEW);
   let deleted = 0;
   const tx = db.transaction(() => {
     for (const id of cleanIds) {
-      deleted += dropReview.run(id).changes || stmt.run(id).changes;
+      deleted += stmt.run(id).changes;
     }
   });
   tx();

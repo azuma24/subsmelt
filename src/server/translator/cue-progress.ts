@@ -73,12 +73,19 @@ export function loadCueProgress(outputPath: string, workKey: string): CueProgres
 
 function readReview(raw: unknown): { review?: SavedReview } {
   if (!raw || typeof raw !== "object") return {};
-  const { key, done, flags, missed } = raw as Record<string, unknown>;
+  const { key, done, flags, missed, unread } = raw as Record<string, unknown>;
   if (typeof key !== "string" || !isCount(done) || !Array.isArray(flags)) return {};
   const read = flags.map(readFlag);
   if (!read.every((flag) => flag !== null)) return {};
   const left = readMissed(missed);
-  return { review: { key, done, flags: read, ...(left && { missed: left }) } };
+  return { review: { key, done, flags: read, ...(left && { missed: left, unread: readUnread(unread) }) } };
+}
+
+function readUnread(raw: unknown): [number, number][] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((range): [number, number][] =>
+    Array.isArray(range) && range.length === 2 && range.every(isCount) ? [[range[0], range[1]]] : [],
+  );
 }
 
 function readMissed(raw: unknown): ReviewProgress["missed"] {

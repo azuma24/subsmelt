@@ -2314,7 +2314,8 @@
       "no_answer": "Revisión omitida: el LLM no dio una respuesta útil, así que la traducción queda como está.",
       "unreachable": "Revisión omitida: no se pudo contactar con el LLM, así que la traducción queda como está.",
       "too_long": "Revisión omitida: una petición de revisión no cabe en la ventana de contexto del modelo, así que la traducción queda como está. Carga el modelo con un contexto mayor para revisar este archivo.",
-      "out_of_time": "Revisión omitida: se acabó el tiempo antes de revisar ninguna línea, así que la traducción queda como está."
+      "out_of_time": "Revisión omitida: se acabó el tiempo antes de revisar ninguna línea, así que la traducción queda como está.",
+      "source_changed": "Revisión omitida: el subtítulo de origen cambió desde esta traducción, así que sus líneas ya no coinciden. La traducción queda como está. Vuelve a traducir el archivo para revisarlo con el nuevo origen."
     },
     "count": {
       "meaning_one": "{{count}} error de sentido",
@@ -2417,13 +2418,24 @@
         "fix": "El LLM lee cada línea de {{file}} junto a su original, marca las líneas cuyo sentido es incorrecto y escribe en el archivo las correcciones que puede hacer."
       },
       "cost": "Cuesta aproximadamente otra pasada de los tokens de entrada del archivo y espera en la cola como una traducción.",
-      "replaces": "Revisa de nuevo el archivo entero, y sus marcas reemplazan a las actuales, incluidas las descartadas.",
+      "replaces": "Revisa de nuevo el archivo entero. Sus marcas reemplazan a las actuales en cada línea que lee, incluidas las descartadas. Si no puede ejecutarse, las actuales se mantienen.",
       "queued": "Revisión de {{file}} en cola.",
       "waiting": "Esperando en la cola para revisar esta traducción.",
-      "running": "Revisando esta traducción ahora. Sus marcas reemplazan a las anteriores cuando termine.",
+      "running": "Revisando esta traducción ahora. Los resultados anteriores se mantienen hasta que termine.",
       "outputMissing": "El archivo traducido no está en el disco, así que no hay nada que revisar.",
       "noConnection": "No hay ninguna conexión LLM configurada. Añade una en Ajustes para revisar.",
-      "failed": "No se pudo poner la revisión en cola. Comprueba la conexión con SubSmelt e inténtalo de nuevo."
+      "failed": "No se pudo poner la revisión en cola. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
+      "cancel": "Cancelar revisión",
+      "cancelled": "Revisión cancelada. La traducción y su revisión anterior quedan como estaban.",
+      "finished": "Revisión de {{file}} terminada.",
+      "ended": "La revisión de {{file}} terminó sin resultado. La traducción y su revisión anterior quedan como estaban."
+    },
+    "retryKept": "Los resultados que se muestran son de la revisión anterior.",
+    "state": {
+      "queued": "Revisión en cola"
+    },
+    "band": {
+      "queued": "{{count}} en espera de revisión"
     }
   }
 }

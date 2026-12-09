@@ -1,11 +1,21 @@
 import path from "node:path";
 import type { JobRow } from "../db.js";
-import { readFinishedOutput, rowText, sourceCues, writeOutputEdits } from "../finished-output.js";
+import { type FinishedOutput, readFinishedOutput, rowText, sourceCues, writeOutputEdits } from "../finished-output.js";
 import type { ActiveReviewMode } from "../../shared/review.js";
-import { isBlankCueText } from "./cues.js";
+import type { SubtitleCue } from "./convert.js";
+import { isBlankCueText, outputFollowsSource } from "./cues.js";
 import { loadCueProgress, removeCueProgress, saveCueProgress } from "./cue-progress.js";
 import type { ReviewLine } from "./review-pass.js";
-import { type ReviewReport, type ReviewRun, reviewFixes, runReview, suggestionGuardFor } from "./review-job.js";
+import {
+  type ReviewReport,
+  type ReviewRun,
+  refusedReview,
+  reviewFixes,
+  runReview,
+  suggestionGuardFor,
+} from "./review-job.js";
+
+const extOf = (file: string) => path.extname(file).slice(1).toLowerCase();
 
 /** Review now: what a review run needs besides the lines, which come from the files on disk. */
 export interface FinishedReview extends Omit<ReviewRun, "lines" | "progress" | "mode" | "guard"> {
@@ -25,8 +35,12 @@ export async function reviewFinishedOutput(
   mode: ActiveReviewMode,
   run: FinishedReview,
 ): Promise<ReviewReport> {
-  const lines = finishedLines(job);
   const { output_path: outputPath } = job;
+  const output = readFinishedOutput(job, true);
+  const source = { ext: extOf(job.srt_path), cues: sourceCues(job) };
+  // The review pairs lines by position, so a source that no longer lines up would have every line read as wrong.
+  if (!outputFollowsSource(source, output)) return refusedReview("source_changed");
+  const lines = finishedLines(source, output);
   const { languages, ...rest } = run;
   const report = await runReview({
     ...rest,
@@ -34,7 +48,7 @@ export async function reviewFinishedOutput(
     lines,
     guard: suggestionGuardFor({
       ...languages,
-      ext: path.extname(outputPath).slice(1).toLowerCase(),
+      ext: output.ext,
       sourceTexts: lines.map((line) => line.source.replace(/\n/g, " ").trim()),
     }),
     progress: {
@@ -61,13 +75,11 @@ export async function reviewFinishedOutput(
 }
 
 /** Each source line beside the line the output holds for it, as the preview pairs them. */
-function finishedLines(job: Pick<JobRow, "srt_path" | "output_path">): ReviewLine[] {
-  const sourceExt = path.extname(job.srt_path).slice(1).toLowerCase();
-  const output = readFinishedOutput(job, true);
-  return sourceCues(job).map((cue, i) => {
+function finishedLines(source: { ext: string; cues: SubtitleCue[] }, output: FinishedOutput): ReviewLine[] {
+  return source.cues.map((cue, i) => {
     const text = String(cue?.data?.text ?? "");
     return {
-      source: isBlankCueText(text, sourceExt) ? "" : text,
+      source: isBlankCueText(text, source.ext) ? "" : text,
       translation: rowText(output, i + 1),
       keptSource: false,
     };

@@ -2314,7 +2314,8 @@
       "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está.",
       "unreachable": "Revisão ignorada: não foi possível contatar o LLM, então a tradução fica como está.",
       "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo.",
-      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está."
+      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está.",
+      "source_changed": "Revisão ignorada: a legenda de origem mudou desde esta tradução, então as linhas não correspondem mais. A tradução fica como está. Traduza o arquivo de novo para revisá-lo com a nova origem."
     },
     "count": {
       "meaning_one": "{{count}} erro de sentido",
@@ -2417,13 +2418,24 @@
         "fix": "O LLM lê cada linha de {{file}} ao lado do original, marca as linhas com sentido errado e grava no arquivo as correções que conseguir fazer."
       },
       "cost": "Custa cerca de mais uma passada dos tokens de entrada do arquivo e espera na fila como uma tradução.",
-      "replaces": "Revisa o arquivo inteiro de novo, e as novas marcações substituem as atuais, inclusive as descartadas.",
+      "replaces": "Revisa o arquivo inteiro de novo. As novas marcações substituem as atuais em cada linha lida, inclusive as descartadas. Se ela não puder ser executada, as atuais ficam.",
       "queued": "Revisão de {{file}} na fila.",
       "waiting": "Esperando na fila para revisar esta tradução.",
-      "running": "Revisando esta tradução agora. As marcações dela substituem as anteriores quando terminar.",
+      "running": "Revisando esta tradução agora. Os resultados anteriores ficam até ela terminar.",
       "outputMissing": "O arquivo traduzido não está no disco, então não há nada para revisar.",
       "noConnection": "Nenhuma conexão LLM está configurada. Adicione uma nas Configurações para revisar.",
-      "failed": "Não foi possível colocar a revisão na fila. Verifique a conexão com o SubSmelt e tente de novo."
+      "failed": "Não foi possível colocar a revisão na fila. Verifique a conexão com o SubSmelt e tente de novo.",
+      "cancel": "Cancelar revisão",
+      "cancelled": "Revisão cancelada. A tradução e a revisão anterior ficam como estavam.",
+      "finished": "Revisão de {{file}} concluída.",
+      "ended": "A revisão de {{file}} terminou sem resultado. A tradução e a revisão anterior ficam como estavam."
+    },
+    "retryKept": "Os resultados mostrados aqui são da revisão anterior.",
+    "state": {
+      "queued": "Revisão na fila"
+    },
+    "band": {
+      "queued": "{{count}} aguardando revisão"
     }
   }
 }

@@ -2231,7 +2231,8 @@
       "no_answer": "Review skipped: the LLM gave no usable answer, so the translation stays as it is.",
       "unreachable": "Review skipped: the LLM could not be reached, so the translation stays as it is.",
       "too_long": "Review skipped: a review request does not fit the model's context window, so the translation stays as it is. Load the model with a larger context to review this file.",
-      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is."
+      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is.",
+      "source_changed": "Review skipped: the source subtitle changed since this translation, so their lines no longer match. The translation stays as it is. Re-translate the file to review it against the new source."
     },
     "count": {
       "meaning_one": "{{count}} meaning error",
@@ -2319,13 +2320,24 @@
         "fix": "The LLM reads each line of {{file}} beside its source, marks the lines whose meaning is wrong, and writes the corrections it can make into the file."
       },
       "cost": "It costs about one more pass of the file's input tokens, and it waits in the queue like a translation.",
-      "replaces": "It reviews the whole file again, and its flags replace the current ones, dismissed flags included.",
+      "replaces": "It reviews the whole file again. Its flags replace the current ones on every line it reads, dismissed flags included. If it cannot run, the current ones stay.",
       "queued": "Review queued for {{file}}.",
       "waiting": "Waiting in the queue to review this translation.",
-      "running": "Reviewing this translation now. Its flags replace the earlier ones when it finishes.",
+      "running": "Reviewing this translation now. The earlier findings stay until it finishes.",
       "outputMissing": "The translated file is not on disk, so there is nothing to review.",
       "noConnection": "No LLM connection is set up. Add one in Settings to review.",
-      "failed": "Could not queue the review. Check the connection to SubSmelt and try again."
+      "failed": "Could not queue the review. Check the connection to SubSmelt and try again.",
+      "cancel": "Cancel review",
+      "cancelled": "Review cancelled. The translation and its earlier review stay as they were.",
+      "finished": "Review finished for {{file}}.",
+      "ended": "The review of {{file}} ended without a result. The translation and its earlier review stay as they were."
+    },
+    "retryKept": "The findings here are from the earlier review.",
+    "state": {
+      "queued": "Review queued"
+    },
+    "band": {
+      "queued": "{{count}} waiting for review"
     }
   }
 }

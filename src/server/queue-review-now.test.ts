@@ -52,7 +52,7 @@ test("Review now with the review off flags in flag mode, changes nothing in the 
     ["review"],
   );
   const after = db.getJob(job)!;
-  assert.ok((after.input_tokens ?? 0) > (before.input_tokens ?? 0), "the review's tokens add to the translation's");
+  assert.equal(after.input_tokens, before.input_tokens, "the review's tokens stay out of the translation's totals");
   assert.equal(after.used_connections, before.used_connections);
   assert.equal(after.duration_seconds, before.duration_seconds);
   assert.equal(after.requested_review, null);
@@ -106,14 +106,14 @@ test("while it reviews, the job holds its file and says so; a stop sends it back
   await waitFor(() => llm.reviews.length === 2, "the second batch to stall");
 
   const listed = (await api<JobsResponse>("GET", "/api/jobs")).body.jobs.find((row) => row.id === job);
-  assert.equal(listed?.status, "translating");
+  assert.deepEqual([listed?.status, listed?.review_state], ["done", "running"]);
   assert.notEqual(listed?.reviewing_since, null);
   const refused = await api<{ code?: string }>("PUT", `/api/jobs/${job}/cues`, { edits: [{ index: 1, text: "x" }] });
   assert.equal(refused.body.code, "output_in_use");
 
   queue.requestStop();
   await waitFor(() => !queue.isQueueRunning(), "the queue to stop");
-  assert.equal(db.getJob(job)?.status, "pending");
+  assert.equal(db.getJob(job)?.status, "done");
   assert.equal(db.getJob(job)?.requested_review, "flag");
 
   stalled = false;
@@ -186,7 +186,7 @@ test("a review that reaches no connection waits for one, and the earlier review 
 
   assert.ok(settled, "the run ended to wait for a connection");
   assert.ok(queue.isWaitingForConnection());
-  assert.equal(db.getJob(job)?.status, "pending");
+  assert.equal(db.getJob(job)?.status, "done");
   assert.equal(db.getJob(job)?.requested_review, "flag");
   assert.equal(db.getJob(job)?.review_pass, earlier);
 });
@@ -204,22 +204,19 @@ test("Review now refuses a job that is not finished, a format it cannot read, an
   assert.equal(db.getJob(job)?.requested_review, null);
 });
 
-test("taking a queued review out of the queue ends the review and keeps the job, its file and its earlier review", async (t) => {
+test("removing waiting translations from the queue leaves a job queued for review, and its review, alone", async (t) => {
   useLlm(t, flagCue2);
   const { job, outputPath } = await useTranslatedJob(t);
   await reviewed(job, "flag");
   const earlier = db.getJob(job)?.review_pass;
   const bytes = fs.readFileSync(outputPath);
+  assert.equal(db.requestJobReview(job, "fix"), 1);
 
-  for (const remove of [
-    () => api("DELETE", `/api/jobs/${job}`),
-    () => api("POST", "/api/jobs/delete-selected", { ids: [job] }),
-  ]) {
-    assert.equal(db.requestJobReview(job, "fix"), 1);
-    assert.equal((await remove()).status, 200);
-    assert.equal(db.getJob(job)?.status, "done");
-    assert.equal(db.getJob(job)?.requested_review, null);
-    assert.equal(db.getJob(job)?.review_pass, earlier);
-    assert.deepEqual(fs.readFileSync(outputPath), bytes);
-  }
+  const removed = await api<{ deleted: number }>("POST", "/api/jobs/delete-selected", { ids: [job] });
+
+  assert.deepEqual([removed.status, removed.body.deleted], [200, 0]);
+  assert.equal(db.getJob(job)?.status, "done");
+  assert.equal(db.getJob(job)?.requested_review, "fix");
+  assert.equal(db.getJob(job)?.review_pass, earlier);
+  assert.deepEqual(fs.readFileSync(outputPath), bytes);
 });
