@@ -31,6 +31,8 @@ import type {
   WhisperModelDownloadResult,
   YoutubeNotesSyncState,
   YoutubeSecondBrain,
+  YoutubeChannelSummary,
+  YoutubePlacementReport,
   YoutubePlaylist,
   YoutubePlaylistFields,
   YoutubePreview,
@@ -626,13 +628,32 @@ export const getYoutubeNotesSyncState = (opts?: FetchOpts) =>
 export const getYoutubeSecondBrain = (opts?: FetchOpts) => fetchJSON<YoutubeSecondBrain>("/youtube/second-brain", opts);
 export const getYoutubePipeline = (opts?: FetchOpts) => fetchJSON<YoutubePipeline>("/youtube/pipeline", opts);
 export const getYoutubePlaylists = (opts?: FetchOpts) =>
-  fetchJSON<{ playlists: YoutubePlaylist[] }>("/youtube/playlists", opts);
+  fetchJSON<{ playlists: YoutubePlaylist[]; channels?: YoutubeChannelSummary[] }>("/youtube/playlists", opts);
+export const getYoutubePlacement = (opts?: FetchOpts) => fetchJSON<YoutubePlacementReport>("/youtube/placement", opts);
+export const continueYoutubePlacement = (withoutLinks = false) =>
+  fetchJSON<YoutubePlacementReport>("/youtube/placement/continue", {
+    method: "POST",
+    body: JSON.stringify({ withoutLinks }),
+  });
+export const keepYoutubePlacement = (playlistId: string) =>
+  fetchJSON<YoutubePlacementReport>(`/youtube/placement/${encodeURIComponent(playlistId)}/keep`, { method: "POST" });
+export const setYoutubeChannelSharing = (key: string, shared: boolean) =>
+  fetchJSON<{ channels: YoutubeChannelSummary[] }>(`/youtube/channels/${encodeURIComponent(key)}/sharing`, {
+    method: "PUT",
+    body: JSON.stringify({ shared }),
+  });
+export const renameYoutubeChannelFolder = (key: string, folder: string) =>
+  fetchJSON<{ placement: YoutubePlacementReport }>(`/youtube/channels/${encodeURIComponent(key)}/folder`, {
+    method: "PUT",
+    body: JSON.stringify({ folder }),
+  });
 export const getYoutubeVideos = (playlistId: string, opts?: FetchOpts) =>
   fetchJSON<{ videos: YoutubeVideo[] }>(`/youtube/playlists/${encodeURIComponent(playlistId)}/videos`, opts);
 export const previewYoutubePlaylist = (url: string, kind: "playlist" | "channel") =>
   fetchJSON<YoutubePreview>("/youtube/playlists/preview", { method: "POST", body: JSON.stringify({ url, kind }) });
-export const followYoutubePlaylist = (payload: YoutubePlaylistFields & { url: string; title: string }) =>
-  fetchJSON<YoutubePlaylist>("/youtube/playlists", { method: "POST", body: JSON.stringify(payload) });
+export const followYoutubePlaylist = (
+  payload: YoutubePlaylistFields & { url: string; title: string; channel?: string | null; channelId?: string | null },
+) => fetchJSON<YoutubePlaylist>("/youtube/playlists", { method: "POST", body: JSON.stringify(payload) });
 export const previewYoutubeFolderMove = (playlistId: string, folder: string) =>
   fetchJSON<YoutubeFolderMovePlan>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/preview`, {
     method: "POST",

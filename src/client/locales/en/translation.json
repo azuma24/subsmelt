@@ -1442,7 +1442,7 @@
       "name": "Name",
       "nameHint": "Leave it empty to show the title YouTube gives it.",
       "nameHintRenamed": "On YouTube: {{title}}. Clear the name to show that title again.",
-      "folderHint": "Downloads and notes are saved in this folder.",
+      "folderHint": "Downloads and notes are saved in this folder: the channel's folder, then the playlist's own.",
       "folderMoveHint": "Renaming the folder moves this playlist's downloads and notes into the new one. Apps that mirror your notes see them as moved.",
       "folderInUse": "{{title}} already saves into this folder. Choose another name so their files and notes stay apart."
     },
@@ -1539,7 +1539,7 @@
       "noteCount_one": "{{count}} note",
       "noteCount_other": "{{count}} notes",
       "noPlaylists": "No playlist is followed yet. Follow a playlist or channel first, then share it.",
-      "noneShared": "No playlist is shared yet. Open a playlist, choose Edit, and turn on Share with knowledge base.",
+      "noneShared": "No playlist is shared yet. On the YouTube page, turn on Share with knowledge base for a channel, or open a playlist, choose Edit, and turn it on there.",
       "openYoutube": "Open YouTube playlists",
       "guide": {
         "title": "How other tools read shared notes",
@@ -1638,7 +1638,8 @@
         "volumeAway": {
           "media": "The download folder {{path}} is missing or empty. Check that its volume is mounted.",
           "notes": "The notes folder {{path}} is missing or empty. Check that its volume is mounted."
-        }
+        },
+        "spelled_otherwise": "The folder {{path}} is already on disk, spelled differently from the folder this move would make. Rename one of them so the two are spelled the same."
       },
       "busy": {
         "download": "downloading {{titles}}",
@@ -1725,6 +1726,74 @@
           "done": "The move was forgotten. No file was moved."
         },
         "unfollowFirst": "A folder move of {{title}} did not finish. Finish it from the playlist before unfollowing."
+      }
+    },
+    "channel": {
+      "playlists_one": "{{count}} playlist",
+      "playlists_other": "{{count}} playlists",
+      "playlistsShown_one": "{{shown}} of {{count}} playlist shown",
+      "playlistsShown_other": "{{shown}} of {{count}} playlists shown",
+      "sharing": {
+        "all": "Every playlist is shared, and so is one followed later",
+        "none": "No playlist is shared",
+        "mixed": "Some playlists are shared. Turn on to share all."
+      },
+      "sharedToast_one": "{{count}} playlist of {{channel}} is shared with the knowledge base",
+      "sharedToast_other": "{{count}} playlists of {{channel}} are shared with the knowledge base",
+      "unsharedToast_one": "{{count}} playlist of {{channel}} is no longer shared with the knowledge base",
+      "unsharedToast_other": "{{count}} playlists of {{channel}} are no longer shared with the knowledge base",
+      "renameFolder": "Rename channel folder",
+      "unknown": "Channel not known yet",
+      "unknownHint": "YouTube names a playlist's channel at its next check. These playlists then join their channel.",
+      "folderDialog": {
+        "title": "Rename the folder of {{channel}}",
+        "label": "Channel folder",
+        "hint_one": "The {{count}} playlist in this folder moves into the new one with its downloads, subtitles and notes. Apps that mirror your notes see them as moved.",
+        "hint_other": "The {{count}} playlists in this folder move into the new one with their downloads, subtitles and notes, one playlist after the other. Apps that mirror your notes see them as moved.",
+        "action": "Rename and move",
+        "started": "The folder of {{channel}} is now {{folder}}. Its playlists are moving there."
+      }
+    },
+    "placement": {
+      "label": "Channel folders",
+      "title": {
+        "running": "Moving playlists into their channels' folders",
+        "refused": "No playlist was moved into its channel's folder",
+        "waiting_one": "{{count}} playlist is not in its channel's folder yet",
+        "waiting_other": "{{count}} playlists are not in their channels' folders yet",
+        "moved_one": "{{count}} playlist moved into its channel's folder",
+        "moved_other": "{{count}} playlists moved into their channels' folders"
+      },
+      "body": {
+        "running_one": "{{count}} playlist moved so far. Downloads and translations of the playlists below wait until each one has moved.",
+        "running_other": "{{count}} playlists moved so far. Downloads and translations of the playlists below wait until each one has moved.",
+        "waiting_one": "{{count}} playlist moved. Each playlist below stays in its old folder with nothing changed, and keeps working there. Continue tries again.",
+        "waiting_other": "{{count}} playlists moved. Each playlist below stays in its old folder with nothing changed, and keeps working there. Continue tries again.",
+        "moved_one": "It is now saved under its channel's name, with its notes. Stored paths moved with the files.",
+        "moved_other": "Each is now saved under its channel's name, with its notes. Stored paths moved with the files."
+      },
+      "state": {
+        "moving": "Moving now",
+        "queued": "Waiting for its turn"
+      },
+      "wait": {
+        "channel_unknown": "YouTube has not named this playlist's channel yet. After its next check it moves on its own.",
+        "not_run": "Not tried: the run stopped before this playlist's turn.",
+        "no_hard_links": "The disk at {{path}} cannot give a file a second name (a hard link), which is how SubSmelt moves a file without ever replacing another. Nothing is moved there on its own.",
+        "stopped": "Its move started and did not finish. Open the playlist to see what stopped it.",
+        "error": "Its move did not run: {{error}}"
+      },
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "more_one": "and {{count}} more playlist",
+      "more_other": "and {{count}} more playlists",
+      "continue": "Continue",
+      "keep": "Leave it here",
+      "dismiss": "Dismiss",
+      "withoutLinks": {
+        "title": "Move without hard links?",
+        "message": "On this disk SubSmelt can only check that a file's new path is free and then rename the file. If another program writes a file to that path in the moment between, the rename replaces it. SubSmelt holds its own downloads and translations meanwhile. Go on only if nothing else writes into the YouTube download folder or the notes folder right now.",
+        "action": "Move without hard links"
       }
     }
   },

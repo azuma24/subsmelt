@@ -29,6 +29,7 @@ export type SSEEventName =
   | "youtube:note"
   | "youtube:cooldown"
   | "youtube:folder-move"
+  | "youtube:placement"
   | "connection:benchmark"
   | "dependency:wait";
 
@@ -61,6 +62,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "youtube:note",
   "youtube:cooldown",
   "youtube:folder-move",
+  "youtube:placement",
   "connection:benchmark",
   "dependency:wait",
 ];
@@ -151,6 +153,7 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       // Read by the benchmark dialog alone.
       return [];
     case "youtube:playlist":
+    case "youtube:placement":
       return [["youtube"]];
     case "youtube:video":
       // Progress ticks carry a pct and patch the cached rows instead (withVideoProgress).

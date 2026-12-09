@@ -247,6 +247,14 @@ export function useYoutubePlaylistsQuery() {
   });
 }
 
+/** The move of playlists into Channel/Playlist folders; the youtube:placement event refreshes it. */
+export function useYoutubePlacementQuery() {
+  return useQuery({
+    queryKey: ["youtube", "placement"],
+    queryFn: ({ signal }) => api.getYoutubePlacement({ signal }),
+  });
+}
+
 /** A stopped folder move as the disk shows it now; any change to the playlist reads it again. */
 export function useYoutubeFolderMoveQuery(playlistId: string, enabled: boolean) {
   return useQuery({

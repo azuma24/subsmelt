@@ -72,6 +72,7 @@ import { errorMessage } from "../errors.js";
 import { folderKey, folderTakenBy } from "../../shared/youtube-folders.js";
 import {
   channelSeen,
+  channelSummaries,
   forgetPlaylistChannel,
   learnChannel,
   markPlaced,
@@ -304,7 +305,11 @@ export function registerYoutubeRoutes(
   });
 
   app.get("/api/youtube/playlists", (_req, res) => {
-    res.json({ playlists: readPlaylists().map((p) => playlistSummary(store, worker, p)) });
+    const follows = readPlaylists();
+    res.json({
+      playlists: follows.map((p) => playlistSummary(store, worker, p)),
+      channels: channelSummaries(follows),
+    });
   });
 
   // For a second-brain mirror: relative note folders only, never a host path.

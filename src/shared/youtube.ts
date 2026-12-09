@@ -328,12 +328,17 @@ export interface YoutubePreviewEntry {
 export interface YoutubePreview {
   id: string;
   title: string;
+  /** The channel the playlist belongs to. Sent back with the follow, so its folder and sharing follow the channel. */
   channel: string | null;
+  channelId: string | null;
   availability: string | null;
   count: number;
   unavailable: number;
   followed: boolean;
   name: string;
+  /** Channel/Playlist when the channel is known. */
   folder: string;
+  /** Whether a new playlist of this channel starts shared with the knowledge base: every followed one is. */
+  shared: boolean;
   entries: YoutubePreviewEntry[];
 }

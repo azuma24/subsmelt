@@ -21,6 +21,7 @@ import { FollowPlaylistDialog } from "./FollowPlaylistDialog";
 import type { FollowKind } from "./format";
 import { PlaylistDetail } from "./PlaylistDetail";
 import { PlaylistList } from "./PlaylistList";
+import { PlacementBanner } from "./PlacementBanner";
 import { NotesPage, NotesHealth } from "./NotesPage";
 import { usePlaylistActions } from "./usePlaylistActions";
 import { Icon } from "../../ui/Icon";
@@ -175,6 +176,7 @@ export function YoutubePage() {
     return (
       <PlaylistList
         playlists={playlists}
+        channels={playlistsQuery.data?.channels ?? []}
         downloadDir={downloadDir}
         noteCounts={notesSummary.data?.countsByPlaylist}
         actions={actions}
@@ -192,6 +194,9 @@ export function YoutubePage() {
           <Banner tone="bad" title={t("youtube.banner.noYtdlp")}>
             {t("youtube.banner.noYtdlpHint")}
           </Banner>
+        )}
+        {!selectedId && !notesTab && (
+          <PlacementBanner onOpen={(playlistId) => openPlaylist(playlists.find((p) => p.id === playlistId) ?? null)} />
         )}
         {!(selected && isMobile) && unmountedFolders.length > 0 && (
           <Banner tone="bad" title={t("youtube.banner.unmountedTitle")}>

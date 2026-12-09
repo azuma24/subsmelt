@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import { useTranslation } from "../../i18n";
-import type { YoutubePlaylist } from "../../types";
+import type { YoutubeChannelSummary, YoutubePlaylist } from "../../types";
 import { ActionButton, RowActionsMenu } from "../../ui/primitives";
+import { ChannelHeader } from "./ChannelHeader";
+import { groupByChannel, matchesSearch } from "./channel-groups";
 import { CountChip, Tag } from "./parts";
 import { availabilityLabel, followKind, profileLabel, relativeFromNow } from "./format";
 import { countByFilter } from "./video-status";
@@ -11,6 +13,8 @@ import { Icon } from "../../ui/Icon";
 
 interface PlaylistListProps {
   playlists: YoutubePlaylist[];
+  /** The channels the playlists belong to; a playlist in none of them has no known channel yet. */
+  channels: YoutubeChannelSummary[];
   /** The YouTube download folder, relative to the media root as the Library names folders. */
   downloadDir: string;
   noteCounts?: Record<string, { saved: number; blocked: number }> | undefined;
@@ -19,15 +23,24 @@ interface PlaylistListProps {
   onEdit: (playlist: YoutubePlaylist) => void;
 }
 
-export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOpen, onEdit }: PlaylistListProps) {
+export function PlaylistList({
+  playlists,
+  channels,
+  downloadDir,
+  noteCounts,
+  actions,
+  onOpen,
+  onEdit,
+}: PlaylistListProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [selectedOnly, setSelectedOnly] = useState(false);
+  const channelName = (playlist: YoutubePlaylist) =>
+    channels.find((channel) => channel.playlistIds.includes(playlist.id))?.name;
   const visible = playlists.filter(
-    (p) =>
-      (!selectedOnly || p.secondBrainExport) &&
-      `${p.title} ${p.youtubeTitle} ${p.folder}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    (p) => (!selectedOnly || p.secondBrainExport) && matchesSearch(p, channelName(p), search),
   );
+  const groups = groupByChannel(visible, channels);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
@@ -53,19 +66,33 @@ export function PlaylistList({ playlists, downloadDir, noteCounts, actions, onOp
           {t("youtube.noMatch")}
         </p>
       )}
-      <ul data-testid="primary-content" className="space-y-3">
-        {visible.map((playlist) => (
-          <PlaylistRow
-            key={playlist.id}
-            playlist={playlist}
-            downloadDir={downloadDir}
-            noteCounts={noteCounts}
-            actions={actions}
-            onOpen={onOpen}
-            onEdit={onEdit}
-          />
+      <div data-testid="primary-content" className="space-y-6">
+        {groups.map(({ channel, playlists: own }) => (
+          <section key={channel?.key ?? ""} className="space-y-3">
+            {channel ? (
+              <ChannelHeader channel={channel} shown={own.length} downloadDir={downloadDir} />
+            ) : (
+              <div className="border-b border-border pb-2">
+                <h2 className="text-xl font-semibold leading-7 text-text">{t("youtube.channel.unknown")}</h2>
+                <p className="text-xs leading-5 text-faint">{t("youtube.channel.unknownHint")}</p>
+              </div>
+            )}
+            <ul className="space-y-3">
+              {own.map((playlist) => (
+                <PlaylistRow
+                  key={playlist.id}
+                  playlist={playlist}
+                  downloadDir={downloadDir}
+                  noteCounts={noteCounts}
+                  actions={actions}
+                  onOpen={onOpen}
+                  onEdit={onEdit}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }
@@ -77,7 +104,7 @@ function PlaylistRow({
   actions,
   onOpen,
   onEdit,
-}: { playlist: YoutubePlaylist } & Omit<PlaylistListProps, "playlists">) {
+}: { playlist: YoutubePlaylist } & Omit<PlaylistListProps, "playlists" | "channels">) {
   const { t, i18n } = useTranslation();
   const counts = countByFilter(playlist.counts.byStatus);
   const notes = noteCounts?.[playlist.id];

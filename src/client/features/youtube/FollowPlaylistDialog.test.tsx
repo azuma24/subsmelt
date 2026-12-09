@@ -47,6 +47,7 @@ test("the playlist list tags only shared playlists, with the same words as its f
     renderPage(
       <PlaylistList
         playlists={[playlist(shared)]}
+        channels={[]}
         downloadDir="YouTube"
         actions={actions}
         onOpen={() => undefined}
