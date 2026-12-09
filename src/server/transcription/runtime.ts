@@ -291,13 +291,13 @@ function languageNamedPath(
   requested: string,
   detected: string | undefined,
   format: TranscriptionOutputFormat,
-  overwrite: boolean,
+  mayOverwrite: (named: string) => boolean,
 ): string | null {
   const language = requested === "auto" ? detected : requested;
   if (!language || !REPORTED_LANGUAGE.test(language)) return null;
   const named = localTranscriptionOutputPath(videoPath, standardLangCode(language, preferredChinese()), format);
   if (path.dirname(named) !== path.dirname(videoPath)) return null;
-  if (fs.existsSync(named) && !overwrite) return null;
+  if (fs.existsSync(named) && !mayOverwrite(named)) return null;
   return named;
 }
 
@@ -316,6 +316,7 @@ export interface TranscriptionAttemptOptions {
    * unattended runs leave it off and never replace a subtitle.
    */
   overwrite?: boolean;
+  replaces?: (named: string) => boolean;
   forceRecognition?: boolean;
   /** An unattended intake may only publish while this revision still lacks a sidecar. */
   subtitleIntakeRevision?: string;
@@ -438,14 +439,18 @@ class TranscriptionAttempt {
     // Named with the standard code of its language (Movie.eng.srt), the one Whisper
     // was given or the one it detected, unless a subtitle is already there under
     // it and the user did not confirm an overwrite.
+    const mayOverwrite = (file: string) => opts.overwrite === true || opts.replaces?.(file) === true;
     const namedPath = languageNamedPath(
       opts.videoPath,
       request.language,
       result.language,
       request.output_format,
-      opts.overwrite === true,
+      mayOverwrite,
     );
     const finalPath = namedPath ?? this.ctx.outputPath;
+    if (opts.replaces && !namedPath && fs.existsSync(finalPath) && !mayOverwrite(finalPath)) {
+      throw new Error(`${path.basename(finalPath)} is already there, so the new transcript was not written`);
+    }
     const content = publishableContent(result);
     const intakeRevision = opts.subtitleIntakeRevision;
     if (intakeRevision !== undefined) {
