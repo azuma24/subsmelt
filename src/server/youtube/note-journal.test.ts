@@ -153,6 +153,8 @@ test("malformed, foreign-generation and ahead-of-head cursors are refused by cod
   const { journal } = store;
   const gen = journal.generation();
   const foreign = gen === "0123456789abcdef" ? "fedcba9876543210" : "0123456789abcdef";
+  // A random generation can be all digits, which has no upper-case spelling.
+  const upperCase = /[a-f]/.test(gen) ? gen.toUpperCase() : `A${gen.slice(1)}`;
   const code = (cursor: string) => {
     try {
       journal.resolveCursor(cursor);
@@ -166,16 +168,7 @@ test("malformed, foreign-generation and ahead-of-head cursors are refused by cod
   assert.equal(journal.resolveCursor(""), 0);
   assert.equal(journal.resolveCursor(`${gen}.0`), 0);
   assert.equal(journal.resolveCursor(`${gen}.1`), 1);
-  for (const bad of [
-    "junk",
-    "1",
-    `${gen}`,
-    `${gen}.`,
-    `${gen}.01`,
-    `${gen}.-1`,
-    `${gen}.1.5`,
-    `${gen.toUpperCase()}.1`,
-  ])
+  for (const bad of ["junk", "1", `${gen}`, `${gen}.`, `${gen}.01`, `${gen}.-1`, `${gen}.1.5`, `${upperCase}.1`])
     assert.equal(code(bad), "cursor_malformed", bad);
   assert.equal(code(`${foreign}.1`), "cursor_generation");
   assert.equal(code(`${gen}.2`), "cursor_ahead");
