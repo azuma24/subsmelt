@@ -17,7 +17,7 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { findPlaylist } = await import("../playlists.js");
-const { noSpeechVideos, transcriptionHistory } = await import("../../transcription-history.js");
+const { NoSpeechRegistry, noSpeechVideos, transcriptionHistory } = await import("../../transcription-history.js");
 const { folderMoveHolding } = await import("../../folder-move-lock.js");
 const { provesMoved } = await import("./classify.js");
 const { finishFolderMove, forgetFolderMove, moveFolder, resumeFolderMoves, stoppedMove } = await import("./index.js");
@@ -159,6 +159,16 @@ test("a move whose history cannot be saved is not called moved, and Finish move 
   assert.equal(savedHistory().find((entry) => entry.id === own)?.inputPath, moved(video!.media));
   assert.deepEqual([savedSilent().includes(moved(video!.media)), savedSilent().includes(video!.media)], [true, false]);
   assert.equal(stoppedMove(SERENITY), null);
+});
+
+test("a list of silent videos that could not be read is not carried as an empty one", () => {
+  const unreadable = path.join(tmp, "a-folder-where-the-list-should-be");
+  fs.mkdirSync(unreadable, { recursive: true });
+  assert.throws(() => new NoSpeechRegistry(unreadable).movePaths(() => null), /EISDIR/);
+  assert.equal(
+    new NoSpeechRegistry(path.join(tmp, "no-list-yet.json")).movePaths(() => null),
+    0,
+  );
 });
 
 test("a move killed after its stored paths were rewritten carries the history and the rules' folders at the next start", async (t) => {
