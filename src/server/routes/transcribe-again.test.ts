@@ -23,7 +23,7 @@ const { registerTranscriptionRoutes } = await import("./transcription.js");
 const { transcriptionWork, WorkRunner, WorkStore } = await import("../transcription/work.js");
 const { createWorkPlan } = await import("../transcription/work-plan.js");
 const { transcribeAgainInput } = await import("../transcription/again-plan.js");
-const { markTranscribed } = await import("../transcript-marks.js");
+const { contentSha, markTranscribed } = await import("../transcript-marks.js");
 const { saveFolderSettings } = await import("../folder-settings.js");
 const { emptyFolderSettings } = await import("../../shared/folder-settings.js");
 const { scanFolder } = await import("../scanner.js");
@@ -48,11 +48,13 @@ const french = taskOf("French", "fra");
 const srt = (text: string) => `1\n00:00:01,000 --> 00:00:02,000\n${text}\n`;
 
 type Answer = { language: string; text: string; after?: Promise<void> } | { error: string } | "hang";
-const backend = { answers: [] as Answer[], requests: 0 };
+const backend = { answers: [] as Answer[], requests: 0, lastUpload: "" };
 const whisper = http.createServer(async (req, res) => {
-  for await (const _chunk of req);
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk);
   if (req.url !== "/transcribe/upload/stream") return res.writeHead(404).end();
   backend.requests++;
+  backend.lastUpload = Buffer.concat(chunks).toString("latin1");
   const answer = backend.answers.shift() ?? { error: "no answer was set up" };
   if (answer !== "hang" && "after" in answer) await answer.after;
   if (answer === "hang") return res.writeHead(200, { "Content-Type": "application/x-ndjson" }).write("\n");
@@ -417,6 +419,8 @@ test("a translation still waiting to run from the transcript is refused with wha
   assert.deepEqual(fs.readdirSync(show.dir).sort(), ["Show.kor.srt", "Show.mkv"]);
 });
 
+const asWritten = (file: string) => ({ path: file, sha256: contentSha(fs.readFileSync(file)) });
+
 async function restart(file: string) {
   const store = new WorkStore(file, createWorkPlan);
   store.recover();
@@ -436,7 +440,7 @@ test("a crash after the new transcript is written finishes the replacement at th
   markTranscribed(show.file("Show.jpn.srt"));
   const before = new WorkStore(file, createWorkPlan);
   const [crashed] = before.enqueue([input]);
-  before.update(crashed.id, { status: "running" });
+  before.update(crashed.id, { status: "running", written: asWritten(show.file("Show.jpn.srt")) });
 
   backend.answers.push({ language: "ja", text: "third hearing" });
   const after = await restart(file);
@@ -482,7 +486,7 @@ test("a crash after the same-language transcript is written ends as a run withou
   markTranscribed(kor);
   const before = new WorkStore(file, createWorkPlan);
   const [crashed] = before.enqueue([input]);
-  before.update(crashed.id, { status: "running" });
+  before.update(crashed.id, { status: "running", written: asWritten(kor) });
 
   backend.answers.push({ language: "ko", text: "third hearing" });
   const after = await restart(file);
@@ -490,6 +494,63 @@ test("a crash after the same-language transcript is written ends as a run withou
   assert.equal(after.get(crashed.id)?.status, "succeeded", after.get(crashed.id)?.error);
   assert.deepEqual(fs.readdirSync(show.dir).sort(), ["Show.kor.srt", "Show.mkv"]);
   assert.match(fs.readFileSync(kor, "utf8"), /third hearing/);
+});
+
+test("a transcript the person changed after a crash is not written over at the next start", async () => {
+  const show = await transcribedFolder("Anchor Changed Crash", "ko");
+  const kor = show.file("Show.kor.srt");
+  const jpn = show.file("Show.jpn.srt");
+  const input = transcribeAgainInput(await againRequest(show.video, kor, "ja", [kor]));
+  const file = path.join(root, "crashed-then-changed.json");
+  fs.writeFileSync(jpn, srt("second hearing"));
+  const before = new WorkStore(file, createWorkPlan);
+  const [crashed] = before.enqueue([input]);
+  before.update(crashed.id, { status: "running", written: asWritten(jpn) });
+  fs.writeFileSync(jpn, srt("fixed by hand"));
+
+  backend.answers.push({ language: "ja", text: "third hearing" });
+  await restart(file);
+
+  assert.match(fs.readFileSync(jpn, "utf8"), /fixed by hand/);
+});
+
+test("a transcript put under the new name while Whisper listens is not written over", async () => {
+  const show = await transcribedFolder("Serenity Put Back", "ko");
+  const kor = show.file("Show.kor.srt");
+  const jpn = show.file("Show.jpn.srt");
+  let answer = () => {};
+  const requests = backend.requests;
+  backend.answers.push({ language: "ja", text: "second hearing", after: new Promise((resolve) => (answer = resolve)) });
+  const res = await call<{ item: { id: string } }>(
+    "POST",
+    "/api/transcribe/again",
+    await againRequest(show.video, kor, "auto", [kor]),
+  );
+  assert.equal(res.status, 202);
+  await until(() => backend.requests > requests);
+  fs.writeFileSync(jpn, srt("an earlier hearing"));
+  markTranscribed(jpn);
+  answer();
+  await transcriptionWork.idle();
+
+  const item = transcriptionWork.store.get(res.body.item.id);
+  assert.equal(item?.status, "succeeded", item?.error);
+  assert.match(fs.readFileSync(jpn, "utf8"), /an earlier hearing/);
+  assert.match(fs.readFileSync(show.file("Show.srt"), "utf8"), /second hearing/);
+  assert.equal(fs.existsSync(kor), false);
+});
+
+test("transcribing again in the same language asks Whisper to listen afresh, not for its saved answer", async () => {
+  const show = await transcribedFolder("Anchor Same Language", "ko");
+  const kor = show.file("Show.kor.srt");
+  assert.doesNotMatch(backend.lastUpload, /"force_recognition":true/);
+
+  backend.answers.push({ language: "ko", text: "second hearing" });
+  const item = await transcribeAgain(show.video, kor, "ko", [kor]);
+
+  assert.equal(item?.status, "succeeded", item?.error);
+  assert.match(backend.lastUpload, /"force_recognition":true/);
+  assert.match(fs.readFileSync(kor, "utf8"), /second hearing/);
 });
 
 test("once its transcript is written, a replacement cannot be stopped halfway", () => {
