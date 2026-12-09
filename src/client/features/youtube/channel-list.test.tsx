@@ -95,21 +95,92 @@ const entry = (over: Partial<YoutubePlacementEntry>): YoutubePlacementEntry => (
   files: 12,
   ...over,
 });
-const banner = (report: Partial<YoutubePlacementReport> | null) =>
-  renderPage(
-    <PlacementBanner onOpen={() => undefined} />,
-    report ? [[["youtube", "placement"], { running: false, refusal: null, moved: [], entries: [], ...report }]] : [],
-  );
+const reportOf = (over: Partial<YoutubePlacementReport>): YoutubePlacementReport => ({
+  running: false,
+  refusal: null,
+  moved: [],
+  entries: [],
+  pending: [],
+  ...over,
+});
+const banner = (over: Partial<YoutubePlacementReport> | null) =>
+  renderPage(<PlacementBanner report={over ? reportOf(over) : undefined} onOpen={() => undefined} />);
+const MIGRATION = /old folder|channel folder|channels' folders/i;
 
-test("the report shows nothing when no playlist moved and none waits", () => {
+test("a new installation shows no migration banner, button, mark or text anywhere on the list", () => {
   assert.equal(banner(null).text, "");
   assert.equal(banner({}).text, "");
+  const page = renderPage(
+    <PlaylistList
+      playlists={[LATEST, TALKS]}
+      channels={[channel({})]}
+      placement={reportOf({})}
+      downloadDir="YouTube"
+      actions={actions}
+      onOpen={() => undefined}
+      onEdit={() => undefined}
+    />,
+  );
+  assert.doesNotMatch(page.text, MIGRATION);
+  assert.ok(!page.buttons.some((label) => /Move/.test(label)));
 });
 
-test("a running report names what is moving and offers nothing to press", () => {
+test("after the last playlist has moved, the banner is gone even though earlier moves are on record", () => {
+  assert.equal(banner({ moved: ["Latest", "Talks"] }).text, "");
+});
+
+test("playlists still in their old folders offer one button to move them all", () => {
+  const page = banner({
+    pending: [
+      { playlistId: LATEST.id, to: "Serenity/Latest" },
+      { playlistId: OLD.id, to: null },
+    ],
+  });
+  assert.deepEqual(page.headings, ["1 playlist is still in its old folder"]);
+  assert.deepEqual(page.buttons, ["Move all into channel folders"]);
+});
+
+test("a playlist whose channel is not known alone shows no banner; its own row says why and offers no move", () => {
+  const placement = reportOf({ pending: [{ playlistId: OLD.id, to: null }] });
+  assert.equal(banner(placement).text, "");
+  const page = renderPage(
+    <PlaylistList
+      playlists={[OLD, LATEST]}
+      channels={[channel({ playlistIds: [LATEST.id] })]}
+      placement={placement}
+      downloadDir="YouTube"
+      actions={actions}
+      onOpen={() => undefined}
+      onEdit={() => undefined}
+    />,
+  );
+  assert.equal((page.text.match(/Still in its old folder/g) ?? []).length, 1);
+  assert.match(page.text, /YouTube has not named this playlist's channel yet\. Check the playlist, then move it\./);
+  assert.ok(!page.buttons.includes("Move into channel folder"));
+});
+
+test("only a playlist still in its old folder carries the mark and its own move button", () => {
+  const page = renderPage(
+    <PlaylistList
+      playlists={[LATEST, TALKS]}
+      channels={[channel({})]}
+      placement={reportOf({ pending: [{ playlistId: LATEST.id, to: "Serenity/Latest" }] })}
+      downloadDir="YouTube"
+      actions={actions}
+      onOpen={() => undefined}
+      onEdit={() => undefined}
+    />,
+  );
+  assert.deepEqual(page.headings, ["Serenity"]);
+  assert.equal((page.text.match(/Still in its old folder/g) ?? []).length, 1);
+  assert.equal(page.buttons.filter((label) => label === "Move into channel folder").length, 1);
+});
+
+test("a running move names what is moving and offers nothing to press", () => {
   const page = banner({
     running: true,
     moved: ["Talks"],
+    pending: [{ playlistId: LATEST.id, to: "Serenity/Latest" }],
     entries: [entry({ state: "moving", wait: null }), entry({ playlistId: "b", state: "queued", wait: null })],
   });
   assert.deepEqual(page.headings, ["Moving playlists into their channels' folders"]);
@@ -117,74 +188,51 @@ test("a running report names what is moving and offers nothing to press", () => 
   assert.match(page.text, /Latest → Serenity\/Latest · 12 files/);
   assert.match(page.text, /Moving now/);
   assert.match(page.text, /Waiting for its turn/);
-  assert.deepEqual(
-    page.buttons.filter((label) => ["Continue", "Leave it here", "Dismiss"].includes(label)),
-    [],
-  );
+  assert.deepEqual(page.buttons, ["Serenity · Latest", "Serenity · Latest"]);
 });
 
-test("a waiting report says how many moved, why each of the rest waits, and offers Continue", () => {
+test("after a move that left playlists behind, each says why and the move can be asked again", () => {
   const page = banner({
-    moved: ["Talks", "Harbour days"],
+    pending: [
+      { playlistId: LATEST.id, to: "Serenity/Latest" },
+      { playlistId: "c", to: "Serenity/Talks" },
+    ],
     entries: [
       entry({ wait: { code: "refused", refusals: [{ code: "target_exists", path: "YouTube/Serenity/Latest" }] } }),
-      entry({
-        playlistId: "b",
-        title: "Old follow",
-        channel: null,
-        to: null,
-        wait: { code: "channel_unknown" },
-        files: null,
-      }),
       entry({ playlistId: "c", wait: { code: "stopped", failure: null, error: null } }),
     ],
   });
-  assert.deepEqual(page.headings, ["3 playlists are not in their channels' folders yet"]);
-  assert.match(page.text, /2 playlists moved\./);
+  assert.deepEqual(page.headings, ["2 playlists are not in their channels' folders yet"]);
   assert.match(page.text, /YouTube\/Serenity\/Latest/);
-  assert.match(page.text, /YouTube has not named this playlist's channel yet/);
   assert.match(page.text, /Its move started and did not finish/);
-  assert.equal(page.buttons.filter((label) => label === "Continue").length, 1);
-  assert.equal(page.buttons.filter((label) => label === "Leave it here").length, 2);
+  assert.equal(page.buttons.filter((label) => label === "Move all into channel folders").length, 1);
   assert.ok(!page.buttons.includes("Move without hard links"));
 });
 
-test("only playlists of unknown channels waiting offers no Continue, since a check is what they wait for", () => {
-  const page = banner({ entries: [entry({ channel: null, to: null, wait: { code: "channel_unknown" } })] });
-  assert.ok(!page.buttons.includes("Continue"));
-  assert.ok(page.buttons.includes("Leave it here"));
-});
-
-test("a disk without hard links offers the move only as an explicit choice", () => {
+test("a disk without hard links says so and offers the move only as an explicit choice", () => {
   const page = banner({
+    pending: [{ playlistId: LATEST.id, to: "Serenity/Latest" }],
     entries: [entry({ wait: { code: "no_hard_links", tree: "media", path: "/media/YouTube" } })],
   });
   assert.match(page.text, /The disk at \/media\/YouTube cannot give a file a second name/);
   assert.ok(page.buttons.includes("Move without hard links"));
 });
 
-test("a run that could not start says why, as an alert, and can be tried again", () => {
+test("a move that could not start says why, as an alert", () => {
   const page = banner({
     refusal: { code: "volume_away", tree: "notes", path: "/notes" },
+    pending: [{ playlistId: LATEST.id, to: "Serenity/Latest" }],
     entries: [entry({})],
   });
   assert.deepEqual(page.headings, ["No playlist was moved into its channel's folder"]);
   assert.match(page.html, /role="alert"/);
   assert.match(page.text, /\/notes/);
-  assert.ok(page.buttons.includes("Continue"));
 });
 
-test("a finished report counts what moved and can be dismissed", () => {
-  const page = banner({ moved: ["Latest"] });
-  assert.deepEqual(page.headings, ["1 playlist moved into its channel's folder"]);
-  assert.deepEqual(page.buttons, ["Dismiss"]);
-});
-
-test("a long waiting list is cut, with a count of the rest", () => {
+test("a long list of playlists left behind is cut, with a count of the rest", () => {
   const entries = Array.from({ length: 11 }, (_, index) =>
     entry({ playlistId: `p${index}`, title: `Playlist ${index}` }),
   );
-  const page = banner({ entries });
+  const page = banner({ pending: entries.map((each) => ({ playlistId: each.playlistId, to: each.to })), entries });
   assert.match(page.text, /and 3 more playlists/);
-  assert.equal(page.buttons.filter((label) => label === "Leave it here").length, 8);
 });

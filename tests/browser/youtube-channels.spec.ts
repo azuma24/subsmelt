@@ -14,7 +14,7 @@ const SERENITY_ID = "UCserenity0000000000000a";
 const ANCHOR_ID = "UCanchor00000000000000001";
 /** Set to a folder to save the screenshots a person reviews; unset, the specs only assert. */
 const SHOTS = process.env.CHANNEL_SHOTS_DIR;
-const WIDTHS = [375, 768, 1280];
+const WIDTHS = [375, 1280];
 const SHOT_HEIGHT = 900;
 
 type App = { url: string; directories: { media: string; data: string }; youtubeListing: (listing: object) => void };
@@ -77,7 +77,7 @@ async function shots(page: Page, name: string) {
   if (size) await page.setViewportSize(size);
 }
 
-test("follows made before channel folders move under their channels at start, and the page reports it", async ({
+test("follows made before channel folders stay put until asked, then move by a button and leave no migration UI", async ({
   page,
   app,
 }) => {
@@ -93,36 +93,32 @@ test("follows made before channel folders move under their channels at start, an
 
   await page.goto(`${app.url}/youtube`);
   const report = page.getByRole("status", { name: "Channel folders" });
-  await expect(report.getByRole("heading", { name: "1 playlist is not in its channel's folder yet" })).toBeVisible();
-  await expect(report).toContainText("2 playlists moved.");
-  await expect(report).toContainText("YouTube has not named this playlist's channel yet");
-  expect(fs.existsSync(path.join(app.directories.media, "YouTube", "Serenity", "Latest", path.basename(tide)))).toBe(
-    true,
-  );
-  expect(
-    fs.existsSync(path.join(app.directories.media, "YouTube", "Anchor", "Harbour days", path.basename(keel))),
-  ).toBe(true);
-  expect(fs.existsSync(tide)).toBe(false);
-  expect(fs.existsSync(old)).toBe(true);
-
+  await expect(report.getByRole("heading", { name: "2 playlists are still in their old folders" })).toBeVisible();
+  expect(fs.existsSync(tide) && fs.existsSync(keel)).toBe(true);
   await expect(page.getByRole("heading", { level: 2, name: "Anchor", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Serenity", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Channel not known yet" })).toBeVisible();
+  await expect(page.getByText("Still in its old folder")).toHaveCount(3);
+  await expect(page.getByText("YouTube has not named this playlist's channel yet")).toBeVisible();
+  await shots(page, "report-and-grouped-list");
+
+  await page.getByRole("button", { name: "Move into channel folder" }).first().click();
+  await expect(report.getByRole("heading", { name: "1 playlist is still in its old folder" })).toBeVisible();
+  expect(
+    fs.existsSync(path.join(app.directories.media, "YouTube", "Anchor", "Harbour days", path.basename(keel))),
+  ).toBe(true);
+  expect(fs.existsSync(tide)).toBe(true);
+
+  await report.getByRole("button", { name: "Move all into channel folders" }).click();
+  await expect(report).toBeHidden();
+  expect(fs.existsSync(path.join(app.directories.media, "YouTube", "Serenity", "Latest", path.basename(tide)))).toBe(
+    true,
+  );
+  expect(fs.existsSync(tide)).toBe(false);
+  // Only the playlist that cannot move keeps a line saying why; nothing else on the page is about the move.
+  await expect(page.getByText("Still in its old folder")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Move (all )?into channel folder/ })).toHaveCount(0);
   await expect(page.getByText("1 playlist · YouTube/Serenity")).toBeVisible();
-  await shots(page, "report-waiting-many-channels");
-
-  await report.getByRole("button", { name: "Leave it here" }).click();
-  await expect(report.getByRole("heading", { name: "2 playlists moved into their channels' folders" })).toBeVisible();
-  await shots(page, "report-moved");
-  await report.getByRole("button", { name: "Dismiss" }).click();
-  await expect(report).toBeHidden();
-
-  // A second start finds every playlist placed and moves nothing.
-  await app.stop();
-  await app.start();
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 2, name: "Serenity", exact: true })).toBeVisible();
-  await expect(report).toBeHidden();
   expect(fs.existsSync(old)).toBe(true);
 });
 
@@ -138,7 +134,9 @@ test("sharing is set for a whole channel from its heading, shows mixed when play
   const shareAll = page.getByRole("checkbox", { name: "Share with knowledge base" });
   await expect(shareAll).not.toBeChecked();
   await expect(page.getByText("No playlist is shared", { exact: true })).toBeVisible();
-  await shots(page, "list-one-channel");
+  await expect(page.getByText(/old folder/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Move (all )?into channel folder/ })).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "Channel folders" })).toHaveCount(0);
 
   await shareAll.focus();
   await page.keyboard.press("Space");
@@ -152,7 +150,7 @@ test("sharing is set for a whole channel from its heading, shows mixed when play
   await call("PUT", `${app.url}/api/youtube/playlists/${TALKS}`, { secondBrainExport: false });
   await expect(page.getByText("Some playlists are shared. Turn on to share all.")).toBeVisible();
   expect(await shareAll.evaluate((box: HTMLInputElement) => box.indeterminate)).toBe(true);
-  await shots(page, "list-mixed-sharing");
+  await shots(page, "grouped-list-mixed-sharing");
 
   await page.getByRole("button", { name: "Row actions" }).first().click();
   await page.getByRole("menuitem", { name: "Rename channel folder" }).click();
@@ -209,35 +207,30 @@ const entry = (over: object) => ({
   ...over,
 });
 
-test("the report shows a run in progress, and a move that stopped", async ({ page, app }) => {
+test("the report shows a run in progress, and playlists a move left behind", async ({ page, app }) => {
   await follow(app, LATEST, "Latest", "Serenity/Latest", ["Serenity", SERENITY_ID]);
+  const pending = [
+    { playlistId: LATEST, to: "Serenity/Latest" },
+    { playlistId: TALKS, to: "Serenity/Workshops" },
+    { playlistId: HARBOUR, to: "Anchor/Harbour days" },
+  ];
   const answer = async (report: object) => {
     await page.unroute("**/api/youtube/placement");
-    await page.route("**/api/youtube/placement", (route) => route.fulfill({ json: report }));
+    await page.route("**/api/youtube/placement", (route) => route.fulfill({ json: { pending, ...report } }));
     await page.goto(`${app.url}/youtube`);
   };
+  const workshops = { playlistId: TALKS, title: "Workshops", from: "Workshops", to: "Serenity/Workshops" };
 
   await answer({
     running: true,
     refusal: null,
     moved: ["Talks", "Harbour days"],
-    entries: [
-      entry({ state: "moving", wait: null }),
-      entry({
-        playlistId: TALKS,
-        title: "Workshops",
-        state: "queued",
-        wait: null,
-        to: "Serenity/Workshops",
-        from: "Workshops",
-      }),
-    ],
+    entries: [entry({ state: "moving", wait: null }), entry({ ...workshops, state: "queued", wait: null })],
   });
   const report = page.getByRole("status", { name: "Channel folders" });
   await expect(report.getByRole("heading", { name: "Moving playlists into their channels' folders" })).toBeVisible();
   await expect(report).toContainText("2 playlists moved so far.");
-  await expect(report.getByRole("button", { name: "Continue" })).toBeHidden();
-  await shots(page, "report-running");
+  await expect(report.getByRole("button", { name: "Move all into channel folders" })).toBeHidden();
 
   await answer({
     running: false,
@@ -255,7 +248,7 @@ test("the report shows a run in progress, and a move that stopped", async ({ pag
           error: null,
         },
       }),
-      entry({ playlistId: TALKS, title: "Workshops", from: "Workshops", to: "Serenity/Workshops" }),
+      entry(workshops),
       entry({
         playlistId: HARBOUR,
         title: "Harbour days",
@@ -270,9 +263,9 @@ test("the report shows a run in progress, and a move that stopped", async ({ pag
     report.getByRole("heading", { name: "3 playlists are not in their channels' folders yet" }),
   ).toBeVisible();
   await expect(report).toContainText("Not tried: the run stopped before this playlist's turn.");
-  await expect(report.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect(report.getByRole("button", { name: "Move all into channel folders" })).toBeVisible();
   await expect(report.getByRole("button", { name: "Move without hard links" })).toBeVisible();
-  await shots(page, "report-stopped");
+  await shots(page, "report-left-behind");
 
   await answer({
     running: false,
@@ -283,5 +276,4 @@ test("the report shows a run in progress, and a move that stopped", async ({ pag
   await expect(page.getByRole("alert", { name: "Channel folders" })).toContainText(
     "No playlist was moved into its channel's folder",
   );
-  await shots(page, "report-volume-away");
 });

@@ -1748,7 +1748,7 @@
       "unsharedToast_other": "{{count}} playlists of {{channel}} are no longer shared with the knowledge base",
       "renameFolder": "Rename channel folder",
       "unknown": "Channel not known yet",
-      "unknownHint": "YouTube names a playlist's channel at its next check. These playlists then join their channel.",
+      "unknownHint": "YouTube names a playlist's channel at its next check.",
       "folderDialog": {
         "title": "Rename the folder of {{channel}}",
         "label": "Channel folder",
@@ -1756,7 +1756,9 @@
         "hint_other": "The {{count}} playlists in this folder move into the new one with their downloads, subtitles and notes, one playlist after the other. Apps that mirror your notes see them as moved.",
         "action": "Rename and move",
         "started": "The folder of {{channel}} is now {{folder}}. Its playlists are moving there."
-      }
+      },
+      "oldFolder": "Still in its old folder",
+      "moveIntoFolder": "Move into channel folder"
     },
     "placement": {
       "label": "Channel folders",
@@ -1765,23 +1767,21 @@
         "refused": "No playlist was moved into its channel's folder",
         "waiting_one": "{{count}} playlist is not in its channel's folder yet",
         "waiting_other": "{{count}} playlists are not in their channels' folders yet",
-        "moved_one": "{{count}} playlist moved into its channel's folder",
-        "moved_other": "{{count}} playlists moved into their channels' folders"
+        "idle_one": "{{count}} playlist is still in its old folder",
+        "idle_other": "{{count}} playlists are still in their old folders"
       },
       "body": {
         "running_one": "{{count}} playlist moved so far. Downloads and translations of the playlists below wait until each one has moved.",
         "running_other": "{{count}} playlists moved so far. Downloads and translations of the playlists below wait until each one has moved.",
-        "waiting_one": "{{count}} playlist moved. Each playlist below stays in its old folder with nothing changed, and keeps working there. Continue tries again.",
-        "waiting_other": "{{count}} playlists moved. Each playlist below stays in its old folder with nothing changed, and keeps working there. Continue tries again.",
-        "moved_one": "It is now saved under its channel's name, with its notes. Stored paths moved with the files.",
-        "moved_other": "Each is now saved under its channel's name, with its notes. Stored paths moved with the files."
+        "waiting": "Each playlist below stays in its old folder with nothing changed, and keeps working there. Clear what is named, then move again.",
+        "idle": "Move them into their channels' folders, with their downloads, subtitles and notes. They move one at a time, and the run stops at the first playlist that cannot move."
       },
       "state": {
         "moving": "Moving now",
         "queued": "Waiting for its turn"
       },
       "wait": {
-        "channel_unknown": "YouTube has not named this playlist's channel yet. After its next check it moves on its own.",
+        "channel_unknown": "YouTube has not named this playlist's channel yet. Check the playlist, then move it.",
         "not_run": "Not tried: the run stopped before this playlist's turn.",
         "no_hard_links": "The disk at {{path}} cannot give a file a second name (a hard link), which is how SubSmelt moves a file without ever replacing another. Nothing is moved there on its own.",
         "stopped": "Its move started and did not finish. Open the playlist to see what stopped it.",
@@ -1791,14 +1791,12 @@
       "files_other": "{{count}} files",
       "more_one": "and {{count}} more playlist",
       "more_other": "and {{count}} more playlists",
-      "continue": "Continue",
-      "keep": "Leave it here",
-      "dismiss": "Dismiss",
       "withoutLinks": {
         "title": "Move without hard links?",
         "message": "On this disk SubSmelt can only check that a file's new path is free and then rename the file. If another program writes a file to that path in the moment between, the rename replaces it. SubSmelt holds its own downloads and translations meanwhile. Go on only if nothing else writes into the YouTube download folder or the notes folder right now.",
         "action": "Move without hard links"
-      }
+      },
+      "moveAll": "Move all into channel folders"
     }
   },
   "stt": {

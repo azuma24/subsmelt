@@ -2,10 +2,10 @@ import type { Express, Response } from "express";
 import { logger } from "../logger.js";
 import { broadcast } from "../sse.js";
 import type { YoutubeChannel } from "../../shared/youtube-channels.js";
-import { channelSummaries, findChannel, isPlaced, renameChannelFolder } from "../youtube/channels.js";
+import { channelSummaries, findChannel, renameChannelFolder } from "../youtube/channels.js";
 import type { FolderMoveDeps } from "../youtube/folder-move/index.js";
 import { pendingMove } from "../youtube/folder-move/intent.js";
-import { keepPlacement, placementReport, placementRunning, startPlacement } from "../youtube/placement/run.js";
+import { placementReport, placementRunning, startPlacement } from "../youtube/placement/run.js";
 import { findPlaylist, readPlaylists, savePlaylist } from "../youtube/playlists.js";
 import { isPlaylistId } from "../youtube/urls.js";
 
@@ -27,31 +27,26 @@ function withChannel(res: Response, key: string): YoutubeChannel | null {
  * two things set for a whole channel: its folder and whether its playlists are shared.
  */
 export function registerYoutubeChannelRoutes(app: Express, deps: FolderMoveDeps, afterMove: () => void): void {
-  const start = (withoutLinks = false) => startPlacement(deps, { withoutLinks, afterRun: afterMove });
+  const start = (options: { playlistIds?: string[]; withoutLinks?: boolean } = {}) =>
+    startPlacement(deps, { ...options, afterRun: afterMove });
 
   app.get("/api/youtube/channels", (_req, res) => {
     res.json({ channels: channelSummaries(readPlaylists()) });
   });
 
   app.get("/api/youtube/placement", (_req, res) => {
-    res.json(placementReport());
+    res.json(placementReport(deps.store));
   });
 
   // The run goes on after the answer: the report and its events say how far it is.
-  app.post("/api/youtube/placement/continue", (req, res) => {
-    if (!start(req.body?.withoutLinks === true)) return res.status(409).json({ error: RUNNING, code: "running" });
-    res.status(202).json(placementReport());
-  });
-
-  app.post("/api/youtube/placement/:id/keep", (req, res) => {
-    const playlist = isPlaylistId(req.params.id) ? findPlaylist(req.params.id) : undefined;
-    if (!playlist) return res.status(404).json({ error: "This playlist is not followed" });
-    if (placementRunning()) return res.status(409).json({ error: RUNNING, code: "running" });
-    if (!isPlaced(playlist.id)) {
-      keepPlacement(deps, playlist.id);
-      logger.info("youtube", `${playlist.title} stays in the folder ${playlist.folder}, as chosen on the YouTube page`);
-    }
-    res.json(placementReport());
+  // Only a person asks for this: every pending playlist, or the ones named in playlistIds.
+  app.post("/api/youtube/placement/move", (req, res) => {
+    const ids: unknown = req.body?.playlistIds;
+    if (ids !== undefined && !(Array.isArray(ids) && ids.every((id) => typeof id === "string" && isPlaylistId(id))))
+      return res.status(400).json({ error: "playlistIds must be a list of playlist ids" });
+    const started = start({ playlistIds: ids as string[] | undefined, withoutLinks: req.body?.withoutLinks === true });
+    if (!started) return res.status(409).json({ error: RUNNING, code: "running" });
+    res.status(202).json(placementReport(deps.store));
   });
 
   app.put("/api/youtube/channels/:key/sharing", (req, res) => {
@@ -100,7 +95,7 @@ export function registerYoutubeChannelRoutes(app: Express, deps: FolderMoveDeps,
       "youtube",
       `The folder of the channel ${channel.name} is now ${renamed.channel.folder}; ${renamed.waiting.length} playlists move there from ${channel.folder}`,
     );
-    start();
-    res.status(202).json({ channel: renamed.channel, placement: placementReport() });
+    start({ playlistIds: renamed.waiting });
+    res.status(202).json({ channel: renamed.channel, placement: placementReport(deps.store) });
   });
 }

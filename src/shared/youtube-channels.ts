@@ -31,9 +31,9 @@ export function underChannelFolder(folder: string, channelFolder: string): boole
 
 export type PlacementTree = "media" | "notes";
 
-/** Why a playlist is not under its channel's folder yet. */
+/** Why a playlist asked to move is not under its channel's folder. */
 export type PlacementWait =
-  /** YouTube has not named the playlist's channel; its next check asks. */
+  /** YouTube has not named the playlist's channel; a check of the playlist asks. */
   | { code: "channel_unknown" }
   /** The disk cannot give a file a second name, so a move could replace a file another program writes meanwhile. */
   | { code: "no_hard_links"; tree: PlacementTree; path: string }
@@ -57,13 +57,24 @@ export interface PlacementEntry {
   files: number | null;
 }
 
-/** GET /api/youtube/placement: the move of followed playlists into Channel/Playlist folders. */
+/** A playlist followed before channel folders that is still outside one. */
+export interface PendingPlacement {
+  playlistId: string;
+  /** The Channel/Playlist folder it would move to; null while its channel is not known. */
+  to: string | null;
+}
+
+/**
+ * GET /api/youtube/placement: the playlists still outside a channel folder, and the last move of them a
+ * person asked for. Nothing moves on its own. With `pending` empty there is nothing to migrate.
+ */
 export interface PlacementReport {
   running: boolean;
-  /** Why the whole run did not start: the download or notes folder is away or cannot be read. */
+  /** Why the last run did not start: the download or notes folder is away or cannot be read. */
   refusal: FolderMoveRefusal | null;
   /** Playlists moved since SubSmelt started, by title. */
   moved: string[];
-  /** Every playlist that is queued, moving or waiting. */
+  /** What the last run came to for each playlist that is still pending: queued, moving, or waiting and why. */
   entries: PlacementEntry[];
+  pending: PendingPlacement[];
 }

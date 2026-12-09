@@ -9,6 +9,7 @@ import {
   useYoutubePipelineQuery,
   useYoutubeNotesQuery,
   useYoutubePlaylistsQuery,
+  useYoutubePlacementQuery,
   useYoutubeStatusQuery,
   useIsMobile,
 } from "../../hooks";
@@ -42,6 +43,7 @@ export function YoutubePage() {
   const notesTab = params.get("tab") === "notes";
   const notesSummary = useYoutubeNotesQuery({ limit: 1, offset: 0 }, !notesTab);
   const playlistsQuery = useYoutubePlaylistsQuery();
+  const placementQuery = useYoutubePlacementQuery();
   const statusQuery = useYoutubeStatusQuery();
   const pipelineQuery = useYoutubePipelineQuery();
   const settingsQuery = useSettingsQuery();
@@ -177,6 +179,7 @@ export function YoutubePage() {
       <PlaylistList
         playlists={playlists}
         channels={playlistsQuery.data?.channels ?? []}
+        placement={placementQuery.data}
         downloadDir={downloadDir}
         noteCounts={notesSummary.data?.countsByPlaylist}
         actions={actions}
@@ -196,7 +199,10 @@ export function YoutubePage() {
           </Banner>
         )}
         {!selectedId && !notesTab && (
-          <PlacementBanner onOpen={(playlistId) => openPlaylist(playlists.find((p) => p.id === playlistId) ?? null)} />
+          <PlacementBanner
+            report={placementQuery.data}
+            onOpen={(playlistId) => openPlaylist(playlists.find((p) => p.id === playlistId) ?? null)}
+          />
         )}
         {!(selected && isMobile) && unmountedFolders.length > 0 && (
           <Banner tone="bad" title={t("youtube.banner.unmountedTitle")}>

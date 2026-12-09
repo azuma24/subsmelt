@@ -155,7 +155,7 @@ const transcribeInputs = () =>
     .list()
     .filter((item) => item.status === "queued" || item.status === "running")
     .map((item) => item.input);
-const youtubeRoutes = registerYoutubeRoutes(app, youtubeStore, youtubeWorker, { transcribeInputs });
+registerYoutubeRoutes(app, youtubeStore, youtubeWorker, { transcribeInputs });
 
 // ======== Health ========
 app.get("/api/health", (_req, res) => {
@@ -198,11 +198,6 @@ app.listen(PORT, HOST, async () => {
   console.log(`\n  SubSmelt`);
   console.log(`  → http://localhost:${PORT}\n`);
 
-  // Before the dating pass and the workers: from this call each playlist that waits for its
-  // Channel/Playlist folder is held, so nothing dates, downloads or translates into a folder about to
-  // move. The moves themselves go on in the background, after interrupted downloads are queued again.
-  youtubeWorker.reconcile();
-  youtubeRoutes.placePlaylists();
   // Before the workers start, up to a limit: dating changes a file's time, which an upload,
   // a subtitle intake and the no-speech list each read as the file having changed.
   await dateDownloadedMediaAtBoot(youtubeStore);

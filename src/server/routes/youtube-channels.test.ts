@@ -99,11 +99,12 @@ test("a new follow lands in Channel/Playlist, is grouped under its channel and i
   assert.deepEqual(await channels(), [
     { key: SERENITY_ID, name: "Serenity", folder: "Serenity", playlistIds: [LATEST], sharing: "none" },
   ]);
-  assert.deepEqual((await call("GET", "/api/youtube/placement")).body.entries, []);
+  assert.deepEqual((await call("GET", "/api/youtube/placement")).body.pending, []);
 
   const custom = await follow(HARBOUR, "Harbour days", "Anchor", "UCanchor00000000000000001", { folder: "Misc/Boats" });
   assert.equal(custom.followed.folder, "Misc/Boats");
-  assert.equal((await call("POST", "/api/youtube/placement/continue")).status, 202);
+  assert.deepEqual((await call("GET", "/api/youtube/placement")).body.pending, []);
+  assert.equal((await call("POST", "/api/youtube/placement/move")).status, 202);
   assert.deepEqual((await runEnded()).entries, []);
   assert.equal(findPlaylist(HARBOUR)?.folder, "Misc/Boats");
 });
@@ -159,7 +160,7 @@ test("renaming a channel's folder moves each of its playlists there with its fil
   assert.equal(renamed.body.channel.folder, "Calm Seas");
   const report = await runEnded();
 
-  assert.deepEqual(report.entries, []);
+  assert.deepEqual([report.entries, report.pending], [[], []]);
   assert.deepEqual(report.moved.slice(-2), ["Latest", "Talks"]);
   assert.equal(findPlaylist(LATEST)?.folder, "Calm Seas/Latest");
   assert.equal(findPlaylist(TALKS)?.folder, "Calm Seas/Talks");
@@ -195,30 +196,25 @@ test("the download folder setting cannot change while a move of a playlist is un
   await call("POST", "/api/settings", { youtube_download_dir: "YouTube" });
 });
 
-test("a playlist left where it is on request stops waiting", async () => {
-  db.prepare("UPDATE youtube_playlist_channels SET placed_at = NULL, channel_key = NULL WHERE playlist_id = ?").run(
-    HARBOUR,
-  );
-  await call("POST", "/api/youtube/placement/continue");
-  const waiting = await runEnded();
-  assert.deepEqual(
-    waiting.entries.map((entry: { playlistId: string; wait: { code: string } }) => [entry.playlistId, entry.wait.code]),
-    [[HARBOUR, "channel_unknown"]],
-  );
-  const kept = await call("POST", `/api/youtube/placement/${HARBOUR}/keep`);
-  assert.deepEqual(kept.body.entries, []);
-  assert.equal((await call("POST", "/api/youtube/placement/PLnobody0000001/keep")).status, 404);
-});
-
-test("a check that names the channel of a waiting playlist moves it without anyone asking", async () => {
+test("a check names the channel of an old follow and moves nothing; the move asked for that playlist then moves it", async () => {
   db.prepare("DELETE FROM youtube_playlist_channels WHERE playlist_id = ?").run(HARBOUR);
   const boats = seedFile("Misc/Boats", "anchor00002");
+  const before = (await call("GET", "/api/youtube/placement")).body;
+  assert.deepEqual(before.pending, [{ playlistId: HARBOUR, to: null }]);
   process.env.FAKE_YTDLP_STDOUT = listing(HARBOUR, "Harbour days", "Anchor", "UCanchor00000000000000001");
 
   assert.equal((await call("POST", `/api/youtube/playlists/${HARBOUR}/sync`)).status, 200);
+  const checked = await runEnded();
+  assert.deepEqual(checked.pending, [{ playlistId: HARBOUR, to: "Anchor/Boats" }]);
+  assert.ok(fs.existsSync(boats));
+  assert.equal(findPlaylist(HARBOUR)?.folder, "Misc/Boats");
+
+  assert.equal((await call("POST", "/api/youtube/placement/move", { playlistIds: "all" })).status, 400);
+  const asked = await call("POST", "/api/youtube/placement/move", { playlistIds: [HARBOUR] });
+  assert.equal(asked.status, 202);
   const report = await runEnded();
 
-  assert.deepEqual(report.entries, []);
+  assert.deepEqual([report.pending, report.entries, report.refusal], [[], [], null]);
   assert.equal(findPlaylist(HARBOUR)?.folder, "Anchor/Boats");
   assert.ok(!fs.existsSync(boats));
   assert.ok(fs.existsSync(path.join(root, "media", "YouTube", "Anchor", "Boats", path.basename(boats))));

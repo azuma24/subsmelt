@@ -247,15 +247,19 @@ export async function renameFolderOntoFree(from: string, to: string): Promise<vo
 }
 
 const LINKS_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
+const LINK_PROBE_PREFIX = ".subsmelt-link-probe-";
 
 /**
  * Whether the disk under the folder can give a file a second name, tried with an empty file that is
  * removed again. Without that, renameOntoFree can only read the new path and then rename onto it.
  */
 export async function linksSupported(dir: string): Promise<boolean> {
-  const probe = path.join(dir, `.subsmelt-link-probe-${process.pid}-${Date.now()}`);
+  const probe = path.join(dir, `${LINK_PROBE_PREFIX}${process.pid}-${Date.now()}`);
   const second = `${probe}.2`;
   try {
+    // A stop in the middle of an earlier test left its two empty files; they are this test's own.
+    for (const name of await fs.promises.readdir(dir))
+      if (name.startsWith(LINK_PROBE_PREFIX)) await fs.promises.unlink(path.join(dir, name)).catch(() => undefined);
     await fs.promises.writeFile(probe, "", { flag: "wx" });
     await fs.promises.link(probe, second);
     return true;

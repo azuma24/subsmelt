@@ -13,7 +13,6 @@
     "start": "node dist/server/index.js",
     "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\"",
     "test:browser": "npm run build && playwright test",
-    "placement:dry-run": "tsx src/server/placement-dry-run.ts",
     "backup": "node scripts/state-backup.mjs backup",
     "restore": "node scripts/state-backup.mjs restore",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.browser.json",

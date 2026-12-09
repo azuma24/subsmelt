@@ -13,6 +13,7 @@ import {
   MEDIA,
   NOTES,
   SERENITY,
+  store,
   T0,
   videoRow,
 } from "../folder-move/folder-move.fixtures.js";
@@ -22,8 +23,7 @@ const { defaultPlaylistFields, findPlaylist, savePlaylist } = await import("../p
 const { folderMoveHolding, folderMoveOfPlaylist } = await import("../../folder-move-lock.js");
 const { moveFolder } = await import("../folder-move/index.js");
 const { buildMove } = await import("../folder-move/plan.js");
-const { keepPlacement, placementReport, resetPlacementReport, startPlacement } = await import("./run.js");
-const { placementDryRun } = await import("./dry-run.js");
+const { placementReport, resetPlacementReport, startPlacement } = await import("./run.js");
 
 const YOUTUBE = path.join(MEDIA, "YouTube");
 const TIDE = "PLtide0000000001";
@@ -38,37 +38,68 @@ beforeEach(() => {
 function known(id: string, channel: string) {
   channels.learnChannel(id, { channelId: `UC${channel.toLowerCase()}`, channel });
 }
-const waits = () => placementReport().entries.map((entry) => [entry.playlistId, entry.state, entry.wait?.code ?? null]);
+const report = () => placementReport(store);
+const waits = () => report().entries.map((entry) => [entry.playlistId, entry.state, entry.wait?.code ?? null]);
+const pending = () => report().pending.map((each) => [each.playlistId, each.to]);
 const run = async (options = {}) => {
   const started = startPlacement(deps, options);
   assert.ok(started, "a run is already going");
   await started;
-  return placementReport();
+  return report();
 };
+const NOTHING = { running: false, refusal: null, entries: [], pending: [] };
 
-test("every waiting playlist is moved under its channel once, and a later rename by hand is left alone", async () => {
+test("nothing moves until it is asked for, and then every pending playlist moves under its channel once", async () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  follow(ANCHOR, "Harbour", ["anchor00001"]);
+  known(SERENITY, "Serenity");
+  known(ANCHOR, "Anchor");
+  const before = everyFile();
+  assert.deepEqual(pending(), [
+    [SERENITY, "Serenity/Latest"],
+    [ANCHOR, "Anchor/Harbour"],
+  ]);
+  assert.deepEqual(everyFile(), before);
+
+  assert.deepEqual(await run(), { ...NOTHING, moved: ["Latest", "Latest"] });
+
+  assert.equal(findPlaylist(SERENITY)?.folder, "Serenity/Latest");
+  assert.equal(findPlaylist(ANCHOR)?.folder, "Anchor/Harbour");
+  assert.ok(fs.existsSync(media("Serenity/Latest", "serenity001")));
+  assert.ok(fs.existsSync(path.join(NOTES, "Anchor", "Harbour", "Talk anchor00001 (anchor00001).md")));
+
+  // A folder renamed by hand afterwards is not offered a move back.
+  assert.equal((await moveFolder(deps, SERENITY, "Renamed by hand")).kind, "moved");
+  const after = everyFile();
+  assert.deepEqual(await run(), { ...NOTHING, moved: ["Latest", "Latest"] });
+  assert.deepEqual(everyFile(), after);
+});
+
+test("a new installation has nothing to migrate: a follow made now is never pending, whatever its folder", () => {
+  assert.deepEqual(report(), { ...NOTHING, moved: [] });
+  follow(SERENITY, "Somewhere else", ["serenity001"]);
+  known(SERENITY, "Serenity");
+  channels.markPlaced(SERENITY, T0);
+  follow(ANCHOR, "No channel yet", []);
+  channels.markPlaced(ANCHOR, T0);
+  assert.deepEqual(report(), { ...NOTHING, moved: [] });
+});
+
+test("only the playlists asked for are moved", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   follow(ANCHOR, "Harbour", ["anchor00001"]);
   known(SERENITY, "Serenity");
   known(ANCHOR, "Anchor");
 
-  const report = await run();
+  const after = await run({ playlistIds: [ANCHOR] });
 
-  assert.deepEqual(report, { running: false, refusal: null, moved: ["Latest", "Latest"], entries: [] });
-  assert.equal(findPlaylist(SERENITY)?.folder, "Serenity/Latest");
+  assert.deepEqual(after.moved, ["Latest"]);
+  assert.deepEqual(pending(), [[SERENITY, "Serenity/Latest"]]);
+  assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
   assert.equal(findPlaylist(ANCHOR)?.folder, "Anchor/Harbour");
-  assert.ok(fs.existsSync(media("Serenity/Latest", "serenity001")));
-  assert.ok(fs.existsSync(path.join(NOTES, "Anchor", "Harbour", "Talk anchor00001 (anchor00001).md")));
-  assert.equal(channels.isPlaced(SERENITY), true);
-
-  assert.equal((await moveFolder(deps, SERENITY, "Renamed by hand")).kind, "moved");
-  const before = everyFile();
-  assert.deepEqual((await run()).entries, []);
-  assert.deepEqual(everyFile(), before);
-  assert.equal(findPlaylist(SERENITY)?.folder, "Serenity/Renamed by hand");
 });
 
-test("a playlist whose channel is not known waits, and a followed channel is known without a listing", async () => {
+test("a playlist whose channel is not known is not moved and says why, and a followed channel is known without a listing", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   savePlaylist({ id: UPLOADS, title: "Serenity", youtubeTitle: "Serenity", ...defaultPlaylistFields("Serenity") });
   db.prepare(
@@ -76,14 +107,18 @@ test("a playlist whose channel is not known waits, and a followed channel is kno
      VALUES ('upload00001', ?, 'Upload', 'Serenity', 'new', ?, ?)`,
   ).run(UPLOADS, T0, T0);
   const before = everyFile();
+  assert.deepEqual(pending(), [
+    [SERENITY, null],
+    [UPLOADS, "Serenity/Videos"],
+  ]);
 
-  const report = await run();
+  const after = await run();
 
   assert.deepEqual(waits(), [[SERENITY, "waiting", "channel_unknown"]]);
-  assert.deepEqual(report.moved, ["Serenity"]);
+  assert.deepEqual(after.moved, ["Serenity"]);
   assert.equal(findPlaylist(UPLOADS)?.folder, "Serenity/Videos");
   assert.deepEqual(everyFile(), before);
-  assert.equal(channels.isPlaced(SERENITY), false);
+  assert.deepEqual(pending(), [[SERENITY, null]]);
 });
 
 test("nothing moves while the notes folder or the download folder looks unmounted", async () => {
@@ -93,9 +128,9 @@ test("nothing moves while the notes folder or the download folder looks unmounte
   fs.mkdirSync(NOTES);
   const before = everyFile();
 
-  const report = await run();
+  const after = await run();
 
-  assert.deepEqual(report.refusal, { code: "volume_away", tree: "notes", path: NOTES });
+  assert.deepEqual(after.refusal, { code: "volume_away", tree: "notes", path: NOTES });
   assert.deepEqual(waits(), [[SERENITY, "waiting", "not_run"]]);
   assert.deepEqual(everyFile(), before);
   assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
@@ -110,20 +145,19 @@ test("a playlist whose dry run is not clean waits with the reason, and the other
   fs.mkdirSync(path.join(YOUTUBE, "Serenity", "Latest"), { recursive: true });
   fs.writeFileSync(path.join(YOUTUBE, "Serenity", "Latest", "already here.m4a"), "x");
 
-  const report = await run();
+  const after = await run();
 
   assert.deepEqual(waits(), [[SERENITY, "waiting", "refused"]]);
-  const wait = report.entries[0]!.wait;
+  const wait = after.entries[0]!.wait;
   assert.deepEqual(wait?.code === "refused" && wait.refusals, [
     { code: "target_exists", path: "YouTube/Serenity/Latest" },
   ]);
-  assert.equal(report.entries[0]!.files, 5);
-  assert.deepEqual(report.moved, ["Latest"]);
+  assert.equal(after.entries[0]!.files, 5);
+  assert.deepEqual(after.moved, ["Latest"]);
   assert.ok(fs.existsSync(media("Latest", "serenity001")));
-  assert.equal(channels.isPlaced(SERENITY), false);
 });
 
-test("the run stops at the first move that does not finish and leaves the rest where they are", async () => {
+test("the run stops at the first move that does not finish, leaves the rest, and goes on when asked again", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   follow(ANCHOR, "Harbour", ["anchor00001"]);
   follow(TIDE, "Tide", ["tide0000001"]);
@@ -132,7 +166,7 @@ test("the run stops at the first move that does not finish and leaves the rest w
   known(TIDE, "Tide");
   const seen: string[] = [];
   const announce = (_event: string, data: object) => {
-    const moving = placementReport().entries.find((entry) => entry.state === "moving")?.playlistId;
+    const moving = report().entries.find((entry) => entry.state === "moving")?.playlistId;
     if (moving && !seen.includes(moving)) seen.push(moving);
     // Something else writes where the second playlist goes, after its dry run was clean.
     if (moving === ANCHOR && "playlistId" in data && !fs.existsSync(path.join(YOUTUBE, "Anchor", "Harbour"))) {
@@ -141,22 +175,20 @@ test("the run stops at the first move that does not finish and leaves the rest w
     }
   };
 
-  const started = startPlacement({ ...deps, announce });
-  await started;
+  await startPlacement({ ...deps, announce });
 
   assert.deepEqual(seen, [SERENITY, ANCHOR]);
   assert.deepEqual(waits(), [
     [ANCHOR, "waiting", "refused"],
     [TIDE, "waiting", "not_run"],
   ]);
-  assert.deepEqual(placementReport().moved, ["Latest"]);
+  assert.deepEqual(report().moved, ["Latest"]);
   assert.ok(fs.existsSync(media("Harbour", "anchor00001")));
   assert.ok(fs.existsSync(media("Tide", "tide0000001")));
-  assert.equal(findPlaylist(TIDE)?.folder, "Tide");
   assert.equal(folderMoveOfPlaylist(TIDE), null);
 
   fs.rmSync(path.join(YOUTUBE, "Anchor"), { recursive: true });
-  assert.deepEqual((await run()).entries, []);
+  assert.deepEqual(await run(), { ...NOTHING, moved: ["Latest", "Latest", "Latest"] });
   assert.equal(findPlaylist(TIDE)?.folder, "Tide/Latest");
 });
 
@@ -169,7 +201,7 @@ test("from the moment a run starts, every folder that waits its turn is held, an
 
   const started = startPlacement(deps);
 
-  assert.equal(placementReport().running, true);
+  assert.equal(report().running, true);
   assert.equal(startPlacement(deps), null);
   assert.equal(folderMoveHolding(media("Latest", "serenity001"))?.playlistId, SERENITY);
   assert.equal(folderMoveHolding(path.join(YOUTUBE, "Anchor", "Harbour", "new download [x].m4a"))?.playlistId, ANCHOR);
@@ -180,23 +212,7 @@ test("from the moment a run starts, every folder that waits its turn is held, an
   assert.equal(folderMoveHolding(media("Anchor/Harbour", "anchor00001")), null);
 });
 
-test("a run asked for while one is going follows it, so a channel learned meanwhile is not left waiting", async () => {
-  follow(SERENITY, "Latest", ["serenity001"]);
-  follow(ANCHOR, "Harbour", ["anchor00001"]);
-  known(SERENITY, "Serenity");
-  const first = startPlacement(deps);
-  known(ANCHOR, "Anchor");
-  assert.equal(startPlacement(deps, { queueIfRunning: true }), null);
-  await first;
-  for (let tries = 0; tries < 200 && findPlaylist(ANCHOR)?.folder !== "Anchor/Harbour"; tries++)
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.equal(findPlaylist(ANCHOR)?.folder, "Anchor/Harbour");
-  for (let tries = 0; tries < 200 && placementReport().running; tries++)
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.deepEqual(placementReport().moved, ["Latest", "Latest"]);
-});
-
-test("on a disk without hard links nothing is moved until a person says so", async () => {
+test("on a disk without hard links a playlist is not moved and says why, until a person chooses the move without them", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   known(SERENITY, "Serenity");
   const link = fs.promises.link;
@@ -204,9 +220,14 @@ test("on a disk without hard links nothing is moved until a person says so", asy
     Promise.reject(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" }));
   try {
     const before = everyFile();
-    const report = await run();
-    assert.deepEqual(report.entries[0]?.wait, { code: "no_hard_links", tree: "media", path: YOUTUBE });
+    const after = await run();
+    assert.deepEqual(after.entries[0]?.wait, { code: "no_hard_links", tree: "media", path: YOUTUBE });
     assert.deepEqual(everyFile(), before);
+
+    // Two empty files a stop left in the middle of an earlier test are removed by the next one.
+    fs.writeFileSync(path.join(YOUTUBE, ".subsmelt-link-probe-1-1"), "");
+    fs.writeFileSync(path.join(YOUTUBE, ".subsmelt-link-probe-1-1.2"), "");
+    await run();
     assert.deepEqual(listing(YOUTUBE), ["Latest"]);
 
     assert.deepEqual((await run({ withoutLinks: true })).moved, ["Latest"]);
@@ -216,14 +237,13 @@ test("on a disk without hard links nothing is moved until a person says so", asy
   }
 });
 
-test("a move a crash cut off after its paths were rewritten is not planned again", async () => {
+test("a move a crash cut off after its paths were rewritten is not offered again", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   known(SERENITY, "Serenity");
   assert.equal((await moveFolder(deps, SERENITY, { channel: "Serenity", name: "Latest" })).kind, "moved");
-  assert.equal(channels.isPlaced(SERENITY), false);
   const before = everyFile();
 
-  assert.deepEqual(await run(), { running: false, refusal: null, moved: [], entries: [] });
+  assert.deepEqual(await run(), { ...NOTHING, moved: [] });
 
   assert.equal(channels.isPlaced(SERENITY), true);
   assert.deepEqual(everyFile(), before);
@@ -258,58 +278,4 @@ test("playlists that share one folder are split into the folders of their channe
   assert.equal(videoRow("anchor00001").media_path, "YouTube/Anchor/Latest/Talk anchor00001 [anchor00001].m4a");
   assert.equal(listing(path.join(YOUTUBE, "Latest"))?.length, 4);
   assert.equal(videoRow("tide0000001").media_path, "YouTube/Latest/Talk tide0000001 [tide0000001].m4a");
-});
-
-test("a playlist the owner chose to leave where it is stops waiting", async () => {
-  follow(SERENITY, "Latest", ["serenity001"]);
-  await run();
-  assert.deepEqual(waits(), [[SERENITY, "waiting", "channel_unknown"]]);
-  keepPlacement(deps, SERENITY);
-  assert.deepEqual((await run()).entries, []);
-  known(SERENITY, "Serenity");
-  assert.deepEqual((await run()).entries, []);
-  assert.equal(findPlaylist(SERENITY)?.folder, "Latest");
-});
-
-test("the dry run says what would move and what would wait, and changes neither the disk nor the database", async () => {
-  follow(SERENITY, "Latest", ["serenity001"]);
-  follow(ANCHOR, "Latest", ["anchor00001"]);
-  follow(TIDE, "Tide", ["tide0000001"]);
-  known(SERENITY, "Serenity");
-  known(TIDE, "Tide");
-  fs.mkdirSync(path.join(YOUTUBE, "Tide", "Latest"));
-  fs.writeFileSync(path.join(YOUTUBE, "Tide", "Latest", "in the way.m4a"), "x");
-  const tables = () =>
-    [
-      "youtube_playlists",
-      "youtube_channels",
-      "youtube_playlist_channels",
-      "youtube_videos",
-      "youtube_folder_moves",
-    ].map((table) => db.prepare(`SELECT * FROM ${table}`).all());
-  const before = [everyFile(), tables()];
-
-  const result = await placementDryRun(deps);
-
-  assert.deepEqual([everyFile(), tables()], before);
-  assert.equal(result.refusal, null);
-  assert.deepEqual(
-    result.links.map((root) => root.supported),
-    [null, null],
-  );
-  assert.deepEqual(
-    result.rows.map((row) => [row.title, row.from, row.to, row.mode, row.files, row.blocks.length]),
-    [
-      ["Latest", "Latest", "Serenity/Latest", "split", { media: 4, notes: 1, backups: 0 }, 0],
-      ["Latest", "Latest", null, null, { media: 0, notes: 0, backups: 0 }, 1],
-      ["Latest", "Tide", "Tide/Latest", "split", { media: 4, notes: 1, backups: 0 }, 1],
-    ],
-  );
-  assert.match(result.rows[2]!.blocks[0]!, /Tide\/Latest/);
-  const probed = await placementDryRun(deps, { probeLinks: true });
-  assert.deepEqual(
-    probed.links.map((root) => root.supported),
-    [true, true],
-  );
-  assert.deepEqual([everyFile(), tables()], before);
 });

@@ -1796,7 +1796,7 @@
       "unsharedToast_other": "{{count}} playlists de {{channel}} ne sont plus partagées avec la base de connaissances",
       "renameFolder": "Renommer le dossier de la chaîne",
       "unknown": "Chaîne pas encore connue",
-      "unknownHint": "YouTube indique la chaîne d’une playlist lors de sa prochaine vérification. Ces playlists rejoignent alors leur chaîne.",
+      "unknownHint": "YouTube indique la chaîne d'une playlist à sa prochaine vérification.",
       "folderDialog": {
         "title": "Renommer le dossier de {{channel}}",
         "label": "Dossier de la chaîne",
@@ -1805,7 +1805,9 @@
         "hint_other": "{{count}} playlists de ce dossier sont déplacées dans le nouveau avec leurs téléchargements, sous-titres et notes, une playlist après l’autre. Les applications qui synchronisent vos notes les voient comme déplacées.",
         "action": "Renommer et déplacer",
         "started": "Le dossier de {{channel}} est désormais {{folder}}. Ses playlists y sont en cours de déplacement."
-      }
+      },
+      "oldFolder": "Encore dans son ancien dossier",
+      "moveIntoFolder": "Déplacer dans le dossier de la chaîne"
     },
     "placement": {
       "label": "Dossiers des chaînes",
@@ -1815,27 +1817,23 @@
         "waiting_one": "{{count}} playlist n’est pas encore dans le dossier de sa chaîne",
         "waiting_many": "{{count}} playlists ne sont pas encore dans les dossiers de leurs chaînes",
         "waiting_other": "{{count}} playlists ne sont pas encore dans les dossiers de leurs chaînes",
-        "moved_one": "{{count}} playlist déplacée dans le dossier de sa chaîne",
-        "moved_many": "{{count}} playlists déplacées dans les dossiers de leurs chaînes",
-        "moved_other": "{{count}} playlists déplacées dans les dossiers de leurs chaînes"
+        "idle_one": "{{count}} playlist est encore dans son ancien dossier",
+        "idle_many": "{{count}} playlists sont encore dans leur ancien dossier",
+        "idle_other": "{{count}} playlists sont encore dans leur ancien dossier"
       },
       "body": {
         "running_one": "{{count}} playlist déplacée jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
         "running_many": "{{count}} playlists déplacées jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
         "running_other": "{{count}} playlists déplacées jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
-        "waiting_one": "{{count}} playlist déplacée. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
-        "waiting_many": "{{count}} playlists déplacées. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
-        "waiting_other": "{{count}} playlists déplacées. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
-        "moved_one": "Elle est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers.",
-        "moved_many": "Chacune est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers.",
-        "moved_other": "Chacune est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers."
+        "waiting": "Chaque playlist ci-dessous reste dans son ancien dossier, sans aucun changement, et continue d'y fonctionner. Réglez ce qui est indiqué, puis relancez le déplacement.",
+        "idle": "Déplacez-les dans les dossiers de leurs chaînes, avec leurs téléchargements, sous-titres et notes. Elles sont déplacées une par une, et l'opération s'arrête à la première playlist qui ne peut pas être déplacée."
       },
       "state": {
         "moving": "Déplacement en cours",
         "queued": "En attente de son tour"
       },
       "wait": {
-        "channel_unknown": "YouTube n’a pas encore indiqué la chaîne de cette playlist. Après sa prochaine vérification, elle sera déplacée d’elle-même.",
+        "channel_unknown": "YouTube n'a pas encore indiqué la chaîne de cette playlist. Vérifiez la playlist, puis déplacez-la.",
         "not_run": "Pas essayé : l’exécution s’est arrêtée avant le tour de cette playlist.",
         "no_hard_links": "Le disque de {{path}} ne peut pas donner un second nom à un fichier (un lien physique), ce qui permet à SubSmelt de déplacer un fichier sans jamais en remplacer un autre. Rien n’y est déplacé automatiquement.",
         "stopped": "Son déplacement a commencé et ne s’est pas terminé. Ouvrez la playlist pour voir ce qui l’a arrêté.",
@@ -1847,14 +1845,12 @@
       "more_one": "et {{count}} autre playlist",
       "more_many": "et {{count}} autres playlists",
       "more_other": "et {{count}} autres playlists",
-      "continue": "Continuer",
-      "keep": "Laisser ici",
-      "dismiss": "Fermer",
       "withoutLinks": {
         "title": "Déplacer sans liens physiques ?",
         "message": "Sur ce disque, SubSmelt peut seulement vérifier que le nouveau chemin d’un fichier est libre, puis renommer le fichier. Si un autre programme écrit un fichier à ce chemin entre ces deux étapes, le renommage le remplace. SubSmelt suspend ses propres téléchargements et traductions pendant ce temps. Ne continuez que si rien d’autre n’écrit en ce moment dans le dossier de téléchargement YouTube ou dans le dossier des notes.",
         "action": "Déplacer sans liens physiques"
-      }
+      },
+      "moveAll": "Tout déplacer dans les dossiers de chaîne"
     }
   },
   "stt": {

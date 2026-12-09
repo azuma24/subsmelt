@@ -80,7 +80,6 @@ import {
   uploadsChannelId,
 } from "../youtube/channels.js";
 import { followFolder } from "../youtube/placement/targets.js";
-import { startPlacement } from "../youtube/placement/run.js";
 import { registerYoutubeChannelRoutes } from "./youtube-channels.js";
 
 const message = (error: unknown) => (error instanceof Error ? errorMessage(error) : String(error));
@@ -179,17 +178,12 @@ export interface YoutubeRouteOptions {
   transcribeInputs?: () => readonly string[];
 }
 
-export interface YoutubeRoutes {
-  /** Starts the move of waiting playlists into their Channel/Playlist folders, as a start of SubSmelt does. */
-  placePlaylists: () => void;
-}
-
 export function registerYoutubeRoutes(
   app: Express,
   store: YoutubeStore,
   worker: YoutubeWorker,
   options: YoutubeRouteOptions = {},
-): YoutubeRoutes {
+): void {
   const moveDeps: FolderMoveDeps = {
     store,
     worker,
@@ -203,8 +197,6 @@ export function registerYoutubeRoutes(
   };
 
   registerYoutubeChannelRoutes(app, moveDeps, afterMove);
-  const placePlaylists = () => void startPlacement(moveDeps, { afterRun: afterMove, queueIfRunning: true });
-  worker.onChannelLearned = placePlaylists;
 
   app.get("/api/youtube/pipeline", (_req, res) => {
     res.json(pipelineStatus(store, worker));
@@ -653,5 +645,4 @@ export function registerYoutubeRoutes(
     });
     res.json({ videos });
   });
-  return { placePlaylists };
 }

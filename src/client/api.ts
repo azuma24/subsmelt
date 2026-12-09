@@ -642,13 +642,12 @@ export const getYoutubePipeline = (opts?: FetchOpts) => fetchJSON<YoutubePipelin
 export const getYoutubePlaylists = (opts?: FetchOpts) =>
   fetchJSON<{ playlists: YoutubePlaylist[]; channels?: YoutubeChannelSummary[] }>("/youtube/playlists", opts);
 export const getYoutubePlacement = (opts?: FetchOpts) => fetchJSON<YoutubePlacementReport>("/youtube/placement", opts);
-export const continueYoutubePlacement = (withoutLinks = false) =>
-  fetchJSON<YoutubePlacementReport>("/youtube/placement/continue", {
+/** Every playlist still outside a channel folder, or only the ones named. */
+export const moveYoutubeIntoChannelFolders = (playlistIds?: string[], withoutLinks = false) =>
+  fetchJSON<YoutubePlacementReport>("/youtube/placement/move", {
     method: "POST",
-    body: JSON.stringify({ withoutLinks }),
+    body: JSON.stringify({ playlistIds, withoutLinks }),
   });
-export const keepYoutubePlacement = (playlistId: string) =>
-  fetchJSON<YoutubePlacementReport>(`/youtube/placement/${encodeURIComponent(playlistId)}/keep`, { method: "POST" });
 export const setYoutubeChannelSharing = (key: string, shared: boolean) =>
   fetchJSON<{ channels: YoutubeChannelSummary[] }>(`/youtube/channels/${encodeURIComponent(key)}/sharing`, {
     method: "PUT",

@@ -70,9 +70,9 @@ notes/
       Weeknight session 1 (cookin00001).md
 ```
 
-A playlist followed before SubSmelt 1.0.2 had its folder straight below the
-notes folder. See [Channel folders](#channel-folders) for what moved and how a
-tool follows it.
+A playlist followed before SubSmelt 1.0.2 has its folder straight below the
+notes folder until the owner moves it. See [Channel folders](#channel-folders)
+for how a tool follows that move.
 
 The **Notes** page in SubSmelt shows the same notes.
 
@@ -324,18 +324,20 @@ before: `Serenity/Talks/Serenity session 1 (sereni00001).md` where 1.0.1 wrote
 
 What a tool that reads note paths must know:
 
-- **At the upgrade every followed playlist is moved once.** The first start
-  of 1.0.2 moves each playlist's notes and downloads into its channel's
-  folder, one playlist at a time. A playlist whose channel YouTube has not
-  named yet moves after its next check. The YouTube page reports what moved
-  and what waits.
+- **Playlists followed before 1.0.2 move only when the owner asks.** They
+  stay in their old folders, and their note paths stay as they were, until
+  the owner chooses **Move into channel folder** on a playlist or **Move all
+  into channel folders** on the YouTube page. New follows are in
+  `Channel/Playlist` from the start. So for a while a mirror can see both
+  shapes of path; `folder` in `selection` is always the one in use.
 - **Each moved note is one `upsert` with `previousNotePath`**, as for any
   folder move (next section). A mirror that follows the change feed moves its
   copy. A mirror that keys notes by `videoId` needs no change at all.
 - **A mirror that copies whole folders must read the allowlist again.** The
   old folder leaves `folders` and `Channel/Playlist` joins it, and
   `selectionRevision` changes. A hand-kept list of folders must be edited:
-  the old folder is empty, or holds only the notes of playlists still waiting.
+  after a move the old folder is empty, or holds only the notes of playlists
+  not moved yet.
 - **The channel's folder is not a unit of sharing.** `Serenity` may hold a
   shared `Serenity/Talks` and an unshared `Serenity/Latest`. Read the folders
   in `folders`, never their parent.

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import { useTranslation } from "../../i18n";
-import type { YoutubeChannelSummary, YoutubePlaylist } from "../../types";
+import type { YoutubeChannelSummary, YoutubePlacementReport, YoutubePlaylist } from "../../types";
 import { ActionButton, RowActionsMenu } from "../../ui/primitives";
 import { ChannelHeader } from "./ChannelHeader";
 import { groupByChannel, matchesSearch } from "./channel-groups";
 import { CountChip, Tag } from "./parts";
+import { usePlacementMove, waitText } from "./PlacementBanner";
 import { availabilityLabel, followKind, profileLabel, relativeFromNow } from "./format";
 import { countByFilter } from "./video-status";
 import type { usePlaylistActions } from "./usePlaylistActions";
@@ -15,6 +16,8 @@ interface PlaylistListProps {
   playlists: YoutubePlaylist[];
   /** The channels the playlists belong to; a playlist in none of them has no known channel yet. */
   channels: YoutubeChannelSummary[];
+  /** The playlists followed before channel folders that are still outside one; none on a new installation. */
+  placement?: YoutubePlacementReport | undefined;
   /** The YouTube download folder, relative to the media root as the Library names folders. */
   downloadDir: string;
   noteCounts?: Record<string, { saved: number; blocked: number }> | undefined;
@@ -26,6 +29,7 @@ interface PlaylistListProps {
 export function PlaylistList({
   playlists,
   channels,
+  placement,
   downloadDir,
   noteCounts,
   actions,
@@ -82,6 +86,7 @@ export function PlaylistList({
                 <PlaylistRow
                   key={playlist.id}
                   playlist={playlist}
+                  placement={placement}
                   downloadDir={downloadDir}
                   noteCounts={noteCounts}
                   actions={actions}
@@ -97,8 +102,34 @@ export function PlaylistList({
   );
 }
 
+/** The mark and the move of a playlist still in the folder it had before channel folders. Nothing for any other. */
+function OldFolderLine({ playlist, placement }: { playlist: YoutubePlaylist; placement: YoutubePlacementReport }) {
+  const { t } = useTranslation();
+  const { busy, move } = usePlacementMove();
+  const pending = placement.pending.find((each) => each.playlistId === playlist.id);
+  if (!pending) return null;
+  const entry = placement.entries.find((each) => each.playlistId === playlist.id);
+  const why = entry?.wait
+    ? waitText(t, entry)
+    : pending.to === null
+      ? t("youtube.placement.wait.channel_unknown")
+      : null;
+  const movable = pending.to !== null && entry?.wait?.code !== "stopped" && !placement.running;
+  return (
+    <div className="space-y-1">
+      {why && <p className="break-words text-xs leading-5 text-warning">{why}</p>}
+      {movable && (
+        <ActionButton variant="ghost" size="sm" onClick={() => void move([playlist.id])} busy={busy}>
+          {t("youtube.channel.moveIntoFolder")}
+        </ActionButton>
+      )}
+    </div>
+  );
+}
+
 function PlaylistRow({
   playlist,
+  placement,
   downloadDir,
   noteCounts,
   actions,
@@ -136,6 +167,9 @@ function PlaylistRow({
           <Tag>{profileLabel(playlist.media, t)}</Tag>
           <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
           {playlist.secondBrainExport && <Tag>{t("youtube.knowledgeBase.shared")}</Tag>}
+          {placement?.pending.some((each) => each.playlistId === playlist.id) && (
+            <Tag>{t("youtube.channel.oldFolder")}</Tag>
+          )}
         </div>
         {playlist.title !== playlist.youtubeTitle && (
           <p className="break-words text-xs leading-5 text-muted">
@@ -143,6 +177,7 @@ function PlaylistRow({
           </p>
         )}
         <p className="break-words text-xs leading-5 text-faint">{meta.join(" · ")}</p>
+        {placement && <OldFolderLine playlist={playlist} placement={placement} />}
         {playlist.sync.lastError && (
           <p className="break-words text-xs leading-5 text-danger">
             <Icon name="error" />

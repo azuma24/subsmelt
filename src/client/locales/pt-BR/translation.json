@@ -1796,7 +1796,7 @@
       "unsharedToast_other": "{{count}} playlists de {{channel}} não estão mais compartilhadas com a base de conhecimento",
       "renameFolder": "Renomear pasta do canal",
       "unknown": "Canal ainda desconhecido",
-      "unknownHint": "O YouTube informa o canal de uma playlist na próxima verificação dela. Essas playlists então passam para o canal delas.",
+      "unknownHint": "O YouTube informa o canal de uma playlist na próxima verificação.",
       "folderDialog": {
         "title": "Renomear a pasta de {{channel}}",
         "label": "Pasta do canal",
@@ -1805,7 +1805,9 @@
         "hint_other": "As {{count}} playlists desta pasta vão para a nova com seus downloads, legendas e notas, uma playlist após a outra. Aplicativos que sincronizam suas notas as veem como movidas.",
         "action": "Renomear e mover",
         "started": "A pasta de {{channel}} agora é {{folder}}. As playlists do canal estão sendo movidas para lá."
-      }
+      },
+      "oldFolder": "Ainda na pasta antiga",
+      "moveIntoFolder": "Mover para a pasta do canal"
     },
     "placement": {
       "label": "Pastas de canal",
@@ -1815,27 +1817,23 @@
         "waiting_one": "{{count}} playlist ainda não está na pasta do canal",
         "waiting_many": "{{count}} playlists ainda não estão nas pastas dos canais",
         "waiting_other": "{{count}} playlists ainda não estão nas pastas dos canais",
-        "moved_one": "{{count}} playlist movida para a pasta do canal",
-        "moved_many": "{{count}} playlists movidas para as pastas dos canais",
-        "moved_other": "{{count}} playlists movidas para as pastas dos canais"
+        "idle_one": "{{count}} playlist ainda está na pasta antiga",
+        "idle_many": "{{count}} playlists ainda estão nas pastas antigas",
+        "idle_other": "{{count}} playlists ainda estão nas pastas antigas"
       },
       "body": {
         "running_one": "{{count}} playlist movida até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
         "running_many": "{{count}} playlists movidas até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
         "running_other": "{{count}} playlists movidas até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
-        "waiting_one": "{{count}} playlist movida. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
-        "waiting_many": "{{count}} playlists movidas. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
-        "waiting_other": "{{count}} playlists movidas. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
-        "moved_one": "Agora ela é salva com o nome do canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos.",
-        "moved_many": "Cada uma agora é salva com o nome do seu canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos.",
-        "moved_other": "Cada uma agora é salva com o nome do seu canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos."
+        "waiting": "Cada playlist abaixo continua na pasta antiga, sem nenhuma alteração, e segue funcionando lá. Resolva o que foi indicado e mova de novo.",
+        "idle": "Mova-as para as pastas dos canais, com downloads, legendas e notas. Elas são movidas uma de cada vez, e o processo para na primeira playlist que não puder ser movida."
       },
       "state": {
         "moving": "Movendo agora",
         "queued": "Aguardando a vez"
       },
       "wait": {
-        "channel_unknown": "O YouTube ainda não informou o canal desta playlist. Depois da próxima verificação, ela será movida sozinha.",
+        "channel_unknown": "O YouTube ainda não informou o canal desta playlist. Verifique a playlist e depois mova-a.",
         "not_run": "Não tentada: a execução parou antes da vez desta playlist.",
         "no_hard_links": "O disco em {{path}} não consegue dar um segundo nome a um arquivo (um link físico), que é como o SubSmelt move um arquivo sem nunca substituir outro. Nada é movido lá automaticamente.",
         "stopped": "A movimentação dela começou e não terminou. Abra a playlist para ver o que a interrompeu.",
@@ -1847,14 +1845,12 @@
       "more_one": "e mais {{count}} playlist",
       "more_many": "e mais {{count}} playlists",
       "more_other": "e mais {{count}} playlists",
-      "continue": "Continuar",
-      "keep": "Deixar aqui",
-      "dismiss": "Dispensar",
       "withoutLinks": {
         "title": "Mover sem links físicos?",
         "message": "Neste disco, o SubSmelt só consegue verificar se o novo caminho de um arquivo está livre e então renomear o arquivo. Se outro programa gravar um arquivo nesse caminho nesse intervalo, a renomeação o substitui. Enquanto isso, o SubSmelt pausa os próprios downloads e traduções. Continue só se nada mais estiver gravando na pasta de downloads do YouTube ou na pasta de notas agora.",
         "action": "Mover sem links físicos"
-      }
+      },
+      "moveAll": "Mover todas para pastas de canal"
     }
   },
   "stt": {
