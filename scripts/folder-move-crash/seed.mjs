@@ -4,9 +4,12 @@ import path from "node:path";
 
 export const SERENITY = "PLserenityLatest0000000001";
 export const ANCHOR = "PLanchorLatest000000000001";
+/** A third follow, in a folder of its own, for runs that move a second playlist while the first is stuck. */
+export const SERENITI = "PLserenitiOther00000000001";
+export const SERENITI_FOLDER = "Sereniti";
 const T0 = "2026-12-01T10:00:00.000Z";
 const srt = (text) => `1\n00:00:01,000 --> 00:00:03,000\n${text}\n`;
-const idOf = (prefix, i) => `${prefix}${String(i).padStart(11 - prefix.length, "0")}`;
+export const idOf = (prefix, i) => `${prefix}${String(i).padStart(11 - prefix.length, "0")}`;
 
 export function writeConfig(c) {
   const scopes = [`YouTube/${c.source}`, `YouTube/${c.source} Extra`];
@@ -75,8 +78,9 @@ function seedFollow(c, db, playlistId, owner, folder, count, prefix) {
         path.join(dir, `${stem}.info.json`),
         JSON.stringify({ id, title, channel: owner, duration: 60, upload_date: "20261120", language: "en" }),
       );
-      fs.writeFileSync(path.join(dir, `${stem}.en.srt`), srt(`Hello from ${owner}.`));
-      if (!pending) fs.writeFileSync(path.join(dir, `${stem}.fr.srt`), srt(`Bonjour de ${owner}.`));
+      // Every file's content is its own, so a content hash names one file.
+      fs.writeFileSync(path.join(dir, `${stem}.en.srt`), srt(`Hello from ${title}.`));
+      if (!pending) fs.writeFileSync(path.join(dir, `${stem}.fr.srt`), srt(`Bonjour de ${title}.`));
       const note = path.join(noteDir, `${title} (${id}).md`);
       fs.writeFileSync(note, `# ${title}\n`);
       const plan = JSON.stringify({ spoken: "en", routes: [{ taskId: 1, kind: "translate" }] });
@@ -109,7 +113,7 @@ function seedFollow(c, db, playlistId, owner, folder, count, prefix) {
 }
 
 /** The second follow shares the first one's folder when the move is to be a shared-folder one. */
-export function seed(c, videos) {
+export function seed(c, videos, { third = false, undated = false } = {}) {
   const db = new c.Database(c.dbFile);
   const otherFolder = c.mode === "split" ? c.source : `${c.source} Extra`;
   const follow = JSON.parse(db.prepare("SELECT follow FROM youtube_playlists WHERE id = ?").pluck().get(SERENITY));
@@ -120,9 +124,17 @@ export function seed(c, videos) {
   db.prepare("INSERT INTO youtube_playlist_tasks (playlist_id, task_id, position) VALUES (?, 1, 0)").run(ANCHOR);
   const dir = seedFollow(c, db, SERENITY, "Serenity", c.source, videos, "s");
   seedFollow(c, db, ANCHOR, "Anchor", otherFolder, Math.max(5, Math.round(videos / 3)), "a");
+  if (third) {
+    db.prepare("INSERT INTO youtube_playlists (id, title, position, follow) VALUES (?, 'Sereniti talks', 2, ?)").run(
+      SERENITI,
+      JSON.stringify({ ...follow, folder: SERENITI_FOLDER }),
+    );
+    db.prepare("INSERT INTO youtube_playlist_tasks (playlist_id, task_id, position) VALUES (?, 1, 0)").run(SERENITI);
+    seedFollow(c, db, SERENITI, "Sereniti", SERENITI_FOLDER, 4, "t");
+  }
   // Files in the folder that no video owns.
-  fs.writeFileSync(path.join(dir, "cookies.txt"), "x");
-  fs.writeFileSync(path.join(dir, "my own notes.txt"), "x");
+  fs.writeFileSync(path.join(dir, "cookies.txt"), "cookies of the Serenity folder");
+  fs.writeFileSync(path.join(dir, "my own notes.txt"), "my own notes");
   fs.writeFileSync(path.join(dir, `Serenity talk 1 [${idOf("s", 1)}].webp`), "thumb");
   const settings =
     "INSERT INTO folder_settings (path, automation, new_only_since, source_kind, other_languages, no_subtitle, without_video) VALUES (?, ?, ?, 'inherit', 0, 'inherit', 'inherit')";
@@ -133,6 +145,11 @@ export function seed(c, videos) {
   );
   db.prepare("INSERT INTO folder_tasks (folder, task_id) VALUES (?, 1)").run(`YouTube/${c.source}`);
   if (c.mode !== "split") db.prepare(settings).run(`YouTube/${otherFolder}`, "manual", null);
+  // Media the start's dating pass leaves for later, as it does when its time runs out on a large library.
+  if (undated)
+    db.prepare(
+      "INSERT INTO youtube_media_date_waits (video_id, retry_at) SELECT video_id, '2999-01-01T00:00:00.000Z' FROM youtube_videos WHERE playlist_id = ?",
+    ).run(SERENITY);
   db.close();
   const originals = path.join(c.dirs.data, "corrections-originals", "YouTube", c.source);
   fs.mkdirSync(originals, { recursive: true });

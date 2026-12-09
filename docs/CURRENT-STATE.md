@@ -838,8 +838,11 @@ which is what an unmounted volume looks like. Nothing calls it yet.
 `scripts/folder-move-crash/matrix.mjs` kills a built server with SIGKILL at
 each point of a whole-folder and a shared-folder move, changes the disk
 before the next start, and checks the result, including that the content of
-every file is still on disk by its hash. `mutants.mjs` breaks each guard of
-the move in a copy of the source and checks that the tests notice.
+every file is still on disk by its hash; `scenarios.mjs` holds what is done
+to the disk and asked of the server after each kill, `harness-check.mjs`
+breaks a build to show the checks can fail, and `timing.mjs` times a large
+move and a claim of another playlist beside it. `mutants.mjs` breaks each
+guard of the move in a copy of the source and checks that the tests notice.
 
 SubSmelt never creates the notes folder, so a missing mount shows as an error.
 
