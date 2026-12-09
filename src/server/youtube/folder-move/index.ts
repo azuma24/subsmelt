@@ -80,6 +80,7 @@ const WORDS: Record<Exclude<EntryState, "old" | "new" | "linked">, string> = {
   missing: "missing from both folders",
   changed_old: "not the file the move listed",
   changed_new: "not the file the move listed",
+  changed_linked: "not the file the move listed",
   both: "in both folders",
   blocked: "kept out by something at the path it would move to",
   shadowed: "in the new folder, and another file has taken its old name",
@@ -174,7 +175,7 @@ async function carry(
   return commit(deps, move, phase, after, after.standing);
 }
 
-const MOVABLE_AS_FOUND: Movable = ["old", "linked", "changed_old"];
+const MOVABLE_AS_FOUND: Movable = ["old", "linked", "changed_old", "changed_linked"];
 
 async function carryAsFound(
   deps: FolderMoveDeps,

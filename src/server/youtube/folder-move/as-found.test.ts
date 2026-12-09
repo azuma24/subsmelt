@@ -243,3 +243,25 @@ test("Finish with what is there rewrites no record when a file it moved is still
   assert.equal(videoRow("serenity002").media_path, `YouTube/Latest/${name("serenity002", "m4a")}`);
   assert.ok(stoppedMove(SERENITY));
 });
+
+test("Finish with what is there, killed between giving a changed file its new name and taking its old one away, finishes when confirmed again", async () => {
+  await halfMoved();
+  const changed = path.join(LATEST, name("serenity002", "en.srt"));
+  const there = path.join(SERENITY_DIR, name("serenity002", "en.srt"));
+  fs.writeFileSync(changed, "corrected before it had moved, and longer");
+  fs.linkSync(changed, there);
+  const before = everyText();
+
+  assert.equal((await finishFolderMove(deps, SERENITY)).kind, "failed", "a changed file still stops Finish move");
+  const found = await report();
+  assert.deepEqual([found.asFound?.competing.count, found.asFound?.changed.count], [0, 1]);
+  assert.deepEqual(found.stoppedBy, [
+    { state: "changed_old", files: { count: 1, names: [`YouTube/Latest/${name("serenity002", "en.srt")}`] } },
+  ]);
+  assert.equal(found.forget.allowed, false);
+
+  assert.equal((await finishFolderMoveAsFound(deps, SERENITY, found.asFound!.token)).kind, "moved");
+  assert.equal(fs.existsSync(changed), false);
+  assert.equal(fs.statSync(there).nlink, 1);
+  assert.deepEqual([...everyText(), "corrected before it had moved, and longer"].sort(), before);
+});

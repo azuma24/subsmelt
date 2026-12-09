@@ -94,7 +94,8 @@ async function renameEach(files: readonly FileStep[], moved: () => void): Promis
   return failure;
 }
 
-export type Movable = readonly ("old" | "linked" | "changed_old")[];
+export type Movable = readonly ("old" | "linked" | "changed_old" | "changed_linked")[];
+const UNDER_BOTH_NAMES: readonly EntryState[] = ["linked", "changed_linked"];
 const AS_LISTED: Movable = ["old", "linked"];
 
 const stepsOf = (
@@ -110,7 +111,12 @@ const stepsOf = (
     if (entry.tree !== tree || !states.includes(state)) return [];
     const [from, to] = direction === "forward" ? [entry.from, entry.to] : [entry.to, entry.from];
     return [
-      { from: diskPath(roots, tree, from), to: diskPath(roots, tree, to), shown: from, linked: state === "linked" },
+      {
+        from: diskPath(roots, tree, from),
+        to: diskPath(roots, tree, to),
+        shown: from,
+        linked: UNDER_BOTH_NAMES.includes(state),
+      },
     ];
   });
 

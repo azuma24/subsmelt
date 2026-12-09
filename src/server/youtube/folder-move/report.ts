@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {
   NAMED_FILES_SHOWN,
   type FinishAsFoundPlan,
+  type FolderMoveFileState,
   type FolderMoveRefusal,
   type FolderMoveReport,
   type NamedFiles,
@@ -45,14 +46,14 @@ export function asFoundPlan(
   return {
     token: tokenOf(intent.phase, standing),
     move: filesIn(move, standing, ["old", "linked"]),
-    changed: filesIn(move, standing, ["changed_old", "changed_new"]),
+    changed: filesIn(move, standing, ["changed_old", "changed_linked", "changed_new"]),
     missing: filesIn(move, standing, ["missing"]),
     competing: filesIn(move, standing, COMPETING),
     refusal,
   };
 }
 
-const STOPPING: readonly EntryState[] = [
+const STOPPING: readonly FolderMoveFileState[] = [
   "missing",
   "changed_old",
   "changed_new",
@@ -66,8 +67,8 @@ function forgetOf(intent: Readable, standing: Standing, away: boolean): FolderMo
   if (away) return { allowed: false, reason: "volume_away", files: named([]) };
   const elsewhere: readonly EntryState[] =
     intent.phase === "committed"
-      ? ["old", "linked", "changed_old", "both", "blocked", "shadowed", "conflict"]
-      : ["new", "linked", "changed_new", "both", "blocked", "shadowed", "conflict"];
+      ? ["old", "linked", "changed_old", "changed_linked", "both", "blocked", "shadowed", "conflict"]
+      : ["new", "linked", "changed_new", "changed_linked", "both", "blocked", "shadowed", "conflict"];
   const end = intent.phase === "committed" ? "from" : "to";
   const files = named(
     intent.move.entries.flatMap((entry, index) => (elsewhere.includes(standing.states[index]!) ? [entry[end]] : [])),
@@ -97,14 +98,16 @@ export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string)
   const roots = rootsOf(deps.store);
   const { standing } = await viewOf(intent.move, roots);
   const away = await volumeAway(intent.move, roots);
+  // A changed file under both names is shown with the files changed at their old path, which it is.
+  const { changed_linked, ...shown } = standing.counts;
   return {
     readable: true,
-    files: { total: standing.total, ...standing.counts },
+    files: { total: standing.total, ...shown, changed_old: shown.changed_old + changed_linked },
     canFinish: standing.status !== "stopped",
-    stoppedBy: STOPPING.filter((state) => standing.counts[state] > 0).map((state) => ({
-      state,
-      files: filesIn(intent.move, standing, [state]),
-    })),
+    stoppedBy: STOPPING.flatMap((state) => {
+      const files = filesIn(intent.move, standing, state === "changed_old" ? [state, "changed_linked"] : [state]);
+      return files.count > 0 ? [{ state, files }] : [];
+    }),
     asFound: asFoundPlan(intent, standing, away),
     forget: forgetOf(intent, standing, away !== null),
     error: null,

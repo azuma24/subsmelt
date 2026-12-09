@@ -4,6 +4,7 @@ export const ENTRY_STATES = [
   "old",
   "new",
   "linked",
+  "changed_linked",
   "both",
   "blocked",
   "shadowed",
@@ -38,7 +39,9 @@ export function entryState(entry: ManifestEntry, listing: Listing): EntryState {
   const atNew = listing.get(pathKey(entry.tree, entry.to));
   const state = STATES[endOf(entry, atOld)][endOf(entry, atNew)];
   const oneFile = atOld && atNew && atOld !== OBSTACLE && atNew !== OBSTACLE && atOld.id === atNew.id;
-  return state === "both" && oneFile ? "linked" : state;
+  if (!oneFile) return state;
+  // One file under both names is a move cut short between the two, of the listed file or of a changed one.
+  return state === "both" ? "linked" : state === "conflict" ? "changed_linked" : state;
 }
 
 const IN_PROGRESS: readonly EntryState[] = ["old", "linked"];

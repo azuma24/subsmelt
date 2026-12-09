@@ -655,7 +655,7 @@ seconds, because some disks round them when mounted again.
 **The classifier.** `classify.ts` is a pure function over the manifest and a
 listing of the disk. For each file it asks what holds the old path and what
 holds the new one: nothing, the file the manifest listed (same size and
-time), or something else (another file, a folder, a link). That gives ten
+time), or something else (another file, a folder, a link). That gives eleven
 states:
 
 | State | Old path | New path |
@@ -663,6 +663,7 @@ states:
 | `old` | the file | free |
 | `new` | free | the file |
 | `linked` | the file | the same file under a second name |
+| `changed_linked` | something else | the same thing under a second name |
 | `both` | the file | a second file that looks the same |
 | `blocked` | the file | something else |
 | `shadowed` | something else | the file |
@@ -808,7 +809,7 @@ Edit show the report in a banner:
   `{ token }`), for a move that Finish move cannot complete. The confirm
   step lists what it will do, from the report: the files it moves, the
   changed files it keeps, and the files that are gone, by name. It moves
-  every `old`, `linked` and `changed_old` file onto its free new path, keeps
+  every `old`, `linked`, `changed_old` and `changed_linked` file onto its free new path, keeps
   a `changed_new` file as it is, and leaves a `missing` file missing: the
   records then name the new folder, where the video shows Files missing. It
   never puts a file back. It runs only when the reading of the disk matches
