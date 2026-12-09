@@ -8,7 +8,9 @@ import {
   type GlossaryEntry,
   loadSeriesGlossary,
   mergeSeriesGlossary,
+  type SeriesGlossary,
 } from "./context.js";
+import type { TranslateFileOptions } from "./engine.js";
 import { buildTranslationSystemPrompt } from "./prompt.js";
 import { throwWhenEveryConnectionIsDown, type TranslationJob } from "./translation-job.js";
 
@@ -27,20 +29,9 @@ export async function buildTranslationContext(job: TranslationJob, allTexts: str
   // from this folder's .subsmelt_glossary.json. Best-effort: a missing/corrupt
   // file simply yields no seed. Only active when seriesMemory is enabled.
   const seriesGlossary = opts.seriesMemory ? loadSeriesGlossary(opts.srtPath) : null;
-  let additional = appendBlock(opts.additional, seriesGlossary ? buildSeriesGlossarySeed(seriesGlossary) : "");
-
   const analysis = await analyse(job, allTexts);
-  if (analysis) {
-    additional = appendBlock(additional, `[Context]\n${analysis}`);
-    opts.onAnalysis?.(analysis);
-  }
-
-  // Active Glossary Injection (§1) — parse the analysis blob into structured
-  // {term, translation} pairs once, then merge the series glossary on top so
-  // every known term is available for per-chunk scanning. Purely additive: if
-  // nothing parses, this is an empty list and chunk prompts are unchanged.
-  const { chunkGlossary, parsedGlossary } = buildChunkGlossary(analysis, seriesGlossary);
-  const glossary = withPinnedTerms(opts.pinnedTerms ?? [], chunkGlossary);
+  if (analysis) opts.onAnalysis?.(analysis);
+  const { additional, glossary, parsedGlossary } = contextFromAnalysis(opts, seriesGlossary, analysis);
 
   // Series-Wide Memory (§2) — merge newly-extracted terms back into the series
   // file so the next file in this folder inherits them. Best-effort, never fatal.
@@ -55,6 +46,29 @@ export async function buildTranslationContext(job: TranslationJob, allTexts: str
     additional,
   });
   return { additional, glossary, systemPrompt };
+}
+
+type ContextInputs = Pick<TranslateFileOptions, "additional" | "pinnedTerms">;
+
+function contextFromAnalysis(opts: ContextInputs, seriesGlossary: SeriesGlossary | null, analysis: string) {
+  let additional = appendBlock(opts.additional, seriesGlossary ? buildSeriesGlossarySeed(seriesGlossary) : "");
+  if (analysis) additional = appendBlock(additional, `[Context]\n${analysis}`);
+  // Active Glossary Injection (§1) — parse the analysis blob into structured
+  // {term, translation} pairs once, then merge the series glossary on top so
+  // every known term is available for per-chunk scanning. Purely additive: if
+  // nothing parses, this is an empty list and chunk prompts are unchanged.
+  const { chunkGlossary, parsedGlossary } = buildChunkGlossary(analysis, seriesGlossary);
+  return { additional, glossary: withPinnedTerms(opts.pinnedTerms ?? [], chunkGlossary), parsedGlossary };
+}
+
+/** The notes and glossary a finished file was translated with, rebuilt from its saved analysis without the LLM. */
+export function savedTranslationContext(
+  opts: ContextInputs & Pick<TranslateFileOptions, "srtPath" | "seriesMemory">,
+  analysis: string,
+): Pick<TranslationContext, "additional" | "glossary"> {
+  const seriesGlossary = opts.seriesMemory ? loadSeriesGlossary(opts.srtPath) : null;
+  const { additional, glossary } = contextFromAnalysis(opts, seriesGlossary, analysis);
+  return { additional, glossary };
 }
 
 function appendBlock(text: string, block: string): string {

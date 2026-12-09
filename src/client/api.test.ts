@@ -7,6 +7,7 @@ import {
   getSettings,
   getYoutubeNote,
   getYoutubeNotes,
+  reviewJobNow,
   saveSettings,
 } from "./api.js";
 
@@ -49,6 +50,30 @@ test("fetchJSON sends JSON content-type when a request body is present", async (
     await saveSettings({ model: "tiny" });
 
     assert.equal(new Headers(captured?.headers).get("Content-Type"), "application/json");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Review now asks for the mode the owner confirmed", async () => {
+  const originalFetch = globalThis.fetch;
+  const sent: [string, RequestInit | undefined][] = [];
+  globalThis.fetch = async (input, init) => {
+    sent.push([String(input), init]);
+    return jsonResponse({ ok: true, mode: "flag" });
+  };
+
+  try {
+    await reviewJobNow(7, "flag");
+    await reviewJobNow(7, "fix");
+
+    assert.deepEqual(
+      sent.map(([url, init]) => [url, init?.method, init?.body]),
+      [
+        ["/api/jobs/7/review", "POST", '{"mode":"flag"}'],
+        ["/api/jobs/7/review", "POST", '{"mode":"fix"}'],
+      ],
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

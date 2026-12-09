@@ -8,7 +8,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
-import type { JobReview } from "../../src/shared/review";
+import type { ReviewResult } from "../../src/shared/review";
 import { caseKey } from "../../src/server/media-paths";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -34,8 +34,10 @@ export interface AppFixture {
   jobs: () => Promise<BrowserJob[]>;
   settings: () => Promise<Record<string, string>>;
   completeWhileStopped: (jobId: number) => void;
-  reviewWhileStopped: (jobId: number, review: JobReview) => void;
+  reviewWhileStopped: (jobId: number, review: ReviewResult) => void;
   claimOutputWhileStopped: (jobId: number, outputPath: string) => void;
+  /** What the fake model answers to every review request from now on: these flags. */
+  answerReviews: (flags: object[]) => void;
   /** What the fake yt-dlp lists for any playlist from now on. */
   youtubeListing: (listing: object) => void;
 }
@@ -67,6 +69,16 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
     "1 0 0:1 / / rw,relatime - overlay overlay rw\n2 1 0:2 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw\n",
   );
   let calls = 0;
+  // Review requests wait unanswered, as translation chunks do, until a test gives the review its answer.
+  let reviewReply: string | null = null;
+  const completion = (content: string) =>
+    JSON.stringify({
+      id: "browser-review",
+      object: "chat.completion",
+      created: 0,
+      model: "browser-model",
+      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+    });
   const model = http.createServer((request, response) => {
     response.setHeader("content-type", "application/json");
     if (request.method === "GET") {
@@ -79,6 +91,10 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
     });
     request.on("end", () => {
       const payload = JSON.parse(body) as { messages: { role: string; content: string }[] };
+      if (reviewReply && payload.messages.some((message) => message.content.includes("meaning errors"))) {
+        response.end(completion(reviewReply));
+        return;
+      }
       if (payload.messages.some((message) => message.content.includes("subtitle content analyst"))) {
         response.end(
           JSON.stringify({
@@ -244,6 +260,9 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
       return ((await response.json()) as { jobId: number }).jobId;
     },
     youtubeListing: (listing) => fs.writeFileSync(listingFile, JSON.stringify(listing)),
+    answerReviews: (flags) => {
+      reviewReply = JSON.stringify({ flags });
+    },
     completeWhileStopped: (jobId) =>
       editStoppedDatabase((database) => {
         database.prepare("UPDATE jobs SET status = 'done', completed_cues = 1, total_cues = 1 WHERE id = ?").run(jobId);

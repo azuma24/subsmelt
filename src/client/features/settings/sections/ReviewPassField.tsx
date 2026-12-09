@@ -1,8 +1,6 @@
 import { useId } from "react";
-import { REVIEW_MODES, type ReviewMode } from "../../../../shared/review";
+import { REVIEW_MODES, reviewModeOf } from "../../../../shared/review";
 import { useTranslation } from "../../../i18n";
-
-const modeOf = (value: unknown): ReviewMode => REVIEW_MODES.find((mode) => mode === value) ?? "off";
 
 export function ReviewPassField({
   settings,
@@ -14,7 +12,7 @@ export function ReviewPassField({
   const { t } = useTranslation();
   const titleId = useId();
   const hintId = useId();
-  const current = modeOf(settings.review_pass);
+  const current = reviewModeOf(settings.review_pass);
   return (
     <div className="rounded-sm border border-border bg-surface-raised px-3 py-3">
       <p id={titleId} className="text-sm font-medium text-text">

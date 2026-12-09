@@ -5,6 +5,8 @@ import type { ScanHold } from "../shared/scan-hold";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type { QualityFixRequest, QualityFixResult, QualityKind } from "../shared/quality";
+import type { ActiveReviewMode, ApplyAllResult } from "../shared/review";
+import type { TranscribeAgainPlan, TranscribeAgainRequest, TranscriptOnDisk } from "../shared/transcribe-again";
 import type {
   UsageCleared,
   UsageRange,
@@ -307,6 +309,23 @@ export const saveJobCues = (id: number, edits: CueEditInput[], opts?: FetchOpts)
   });
 export const applyReviewFlag = (id: number, index: number, opts?: FetchOpts) =>
   fetchJSON<{ ok: boolean; updated: number }>(`/jobs/${id}/review-flags/${index}/apply`, { ...opts, method: "POST" });
+export const applyAllReviewFlags = (id: number, opts?: FetchOpts) =>
+  fetchJSON<ApplyAllResult>(`/jobs/${id}/review-flags/apply`, { ...opts, method: "POST" });
+export const setReviewFlagDismissed = (id: number, index: number, dismissed: boolean, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean }>(`/jobs/${id}/review-flags/${index}`, {
+    ...opts,
+    method: "PUT",
+    body: JSON.stringify({ dismissed }),
+  });
+/** Queues the review in `mode`, the one the owner confirmed. */
+export const reviewJobNow = (id: number, mode: ActiveReviewMode, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean; mode: ActiveReviewMode }>(`/jobs/${id}/review`, {
+    ...opts,
+    method: "POST",
+    body: JSON.stringify({ mode }),
+  });
+export const cancelJobReview = (id: number, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean }>(`/jobs/${id}/review`, { ...opts, method: "DELETE" });
 export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts) =>
   fetchJSON<QualityFixResult>(`/jobs/${id}/quality-fix`, {
     ...opts,
@@ -499,6 +518,17 @@ export const cancelTranscriptionWork = (id: string) =>
   fetchJSON<{ ok: boolean }>(`/transcribe/work/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 export const transcriptionWorkDownloadUrl = (id: string, note = false) =>
   `${BASE}/transcribe/work/${encodeURIComponent(id)}/download${note ? "?format=note" : ""}`;
+export const listAgainTranscripts = (video: string, opts?: FetchOpts) =>
+  fetchJSON<{ transcripts: TranscriptOnDisk[] }>(`/transcribe/again?${new URLSearchParams({ video })}`, opts);
+export const planTranscribeAgain = (
+  target: { video: string; transcript: string; language: string },
+  opts?: FetchOpts,
+) => fetchJSON<TranscribeAgainPlan>(`/transcribe/again/plan?${new URLSearchParams(target)}`, opts);
+export const transcribeAgain = (request: TranscribeAgainRequest) =>
+  fetchJSON<{ item: { id: string; input: string; status: string } }>("/transcribe/again", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 export const getTranscriptionHealth = (opts?: FetchOpts) => fetchJSON<TranscriptionHealth>("/transcribe/health", opts);
 export interface TranscriptionLogs {
   ok: boolean;

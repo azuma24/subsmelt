@@ -22,6 +22,8 @@ import { readWorkArtifact, transcriptNote } from "./work-artifacts.js";
 import { embeddedVideoIdentity } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
 import type { TranscriptionTimings } from "../../shared/transcription.js";
+import type { TranscribeAgainOutcome } from "../../shared/transcribe-again.js";
+import { finishReplacement, mayOverwrite, replacementOf, type WrittenTranscript } from "./again-finish.js";
 
 export type WorkStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export interface WorkInput {
@@ -48,6 +50,9 @@ export interface WorkItem extends WorkInput {
   checkpointHit?: boolean;
   uploadedBytes?: number;
   audioOnlyUploaded?: boolean;
+  replaced?: TranscribeAgainOutcome;
+  /** What a replacement wrote, recorded before the file is there, so a later attempt knows its own file. */
+  written?: WrittenTranscript;
 }
 
 interface Submission {
@@ -253,8 +258,7 @@ export class WorkStore {
         throw error;
       }
     }
-    if (shouldPersist)
-      broadcast("transcription:work", { id: updated.id, input: updated.input, status: updated.status });
+    if (shouldPersist) broadcast("transcription:work", workEvent(updated));
     if (!["queued", "running"].includes(updated.status)) this.prune();
     return { ...updated };
   }
@@ -270,6 +274,13 @@ export class WorkStore {
     return count;
   }
 }
+
+function workEvent({ id, input, status, error, replaced, request }: WorkItem) {
+  if (!request.replace) return { id, input, status };
+  return { id, input, status, replacing: true, ...(error && { error }), ...(replaced && { replaced }) };
+}
+
+const replacementWritten = (item: WorkItem) => item.artifactReady === true && item.request.replace !== undefined;
 
 /** A run of one item: the file, the controller that cancels it, and whether any other item ran beside it. */
 interface Run {
@@ -298,6 +309,7 @@ export class WorkRunner {
       item: WorkItem,
       onProgress: (pct: number) => void,
       signal: AbortSignal,
+      onWrite: (written: WrittenTranscript) => void,
     ) => Promise<WorkResult> = executeWork,
     private readonly backendWait: DependencyWait = whisperWait,
   ) {}
@@ -354,7 +366,8 @@ export class WorkRunner {
       if (transcriptionMaxConcurrent() !== this.limit) this.fill();
     };
     try {
-      const result = await this.execute(item, onProgress, controller.signal);
+      const onWrite = (written: WrittenTranscript) => void this.store.update(item.id, { written });
+      const result = await this.execute(item, onProgress, controller.signal, onWrite);
       const cancelled = this.cancelled.has(item.id);
       this.store.update(
         item.id,
@@ -397,6 +410,7 @@ export class WorkRunner {
   cancel(id: string): boolean {
     const item = this.store.get(id);
     if (!item || !["queued", "running"].includes(item.status)) return false;
+    if (replacementWritten(item)) return false;
     if (item.status === "running") this.cancelled.add(id);
     this.store.update(id, { status: "cancelled" });
     this.running.get(id)?.controller.abort();
@@ -415,10 +429,12 @@ async function executeWork(
   item: WorkItem,
   onProgress: (pct: number) => void,
   signal: AbortSignal,
+  onWrite: (written: WrittenTranscript) => void,
 ): Promise<WorkResult> {
   const settings = { ...getAllSettings(), ...item.plan?.settings };
   assertMediaPathAllowed(item.input, MEDIA_DIR);
   const request = item.request;
+  const replacement = replacementOf(request);
   if (item.artifactReady && item.outputPath) return finishFileWork(item);
   if (
     typeof request.videoRevision === "string" &&
@@ -444,11 +460,14 @@ async function executeWork(
     settings,
     signal,
     overwrite: request.overwrite === true,
+    replaces: replacement && ((named) => mayOverwrite(replacement, named, item.written)),
+    onWrite: replacement && onWrite,
     subtitleIntakeRevision:
       typeof request.subtitleIntakeRevision === "string" ? request.subtitleIntakeRevision : undefined,
     onProgress,
   });
-  if (item.plan?.exportNote)
+  const workAfterWrite = item.plan?.exportNote || replacement;
+  if (workAfterWrite)
     return {
       outputPath,
       timingsMs,
@@ -465,11 +484,14 @@ async function executeWork(
   return { outputPath, timingsMs, checkpointHit, uploadedBytes, audioOnlyUploaded };
 }
 
-function finishFileWork(item: WorkItem): WorkResult {
+async function finishFileWork(item: WorkItem): Promise<WorkResult> {
   const outputPath = item.outputPath!;
+  const replacement = replacementOf(item.request);
+  const replaced = replacement && (await finishReplacement(item.input, outputPath, replacement));
+  if (!item.plan?.exportNote) return { outputPath, ...(replaced && { replaced }) };
   const { content, ext } = readWorkArtifact(outputPath);
-  const note = item.plan?.exportNote ? transcriptNote(path.parse(item.input).name, content, ext) : undefined;
-  return { outputPath, outputFormat: ext, note };
+  const note = transcriptNote(path.parse(item.input).name, content, ext);
+  return { outputPath, outputFormat: ext, note, ...(replaced && { replaced }) };
 }
 
 export const transcriptionWork = new WorkRunner(

@@ -11,6 +11,7 @@ export type SSEEventName =
   | "job:connection"
   | "job:analyzing"
   | "job:reviewing"
+  | "job:review"
   | "job:cancelled"
   | "queue:waiting"
   | "queue:finished"
@@ -42,6 +43,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "job:connection",
   "job:analyzing",
   "job:reviewing",
+  "job:review",
   "job:cancelled",
   "queue:waiting",
   "queue:finished",
@@ -92,6 +94,7 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
     case "job:start":
       // The YouTube pipeline's GPU hold follows the translation queue.
       return [["jobs"], ["queue-status"], ["llm-status"], ["youtube", "pipeline"]];
+    case "job:review":
     case "job:done":
     case "job:error":
     case "job:cancelled":
@@ -99,6 +102,8 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       // Library rows read live job status from the jobs list, so per-job events
       // skip the library refetch: each one walks the whole media folder.
       return [
+        // A job's preview carries its review, which a finished run or review has just recorded.
+        ...(typeof data.jobId === "number" ? [["job-preview", data.jobId]] : []),
         ["jobs"],
         ["queue-status"],
         ["logs"],
@@ -134,11 +139,10 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       // onEvent; it should not trigger query refetches on every tick.
       return [];
     case "transcription:work":
-      // A finished transcript is a new subtitle in the Library; queued, running
-      // and progress events leave the Library as it was.
-      return data.status === "succeeded"
-        ? [["transcription-work"], ["transcription-history"], ["library"]]
-        : [["transcription-work"], ["transcription-history"]];
+      if (data.status !== "succeeded") return [["transcription-work"], ["transcription-history"]];
+      return data.replacing
+        ? [["transcription-work"], ["transcription-history"], ["library"], ["jobs"], ["queue-status"]]
+        : [["transcription-work"], ["transcription-history"], ["library"]];
     case "model:download":
       // Per-model download progress is consumed directly by the Model Manager
       // via onEvent; it should not trigger query refetches on every tick.
@@ -206,6 +210,8 @@ function jobEventPatch(name: SSEEventName, data: Record<string, unknown>): Parti
       return typeof data.since === "number" || data.since === null ? { reviewing_since: data.since } : null;
     case "job:analysis":
       return typeof data.analysis === "string" ? { analysis_context: data.analysis } : null;
+    case "job:review":
+      return reviewEventPatch(data.state);
     case "job:start":
       return { status: "translating", analyzing_since: null, reviewing_since: null };
     case "job:done":
@@ -223,6 +229,14 @@ function jobEventPatch(name: SSEEventName, data: Record<string, unknown>): Parti
     default:
       return null;
   }
+}
+
+/** A review asked for by hand moved on: it waits, runs, or is over (null). The job's status stays done throughout. */
+function reviewEventPatch(state: unknown): Partial<Job> | null {
+  if (state === "running") return { review_state: "running" };
+  if (state === "queued") return { review_state: "queued", connection: null, reviewing_since: null };
+  if (state === null) return { review_state: null, requested_review: null, connection: null, reviewing_since: null };
+  return null;
 }
 
 /** A job SSE event applied to the cached jobs list; the same object when it changes nothing. */

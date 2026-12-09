@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 
 interface ActionButtonProps {
@@ -11,6 +11,7 @@ interface ActionButtonProps {
   busy?: boolean;
   autoFocus?: boolean;
   describedBy?: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 // A held Enter repeats its keydown, and a button that keeps focus would take
@@ -29,6 +30,7 @@ export function ActionButton({
   busy = false,
   autoFocus,
   describedBy,
+  ref,
 }: ActionButtonProps) {
   const cls = {
     primary: "bg-accent hover:brightness-110 text-accent-text",
@@ -43,6 +45,7 @@ export function ActionButton({
   return (
     // A busy button stays focusable: disabling it would drop the keyboard's focus to the page while its request runs.
     <button
+      ref={ref}
       type="button"
       onClick={busy ? undefined : onClick}
       onKeyDown={ignoreHeldEnter}

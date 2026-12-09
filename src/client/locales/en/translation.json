@@ -1865,6 +1865,51 @@
       "skippedWithoutVideo": "Subtitles without a video are skipped in this folder.",
       "openFolderSettings": "Open folder settings"
     },
+    "again": {
+      "open": "Transcribe again as…",
+      "openOn": "Transcribe again as…, {{name}}",
+      "title": "Transcribe again",
+      "writtenAs": "{{name}} was transcribed as {{language}}.",
+      "writtenAsUnknown": "{{name}} has no language in its name.",
+      "language": "Language spoken in the video",
+      "choose": "Choose a language",
+      "current": "{{language}} (current transcript)",
+      "languageHelp": "Whisper listens for this language instead of guessing. Auto-detect lets it guess again.",
+      "transcript": "Transcript",
+      "translations": "Translations made from it",
+      "transcriptOverwritten": "Written over by the new transcript.",
+      "transcriptRemoved": "Removed. The new transcript is {{name}}.",
+      "transcriptAuto": "Replaced. The new transcript is named after the language Whisper hears.",
+      "editedSince": "Edited since",
+      "editedTranscript": "You changed it after SubSmelt wrote it. Tick it to replace it anyway; your changes are lost.",
+      "editedTranslation": "It was changed after it was translated, so it stays unless you tick it.",
+      "translationTo": "Translation to {{language}}",
+      "removed": "removed",
+      "kept": "kept",
+      "noTranslations": "No translations were made from this transcript.",
+      "loadFailed": "Could not list the files: {{message}}",
+      "blocked": {
+        "transcription_active": "This video is being transcribed already. Wait for it to finish, or stop it.",
+        "translation_active": "{{name}} is waiting or being translated from this transcript. Stop it or remove it from the queue first.",
+        "target_exists": "{{name}} is already beside the video. Pick another language, or remove that file first."
+      },
+      "safety": "Nothing is removed until the new transcript is written. If transcribing fails or you stop it, every file stays.",
+      "changed": "The files changed since they were listed. Check the list and try again.",
+      "submit_one": "Transcribe again and remove {{count}} translation",
+      "submit_other": "Transcribe again and remove {{count}} translations",
+      "submitTranscriptOnly": "Transcribe again and replace the transcript",
+      "starting": "Starting…",
+      "started": "Transcribing {{name}} again. The old files go once the new transcript is written.",
+      "doneReplaced": "{{from}} replaced by {{to}}.",
+      "doneSame": "{{to}} transcribed again.",
+      "doneRemoved_one": "Removed {{count}} translation.",
+      "doneRemoved_other": "Removed {{count}} translations.",
+      "doneKept": "Kept {{names}}.",
+      "doneQueued_one": "Queued {{count}} new translation.",
+      "doneQueued_other": "Queued {{count}} new translations.",
+      "failed": "{{name}} was not transcribed again ({{error}}). Nothing was removed.",
+      "stopped": "Stopped transcribing {{name}} again. Nothing was removed."
+    },
     "bulk": {
       "summary_one": "{{count}} file selected",
       "summary_other": "{{count}} files selected",
@@ -2387,7 +2432,8 @@
       "no_answer": "Review skipped: the LLM gave no usable answer, so the translation stays as it is.",
       "unreachable": "Review skipped: the LLM could not be reached, so the translation stays as it is.",
       "too_long": "Review skipped: a review request does not fit the model's context window, so the translation stays as it is. Load the model with a larger context to review this file.",
-      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is."
+      "out_of_time": "Review skipped: it ran out of time before it checked a line, so the translation stays as it is.",
+      "source_changed": "Review skipped: the source subtitle changed since this translation, so their lines no longer match. The translation stays as it is. Re-translate the file to review it against the new source."
     },
     "count": {
       "meaning_one": "{{count}} meaning error",
@@ -2435,6 +2481,66 @@
       "unreachable": "Lines not reviewed: {{lines}} of {{total}}. The LLM could not be reached before the review finished, so those lines stay as translated.",
       "too_long": "Lines not reviewed: {{lines}} of {{total}}. That part of the file does not fit the model's context window; loaded with a larger context, the model can review it.",
       "out_of_time": "Lines not reviewed: {{lines}} of {{total}}. The review ran out of time before it reached them, so those lines stay as translated."
+    },
+    "dismiss": "Dismiss",
+    "dismissLine": "the flag on line {{index}}",
+    "dismissed": "Flag dismissed: it no longer counts, and the line is no longer marked.",
+    "undo": "Undo",
+    "undoLine": "the dismissal on line {{index}}",
+    "dismissFailed": "Could not change the flag. Check the connection to SubSmelt and try again.",
+    "allDismissed": "Every flag this review raised was dismissed.",
+    "applyAll": {
+      "button": "Apply all ({{count}})",
+      "confirmTitle_one": "Apply {{count}} suggestion?",
+      "confirmTitle_other": "Apply {{count}} suggestions?",
+      "confirmMessage": "Each line with a suggestion on offer takes it in {{file}}, in one save. A line changed since the review, or a suggestion that would change its line's breaks, tags or cues, is skipped. Unsaved edits on the lines that take a suggestion are replaced.",
+      "confirm": "Apply all",
+      "applied_one": "Applied {{count}} suggestion.",
+      "applied_other": "Applied {{count}} suggestions.",
+      "noneApplied": "No suggestion was applied.",
+      "skipped": {
+        "changed_one": "Skipped {{count}} line that changed since the review.",
+        "changed_other": "Skipped {{count}} lines that changed since the review.",
+        "unsafe_one": "Skipped {{count}} suggestion that would change its line's breaks, tags or cues.",
+        "unsafe_other": "Skipped {{count}} suggestions that would change their line's breaks, tags or cues."
+      }
+    },
+    "now": {
+      "button": "Review now",
+      "again": "Review again",
+      "queuing": "Queuing…",
+      "modeLoading": "Reading the review mode from Settings…",
+      "modeFailed": "Could not read the review mode from Settings, so a review cannot start.",
+      "notReviewed": "This translation has not been reviewed.",
+      "offNote": "Translation review is off in Settings, so this runs in Flag mode: it marks lines and changes nothing in the file.",
+      "modeNote": {
+        "flag": "Flag mode: it marks lines and changes nothing in the file.",
+        "fix": "Flag and fix mode: it also writes each correction it can make into the file."
+      },
+      "confirmTitle": "Review this translation?",
+      "confirm": {
+        "flag": "The LLM reads each line of {{file}} beside its source and marks the lines whose meaning is wrong. Nothing in the file changes.",
+        "fix": "The LLM reads each line of {{file}} beside its source, marks the lines whose meaning is wrong, and writes the corrections it can make into the file."
+      },
+      "cost": "It costs about one more pass of the file's input tokens, and it waits in the queue like a translation.",
+      "replaces": "It reviews the whole file again. Its flags replace the current ones on every line it reads, dismissed flags included. If it cannot run, the current ones stay.",
+      "queued": "Review queued for {{file}}.",
+      "waiting": "Waiting in the queue to review this translation.",
+      "running": "Reviewing this translation now. The earlier findings stay until it finishes.",
+      "outputMissing": "The translated file is not on disk, so there is nothing to review.",
+      "noConnection": "No LLM connection is set up. Add one in Settings to review.",
+      "failed": "Could not queue the review. Check the connection to SubSmelt and try again.",
+      "cancel": "Cancel review",
+      "cancelled": "Review cancelled. The translation and its earlier review stay as they were.",
+      "finished": "Review finished for {{file}}.",
+      "ended": "The review of {{file}} ended without a result. The translation and its earlier review stay as they were."
+    },
+    "retryKept": "The findings here are from the earlier review.",
+    "state": {
+      "queued": "Review queued"
+    },
+    "band": {
+      "queued": "{{count}} waiting for review"
     }
   }
 }

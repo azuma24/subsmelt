@@ -204,3 +204,20 @@ test("a job starting again clears a leftover analysis timer", () => {
   const list = { jobs: [makeJob({ id: 1, analyzing_since: 1234 })], queueRunning: true, currentJobId: 1, batches: [] };
   assert.equal(withJobEvent(list, "job:start", { jobId: 1 })?.jobs[0].analyzing_since, null);
 });
+
+test("a review asked for by hand moves on without the job leaving done", () => {
+  const list = {
+    jobs: [makeJob({ id: 1, status: "done", requested_review: "flag", review_state: "queued" })],
+    queueRunning: true,
+    currentJobId: null,
+    batches: [],
+  };
+  const running = withJobEvent(list, "job:review", { jobId: 1, state: "running" });
+  assert.deepEqual([running?.jobs[0].status, running?.jobs[0].review_state], ["done", "running"]);
+  const over = withJobEvent(running, "job:review", { jobId: 1, state: null, result: "reviewed" })?.jobs[0];
+  assert.deepEqual([over?.status, over?.review_state, over?.requested_review], ["done", null, null]);
+  assert.ok(
+    getSSEInvalidationKeys("job:review", { jobId: 1, state: null }).some((key) => key[0] === "job-preview"),
+    "the preview reads the review again",
+  );
+});

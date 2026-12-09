@@ -1913,6 +1913,54 @@
       "skippedWithoutVideo": "Nesta pasta, legendas sem vídeo são ignoradas.",
       "openFolderSettings": "Abrir configurações da pasta"
     },
+    "again": {
+      "open": "Transcrever de novo como…",
+      "openOn": "Transcrever de novo como…, {{name}}",
+      "title": "Transcrever de novo",
+      "writtenAs": "{{name}} foi transcrito como {{language}}.",
+      "writtenAsUnknown": "O nome de {{name}} não indica nenhum idioma.",
+      "language": "Idioma falado no vídeo",
+      "choose": "Escolha um idioma",
+      "current": "{{language}} (transcrição atual)",
+      "languageHelp": "O Whisper escuta este idioma em vez de adivinhar. Detectar automaticamente o deixa adivinhar de novo.",
+      "transcript": "Transcrição",
+      "translations": "Traduções feitas a partir dela",
+      "transcriptOverwritten": "Sobrescrita pela nova transcrição.",
+      "transcriptRemoved": "Removida. A nova transcrição é {{name}}.",
+      "transcriptAuto": "Substituída. A nova transcrição recebe o nome do idioma que o Whisper ouvir.",
+      "editedSince": "Editado depois",
+      "editedTranscript": "Você a alterou depois que o SubSmelt a escreveu. Marque para substituí-la mesmo assim; suas alterações serão perdidas.",
+      "editedTranslation": "Ela foi alterada depois de traduzida, então fica, a menos que você a marque.",
+      "translationTo": "Tradução para {{language}}",
+      "removed": "removida",
+      "kept": "mantida",
+      "noTranslations": "Nenhuma tradução foi feita a partir desta transcrição.",
+      "loadFailed": "Não foi possível listar os arquivos: {{message}}",
+      "blocked": {
+        "transcription_active": "Este vídeo já está sendo transcrito. Espere terminar ou pare a transcrição.",
+        "translation_active": "{{name}} está na fila ou sendo traduzido desta transcrição. Pare-o ou remova-o da fila primeiro.",
+        "target_exists": "{{name}} já está ao lado do vídeo. Escolha outro idioma ou remova esse arquivo primeiro."
+      },
+      "safety": "Nada é removido até a nova transcrição ser escrita. Se a transcrição falhar ou você parar, todos os arquivos ficam.",
+      "changed": "Os arquivos mudaram desde que foram listados. Confira a lista e tente de novo.",
+      "submit_one": "Transcrever de novo e remover {{count}} tradução",
+      "submit_many": "Transcrever de novo e remover {{count}} traduções",
+      "submit_other": "Transcrever de novo e remover {{count}} traduções",
+      "submitTranscriptOnly": "Transcrever de novo e substituir a transcrição",
+      "starting": "Iniciando…",
+      "started": "Transcrevendo {{name}} de novo. Os arquivos antigos saem quando a nova transcrição estiver escrita.",
+      "doneReplaced": "{{from}} substituído por {{to}}.",
+      "doneSame": "{{to}} transcrito de novo.",
+      "doneRemoved_one": "{{count}} tradução removida.",
+      "doneRemoved_many": "{{count}} traduções removidas.",
+      "doneRemoved_other": "{{count}} traduções removidas.",
+      "doneKept": "Mantido: {{names}}.",
+      "doneQueued_one": "{{count}} nova tradução na fila.",
+      "doneQueued_many": "{{count}} novas traduções na fila.",
+      "doneQueued_other": "{{count}} novas traduções na fila.",
+      "failed": "{{name}} não foi transcrito de novo ({{error}}). Nada foi removido.",
+      "stopped": "A nova transcrição de {{name}} foi parada. Nada foi removido."
+    },
     "bulk": {
       "summary_one": "{{count}} arquivo selecionado",
       "summary_many": "{{count}} arquivos selecionados",
@@ -2487,7 +2535,8 @@
       "no_answer": "Revisão ignorada: o LLM não deu resposta útil, então a tradução fica como está.",
       "unreachable": "Revisão ignorada: não foi possível contatar o LLM, então a tradução fica como está.",
       "too_long": "Revisão ignorada: um pedido de revisão não cabe na janela de contexto do modelo, então a tradução fica como está. Carregue o modelo com um contexto maior para revisar este arquivo.",
-      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está."
+      "out_of_time": "Revisão ignorada: o tempo acabou antes de verificar qualquer linha, então a tradução fica como está.",
+      "source_changed": "Revisão ignorada: a legenda de origem mudou desde esta tradução, então as linhas não correspondem mais. A tradução fica como está. Traduza o arquivo de novo para revisá-lo com a nova origem."
     },
     "count": {
       "meaning_one": "{{count}} erro de sentido",
@@ -2546,6 +2595,70 @@
       "unreachable": "Linhas não revisadas: {{lines}} de {{total}}. Não foi possível contatar o LLM antes do fim da revisão, então essas linhas ficam como foram traduzidas.",
       "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la.",
       "out_of_time": "Linhas não revisadas: {{lines}} de {{total}}. O tempo da revisão acabou antes de chegar a elas, então essas linhas ficam como traduzidas."
+    },
+    "dismiss": "Descartar",
+    "dismissLine": "a marcação da linha {{index}}",
+    "dismissed": "Marcação descartada: ela não conta mais, e a linha não está mais marcada.",
+    "undo": "Desfazer",
+    "undoLine": "o descarte da linha {{index}}",
+    "dismissFailed": "Não foi possível alterar a marcação. Verifique a conexão com o SubSmelt e tente de novo.",
+    "allDismissed": "Todas as marcações desta revisão foram descartadas.",
+    "applyAll": {
+      "button": "Aplicar tudo ({{count}})",
+      "confirmTitle_one": "Aplicar {{count}} sugestão?",
+      "confirmTitle_many": "Aplicar {{count}} sugestões?",
+      "confirmTitle_other": "Aplicar {{count}} sugestões?",
+      "confirmMessage": "Cada linha com uma sugestão disponível a recebe em {{file}}, em um único salvamento. Uma linha alterada desde a revisão, ou uma sugestão que mudaria as quebras, tags ou cues da linha, é ignorada. Edições não salvas nas linhas que recebem uma sugestão são substituídas.",
+      "confirm": "Aplicar tudo",
+      "applied_one": "{{count}} sugestão aplicada.",
+      "applied_many": "{{count}} sugestões aplicadas.",
+      "applied_other": "{{count}} sugestões aplicadas.",
+      "noneApplied": "Nenhuma sugestão foi aplicada.",
+      "skipped": {
+        "changed_one": "{{count}} linha alterada desde a revisão foi ignorada.",
+        "changed_many": "{{count}} linhas alteradas desde a revisão foram ignoradas.",
+        "changed_other": "{{count}} linhas alteradas desde a revisão foram ignoradas.",
+        "unsafe_one": "{{count}} sugestão que mudaria as quebras, tags ou cues da sua linha foi ignorada.",
+        "unsafe_many": "{{count}} sugestões que mudariam as quebras, tags ou cues da sua linha foram ignoradas.",
+        "unsafe_other": "{{count}} sugestões que mudariam as quebras, tags ou cues da sua linha foram ignoradas."
+      }
+    },
+    "now": {
+      "button": "Revisar agora",
+      "again": "Revisar de novo",
+      "queuing": "Colocando na fila…",
+      "modeLoading": "Lendo o modo de revisão nas Configurações…",
+      "modeFailed": "Não foi possível ler o modo de revisão nas Configurações, então nenhuma revisão pode começar.",
+      "notReviewed": "Esta tradução não foi revisada.",
+      "offNote": "A revisão de tradução está desligada nas Configurações, então isto roda no modo Marcar: marca linhas e não muda nada no arquivo.",
+      "modeNote": {
+        "flag": "Modo Marcar: marca linhas e não muda nada no arquivo.",
+        "fix": "Modo Marcar e corrigir: também grava no arquivo cada correção que conseguir fazer."
+      },
+      "confirmTitle": "Revisar esta tradução?",
+      "confirm": {
+        "flag": "O LLM lê cada linha de {{file}} ao lado do original e marca as linhas com sentido errado. Nada muda no arquivo.",
+        "fix": "O LLM lê cada linha de {{file}} ao lado do original, marca as linhas com sentido errado e grava no arquivo as correções que conseguir fazer."
+      },
+      "cost": "Custa cerca de mais uma passada dos tokens de entrada do arquivo e espera na fila como uma tradução.",
+      "replaces": "Revisa o arquivo inteiro de novo. As novas marcações substituem as atuais em cada linha lida, inclusive as descartadas. Se ela não puder ser executada, as atuais ficam.",
+      "queued": "Revisão de {{file}} na fila.",
+      "waiting": "Esperando na fila para revisar esta tradução.",
+      "running": "Revisando esta tradução agora. Os resultados anteriores ficam até ela terminar.",
+      "outputMissing": "O arquivo traduzido não está no disco, então não há nada para revisar.",
+      "noConnection": "Nenhuma conexão LLM está configurada. Adicione uma nas Configurações para revisar.",
+      "failed": "Não foi possível colocar a revisão na fila. Verifique a conexão com o SubSmelt e tente de novo.",
+      "cancel": "Cancelar revisão",
+      "cancelled": "Revisão cancelada. A tradução e a revisão anterior ficam como estavam.",
+      "finished": "Revisão de {{file}} concluída.",
+      "ended": "A revisão de {{file}} terminou sem resultado. A tradução e a revisão anterior ficam como estavam."
+    },
+    "retryKept": "Os resultados mostrados aqui são da revisão anterior.",
+    "state": {
+      "queued": "Revisão na fila"
+    },
+    "band": {
+      "queued": "{{count}} aguardando revisão"
     }
   }
 }

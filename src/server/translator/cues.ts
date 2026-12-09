@@ -73,6 +73,21 @@ function rowSharingStart(source: SubtitleCue[], first: number, cue: SubtitleCue,
   return first;
 }
 
+/**
+ * Whether the output's cues still sit where the source's do: one for one, or as
+ * a subsequence of them when the output dropped cues. A source replaced since
+ * the translation, with other timings or fewer cues, does not line up.
+ */
+export function outputFollowsSource(source: CueTrack, target: CueTrack): boolean {
+  if (target.cues.length < source.cues.length) return alignShorterTranslation(source, target) !== undefined;
+  if (target.cues.length > source.cues.length) return false;
+  const precision = clockPrecision(source, target);
+  return target.cues.every((cue, row) => {
+    const from = source.cues[row];
+    return matchingStart(from, cue, precision) || from.data?.start === cue.data?.start;
+  });
+}
+
 /** Source row for each cue in a shorter output whose start times identify it as a subsequence. */
 export function alignShorterTranslation(source: CueTrack, target: CueTrack): number[] | undefined {
   if (target.cues.length >= source.cues.length) return undefined;

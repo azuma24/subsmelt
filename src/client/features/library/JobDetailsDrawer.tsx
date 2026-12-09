@@ -85,7 +85,7 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
           <div className="font-mono text-sm text-text">
             {job.total_cues > 0 ? `${job.completed_cues} / ${job.total_cues}` : "—"}
           </div>
-          {job.reviewing_since !== null ? (
+          {job.reviewing_since !== null && !job.review_state ? (
             <p className="mt-1 text-xs text-accent" role="status">
               {t("dashboard.reviewing")}
             </p>

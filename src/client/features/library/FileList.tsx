@@ -10,6 +10,8 @@ import type { FileSelection } from "./useFileSelection";
 import { LanguageChip, type ChipTone, TONE } from "./LanguageChip";
 import type { LibraryItem } from "./library-model";
 import { RowAction } from "./RowAction";
+import { REVIEW_STATE_KEY } from "./task-status";
+import type { ReviewState } from "../../../shared/jobs";
 
 // A first guess at a row's height in px: a name over its folder; each row is measured once shown.
 const ROW_ESTIMATE = 57;
@@ -155,6 +157,11 @@ function FileRowItem({
             {languages.map(({ task, status }) => (
               <LanguageChip key={task.taskId} task={task} status={status} progress={progressOf(task.jobId, jobsById)} />
             ))}
+            {reviewOf(languages, jobsById).map((state) => (
+              <TextChip key={state} tone="accent">
+                {t(REVIEW_STATE_KEY[state])}
+              </TextChip>
+            ))}
           </span>
         )}
       </button>
@@ -165,6 +172,12 @@ function FileRowItem({
       )}
     </div>
   );
+}
+
+/** The reviews asked for by hand on the file's finished languages: running first, each state once. */
+function reviewOf(languages: FileRow["languages"], jobsById: Map<number, Job>): ReviewState[] {
+  const states = languages.map(({ task }) => (task.jobId === null ? null : jobsById.get(task.jobId)?.review_state));
+  return (["running", "queued"] as const).filter((state) => states.includes(state));
 }
 
 function progressOf(jobId: number | null, jobsById: Map<number, Job>): number | undefined {

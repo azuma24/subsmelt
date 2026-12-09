@@ -1833,6 +1833,48 @@
       "skippedWithoutVideo": "此文件夹会跳过没有视频的字幕。",
       "openFolderSettings": "打开文件夹设置"
     },
+    "again": {
+      "open": "以其他语言重新转录…",
+      "openOn": "以其他语言重新转录…，{{name}}",
+      "title": "重新转录",
+      "writtenAs": "{{name}} 是按{{language}}转录的。",
+      "writtenAsUnknown": "{{name}} 的文件名中没有语言。",
+      "language": "视频中所说的语言",
+      "choose": "选择语言",
+      "current": "{{language}}（当前转录）",
+      "languageHelp": "Whisper 会按此语言收听，而不是猜测。选择自动检测则让它重新猜测。",
+      "transcript": "转录",
+      "translations": "由它生成的翻译",
+      "transcriptOverwritten": "将被新转录覆盖。",
+      "transcriptRemoved": "将被删除。新转录为 {{name}}。",
+      "transcriptAuto": "将被替换。新转录的文件名取决于 Whisper 听到的语言。",
+      "editedSince": "之后已编辑",
+      "editedTranscript": "SubSmelt 写入后你修改过它。勾选后仍会替换，你的修改会丢失。",
+      "editedTranslation": "翻译完成后被修改过，除非你勾选，否则会保留。",
+      "translationTo": "{{language}}翻译",
+      "removed": "删除",
+      "kept": "保留",
+      "noTranslations": "没有由此转录生成的翻译。",
+      "loadFailed": "无法列出文件：{{message}}",
+      "blocked": {
+        "transcription_active": "此视频已在转录中。请等待完成，或将其停止。",
+        "translation_active": "{{name}} 正在等待或正在由此转录翻译。请先停止它，或将其移出队列。",
+        "target_exists": "{{name}} 已在视频旁边。请选择其他语言，或先删除该文件。"
+      },
+      "safety": "新转录写入之前不会删除任何文件。如果转录失败或你将其停止，所有文件都会保留。",
+      "changed": "列出之后文件发生了变化。请检查列表后重试。",
+      "submit_other": "重新转录并删除 {{count}} 个翻译",
+      "submitTranscriptOnly": "重新转录并替换转录",
+      "starting": "正在开始…",
+      "started": "正在重新转录 {{name}}。新转录写入后，旧文件会被删除。",
+      "doneReplaced": "已用 {{to}} 替换 {{from}}。",
+      "doneSame": "已重新转录 {{to}}。",
+      "doneRemoved_other": "已删除 {{count}} 个翻译。",
+      "doneKept": "已保留：{{names}}。",
+      "doneQueued_other": "已将 {{count}} 个新翻译加入队列。",
+      "failed": "{{name}} 未能重新转录（{{error}}）。没有删除任何文件。",
+      "stopped": "已停止重新转录 {{name}}。没有删除任何文件。"
+    },
     "bulk": {
       "summary_one": "已选择 {{count}} 个文件",
       "summary_other": "已选择 {{count}} 个文件",
@@ -2330,7 +2372,8 @@
       "no_answer": "已跳过审校：LLM 没有给出可用回复，译文保持原样。",
       "unreachable": "已跳过审校：无法连接 LLM，译文保持原样。",
       "too_long": "已跳过审校：审校请求超出模型的上下文长度，译文保持原样。用更大的上下文加载模型，才能审校这个文件。",
-      "out_of_time": "已跳过审校：还没检查任何一行就超时了，译文保持原样。"
+      "out_of_time": "已跳过审校：还没检查任何一行就超时了，译文保持原样。",
+      "source_changed": "已跳过审校：源字幕在这次翻译之后发生了变化，各行已无法对应。译文保持原样。要按新的源字幕审校，请重新翻译该文件。"
     },
     "count": {
       "meaning_other": "意思错误 {{count}} 处",
@@ -2367,6 +2410,62 @@
       "unreachable": "未审校的行：{{total}} 行中有 {{lines}} 行。审校途中无法连接 LLM，这些行保持原来的译文。",
       "too_long": "未审校的行：{{total}} 行中有 {{lines}} 行。文件的这一部分超出模型的上下文长度；用更大的上下文加载模型即可审校。",
       "out_of_time": "未审校的行：{{total}} 行中的 {{lines}} 行。审校在处理到这些行之前就超时了，这些行保持译文原样。"
+    },
+    "dismiss": "忽略",
+    "dismissLine": "第 {{index}} 行的标记",
+    "dismissed": "已忽略该标记：它不再计数，该行也不再被标记。",
+    "undo": "撤销",
+    "undoLine": "第 {{index}} 行的忽略",
+    "dismissFailed": "无法更改该标记。请检查与 SubSmelt 的连接后重试。",
+    "allDismissed": "本次审校的标记已全部忽略。",
+    "applyAll": {
+      "button": "全部应用（{{count}}）",
+      "confirmTitle_other": "应用 {{count}} 条建议？",
+      "confirmMessage": "每个有可用建议的行都会在 {{file}} 中采用该建议，一次保存完成。审校后改动过的行，或会改变该行换行、标签或字幕条的建议，会被跳过。采用建议的行上未保存的编辑会被替换。",
+      "confirm": "全部应用",
+      "applied_other": "已应用 {{count}} 条建议。",
+      "noneApplied": "没有应用任何建议。",
+      "skipped": {
+        "changed_other": "已跳过 {{count}} 行审校后改动过的行。",
+        "unsafe_other": "已跳过 {{count}} 条会改变该行换行、标签或字幕条的建议。"
+      }
+    },
+    "now": {
+      "button": "立即审校",
+      "again": "重新审校",
+      "queuing": "正在加入队列…",
+      "modeLoading": "正在从设置中读取审校模式…",
+      "modeFailed": "无法从设置中读取审校模式，因此无法开始审校。",
+      "notReviewed": "此翻译尚未审校。",
+      "offNote": "设置中的翻译审校已关闭，因此以“标记”模式运行：只标记行，不改动文件。",
+      "modeNote": {
+        "flag": "“标记”模式：只标记行，不改动文件。",
+        "fix": "“标记并修正”模式：还会把能做的修正写入文件。"
+      },
+      "confirmTitle": "审校此翻译？",
+      "confirm": {
+        "flag": "LLM 会把 {{file}} 的每一行与原文对照阅读，标记意思有误的行。文件不会改动。",
+        "fix": "LLM 会把 {{file}} 的每一行与原文对照阅读，标记意思有误的行，并把能做的修正写入文件。"
+      },
+      "cost": "大约再花费一遍该文件的输入 token，并像翻译一样在队列中等待。",
+      "replaces": "它会重新审校整个文件。在读到的每一行，新的标记会替换当前的标记，包括已忽略的。如果无法运行，当前的标记会保留。",
+      "queued": "已将 {{file}} 的审校加入队列。",
+      "waiting": "正在队列中等待审校此翻译。",
+      "running": "正在审校此翻译。完成之前，之前的结果会保留。",
+      "outputMissing": "磁盘上没有译文文件，没有可审校的内容。",
+      "noConnection": "尚未设置 LLM 连接。请在设置中添加后再审校。",
+      "failed": "无法将审校加入队列。请检查与 SubSmelt 的连接后重试。",
+      "cancel": "取消审校",
+      "cancelled": "已取消审校。译文和之前的审校保持原样。",
+      "finished": "{{file}} 的审校已完成。",
+      "ended": "{{file}} 的审校未得出结果就结束了。译文和之前的审校保持原样。"
+    },
+    "retryKept": "这里显示的是之前那次审校的结果。",
+    "state": {
+      "queued": "审校排队中"
+    },
+    "band": {
+      "queued": "{{count}} 个等待审校"
     }
   }
 }

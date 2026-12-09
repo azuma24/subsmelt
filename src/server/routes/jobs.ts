@@ -49,7 +49,7 @@ import { getWatcherStatus } from "../watcher.js";
 import { isQueueStartHeld } from "../gpu-gate.js";
 import { getAllSettings } from "../config.js";
 import { logger } from "../logger.js";
-import type { Job, PreviewLine } from "../../shared/jobs.js";
+import { type Job, type PreviewLine, reviewStateOf, translationStatus } from "../../shared/jobs.js";
 import type { QualityFlag, QualityReport } from "../../shared/quality.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "../translator/convert.js";
 import { alignShorterTranslation } from "../translator/cues.js";
@@ -64,6 +64,7 @@ import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 import { jobReview } from "../review-flags.js";
 import { registerJobCueRoutes } from "./job-cues.js";
+import { registerJobReviewRoutes } from "./job-review.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -83,6 +84,8 @@ function enrichJobs(jobs: JobRow[]): Job[] {
     const outputTokens = Number(job.output_tokens) || 0;
     return {
       ...job,
+      status: translationStatus(job),
+      review_state: reviewStateOf(job),
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       est_cost: estimateCost(primaryModel, inputTokens, outputTokens),
@@ -111,7 +114,9 @@ function removePartialsOfDeleted(before: JobRow[]) {
 // language (409), or there is no such job (404).
 function rejectUnchanged(res: Response, id: number) {
   const job = getJob(id);
-  if (job?.status === "translating") return res.status(409).json({ error: "Job is translating" });
+  if (job?.status === "translating") {
+    return res.status(409).json({ error: job.requested_review ? "Job is being reviewed" : "Job is translating" });
+  }
   const task = job && getTask(job.task_id);
   if (task?.restored) return res.status(409).json({ error: restoredTaskError(task) });
   return res.status(404).json({ error: "Job not found" });
@@ -278,7 +283,7 @@ export function registerJobsRoutes(app: Express): void {
     const job = getJob(id);
     if (!job) return res.status(404).json({ error: "Job not found" });
 
-    const complete = job.status === "done";
+    const complete = translationStatus(job) === "done";
     let sourcePath: string;
     let previewTarget = "";
     let hasPartial = false;
@@ -357,6 +362,7 @@ export function registerJobsRoutes(app: Express): void {
   });
 
   registerJobCueRoutes(app);
+  registerJobReviewRoutes(app);
 
   // Download the translated OUTPUT file as an attachment.
   app.get("/api/jobs/:id/download", (req, res) => {
@@ -364,7 +370,7 @@ export function registerJobsRoutes(app: Express): void {
     const job = getJob(id);
     if (!job) return res.status(404).json({ error: "Job not found" });
     const bilingual = req.query.format === "bilingual";
-    if (bilingual && job.status !== "done") {
+    if (bilingual && translationStatus(job) !== "done") {
       return res.status(409).json({ error: "Bilingual export requires a completed translation" });
     }
     const outputOwner = bilingual ? getJobOutputOwner(job.output_path) : undefined;

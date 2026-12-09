@@ -59,7 +59,7 @@ const FLAGS: ReviewFlag[] = [
 async function reviewedJob(
   app: AppFixture,
   name: string,
-  review: { outcome: ReviewOutcome; flags: ReviewFlag[]; output?: string[][] },
+  review: { outcome: ReviewOutcome | null; flags: ReviewFlag[]; output?: string[][] },
   whileStopped?: (output: string) => void,
 ) {
   const id = await app.enqueue(name);
@@ -71,7 +71,7 @@ async function reviewedJob(
   fs.writeFileSync(output, srt(review.output ?? OUTPUT_TEXT));
   await app.stop();
   app.completeWhileStopped(id);
-  app.reviewWhileStopped(id, review);
+  if (review.outcome) app.reviewWhileStopped(id, { outcome: review.outcome, flags: review.flags });
   whileStopped?.(output);
   await app.start();
   return { source, output };
@@ -262,4 +262,233 @@ test("Translation review starts off, and choosing Flag saves at once and stays c
   await expect(
     page.getByRole("radiogroup", { name: "Translation review" }).getByRole("radio", { name: "Flag", exact: true }),
   ).toBeChecked();
+});
+
+test("Dismiss takes a flag out of the counts and its line's mark, with Undo in its place, and leaves the file alone", async ({
+  page,
+  app,
+}) => {
+  const { output } = await reviewedJob(app, "Serenity dismiss.srt", {
+    outcome: { status: "reviewed", mode: "flag" },
+    flags: FLAGS,
+  });
+  const before = fs.readFileSync(output, "utf8");
+  await openFile(page, app, /Serenity dismiss\.srt/);
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+
+  await line(page, 1).getByRole("button", { name: "Dismiss the flag on line 1" }).focus();
+  await page.keyboard.press("Enter");
+  const undo = line(page, 1).getByRole("button", { name: "Undo the dismissal on line 1" });
+  await expect(undo, "focus moves to Undo in place of the note").toBeFocused();
+  await expect(line(page, 1)).toContainText("Flag dismissed");
+  await expect(line(page, 1)).not.toContainText("The source names Anchor");
+
+  await page.keyboard.press("Enter");
+  const dismiss = line(page, 1).getByRole("button", { name: "Dismiss the flag on line 1" });
+  await expect(dismiss, "Undo brings the note back with focus on its Dismiss").toBeFocused();
+  await expect(line(page, 1)).toContainText("The source names Anchor");
+
+  await page.keyboard.press("Enter");
+  await expect(undo).toBeFocused();
+  const onlyFlagged = page.getByRole("button", { name: "Show only review flags" });
+  await onlyFlagged.click();
+  await expect(line(page, 1), "a line dismissed here stays listed with its Undo").toBeVisible();
+  await onlyFlagged.click();
+  await page.keyboard.press("Escape");
+
+  const details = await openDetails(page);
+  await expect(details.getByText("1 meaning error", { exact: true })).toBeVisible();
+  await expect(details.getByText("1 wrong name or number", { exact: true })).toHaveCount(0);
+  await expect(details.getByText("Review flagged 2 lines.", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 2)).toContainText("Dawn is morning, not dusk.");
+  await expect(line(page, 1), "reopened, the dismissed flag is a muted note").toContainText("Flag dismissed");
+  await expect(line(page, 1)).not.toContainText("The source names Anchor");
+  await expect(page.getByRole("button", { name: "Apply all (2)" }), "it stays out of the counts").toBeVisible();
+  await line(page, 1).getByRole("button", { name: "Undo the dismissal on line 1" }).click();
+  await expect(line(page, 1)).toContainText("The source names Anchor");
+  await expect(page.getByRole("button", { name: "Apply all (3)" })).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+});
+
+test("a file whose review waits or runs stays a finished translation, says so, and Cancel leaves it as it was", async ({
+  page,
+  app,
+}) => {
+  const { output } = await reviewedJob(app, "Serenity waits.srt", { outcome: null, flags: [] });
+  const before = fs.readFileSync(output, "utf8");
+  // The one connection is held by a translation the fake model never answers, so the review waits behind it.
+  const busy = await app.enqueue("Anchor busy.srt");
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === busy)?.status).toBe("translating");
+
+  const queueReview = async () => {
+    const details = await openDetails(page);
+    await details.getByRole("button", { name: "Review now" }).click();
+    await page
+      .getByRole("dialog", { name: "Review this translation?" })
+      .getByRole("button", { name: "Review now" })
+      .click();
+    return details;
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=done`);
+  const row = page.getByRole("button", { name: /Serenity waits\.srt/ }).first();
+  await row.click();
+  let details = await queueReview();
+  await expect(details.getByText("Waiting in the queue to review this translation.")).toBeVisible();
+  await expect(details.getByText("Done", { exact: true }), "the job is still done").toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(row, "the file stays under Done, with its review named on the row").toContainText("Review queued");
+  await expect(page.getByText("1 waiting for review")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preview", exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Place \d+ in the queue/)).toHaveCount(0);
+
+  details = await openDetails(page);
+  await details.getByRole("button", { name: "Cancel review" }).click();
+  await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details, "Cancel review keeps focus in the details, so Escape still closes them").toBeHidden();
+  await expect(row).not.toContainText("Review queued");
+
+  expect((await fetch(`${app.url}/api/jobs/${busy}/cancel`, { method: "POST" })).ok).toBe(true);
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === busy)?.status).toBe("error");
+  details = await queueReview();
+  await expect(
+    details.getByText("Reviewing this translation now. The earlier findings stay until it finishes."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row).toContainText("Reviewing translation…");
+  await expect(page.getByRole("list", { name: "Currently translating" })).toContainText("Serenity waits.fra.srt");
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 1), "the preview opens on the finished file").toContainText("Cap sur Serenity.");
+  await page.keyboard.press("Escape");
+
+  details = await openDetails(page);
+  await details.getByRole("button", { name: "Cancel review" }).click();
+  await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+  expect(fs.existsSync(`${output}.part.json`), "a cancelled review leaves no progress file").toBe(false);
+});
+
+test("Apply all writes every suggestion on offer after a confirm, and says what it skipped and why", async ({
+  page,
+  app,
+}) => {
+  const { output } = await reviewedJob(app, "Serenity apply all.srt", {
+    outcome: { status: "reviewed", mode: "flag" },
+    flags: FLAGS,
+  });
+  await openFile(page, app, /Serenity apply all\.srt/);
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  const applyAll = page.getByRole("button", { name: "Apply all (3)" });
+  await expect(applyAll).toBeVisible();
+
+  const editedElsewhere = srt([["Cap sur Serenity, vite."], ...OUTPUT_TEXT.slice(1)]);
+  fs.writeFileSync(output, editedElsewhere);
+  await applyAll.click();
+  const confirm = page.getByRole("dialog", { name: "Apply 3 suggestions?" });
+  await expect(confirm).toContainText("A line changed since the review");
+  await confirm.getByRole("button", { name: "Apply all" }).click();
+
+  await expect(page.getByText("Applied 2 suggestions. Skipped 1 line that changed since the review.")).toBeVisible();
+  expect(cueTexts(output)).toEqual([
+    ["Cap sur Serenity, vite."],
+    ["Nous atterrissons à l'aube."],
+    OUTPUT_TEXT[2],
+    ["Merci."],
+  ]);
+  await expect(page.getByRole("button", { name: /^Apply all/ })).toHaveCount(0);
+  await expect(line(page, 2)).toContainText("Corrected Before: Nous atterrissons au crépuscule.");
+});
+
+test("Review now runs the review alone on a translation made with the review off, and its flags show in the details", async ({
+  page,
+  app,
+}) => {
+  app.answerReviews([
+    {
+      index: 1,
+      issue: "name_or_number",
+      note: "The source names Anchor, not Serenity.",
+      suggestion: "Cap sur Anchor.",
+    },
+  ]);
+  const { output } = await reviewedJob(app, "Serenity unreviewed.srt", { outcome: null, flags: [] });
+  const before = fs.readFileSync(output, "utf8");
+  await openFile(page, app, /Serenity unreviewed\.srt/);
+  const details = await openDetails(page);
+  await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
+  await expect(details.getByText(/Translation review is off in Settings, so this runs in Flag mode/)).toBeVisible();
+
+  await details.getByRole("button", { name: "Review now" }).click();
+  const confirm = page.getByRole("dialog", { name: "Review this translation?" });
+  await expect(confirm).toContainText("It costs about one more pass of the file's input tokens");
+  await confirm.getByRole("button", { name: "Review now" }).click();
+
+  await expect(details.getByText("Review flagged 1 line.", { exact: false })).toBeVisible();
+  await expect(details.getByText("1 wrong name or number", { exact: true })).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+  await expect(details.getByRole("button", { name: /^Review/ }), "a complete review offers no second one").toHaveCount(
+    0,
+  );
+});
+
+test("a setting changed to Flag and fix while the confirm is open still runs the Flag review the confirm named", async ({
+  page,
+  app,
+}) => {
+  app.answerReviews([
+    {
+      index: 1,
+      issue: "name_or_number",
+      note: "The source names Anchor, not Serenity.",
+      suggestion: "Cap sur Anchor.",
+    },
+  ]);
+  const { output } = await reviewedJob(app, "Serenity confirmed.srt", { outcome: null, flags: [] });
+  const before = fs.readFileSync(output, "utf8");
+  await openFile(page, app, /Serenity confirmed\.srt/);
+  const details = await openDetails(page);
+  await details.getByRole("button", { name: "Review now" }).click();
+  const confirm = page.getByRole("dialog", { name: "Review this translation?" });
+  await expect(confirm).toContainText("Nothing in the file changes.");
+
+  const saved = await fetch(`${app.url}/api/settings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ review_pass: "fix" }),
+  });
+  expect(saved.ok).toBe(true);
+  expect((await app.settings()).review_pass).toBe("fix");
+  await confirm.getByRole("button", { name: "Review now" }).click();
+
+  await expect(details.getByText("Review flagged 1 line.", { exact: false })).toBeVisible();
+  expect(fs.readFileSync(output, "utf8"), "the review the confirm called Flag wrote nothing").toBe(before);
+});
+
+test("Review now waits for the settings: while they fail to load it offers Retry, and no review can start", async ({
+  page,
+  app,
+}) => {
+  await reviewedJob(app, "Serenity unread.srt", { outcome: null, flags: [] });
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "down" }) });
+    } else await route.continue();
+  });
+  await openFile(page, app, /Serenity unread\.srt/);
+  const details = await openDetails(page);
+  const unread = details
+    .getByRole("alert")
+    .filter({ hasText: "Could not read the review mode from Settings, so a review cannot start." });
+  await expect(unread).toBeVisible();
+  await expect(details.getByRole("button", { name: "Review now" })).toHaveCount(0);
+
+  await page.unroute("**/api/settings");
+  await unread.getByRole("button", { name: "Retry" }).click();
+  await expect(details.getByText(/Translation review is off in Settings, so this runs in Flag mode/)).toBeVisible();
+  await expect(details.getByRole("button", { name: "Review now" })).toBeEnabled();
 });

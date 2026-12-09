@@ -1865,6 +1865,51 @@
       "skippedWithoutVideo": "Untertitel ohne Video werden in diesem Ordner übersprungen.",
       "openFolderSettings": "Ordnereinstellungen öffnen"
     },
+    "again": {
+      "open": "Erneut transkribieren als…",
+      "openOn": "Erneut transkribieren als…, {{name}}",
+      "title": "Erneut transkribieren",
+      "writtenAs": "{{name}} wurde als {{language}} transkribiert.",
+      "writtenAsUnknown": "Der Name von {{name}} nennt keine Sprache.",
+      "language": "Gesprochene Sprache im Video",
+      "choose": "Sprache wählen",
+      "current": "{{language}} (aktuelles Transkript)",
+      "languageHelp": "Whisper hört auf diese Sprache, statt sie zu raten. Mit Automatisch erkennen rät es erneut.",
+      "transcript": "Transkript",
+      "translations": "Daraus erstellte Übersetzungen",
+      "transcriptOverwritten": "Wird vom neuen Transkript überschrieben.",
+      "transcriptRemoved": "Wird entfernt. Das neue Transkript heißt {{name}}.",
+      "transcriptAuto": "Wird ersetzt. Das neue Transkript wird nach der Sprache benannt, die Whisper hört.",
+      "editedSince": "Seitdem bearbeitet",
+      "editedTranscript": "Du hast es geändert, nachdem SubSmelt es geschrieben hat. Hake es an, um es trotzdem zu ersetzen; deine Änderungen gehen verloren.",
+      "editedTranslation": "Sie wurde nach der Übersetzung geändert und bleibt daher, solange du sie nicht anhakst.",
+      "translationTo": "Übersetzung nach {{language}}",
+      "removed": "wird entfernt",
+      "kept": "bleibt",
+      "noTranslations": "Aus diesem Transkript wurden keine Übersetzungen erstellt.",
+      "loadFailed": "Die Dateien konnten nicht aufgelistet werden: {{message}}",
+      "blocked": {
+        "transcription_active": "Dieses Video wird bereits transkribiert. Warte, bis es fertig ist, oder stoppe es.",
+        "translation_active": "{{name}} wartet oder wird aus diesem Transkript übersetzt. Stoppe es oder entferne es zuerst aus der Warteschlange.",
+        "target_exists": "{{name}} liegt bereits neben dem Video. Wähle eine andere Sprache oder entferne zuerst diese Datei."
+      },
+      "safety": "Nichts wird entfernt, bevor das neue Transkript geschrieben ist. Schlägt die Transkription fehl oder stoppst du sie, bleiben alle Dateien.",
+      "changed": "Die Dateien haben sich seit der Auflistung geändert. Prüfe die Liste und versuche es erneut.",
+      "submit_one": "Erneut transkribieren und {{count}} Übersetzung entfernen",
+      "submit_other": "Erneut transkribieren und {{count}} Übersetzungen entfernen",
+      "submitTranscriptOnly": "Erneut transkribieren und Transkript ersetzen",
+      "starting": "Wird gestartet…",
+      "started": "{{name}} wird erneut transkribiert. Die alten Dateien gehen, sobald das neue Transkript geschrieben ist.",
+      "doneReplaced": "{{from}} durch {{to}} ersetzt.",
+      "doneSame": "{{to}} erneut transkribiert.",
+      "doneRemoved_one": "{{count}} Übersetzung entfernt.",
+      "doneRemoved_other": "{{count}} Übersetzungen entfernt.",
+      "doneKept": "Behalten: {{names}}.",
+      "doneQueued_one": "{{count}} neue Übersetzung eingereiht.",
+      "doneQueued_other": "{{count}} neue Übersetzungen eingereiht.",
+      "failed": "{{name}} wurde nicht erneut transkribiert ({{error}}). Nichts wurde entfernt.",
+      "stopped": "Erneute Transkription von {{name}} gestoppt. Nichts wurde entfernt."
+    },
     "bulk": {
       "summary_one": "{{count}} Datei ausgewählt",
       "summary_other": "{{count}} Dateien ausgewählt",
@@ -2387,7 +2432,8 @@
       "no_answer": "Prüfung übersprungen: Das LLM gab keine brauchbare Antwort, die Übersetzung bleibt, wie sie ist.",
       "unreachable": "Prüfung übersprungen: Das LLM war nicht erreichbar, die Übersetzung bleibt, wie sie ist.",
       "too_long": "Prüfung übersprungen: Eine Prüfanfrage passt nicht in das Kontextfenster des Modells, die Übersetzung bleibt, wie sie ist. Lade das Modell mit einem größeren Kontext, um diese Datei zu prüfen.",
-      "out_of_time": "Prüfung übersprungen: Die Zeit lief ab, bevor eine Zeile geprüft war, die Übersetzung bleibt, wie sie ist."
+      "out_of_time": "Prüfung übersprungen: Die Zeit lief ab, bevor eine Zeile geprüft war, die Übersetzung bleibt, wie sie ist.",
+      "source_changed": "Prüfung übersprungen: Der Quelluntertitel wurde seit dieser Übersetzung geändert, seine Zeilen passen nicht mehr zu ihr. Die Übersetzung bleibt, wie sie ist. Übersetzen Sie die Datei neu, um sie gegen die neue Quelle zu prüfen."
     },
     "count": {
       "meaning_one": "{{count}} Sinnfehler",
@@ -2435,6 +2481,66 @@
       "unreachable": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Das LLM war vor dem Ende der Prüfung nicht mehr erreichbar, diese Zeilen bleiben wie übersetzt.",
       "too_long": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Dieser Teil der Datei passt nicht in das Kontextfenster des Modells; mit einem größeren Kontext geladen, kann das Modell ihn prüfen.",
       "out_of_time": "Nicht geprüfte Zeilen: {{lines}} von {{total}}. Die Zeit für die Prüfung lief ab, bevor sie diese Zeilen erreichte, diese Zeilen bleiben wie übersetzt."
+    },
+    "dismiss": "Verwerfen",
+    "dismissLine": "die Markierung in Zeile {{index}}",
+    "dismissed": "Markierung verworfen: Sie zählt nicht mehr, und die Zeile ist nicht mehr markiert.",
+    "undo": "Rückgängig",
+    "undoLine": "das Verwerfen in Zeile {{index}}",
+    "dismissFailed": "Die Markierung konnte nicht geändert werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+    "allDismissed": "Alle Markierungen dieser Prüfung wurden verworfen.",
+    "applyAll": {
+      "button": "Alle übernehmen ({{count}})",
+      "confirmTitle_one": "{{count}} Vorschlag übernehmen?",
+      "confirmTitle_other": "{{count}} Vorschläge übernehmen?",
+      "confirmMessage": "Jede Zeile mit einem angebotenen Vorschlag übernimmt ihn in {{file}}, in einem Speichervorgang. Eine seit der Prüfung geänderte Zeile oder ein Vorschlag, der Zeilenumbrüche, Tags oder Cues der Zeile ändern würde, wird übersprungen. Ungespeicherte Änderungen an den Zeilen, die einen Vorschlag übernehmen, werden ersetzt.",
+      "confirm": "Alle übernehmen",
+      "applied_one": "{{count}} Vorschlag übernommen.",
+      "applied_other": "{{count}} Vorschläge übernommen.",
+      "noneApplied": "Kein Vorschlag wurde übernommen.",
+      "skipped": {
+        "changed_one": "{{count}} Zeile übersprungen, die seit der Prüfung geändert wurde.",
+        "changed_other": "{{count}} Zeilen übersprungen, die seit der Prüfung geändert wurden.",
+        "unsafe_one": "{{count}} Vorschlag übersprungen, der Umbrüche, Tags oder Cues der Zeile ändern würde.",
+        "unsafe_other": "{{count}} Vorschläge übersprungen, die Umbrüche, Tags oder Cues ihrer Zeile ändern würden."
+      }
+    },
+    "now": {
+      "button": "Jetzt prüfen",
+      "again": "Erneut prüfen",
+      "queuing": "Wird eingereiht…",
+      "modeLoading": "Der Prüfmodus wird aus den Einstellungen gelesen…",
+      "modeFailed": "Der Prüfmodus konnte nicht aus den Einstellungen gelesen werden, daher kann keine Prüfung starten.",
+      "notReviewed": "Diese Übersetzung wurde nicht geprüft.",
+      "offNote": "Die Übersetzungsprüfung ist in den Einstellungen aus, daher läuft dies im Modus Markieren: Zeilen werden markiert, die Datei bleibt unverändert.",
+      "modeNote": {
+        "flag": "Modus Markieren: Zeilen werden markiert, die Datei bleibt unverändert.",
+        "fix": "Modus Markieren und korrigieren: Jede mögliche Korrektur wird auch in die Datei geschrieben."
+      },
+      "confirmTitle": "Diese Übersetzung prüfen?",
+      "confirm": {
+        "flag": "Das LLM liest jede Zeile von {{file}} neben ihrer Quelle und markiert die Zeilen mit falscher Bedeutung. Die Datei bleibt unverändert.",
+        "fix": "Das LLM liest jede Zeile von {{file}} neben ihrer Quelle, markiert die Zeilen mit falscher Bedeutung und schreibt die möglichen Korrekturen in die Datei."
+      },
+      "cost": "Das kostet etwa einen weiteren Durchgang der Eingabe-Tokens der Datei und wartet wie eine Übersetzung in der Warteschlange.",
+      "replaces": "Die ganze Datei wird erneut geprüft. Die neuen Markierungen ersetzen die bisherigen in jeder gelesenen Zeile, verworfene eingeschlossen. Kann die Prüfung nicht laufen, bleiben die bisherigen.",
+      "queued": "Prüfung für {{file}} eingereiht.",
+      "waiting": "Wartet in der Warteschlange auf die Prüfung dieser Übersetzung.",
+      "running": "Diese Übersetzung wird gerade geprüft. Die bisherigen Ergebnisse bleiben, bis sie fertig ist.",
+      "outputMissing": "Die übersetzte Datei ist nicht auf dem Datenträger, es gibt also nichts zu prüfen.",
+      "noConnection": "Es ist keine LLM-Verbindung eingerichtet. Füge in den Einstellungen eine hinzu, um zu prüfen.",
+      "failed": "Die Prüfung konnte nicht eingereiht werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut.",
+      "cancel": "Prüfung abbrechen",
+      "cancelled": "Prüfung abgebrochen. Die Übersetzung und ihre frühere Prüfung bleiben, wie sie waren.",
+      "finished": "Prüfung von {{file}} abgeschlossen.",
+      "ended": "Die Prüfung von {{file}} endete ohne Ergebnis. Die Übersetzung und ihre frühere Prüfung bleiben, wie sie waren."
+    },
+    "retryKept": "Die Ergebnisse hier stammen aus der früheren Prüfung.",
+    "state": {
+      "queued": "Prüfung eingereiht"
+    },
+    "band": {
+      "queued": "{{count}} warten auf Prüfung"
     }
   }
 }

@@ -1,0 +1,75 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { JobRow } from "./db.js";
+import { MEDIA_DIR } from "./scanner.js";
+import { assertMediaPathAllowed } from "./transcription-client.js";
+import { cuesOf, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
+import { alignShorterTranslation } from "./translator/cues.js";
+import { applyCueEdits, type CueEdit, readSubtitleFileText, writeSubtitleFile } from "./translator/utils.js";
+
+type OutputJob = Pick<JobRow, "srt_path" | "output_path">;
+
+/** An edit of a preview row's line; with `expected`, written only while the line still reads that. */
+export interface RowEdit extends CueEdit {
+  expected?: string;
+}
+
+/** A translation on disk, read row by row against its source, as the preview shows it. */
+export interface FinishedOutput {
+  ext: string;
+  content: string;
+  cues: SubtitleCue[];
+  /** Where a preview row's cue sits in the output: the same place, unless the output dropped cues the source has. 0 for a row with no cue there. */
+  position(row: number): number;
+}
+
+const extOf = (file: string) => path.extname(file).slice(1).toLowerCase();
+
+/** Reads the job's output; `aligned` matches its cues to the source's rows, as a finished job's preview does. */
+export function readFinishedOutput(job: OutputJob, aligned: boolean): FinishedOutput {
+  const ext = extOf(job.output_path);
+  const content = readSubtitleFileText(assertMediaPathAllowed(job.output_path, MEDIA_DIR));
+  const cues = cuesOf(parseSubtitle(content, ext));
+  const same = (row: number) => (row <= cues.length ? row : 0);
+  if (!aligned || !fs.existsSync(job.srt_path)) return { ext, content, cues, position: same };
+  const source = { ext: extOf(job.srt_path), cues: sourceCues(job) };
+  const rows = alignShorterTranslation(source, { ext, cues });
+  if (!rows) return { ext, content, cues, position: same };
+  const positions = new Map(rows.map((row, index) => [row + 1, index + 1]));
+  return { ext, content, cues, position: (row) => positions.get(row) ?? 0 };
+}
+
+export function sourceCues(job: Pick<JobRow, "srt_path">): SubtitleCue[] {
+  const sourcePath = assertMediaPathAllowed(job.srt_path, MEDIA_DIR);
+  return cuesOf(parseSubtitle(readSubtitleFileText(sourcePath), extOf(job.srt_path)));
+}
+
+/** The text of a preview row's line in the output, "" where it has none. */
+export function rowText(output: FinishedOutput, row: number): string {
+  const position = output.position(row);
+  return position > 0 ? String(output.cues[position - 1]?.data?.text ?? "") : "";
+}
+
+export interface OutputEditResult {
+  /** Cues the write changed. */
+  updated: number;
+  /** The edits written, by preview row. */
+  written: RowEdit[];
+  /** The edits left out because their line no longer reads `expected`. */
+  changed: RowEdit[];
+}
+
+/** Writes the edits whose line still reads what they expect into the output, in one write. */
+export function writeOutputEdits(job: OutputJob, edits: readonly RowEdit[], aligned: boolean): OutputEditResult {
+  const output = readFinishedOutput(job, aligned);
+  const reads = (edit: RowEdit) =>
+    edit.expected === undefined || rowText(output, edit.index).trim() === edit.expected.trim();
+  const kept = edits.filter(reads);
+  const changed = edits.filter((edit) => !reads(edit));
+  const written = kept.filter((edit) => output.position(edit.index) > 0);
+  if (kept.length === 0) return { updated: 0, written: [], changed };
+  const outputEdits = kept.map((edit) => ({ index: output.position(edit.index), text: edit.text }));
+  const { output: next, updated } = applyCueEdits(output.content, output.ext, outputEdits);
+  writeSubtitleFile(job.output_path, next, MEDIA_DIR);
+  return { updated, written, changed };
+}

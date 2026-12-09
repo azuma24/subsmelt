@@ -9,6 +9,7 @@ import { getTranscriptionBackendUrl } from "../transcription/runtime.js";
 import { inFlightTranscriptions } from "../transcription/in-flight.js";
 import { registerTranscriptionModelsRoutes } from "./transcription-models.js";
 import { registerTranscriptionHistoryRoutes } from "./transcription-history-routes.js";
+import { registerTranscribeAgainRoutes } from "./transcribe-again.js";
 import { errorMessage } from "../errors.js";
 import { transcriptionWork, WorkConflict, type WorkInput, type WorkItem } from "../transcription/work.js";
 import { acceptedAdvancedOptions, createWorkPlan, publicWorkPlan } from "../transcription/work-plan.js";
@@ -197,4 +198,5 @@ export function registerTranscriptionRoutes(app: Express): void {
 
   registerTranscriptionModelsRoutes(app);
   registerTranscriptionHistoryRoutes(app);
+  registerTranscribeAgainRoutes(app);
 }
