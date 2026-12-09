@@ -171,7 +171,7 @@ test("a folder that cannot be read is named, no file is counted, and nothing is 
     text,
     /YouTube\/Serenity cannot be read, so SubSmelt does not know what is in it\. Check its permissions and that its volume is mounted\. The system's message: EACCES: permission denied, scandir/,
   );
-  assert.doesNotMatch(text, /Files in Serenity|in neither/);
+  assert.doesNotMatch(text, /Files in Serenity|in neither|because of these files/);
   assert.match(text, /Cannot run while a folder of the move cannot be read\./);
   assert.deepEqual(buttons, ["Forget this move", "Check again"]);
   assert.match(buttonTag(html, "Forget this move"), /disabled=""/);
