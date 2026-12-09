@@ -13,6 +13,7 @@ import { getTask } from "../config.js";
 import { getJob, type JobRow } from "../db.js";
 import { errorMessage } from "../errors.js";
 import { writeFinishedOutput } from "../finished-output.js";
+import { folderMoveHolding, heldMessage } from "../folder-move-lock.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
@@ -33,6 +34,7 @@ interface Refusal {
   status: number;
   error: string;
   code?: string;
+  playlistId?: string;
 }
 
 type FixOutcome = { refused: Refusal } | { fixed: number; remaining: QualityKindCount[] };
@@ -49,6 +51,17 @@ function fixJobOutput(job: JobRow, kinds: readonly QualityKind[]): FixOutcome {
   } catch (error) {
     return refuse("failed", 400, errorMessage(error) || "Invalid media path");
   }
+  const hold = folderMoveHolding(job.output_path);
+  if (hold)
+    return {
+      refused: {
+        reason: "in_use",
+        status: 409,
+        error: heldMessage(hold),
+        code: "folder_move_pending",
+        playlistId: hold.playlistId,
+      },
+    };
   if (outputInUse(job)) return refuse("in_use", 409, OUTPUT_IN_USE, "output_in_use");
   if (!fs.existsSync(job.output_path)) return refuse("missing", 404, "Output file not found");
   const format = qualityFormat(job.output_path);
@@ -104,8 +117,8 @@ export function registerJobQualityRoutes(app: Express): void {
       return res.status(400).json({ error: `kinds must be a non-empty array of ${QUALITY_KINDS.join(", ")}` });
     const outcome = fixJobOutput(job, kinds);
     if ("refused" in outcome) {
-      const { status, error, code } = outcome.refused;
-      return res.status(status).json({ error, ...(code && { code }) });
+      const { status, error, code, playlistId } = outcome.refused;
+      return res.status(status).json({ error, ...(code && { code }), ...(playlistId && { playlistId }) });
     }
     const result: QualityFixResult = { ok: true, ...outcome };
     res.json(result);
