@@ -132,7 +132,9 @@
       "copyTSV": "Tout copier (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} lignes",
       "showOnlyChanged": "Afficher uniquement les modifications",
-      "showOnlyReviewFlags": "Afficher uniquement les signalements",
+      "showOnlyFlagged_one": "Afficher uniquement {{count}} ligne signalée",
+      "showOnlyFlagged_many": "Afficher uniquement les {{count}} lignes signalées",
+      "showOnlyFlagged_other": "Afficher uniquement les {{count}} lignes signalées",
       "copyContext": "Copier le contexte",
       "copyPlot": "Copier le résumé de l’intrigue",
       "copyGlossary": "Copier le glossaire",
@@ -272,7 +274,10 @@
       "manual": "Aucun fichier n'attend que vous le lanciez",
       "done": "Rien n'a encore été traduit",
       "all": "Rien ici pour l'instant",
-      "queue": "Rien en attente ni en cours de traduction"
+      "queue": "Rien en attente ni en cours de traduction",
+      "needsLook": "Aucun fichier à vérifier",
+      "needsLookHint": "Un fichier apparaît ici tant qu'une traduction terminée a des signalements de relecture que vous n'avez ni appliqués ni écartés, ou des signalements de qualité des sous-titres.",
+      "needsLookOff": "Les contrôles de qualité des sous-titres et la relecture de la traduction sont tous deux désactivés ici. Activez l'un ou l'autre dans Paramètres → Moteur de traduction → Avancé, ou dans les paramètres d'un dossier, et les fichiers signalés apparaîtront ici."
     },
     "reviewing": "Relecture de la traduction…"
   },
@@ -2055,7 +2060,9 @@
       "clear": "Effacer la sélection",
       "clearTitleFolder": "Effacer les tâches terminées dans {{folder}}",
       "clearTitleLibrary": "Effacer les tâches terminées de toute la bibliothèque",
-      "clearLanguage": "Seules les tâches en {{language}} sont effacées."
+      "clearLanguage": "Seules les tâches en {{language}} sont effacées.",
+      "fixQualityFolder": "Corriger la qualité dans ce dossier ({{count}})",
+      "fixQualityLibrary": "Corriger la qualité dans toute la bibliothèque ({{count}})"
     },
     "corrections": {
       "title": "Corrections",
@@ -2208,7 +2215,8 @@
       "notQueued": "Non traduits",
       "manual": "Manuel uniquement",
       "done": "Terminés",
-      "all": "Tous"
+      "all": "Tous",
+      "needsLook": "À vérifier"
     },
     "moreActions": "Plus d'actions",
     "language": {
@@ -2257,7 +2265,11 @@
       "retried_other": "Nouvelle tentative pour {{count}} traductions",
       "removed_one": "{{count}} traduction retirée de la file",
       "removed_many": "{{count}} traductions retirées de la file",
-      "removed_other": "{{count}} traductions retirées de la file"
+      "removed_other": "{{count}} traductions retirées de la file",
+      "fixable_one": "{{count}} corrigeable par règle",
+      "fixable_many": "{{count}} corrigeables par règle",
+      "fixable_other": "{{count}} corrigeables par règle",
+      "fixQuality": "Corriger la qualité"
     },
     "view": {
       "files": "Fichiers",
@@ -2266,6 +2278,15 @@
     "transcriptions": {
       "emptyBody": "Une vidéo sans sous-titres se transcrit depuis sa ligne, dans « Fichiers ». Chaque passage s'affiche ici, le plus récent en premier, avec « Réessayer » en cas d'échec.",
       "showVideos": "Afficher les vidéos sans sous-titres"
+    },
+    "flags": {
+      "review_one": "{{count}} signalement de relecture",
+      "review_many": "{{count}} signalements de relecture",
+      "review_other": "{{count}} signalements de relecture",
+      "quality_one": "{{count}} signalement de qualité",
+      "quality_many": "{{count}} signalements de qualité",
+      "quality_other": "{{count}} signalements de qualité",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2660,6 +2681,41 @@
       "overlap": "Chevauche la suivante de {{value}} s",
       "long_line": "Ligne de {{value}} caractères (max. {{limit}})",
       "short": "Trop courte · {{value}} s (min. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "Corriger la qualité des sous-titres de {{count}} fichier ?",
+      "confirmTitle_many": "Corriger la qualité des sous-titres de {{count}} fichiers ?",
+      "confirmTitle_other": "Corriger la qualité des sous-titres de {{count}} fichiers ?",
+      "confirmMessage": "Seuls les temps de fin et les retours à la ligne changent. Les mots et les sous-titres d'origine restent tels quels. Un fichier qu'une autre tâche écrit, ou en cours de traduction, est ignoré.",
+      "lines_one": "{{count}} ligne",
+      "lines_many": "{{count}} lignes",
+      "lines_other": "{{count}} lignes",
+      "files_one": "{{count}} fichier",
+      "files_many": "{{count}} fichiers",
+      "files_other": "{{count}} fichiers",
+      "fixed": "Correction de {{lines}} dans {{files}}.",
+      "nothingFixed": "Il ne restait rien à corriger par règle.",
+      "unchanged_one": "{{count}} fichier n'avait plus rien à corriger.",
+      "unchanged_many": "{{count}} fichiers n'avaient plus rien à corriger.",
+      "unchanged_other": "{{count}} fichiers n'avaient plus rien à corriger.",
+      "skipped": {
+        "not_finished_one": "{{count}} fichier ignoré : ce n'est plus une traduction terminée.",
+        "not_finished_many": "{{count}} fichiers ignorés : ce ne sont plus des traductions terminées.",
+        "not_finished_other": "{{count}} fichiers ignorés : ce ne sont plus des traductions terminées.",
+        "in_use_one": "{{count}} fichier ignoré : une autre tâche l'écrit, ou il est en cours de traduction.",
+        "in_use_many": "{{count}} fichiers ignorés : d'autres tâches les écrivent, ou ils sont en cours de traduction.",
+        "in_use_other": "{{count}} fichiers ignorés : d'autres tâches les écrivent, ou ils sont en cours de traduction.",
+        "missing_one": "{{count}} fichier ignoré : le fichier traduit est introuvable.",
+        "missing_many": "{{count}} fichiers ignorés : les fichiers traduits sont introuvables.",
+        "missing_other": "{{count}} fichiers ignorés : les fichiers traduits sont introuvables.",
+        "unsupported_one": "{{count}} fichier ignoré : les corrections de qualité concernent uniquement les fichiers SRT et VTT.",
+        "unsupported_many": "{{count}} fichiers ignorés : les corrections de qualité concernent uniquement les fichiers SRT et VTT.",
+        "unsupported_other": "{{count}} fichiers ignorés : les corrections de qualité concernent uniquement les fichiers SRT et VTT.",
+        "failed_one": "{{count}} fichier ignoré : il n'a pas pu être lu ou écrit.",
+        "failed_many": "{{count}} fichiers ignorés : ils n'ont pas pu être lus ou écrits.",
+        "failed_other": "{{count}} fichiers ignorés : ils n'ont pas pu être lus ou écrits."
+      },
+      "failed": "Impossible de corriger ces fichiers. Vérifiez la connexion à SubSmelt et réessayez."
     }
   },
   "review": {

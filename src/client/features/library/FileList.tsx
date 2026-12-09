@@ -7,6 +7,7 @@ import type { UseManualTranscriptionResult } from "./useManualTranscription";
 import { formatSince, sourceLanguageName, useFolderSettings } from "../folders/folder-model";
 import type { FileRow } from "./file-rows";
 import type { FileSelection } from "./useFileSelection";
+import { FlagBadge } from "./FlagBadge";
 import { LanguageChip, type ChipTone, TONE } from "./LanguageChip";
 import type { LibraryItem } from "./library-model";
 import { RowAction } from "./RowAction";
@@ -30,6 +31,8 @@ interface FileListProps {
   openKey: string | null;
   onOpen: (key: string) => void;
   emptyText: string;
+  /** What to do about an empty list, under its text. */
+  emptySubtext?: string;
   /** Job statuses failed to load: rows show no language states, open nothing and cannot be picked. */
   statusesUnavailable?: boolean;
   /** Each row's checkbox; absent while job statuses are unavailable. */
@@ -45,13 +48,14 @@ export function FileList({
   openKey,
   onOpen,
   emptyText,
+  emptySubtext,
   statusesUnavailable = false,
   selection,
 }: FileListProps) {
   if (rows.length === 0) {
     return (
       <div className="p-4">
-        <EmptyHint text={emptyText} />
+        <EmptyHint text={emptyText} subtext={emptySubtext} />
       </div>
     );
   }
@@ -154,8 +158,11 @@ function FileRowItem({
           <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
             {state === null && <span className="text-xs text-muted">{t("library.row.noLanguage")}</span>}
             {transcribing && <TextChip tone={transcribing.tone}>{transcribing.label}</TextChip>}
-            {languages.map(({ task, status }) => (
-              <LanguageChip key={task.taskId} task={task} status={status} progress={progressOf(task.jobId, jobsById)} />
+            {languages.map(({ task, status, flags }) => (
+              <span key={task.taskId} className="inline-flex items-center">
+                <LanguageChip task={task} status={status} progress={progressOf(task.jobId, jobsById)} />
+                {flags && <FlagBadge flags={flags} />}
+              </span>
             ))}
             {reviewOf(languages, jobsById).map((state) => (
               <TextChip key={state} tone="accent">

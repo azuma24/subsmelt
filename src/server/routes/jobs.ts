@@ -20,6 +20,7 @@ import {
   clearFinishedJobs,
   runNextJobs,
   unpinJob,
+  type JobListRow,
   type JobRow,
 } from "../db.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -63,6 +64,7 @@ import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 import { jobReview } from "../review-flags.js";
+import { countUncounted, shownTally, storePreviewTally } from "../quality-tally.js";
 import { registerJobCleanupRoutes } from "./job-cleanup.js";
 import { registerJobCueRoutes } from "./job-cues.js";
 import { registerJobReviewRoutes } from "./job-review.js";
@@ -74,20 +76,22 @@ const keptBack = (restored: number) =>
 // Also surfaces token usage + an APPROXIMATE est_cost: jobs don't store which
 // model ran, so we derive the model from the current connection pool primary
 // (best-effort) and price the accumulated tokens. Unknown/local models → null.
-function enrichJobs(jobs: JobRow[]): Job[] {
+function enrichJobs(jobs: JobListRow[]): Job[] {
   const tasks = getTasks();
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const { pool } = resolveConnectionPool(getAllSettings());
   const primaryModel = pool[0]?.model || "";
   const folders = folderPolicy(MEDIA_DIR);
-  return jobs.map((job) => {
+  return jobs.map(({ quality_flagged, quality_fixable, ...job }) => {
     const task = taskMap.get(job.task_id);
     const inputTokens = Number(job.input_tokens) || 0;
     const outputTokens = Number(job.output_tokens) || 0;
+    const options = folders.qualityOptions(job.srt_path);
     return {
       ...job,
       status: translationStatus(job),
       review_state: reviewStateOf(job),
+      quality_tally: shownTally({ quality_flagged, quality_fixable }, options.qualityChecks),
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       est_cost: estimateCost(primaryModel, inputTokens, outputTokens),
@@ -98,7 +102,7 @@ function enrichJobs(jobs: JobRow[]): Job[] {
       connection: job.status === "translating" ? getJobConnection(job.id) : null,
       analyzing_since: job.status === "translating" ? getJobAnalyzingSince(job.id) : null,
       reviewing_since: job.status === "translating" ? getJobReviewingSince(job.id) : null,
-      quality_options: folders.qualityOptions(job.srt_path),
+      quality_options: options,
     };
   });
 }
@@ -134,8 +138,10 @@ function runJobs(ids: number[]) {
 export function registerJobsRoutes(app: Express): void {
   // ======== Jobs ========
   app.get("/api/jobs", (_req, res) => {
+    const rows = getJobsForList();
+    countUncounted(rows);
     res.json({
-      jobs: enrichJobs(getJobsForList()),
+      jobs: enrichJobs(rows),
       queueRunning: isQueueRunning(),
       currentJobId: getCurrentJobId(),
       batches: listActiveBatches(),
@@ -335,6 +341,8 @@ export function registerJobsRoutes(app: Express): void {
         }
       }
       if (checks && !hasTarget) quality = { status: "missing_output" };
+      // The preview has just counted the file as it is: the Library's count follows, an older job's included.
+      if (quality) storePreviewTally(id, quality);
       // Times in milliseconds whatever the format: an ASS cue carries them as
       // "0:00:01.00" strings, which the preview's timecode column cannot read.
       const lines: PreviewLine[] = source.cues.map((cue, i) => ({
@@ -445,7 +453,7 @@ export function registerJobsRoutes(app: Express): void {
 
   app.get("/api/queue/status", (_req, res) => {
     const currentId = getCurrentJobId();
-    const currentJob = currentId ? getJob(currentId) : null;
+    const currentJob = currentId ? getJobsForList(currentId)[0] : undefined;
     res.json({
       running: isQueueRunning(),
       waitingForGpu: isQueueStartHeld(),

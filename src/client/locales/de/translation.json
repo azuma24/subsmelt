@@ -130,7 +130,8 @@
       "copyTSV": "Alles kopieren (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} Zeilen",
       "showOnlyChanged": "Nur Geänderte anzeigen",
-      "showOnlyReviewFlags": "Nur Prüfungsmarkierungen anzeigen",
+      "showOnlyFlagged_one": "Nur {{count}} markierte Zeile anzeigen",
+      "showOnlyFlagged_other": "Nur {{count}} markierte Zeilen anzeigen",
       "copyContext": "Kontext kopieren",
       "copyPlot": "Handlungszusammenfassung kopieren",
       "copyGlossary": "Glossar kopieren",
@@ -266,7 +267,10 @@
       "manual": "Keine Dateien warten darauf, dass du sie startest",
       "done": "Noch nichts übersetzt",
       "all": "Hier ist noch nichts",
-      "queue": "Nichts wartet oder wird übersetzt"
+      "queue": "Nichts wartet oder wird übersetzt",
+      "needsLook": "Keine Datei muss geprüft werden",
+      "needsLookHint": "Eine Datei erscheint hier, solange eine fertige Übersetzung Prüfungsmarkierungen hat, die du weder übernommen noch verworfen hast, oder Qualitätsmarkierungen.",
+      "needsLookOff": "Untertitel-Qualitätsprüfung und Übersetzungsprüfung sind hier beide aus. Schalte eine davon unter Einstellungen → Übersetzungs-Engine → Erweitert oder in den Einstellungen eines Ordners ein, dann erscheinen die markierten Dateien hier."
     },
     "reviewing": "Übersetzung wird geprüft…"
   },
@@ -1991,7 +1995,9 @@
       "clear": "Auswahl aufheben",
       "clearTitleFolder": "Erledigte Aufträge in {{folder}} entfernen",
       "clearTitleLibrary": "Erledigte Aufträge der gesamten Mediathek entfernen",
-      "clearLanguage": "Nur Aufträge für {{language}} werden entfernt."
+      "clearLanguage": "Nur Aufträge für {{language}} werden entfernt.",
+      "fixQualityFolder": "Qualität in diesem Ordner korrigieren ({{count}})",
+      "fixQualityLibrary": "Qualität in der gesamten Mediathek korrigieren ({{count}})"
     },
     "corrections": {
       "title": "Korrekturen",
@@ -2128,7 +2134,8 @@
       "notQueued": "Nicht übersetzt",
       "manual": "Nur manuell",
       "done": "Fertig",
-      "all": "Alle"
+      "all": "Alle",
+      "needsLook": "Zu prüfen"
     },
     "moreActions": "Weitere Aktionen",
     "language": {
@@ -2167,7 +2174,10 @@
       "retried_one": "{{count}} Übersetzung wird wiederholt",
       "retried_other": "{{count}} Übersetzungen werden wiederholt",
       "removed_one": "{{count}} Übersetzung aus der Warteschlange entfernt",
-      "removed_other": "{{count}} Übersetzungen aus der Warteschlange entfernt"
+      "removed_other": "{{count}} Übersetzungen aus der Warteschlange entfernt",
+      "fixable_one": "{{count}} per Regel korrigierbar",
+      "fixable_other": "{{count}} per Regel korrigierbar",
+      "fixQuality": "Qualität korrigieren"
     },
     "view": {
       "files": "Dateien",
@@ -2176,6 +2186,13 @@
     "transcriptions": {
       "emptyBody": "Ein Video ohne Untertitel lässt sich unter „Dateien“ in seiner Zeile transkribieren. Jeder Lauf erscheint hier, der neueste zuerst, mit „Erneut versuchen“, falls er fehlschlägt.",
       "showVideos": "Videos ohne Untertitel zeigen"
+    },
+    "flags": {
+      "review_one": "{{count}} Prüfungsmarkierung",
+      "review_other": "{{count}} Prüfungsmarkierungen",
+      "quality_one": "{{count}} Qualitätsmarkierung",
+      "quality_other": "{{count}} Qualitätsmarkierungen",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2540,6 +2557,32 @@
       "overlap": "Überlappt die nächste um {{value}} s",
       "long_line": "Zeile {{value}} Zeichen (max. {{limit}})",
       "short": "Zu kurz · {{value}} s (min. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "Untertitelqualität in {{count}} Datei korrigieren?",
+      "confirmTitle_other": "Untertitelqualität in {{count}} Dateien korrigieren?",
+      "confirmMessage": "Es ändern sich nur Endzeiten und Zeilenumbrüche. Der Text und die Originaluntertitel bleiben, wie sie sind. Eine Datei, die ein anderer Auftrag schreibt oder die gerade übersetzt wird, wird übersprungen.",
+      "lines_one": "{{count}} Zeile",
+      "lines_other": "{{count}} Zeilen",
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "fixed": "{{lines}} in {{files}} korrigiert.",
+      "nothingFixed": "Es war nichts mehr per Regel zu korrigieren.",
+      "unchanged_one": "In {{count}} Datei war nichts mehr zu korrigieren.",
+      "unchanged_other": "In {{count}} Dateien war nichts mehr zu korrigieren.",
+      "skipped": {
+        "not_finished_one": "{{count}} Datei übersprungen: Sie ist keine fertige Übersetzung mehr.",
+        "not_finished_other": "{{count}} Dateien übersprungen: Sie sind keine fertigen Übersetzungen mehr.",
+        "in_use_one": "{{count}} Datei übersprungen: Ein anderer Auftrag schreibt sie, oder sie wird gerade übersetzt.",
+        "in_use_other": "{{count}} Dateien übersprungen: Andere Aufträge schreiben sie, oder sie werden gerade übersetzt.",
+        "missing_one": "{{count}} Datei übersprungen: Die übersetzte Datei fehlt.",
+        "missing_other": "{{count}} Dateien übersprungen: Die übersetzten Dateien fehlen.",
+        "unsupported_one": "{{count}} Datei übersprungen: Qualitätskorrekturen gelten nur für SRT- und VTT-Dateien.",
+        "unsupported_other": "{{count}} Dateien übersprungen: Qualitätskorrekturen gelten nur für SRT- und VTT-Dateien.",
+        "failed_one": "{{count}} Datei übersprungen: Sie konnte nicht gelesen oder geschrieben werden.",
+        "failed_other": "{{count}} Dateien übersprungen: Sie konnten nicht gelesen oder geschrieben werden."
+      },
+      "failed": "Diese Dateien konnten nicht korrigiert werden. Prüfe die Verbindung zu SubSmelt und versuche es erneut."
     }
   },
   "review": {

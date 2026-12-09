@@ -137,14 +137,29 @@ test("a line the review flagged shows its note after the quality chips, and only
   assert.equal(notes.length, 2);
   assert.match(page.html, new RegExp(`aria-describedby="${qualityList} ${notes[0]}"`));
   assert.match(page.html, new RegExp(`aria-describedby="${notes[1]}"`));
-  assert.ok(page.buttons.includes("Show only review flags"));
+  assert.ok(page.buttons.includes("Show only 2 flagged lines"), "a review flag and a quality flag each count");
   assert.ok(
     !renderPage(
       <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
       seed,
-    ).buttons.includes("Show only review flags"),
-    "a preview without review flags offers no such filter",
+    ).buttons.some(flaggedFilter),
+    "a preview without flags offers no such filter",
   );
+});
+
+const flaggedFilter = (button: string) => /^Show only \d+ flagged lines?$/.test(button);
+
+test("the flagged filter covers quality flags with no review, and counts the lines it shows", () => {
+  const timed: JobPreview = {
+    ...preview,
+    analysis: "",
+    lines: [preview.lines[0], { ...preview.lines[1], flags: [{ index: 2, kind: "short", value: 500, limit: 833 }] }],
+  };
+  const page = renderPage(
+    <PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />,
+    [[["job-preview", 7], timed]],
+  );
+  assert.ok(page.buttons.includes("Show only 1 flagged line"));
 });
 
 test("a flagged line whose text changed since the review offers no Apply", () => {
@@ -216,6 +231,6 @@ test("a flag dismissed before the preview opened counts toward nothing, and stil
 
 test("a file whose only flag was dismissed earlier offers no flags filter, and keeps the Undo", () => {
   const page = overlay(withFlags(kenobi(1, true)));
-  assert.ok(!page.buttons.includes("Show only review flags"));
+  assert.ok(!page.buttons.some(flaggedFilter));
   assert.ok(page.buttons.includes("Undo the dismissal on line 1"));
 });

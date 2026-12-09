@@ -86,6 +86,11 @@ test("SSE invalidation keys are targeted by event type", () => {
   ]);
 });
 
+test("quality counts made in the background refresh the jobs list alone", () => {
+  assert.ok(SSE_EVENT_NAMES.includes("quality:counted"));
+  assert.deepEqual(getSSEInvalidationKeys("quality:counted", { counted: 3 }), [["jobs"]]);
+});
+
 test("a YouTube note export refreshes Notes lists and the exported video's detail", () => {
   assert.ok(SSE_EVENT_NAMES.includes("youtube:note"));
   assert.deepEqual(getSSEInvalidationKeys("youtube:note", { videoId: "qD0_yWgifDM" }), [

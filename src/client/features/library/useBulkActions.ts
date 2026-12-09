@@ -5,7 +5,8 @@ import type { Job } from "../../types";
 import { useConfirm } from "../../ui/ConfirmModal";
 import type { RowActionsMenuItem } from "../../ui/RowActionsMenu";
 import { useToast } from "../../ui/Toast";
-import { rowJobs, type FileRow } from "./file-rows";
+import { fixableJobIds, rowJobs, type FileRow } from "./file-rows";
+import { useBulkQualityFix } from "./useBulkQualityFix";
 
 const FINISHED = new Set(["done", "error", "skipped"]);
 
@@ -30,8 +31,9 @@ interface BulkActionsInput {
 
 /**
  * Work on many files at once: retry the failed translations shown, translate
- * the finished ones shown again, or clear the folder's finished jobs. Only
- * actions with something to act on are offered.
+ * the finished ones shown again, fix the quality of the folder's finished
+ * translations (subfolders included, as Clear finished), or clear the
+ * folder's finished jobs. Only actions with something to act on are offered.
  */
 export function useBulkActions({ shown, inFolder, jobsById, scope }: BulkActionsInput) {
   const { t } = useTranslation();
@@ -41,9 +43,11 @@ export function useBulkActions({ shown, inFolder, jobsById, scope }: BulkActions
   const force = useMutationWithInvalidation((ids: number[]) => api.forceJobsApi(ids));
   const clear = useMutationWithInvalidation((ids: number[]) => api.clearJobs(ids));
 
+  const qualityFix = useBulkQualityFix();
   const failed = jobIds(shown, jobsById, new Set(["error"]));
   const retranslatable = jobIds(shown, jobsById, new Set(["done"]));
   const finished = jobIds(inFolder, jobsById, FINISHED);
+  const fixable = fixableJobIds(inFolder, jobsById);
   const reportFailure = (e: unknown) =>
     addToast(e instanceof Error ? e.message : t("dashboard.toast.actionFailed"), "error");
 
@@ -110,6 +114,17 @@ export function useBulkActions({ shown, inFolder, jobsById, scope }: BulkActions
             label: t("dashboard.retranslateVisible", { count: retranslatable.length }),
             onClick: () => void retranslate(),
             disabled: force.isPending,
+          },
+        ]
+      : []),
+    ...(fixable.length > 0
+      ? [
+          {
+            label: t(scope.folder === "" ? "library.bulk.fixQualityLibrary" : "library.bulk.fixQualityFolder", {
+              count: fixable.length,
+            }),
+            onClick: () => void qualityFix.run(fixable),
+            disabled: qualityFix.isPending,
           },
         ]
       : []),

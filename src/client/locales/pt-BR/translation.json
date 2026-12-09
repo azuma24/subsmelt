@@ -132,7 +132,9 @@
       "copyTSV": "Copiar tudo (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} linhas",
       "showOnlyChanged": "Mostrar apenas alterados",
-      "showOnlyReviewFlags": "Mostrar apenas marcas da revisão",
+      "showOnlyFlagged_one": "Mostrar apenas {{count}} linha marcada",
+      "showOnlyFlagged_many": "Mostrar apenas {{count}} linhas marcadas",
+      "showOnlyFlagged_other": "Mostrar apenas {{count}} linhas marcadas",
       "copyContext": "Copiar contexto",
       "copyPlot": "Copiar resumo da trama",
       "copyGlossary": "Copiar glossário",
@@ -272,7 +274,10 @@
       "manual": "Nenhum arquivo aguarda você iniciá-lo",
       "done": "Nada traduzido ainda",
       "all": "Nada aqui ainda",
-      "queue": "Nada aguardando ou sendo traduzido"
+      "queue": "Nada aguardando ou sendo traduzido",
+      "needsLook": "Nenhum arquivo precisa de revisão",
+      "needsLookHint": "Um arquivo aparece aqui enquanto uma tradução concluída tiver marcas da revisão que você não aplicou nem descartou, ou marcas de qualidade das legendas.",
+      "needsLookOff": "As verificações de qualidade das legendas e a revisão da tradução estão desativadas aqui. Ative qualquer uma em Configurações → Mecanismo de tradução → Avançado, ou nas configurações de uma pasta, e os arquivos marcados aparecerão aqui."
     },
     "reviewing": "Revisando a tradução…"
   },
@@ -2055,7 +2060,9 @@
       "clear": "Limpar seleção",
       "clearTitleFolder": "Limpar trabalhos concluídos em {{folder}}",
       "clearTitleLibrary": "Limpar trabalhos concluídos de toda a biblioteca",
-      "clearLanguage": "Só os trabalhos em {{language}} são limpos."
+      "clearLanguage": "Só os trabalhos em {{language}} são limpos.",
+      "fixQualityFolder": "Corrigir a qualidade nesta pasta ({{count}})",
+      "fixQualityLibrary": "Corrigir a qualidade em toda a biblioteca ({{count}})"
     },
     "corrections": {
       "title": "Correções",
@@ -2208,7 +2215,8 @@
       "notQueued": "Não traduzidos",
       "manual": "Somente manual",
       "done": "Concluídos",
-      "all": "Todos"
+      "all": "Todos",
+      "needsLook": "Para revisar"
     },
     "moreActions": "Mais ações",
     "language": {
@@ -2257,7 +2265,11 @@
       "retried_other": "Tentando de novo {{count}} traduções",
       "removed_one": "{{count}} tradução removida da fila",
       "removed_many": "{{count}} traduções removidas da fila",
-      "removed_other": "{{count}} traduções removidas da fila"
+      "removed_other": "{{count}} traduções removidas da fila",
+      "fixable_one": "{{count}} corrigível por regra",
+      "fixable_many": "{{count}} corrigíveis por regra",
+      "fixable_other": "{{count}} corrigíveis por regra",
+      "fixQuality": "Corrigir qualidade"
     },
     "view": {
       "files": "Arquivos",
@@ -2266,6 +2278,15 @@
     "transcriptions": {
       "emptyBody": "Um vídeo sem legenda pode ser transcrito pela linha dele em “Arquivos”. Cada execução aparece aqui, a mais recente primeiro, com “Tentar novamente” se falhar.",
       "showVideos": "Mostrar vídeos sem legenda"
+    },
+    "flags": {
+      "review_one": "{{count}} marca da revisão",
+      "review_many": "{{count}} marcas da revisão",
+      "review_other": "{{count}} marcas da revisão",
+      "quality_one": "{{count}} marca de qualidade",
+      "quality_many": "{{count}} marcas de qualidade",
+      "quality_other": "{{count}} marcas de qualidade",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2660,6 +2681,41 @@
       "overlap": "Sobrepõe a seguinte em {{value}} s",
       "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
       "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "Corrigir a qualidade das legendas em {{count}} arquivo?",
+      "confirmTitle_many": "Corrigir a qualidade das legendas em {{count}} arquivos?",
+      "confirmTitle_other": "Corrigir a qualidade das legendas em {{count}} arquivos?",
+      "confirmMessage": "Mudam apenas os tempos finais e as quebras de linha. As palavras e as legendas originais ficam como estão. Um arquivo que outro trabalho grava, ou que está sendo traduzido, é ignorado.",
+      "lines_one": "{{count}} linha",
+      "lines_many": "{{count}} linhas",
+      "lines_other": "{{count}} linhas",
+      "files_one": "{{count}} arquivo",
+      "files_many": "{{count}} arquivos",
+      "files_other": "{{count}} arquivos",
+      "fixed": "Corrigido: {{lines}} em {{files}}.",
+      "nothingFixed": "Não havia mais nada para corrigir por regra.",
+      "unchanged_one": "{{count}} arquivo não tinha mais nada para corrigir.",
+      "unchanged_many": "{{count}} arquivos não tinham mais nada para corrigir.",
+      "unchanged_other": "{{count}} arquivos não tinham mais nada para corrigir.",
+      "skipped": {
+        "not_finished_one": "{{count}} arquivo ignorado: não é mais uma tradução concluída.",
+        "not_finished_many": "{{count}} arquivos ignorados: não são mais traduções concluídas.",
+        "not_finished_other": "{{count}} arquivos ignorados: não são mais traduções concluídas.",
+        "in_use_one": "{{count}} arquivo ignorado: outro trabalho o grava, ou ele está sendo traduzido.",
+        "in_use_many": "{{count}} arquivos ignorados: outros trabalhos os gravam, ou eles estão sendo traduzidos.",
+        "in_use_other": "{{count}} arquivos ignorados: outros trabalhos os gravam, ou eles estão sendo traduzidos.",
+        "missing_one": "{{count}} arquivo ignorado: o arquivo traduzido não foi encontrado.",
+        "missing_many": "{{count}} arquivos ignorados: os arquivos traduzidos não foram encontrados.",
+        "missing_other": "{{count}} arquivos ignorados: os arquivos traduzidos não foram encontrados.",
+        "unsupported_one": "{{count}} arquivo ignorado: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "unsupported_many": "{{count}} arquivos ignorados: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "unsupported_other": "{{count}} arquivos ignorados: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "failed_one": "{{count}} arquivo ignorado: não foi possível lê-lo ou gravá-lo.",
+        "failed_many": "{{count}} arquivos ignorados: não foi possível lê-los ou gravá-los.",
+        "failed_other": "{{count}} arquivos ignorados: não foi possível lê-los ou gravá-los."
+      },
+      "failed": "Não foi possível corrigir estes arquivos. Verifique a conexão com o SubSmelt e tente novamente."
     }
   },
   "review": {

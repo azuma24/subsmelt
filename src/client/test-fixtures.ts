@@ -23,6 +23,8 @@ export function makeJob(partial: Partial<Job> & Pick<Job, "id">): Job {
     review_pass: null,
     requested_review: null,
     review_state: null,
+    open_review_flags: 0,
+    quality_tally: null,
     duration_seconds: null,
     input_tokens: 0,
     output_tokens: 0,

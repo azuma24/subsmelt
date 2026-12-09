@@ -1,13 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { JobRow } from "./db.js";
+import { recountQuality } from "./quality-tally.js";
 import { MEDIA_DIR } from "./scanner.js";
 import { assertMediaPathAllowed } from "./transcription-client.js";
 import { cuesOf, parseSubtitle, type SubtitleCue } from "./translator/convert.js";
 import { alignShorterTranslation } from "./translator/cues.js";
 import { applyCueEdits, type CueEdit, readSubtitleFileText, writeSubtitleFile } from "./translator/utils.js";
 
-type OutputJob = Pick<JobRow, "srt_path" | "output_path">;
+type OutputJob = Pick<JobRow, "id" | "task_id" | "srt_path" | "output_path">;
+
+/** Every change to a finished output is written here, so its quality count follows the file. */
+export function writeFinishedOutput(job: OutputJob, content: string): void {
+  writeSubtitleFile(job.output_path, content, MEDIA_DIR);
+  recountQuality(job, { content });
+}
 
 /** An edit of a preview row's line; with `expected`, written only while the line still reads that. */
 export interface RowEdit extends CueEdit {
@@ -26,7 +33,7 @@ export interface FinishedOutput {
 const extOf = (file: string) => path.extname(file).slice(1).toLowerCase();
 
 /** Reads the job's output; `aligned` matches its cues to the source's rows, as a finished job's preview does. */
-export function readFinishedOutput(job: OutputJob, aligned: boolean): FinishedOutput {
+export function readFinishedOutput(job: Pick<JobRow, "srt_path" | "output_path">, aligned: boolean): FinishedOutput {
   const ext = extOf(job.output_path);
   const content = readSubtitleFileText(assertMediaPathAllowed(job.output_path, MEDIA_DIR));
   const cues = cuesOf(parseSubtitle(content, ext));
@@ -70,6 +77,6 @@ export function writeOutputEdits(job: OutputJob, edits: readonly RowEdit[], alig
   if (kept.length === 0) return { updated: 0, written: [], changed };
   const outputEdits = kept.map((edit) => ({ index: output.position(edit.index), text: edit.text }));
   const { output: next, updated } = applyCueEdits(output.content, output.ext, outputEdits);
-  writeSubtitleFile(job.output_path, next, MEDIA_DIR);
+  writeFinishedOutput(job, next);
   return { updated, written, changed };
 }

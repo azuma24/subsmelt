@@ -16,6 +16,7 @@ import { getJob, forceJobs } from "./db.js";
 import { getTasks, preferredChinese } from "./config.js";
 import { fileLangCodes } from "./language-codes.js";
 import { errorMessage } from "./errors.js";
+import { recountOutputOwner } from "./quality-tally.js";
 
 /**
  * "Fix everywhere": find which subtitles in some folders a set of rules would
@@ -215,6 +216,7 @@ export function applyCorrections(
     }
     const result = correctSubtitleFile(target.path, rulesFor(target, rules));
     results.push({ path: target.path, total: result.total, ...(result.error ? { error: result.error } : {}) });
+    if (target.kind === "output" && result.total > 0) recountOutputOwner(target.path);
     if (retranslate && target.kind === "source" && result.total > 0) requeue.push(...target.jobs.map((job) => job.id));
   }
   return {

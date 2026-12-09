@@ -18,6 +18,7 @@ import { QualityFlagChips } from "./QualityFlagChips";
 import { type FlagActionState, ReviewFlagNote } from "./ReviewFlagNote";
 import { useReviewActions } from "./useReviewActions";
 import { ApplyAllSuggestions } from "./ApplyAllSuggestions";
+import { flaggedLineIndexes } from "./flagged-lines";
 import { PreviewAnalysis } from "./PreviewAnalysis";
 
 interface PreviewOverlayProps {
@@ -170,6 +171,10 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const offered = [...reviewFlags.values()].filter((flag) =>
     offersSuggestion(flag, baseline.get(flag.index) ?? ""),
   ).length;
+  const flaggedLines = useMemo(
+    () => flaggedLineIndexes(previewData?.lines ?? [], reviewFlags),
+    [previewData?.lines, reviewFlags],
+  );
 
   const editCtx: EditCtx = useMemo(
     () => ({
@@ -209,9 +214,9 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const filteredLines = useMemo(() => {
     let lines = filterLines(previewData?.lines || [], previewSearch, effectiveTranslated);
     if (showOnlyChanged) lines = lines.filter((l) => l.original.trim() !== effectiveTranslated(l).trim());
-    if (showOnlyFlagged) lines = lines.filter((l) => reviewFlags.has(l.index));
+    if (showOnlyFlagged) lines = lines.filter((l) => flaggedLines.has(l.index));
     return lines;
-  }, [previewData?.lines, previewSearch, showOnlyChanged, showOnlyFlagged, reviewFlags, effectiveTranslated]);
+  }, [previewData?.lines, previewSearch, showOnlyChanged, showOnlyFlagged, flaggedLines, effectiveTranslated]);
 
   const shouldVirtualize = filteredLines.length > VIRTUALIZE_THRESHOLD;
 
@@ -324,14 +329,14 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
             >
               {t("dashboard.preview.showOnlyChanged")}
             </button>
-            {reviewFlags.size > 0 && (
+            {(flaggedLines.size > 0 || showOnlyFlagged) && (
               <button
                 type="button"
                 aria-pressed={showOnlyFlagged}
                 onClick={() => setShowOnlyFlagged((v) => !v)}
                 className={`rounded-sm px-2 py-1 ${showOnlyFlagged ? "bg-accent text-accent-text" : "bg-surface-raised text-muted"}`}
               >
-                {t("dashboard.preview.showOnlyReviewFlags")}
+                {t("dashboard.preview.showOnlyFlagged", { count: flaggedLines.size })}
               </button>
             )}
             {previewData && (

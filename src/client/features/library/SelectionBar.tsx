@@ -18,20 +18,22 @@ interface SelectionBarProps {
 }
 
 /**
- * What the picked files have waiting or failed, and what can be done to all
- * of it at once. Beside the list from tablet width up; on a phone it sits
- * above the tab bar, in reach of a thumb, while files are picked. Its status
- * line stays mounted, so the count and the clearing are both announced.
+ * What the picked files have waiting, failed or fixable by rule, and what can
+ * be done to all of it at once. Beside the list from tablet width up; on a
+ * phone it sits above the tab bar, in reach of a thumb, while files are
+ * picked. Its status line stays mounted, so the count and the clearing are
+ * both announced.
  */
 export function SelectionBar({ selection, total, canRun, focusOnClose }: SelectionBarProps) {
   const { t } = useTranslation();
   const count = selection.rows.length;
   const [opened, setOpened] = useState(false);
   if (count > 0 && !opened) setOpened(true);
-  const { waiting, failed } = selection;
+  const { waiting, failed, fixable } = selection;
   const details = [
     waiting.length > 0 && t("library.selection.waiting", { count: waiting.length }),
     failed.length > 0 && t("library.selection.failed", { count: failed.length }),
+    fixable.length > 0 && t("library.selection.fixable", { count: fixable.length }),
   ].filter(Boolean);
   const summary = t("library.selection.summary", { count });
   const status = count > 0 ? [summary, ...details].join(" · ") : opened ? t("library.selection.cleared") : "";
@@ -88,7 +90,7 @@ function Bar({
       if (node?.contains(document.activeElement)) document.getElementById(focusOnClose)?.focus({ preventScroll: true });
     };
   }, [focusOnClose]);
-  const { waiting, failed, busy } = selection;
+  const { waiting, failed, fixable, busy } = selection;
 
   return (
     <section
@@ -110,7 +112,7 @@ function Bar({
         <span className="font-medium text-text">{summary}</span>
         <span className="text-muted">{` · ${details}`}</span>
       </p>
-      {(waiting.length > 0 || failed.length > 0) && (
+      {(waiting.length > 0 || failed.length > 0 || fixable.length > 0) && (
         <div
           data-scroll-strip
           className="order-last flex basis-full gap-2 overflow-x-auto pl-3 md:flex-wrap @max-2xl:pl-12 @2xl:order-none @2xl:basis-auto @2xl:overflow-visible @2xl:pl-2"
@@ -147,6 +149,18 @@ function Bar({
             >
               <Icon name="retry" />
               {t("library.panel.retry")}
+            </ActionButton>
+          )}
+          {fixable.length > 0 && (
+            <ActionButton
+              size="sm"
+              variant="ghost"
+              className={KEEP_WIDTH}
+              busy={busy}
+              onClick={() => void selection.fixQuality()}
+            >
+              <Icon name="flag" />
+              {t("library.selection.fixQuality")}
             </ActionButton>
           )}
           {waiting.length > 0 && (

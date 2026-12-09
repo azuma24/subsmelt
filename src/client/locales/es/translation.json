@@ -132,7 +132,9 @@
       "copyTSV": "Copiar todo (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}} líneas",
       "showOnlyChanged": "Mostrar solo los cambios",
-      "showOnlyReviewFlags": "Mostrar solo las marcas de revisión",
+      "showOnlyFlagged_one": "Mostrar solo {{count}} línea marcada",
+      "showOnlyFlagged_many": "Mostrar solo {{count}} líneas marcadas",
+      "showOnlyFlagged_other": "Mostrar solo {{count}} líneas marcadas",
       "copyContext": "Copiar contexto",
       "copyPlot": "Copiar resumen del argumento",
       "copyGlossary": "Copiar glosario",
@@ -272,7 +274,10 @@
       "manual": "Ningún archivo espera a que lo inicies",
       "done": "Aún no hay nada traducido",
       "all": "Aún no hay nada aquí",
-      "queue": "Nada en espera ni traduciéndose"
+      "queue": "Nada en espera ni traduciéndose",
+      "needsLook": "Ningún archivo necesita revisión",
+      "needsLookHint": "Un archivo aparece aquí mientras una traducción terminada tenga marcas de revisión que no aplicaste ni descartaste, o marcas de calidad de los subtítulos.",
+      "needsLookOff": "Las comprobaciones de calidad de subtítulos y la revisión de la traducción están desactivadas aquí. Activa cualquiera de ellas en Configuración → Motor de traducción → Avanzado, o en la configuración de una carpeta, y los archivos que marquen aparecerán aquí."
     },
     "reviewing": "Revisando la traducción…"
   },
@@ -2055,7 +2060,9 @@
       "clear": "Borrar selección",
       "clearTitleFolder": "Borrar trabajos terminados en {{folder}}",
       "clearTitleLibrary": "Borrar trabajos terminados de toda la biblioteca",
-      "clearLanguage": "Solo se borran los trabajos en {{language}}."
+      "clearLanguage": "Solo se borran los trabajos en {{language}}.",
+      "fixQualityFolder": "Corregir la calidad en esta carpeta ({{count}})",
+      "fixQualityLibrary": "Corregir la calidad en toda la biblioteca ({{count}})"
     },
     "corrections": {
       "title": "Correcciones",
@@ -2208,7 +2215,8 @@
       "notQueued": "Sin traducir",
       "manual": "Solo manual",
       "done": "Terminados",
-      "all": "Todos"
+      "all": "Todos",
+      "needsLook": "Para revisar"
     },
     "moreActions": "Más acciones",
     "language": {
@@ -2257,7 +2265,11 @@
       "retried_other": "Reintentando {{count}} traducciones",
       "removed_one": "Se quitó {{count}} traducción de la cola",
       "removed_many": "Se quitaron {{count}} traducciones de la cola",
-      "removed_other": "Se quitaron {{count}} traducciones de la cola"
+      "removed_other": "Se quitaron {{count}} traducciones de la cola",
+      "fixable_one": "{{count}} corregible por regla",
+      "fixable_many": "{{count}} corregibles por regla",
+      "fixable_other": "{{count}} corregibles por regla",
+      "fixQuality": "Corregir calidad"
     },
     "view": {
       "files": "Archivos",
@@ -2266,6 +2278,15 @@
     "transcriptions": {
       "emptyBody": "Un vídeo sin subtítulos se puede transcribir desde su fila en «Archivos». Cada ejecución aparece aquí, la más reciente primero, con «Reintentar» si falla.",
       "showVideos": "Mostrar vídeos sin subtítulos"
+    },
+    "flags": {
+      "review_one": "{{count}} marca de revisión",
+      "review_many": "{{count}} marcas de revisión",
+      "review_other": "{{count}} marcas de revisión",
+      "quality_one": "{{count}} marca de calidad",
+      "quality_many": "{{count}} marcas de calidad",
+      "quality_other": "{{count}} marcas de calidad",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2660,6 +2681,41 @@
       "overlap": "Se solapa con la siguiente {{value}} s",
       "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
       "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "¿Corregir la calidad de los subtítulos en {{count}} archivo?",
+      "confirmTitle_many": "¿Corregir la calidad de los subtítulos en {{count}} archivos?",
+      "confirmTitle_other": "¿Corregir la calidad de los subtítulos en {{count}} archivos?",
+      "confirmMessage": "Solo cambian los tiempos de fin y los saltos de línea. Las palabras y los subtítulos originales quedan como están. Se omite un archivo que escribe otro trabajo o que se está traduciendo.",
+      "lines_one": "{{count}} línea",
+      "lines_many": "{{count}} líneas",
+      "lines_other": "{{count}} líneas",
+      "files_one": "{{count}} archivo",
+      "files_many": "{{count}} archivos",
+      "files_other": "{{count}} archivos",
+      "fixed": "Corregido: {{lines}} en {{files}}.",
+      "nothingFixed": "No quedaba nada que corregir por regla.",
+      "unchanged_one": "{{count}} archivo no tenía nada más que corregir.",
+      "unchanged_many": "{{count}} archivos no tenían nada más que corregir.",
+      "unchanged_other": "{{count}} archivos no tenían nada más que corregir.",
+      "skipped": {
+        "not_finished_one": "{{count}} archivo omitido: ya no es una traducción terminada.",
+        "not_finished_many": "{{count}} archivos omitidos: ya no son traducciones terminadas.",
+        "not_finished_other": "{{count}} archivos omitidos: ya no son traducciones terminadas.",
+        "in_use_one": "{{count}} archivo omitido: otro trabajo lo escribe, o se está traduciendo.",
+        "in_use_many": "{{count}} archivos omitidos: otros trabajos los escriben, o se están traduciendo.",
+        "in_use_other": "{{count}} archivos omitidos: otros trabajos los escriben, o se están traduciendo.",
+        "missing_one": "{{count}} archivo omitido: falta el archivo traducido.",
+        "missing_many": "{{count}} archivos omitidos: faltan los archivos traducidos.",
+        "missing_other": "{{count}} archivos omitidos: faltan los archivos traducidos.",
+        "unsupported_one": "{{count}} archivo omitido: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "unsupported_many": "{{count}} archivos omitidos: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "unsupported_other": "{{count}} archivos omitidos: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "failed_one": "{{count}} archivo omitido: no se pudo leer ni escribir.",
+        "failed_many": "{{count}} archivos omitidos: no se pudieron leer ni escribir.",
+        "failed_other": "{{count}} archivos omitidos: no se pudieron leer ni escribir."
+      },
+      "failed": "No se pudieron corregir estos archivos. Comprueba la conexión con SubSmelt e inténtalo de nuevo."
     }
   },
   "review": {

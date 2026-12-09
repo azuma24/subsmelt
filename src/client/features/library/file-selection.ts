@@ -1,6 +1,6 @@
 import type { Job } from "../../types";
 import { inQueueOrder, type QueuePlace } from "../../../shared/queue-order";
-import { rowJobs, type FileRow } from "./file-rows";
+import { fixableJobIds, rowJobs, type FileRow } from "./file-rows";
 
 /** What a selection of files acts on. */
 export interface SelectionJobs {
@@ -10,6 +10,8 @@ export interface SelectionJobs {
   waiting: number[];
   /** Their languages' jobs that failed. */
   failed: number[];
+  /** Their finished translations with flags a Fix of every kind clears. */
+  fixable: number[];
 }
 
 /**
@@ -32,7 +34,7 @@ export function selectionJobs(
       else if (job.status === "error") failed.add(job.id);
     }
   }
-  return { rows, waiting: inQueueOrder(queue, pending), failed: [...failed] };
+  return { rows, waiting: inQueueOrder(queue, pending), failed: [...failed], fixable: fixableJobIds(rows, jobsById) };
 }
 
 /** The files picked in one list: the folder, language, status and search shown. */

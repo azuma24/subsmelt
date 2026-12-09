@@ -128,7 +128,7 @@
       "copyTSV": "모두 복사 (TSV)",
       "lines": "{{name}} → {{lang}} • {{count}}줄",
       "showOnlyChanged": "변경된 항목만 표시",
-      "showOnlyReviewFlags": "검토 표시만 보기",
+      "showOnlyFlagged_other": "표시된 {{count}}줄만 보기",
       "copyContext": "컨텍스트 복사",
       "copyPlot": "줄거리 요약 복사",
       "copyGlossary": "용어집 복사",
@@ -261,7 +261,10 @@
       "manual": "직접 시작하기를 기다리는 파일이 없습니다",
       "done": "아직 번역된 항목이 없습니다",
       "all": "아직 아무것도 없습니다",
-      "queue": "대기 중이거나 번역 중인 항목이 없습니다"
+      "queue": "대기 중이거나 번역 중인 항목이 없습니다",
+      "needsLook": "확인이 필요한 파일이 없습니다",
+      "needsLookHint": "완료된 번역에 적용하거나 무시하지 않은 검토 표시나 자막 품질 표시가 있으면 그 파일이 여기에 나타납니다.",
+      "needsLookOff": "여기에서는 자막 품질 검사와 번역 검토가 모두 꺼져 있습니다. 설정 → 번역 엔진 → 고급 또는 폴더 설정에서 하나를 켜면 표시된 파일이 여기에 나타납니다."
     },
     "reviewing": "번역 검토 중…"
   },
@@ -1944,7 +1947,9 @@
       "clear": "선택 해제",
       "clearTitleFolder": "{{folder}}의 완료된 작업 지우기",
       "clearTitleLibrary": "전체 라이브러리의 완료된 작업 지우기",
-      "clearLanguage": "{{language}} 작업만 지웁니다."
+      "clearLanguage": "{{language}} 작업만 지웁니다.",
+      "fixQualityFolder": "이 폴더의 품질 수정 ({{count}})",
+      "fixQualityLibrary": "전체 라이브러리의 품질 수정 ({{count}})"
     },
     "corrections": {
       "title": "교정",
@@ -2081,7 +2086,8 @@
       "notQueued": "번역 안 됨",
       "manual": "수동만",
       "done": "완료",
-      "all": "전체"
+      "all": "전체",
+      "needsLook": "확인 필요"
     },
     "moreActions": "추가 작업",
     "language": {
@@ -2110,7 +2116,9 @@
       "movedNext_other": "{{count}}개 작업을 대기열 맨 앞으로 옮겼습니다.",
       "movedNextIgnored_other": "{{count}}개는 더 이상 대기 중이 아니어서 그대로 둡니다.",
       "retried_other": "번역 {{count}}개를 다시 시도합니다",
-      "removed_other": "번역 {{count}}개를 대기열에서 제거했습니다"
+      "removed_other": "번역 {{count}}개를 대기열에서 제거했습니다",
+      "fixable_other": "규칙으로 수정 가능 {{count}}",
+      "fixQuality": "품질 수정"
     },
     "view": {
       "files": "파일",
@@ -2119,6 +2127,11 @@
     "transcriptions": {
       "emptyBody": "자막이 없는 동영상은 '파일'의 해당 행에서 전사할 수 있습니다. 실행한 전사는 최신순으로 여기에 표시되며, 실패하면 다시 시도할 수 있습니다.",
       "showVideos": "자막 없는 동영상 보기"
+    },
+    "flags": {
+      "review_other": "검토 표시 {{count}}개",
+      "quality_other": "품질 표시 {{count}}개",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {
@@ -2463,6 +2476,23 @@
       "overlap": "다음 줄과 {{value}}초 겹침",
       "long_line": "한 줄 {{value}}자 (최대 {{limit}})",
       "short": "너무 짧음 · {{value}}초 (최소 {{limit}}초)"
+    },
+    "bulk": {
+      "confirmTitle_other": "파일 {{count}}개의 자막 품질을 수정할까요?",
+      "confirmMessage": "자막 종료 시간과 줄바꿈만 바뀝니다. 단어와 원본 자막은 그대로 유지됩니다. 다른 작업이 쓰고 있거나 번역 중인 파일은 건너뜁니다.",
+      "lines_other": "{{count}}줄",
+      "files_other": "파일 {{count}}개",
+      "fixed": "{{files}}에서 {{lines}}을 수정했습니다.",
+      "nothingFixed": "규칙으로 수정할 항목이 더 이상 없었습니다.",
+      "unchanged_other": "파일 {{count}}개는 더 수정할 항목이 없었습니다.",
+      "skipped": {
+        "not_finished_other": "파일 {{count}}개를 건너뛰었습니다. 더 이상 완료된 번역이 아닙니다.",
+        "in_use_other": "파일 {{count}}개를 건너뛰었습니다. 다른 작업이 쓰고 있거나 번역 중입니다.",
+        "missing_other": "파일 {{count}}개를 건너뛰었습니다. 번역된 파일이 없습니다.",
+        "unsupported_other": "파일 {{count}}개를 건너뛰었습니다. 품질 수정은 SRT 및 VTT 파일에만 적용됩니다.",
+        "failed_other": "파일 {{count}}개를 건너뛰었습니다. 읽거나 쓸 수 없었습니다."
+      },
+      "failed": "이 파일들을 수정하지 못했습니다. SubSmelt 연결을 확인하고 다시 시도하세요."
     }
   },
   "review": {
