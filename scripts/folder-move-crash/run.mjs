@@ -344,7 +344,11 @@ if (scenario.finishes && listed.length > 0) {
   const unfinished = unfinishedNow();
   if (unfinished) problems.push(`the start after the kill did not finish the move: it ended ${unfinished}`);
 }
+// The harness reads the denied folder for this one listing; the server, idle now, is asked nothing meanwhile.
+const denied = r.denied;
+if (denied) fs.chmodSync(denied.dir, denied.mode);
 const beforeAct = inventory(dirs);
+if (denied) fs.chmodSync(denied.dir, 0o000);
 if (scenario.act && !r.skipped && starts.at(-1).ok) await scenario.act(r);
 r.allow();
 const madeByAct = inventory(dirs).filter((file) => !beforeAct.includes(file));
