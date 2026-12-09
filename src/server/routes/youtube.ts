@@ -203,7 +203,7 @@ export function registerYoutubeRoutes(
   };
 
   registerYoutubeChannelRoutes(app, moveDeps, afterMove);
-  const placePlaylists = () => void startPlacement(moveDeps, { afterRun: afterMove });
+  const placePlaylists = () => void startPlacement(moveDeps, { afterRun: afterMove, queueIfRunning: true });
   worker.onChannelLearned = placePlaylists;
 
   app.get("/api/youtube/pipeline", (_req, res) => {

@@ -410,7 +410,7 @@ test("unfollowing removes the playlist and later calls report it is not followed
     status: 404,
     body: { error: "This playlist is not followed" },
   });
-  assert.deepEqual((await call("GET", "/api/youtube/playlists")).body, { playlists: [] });
+  assert.deepEqual((await call("GET", "/api/youtube/playlists")).body, { playlists: [], channels: [] });
 });
 
 test("following again while the old check still runs syncs with the new settings", async (t) => {

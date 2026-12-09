@@ -180,6 +180,22 @@ test("from the moment a run starts, every folder that waits its turn is held, an
   assert.equal(folderMoveHolding(media("Anchor/Harbour", "anchor00001")), null);
 });
 
+test("a run asked for while one is going follows it, so a channel learned meanwhile is not left waiting", async () => {
+  follow(SERENITY, "Latest", ["serenity001"]);
+  follow(ANCHOR, "Harbour", ["anchor00001"]);
+  known(SERENITY, "Serenity");
+  const first = startPlacement(deps);
+  known(ANCHOR, "Anchor");
+  assert.equal(startPlacement(deps, { queueIfRunning: true }), null);
+  await first;
+  for (let tries = 0; tries < 200 && findPlaylist(ANCHOR)?.folder !== "Anchor/Harbour"; tries++)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(findPlaylist(ANCHOR)?.folder, "Anchor/Harbour");
+  for (let tries = 0; tries < 200 && placementReport().running; tries++)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(placementReport().moved, ["Latest", "Latest"]);
+});
+
 test("on a disk without hard links nothing is moved until a person says so", async () => {
   follow(SERENITY, "Latest", ["serenity001"]);
   known(SERENITY, "Serenity");

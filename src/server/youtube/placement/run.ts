@@ -28,9 +28,12 @@ export interface PlacementOptions {
   withoutLinks?: boolean;
   /** Called when the run ends, so work that waited on the moved folders goes on. */
   afterRun?: () => void;
+  /** Asked while a run is going, run once more when it ends: a channel learned meanwhile is not left waiting. */
+  queueIfRunning?: boolean;
 }
 
 let running = false;
+let again: PlacementOptions | null = null;
 let refusal: FolderMoveRefusal | null = null;
 let entries: PlacementEntry[] = [];
 const moved: string[] = [];
@@ -208,7 +211,10 @@ async function carryOut(
  * promise that settles when this one ends; the run never rejects.
  */
 export function startPlacement(deps: FolderMoveDeps, options: PlacementOptions = {}): Promise<void> | null {
-  if (running) return null;
+  if (running) {
+    if (options.queueIfRunning) again = options;
+    return null;
+  }
   const targets = placementTargets(deps.store, new Date().toISOString());
   refusal = null;
   entries = targets.map(entryOf);
@@ -233,6 +239,9 @@ export function startPlacement(deps: FolderMoveDeps, options: PlacementOptions =
       if (count > 0) logger.info("youtube", `Moved ${count} playlists into their channels' folders`);
       deps.announce?.("youtube:placement", {});
       options.afterRun?.();
+      const next = again;
+      again = null;
+      if (next) void startPlacement(deps, next);
     });
 }
 

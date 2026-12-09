@@ -690,7 +690,102 @@ that folder. A follow into a folder another follow uses is refused with 409
 
 `PUT /api/youtube/playlists/:id` refuses a changed `folder`: only a folder move
 changes it (`youtube/folder-move/`, `PUT /api/youtube/playlists/:id/folder`).
-A move keeps the folder's parent and renames its last part.
+A move from Edit keeps the folder's parent and renames its last part. A
+placement (below) gives a channel folder and a name, and the folder becomes
+the two parts `Channel/Playlist` straight under the download folder
+(`destinationOf` in `own-folders.ts`). Every part is one plain folder name.
+
+**Channel folders.** `youtube/channels.ts` keeps two tables.
+`youtube_channels` has one row for each channel a followed playlist belongs
+to: its key (YouTube's channel id, or `name:<name>` when a listing gave no
+id), its name as last seen, and its folder. `youtube_playlist_channels` has
+the channel of a playlist and `placed_at`. No row, or no `placed_at`, means
+the playlist still waits to be put in its `Channel/Playlist` folder. Both
+tables are made with `CREATE TABLE IF NOT EXISTS` and no other table changes,
+so a 1.0.1 database and a later one upgrade the same way, and every follow
+they hold starts as waiting.
+
+The channel is the one the playlist belongs to (`channel` and `channel_id` of
+the listing), not the channel of its videos, so the owner's own playlists go
+under the owner's channel. These rules decide the rest:
+
+| Case | Rule |
+| --- | --- |
+| The channel of an old follow is not known | Nothing is fetched for it. The playlist waits and the report names it. Its next check stores the channel (`learnChannel`, called from the worker's check), and that starts a run. |
+| A followed channel (`UU…`) | Its id is in the playlist id and its name is on its videos, so it is known without a listing (`learnUploadsChannels`). |
+| YouTube names no channel at all | The playlist waits until the owner chooses **Leave it here**. |
+| Two channels with one name | The key tells them apart. The second gets a numbered folder, `Serenity (2)`. |
+| Names that differ only in case, in Unicode form, or in characters the notes folder drops | They count as one folder name (`sameFolder`), so the second channel is numbered too. |
+| A name that is no folder name | `folderFromTitle` over `safeNoteName`: reserved characters become spaces, at most 80 characters, and `Channel` when nothing is left. |
+| A channel renames itself | The row's name follows. The folder stays until the owner renames it. |
+| The playlist's folder was renamed by hand | Its last part is kept: `My talks` becomes `Serenity/My talks`. |
+| The folder has the channel's own name | It takes the playlist's YouTube title, or `Videos` for a followed channel: `Serenity` becomes `Serenity/Latest`. This move goes into its own source, so it is carried file by file, as a shared folder is (`nests`). |
+| Two playlists of one channel would get one folder | The second takes its own name, else a number (`planTargets`). |
+| The disk spells a folder on the way differently (`serenity`) | The move is refused with `spelled_otherwise`. On a disk that ignores case the files would land in the old spelling, where a reading by exact names misses them. |
+
+**The placement run** (`youtube/placement/run.ts`, `startPlacement`) moves
+every waiting playlist. It starts at each start of SubSmelt (in the listen
+callback, after `resumeFolderMoves` and `reconcile`, before the dating pass
+and the workers), when a check names the channel of a waiting playlist, when
+the owner renames a channel's folder, and from **Continue**. One run goes at
+a time. In order:
+
+1. `placementTargets` reads the follows and channels and decides every
+   target, with no reading of the disk. A playlist already under its
+   channel's folder is marked placed here, so a move a crash cut off after its
+   records were rewritten is not planned twice.
+2. Before the first wait, every playlist that has a target is held
+   (`holdQueuedMoves` in `folder-move-lock.ts`). `folderMoveHolding` and
+   `folderMoveOfPlaylist` answer for a queued move as for a recorded one, so
+   the dating pass, downloads, translations, transcriptions and notes of
+   those playlists wait from this moment. The web UI is already listening.
+3. The download and notes folders must be there and not empty where records
+   name files in them (`libraryVolumeAway`). If not, nothing moves and the
+   report carries the refusal.
+4. Each root is asked whether it can hard-link (`linksSupported` writes an
+   empty file, links it and removes both). If one cannot, every playlist
+   waits with `no_hard_links`. Only **Move without hard links**, after a
+   confirm, runs the moves there.
+5. Each playlist gets a dry run (`planFolderMove`). One whose dry run is not
+   clean waits with its refusals, and its hold is released.
+6. `moveFolders` moves the clean ones one at a time through the recorded
+   move. It checks the two roots again before every move, and stops at the
+   first move that is not `moved`. The rest wait as `not_run`.
+7. A moved playlist is marked placed and never planned again, so a later
+   rename by hand stays. A playlist the owner followed in this version is
+   marked placed at once, whatever folder was chosen.
+
+A stopped move keeps its record and its playlist's banner; the run does not
+choose **Finish with what is there** and does not retry it. The report
+(`GET /api/youtube/placement`, event `youtube:placement`) holds the state of
+the last run in this process: `running`, the run's `refusal`, the titles
+moved since the start, and an entry for each playlist that is queued, moving
+or waiting, with why. `POST /api/youtube/placement/continue` starts a run,
+and `POST /api/youtube/placement/:id/keep` marks a playlist placed where it
+is.
+
+`PUT /api/youtube/channels/:key/folder` renames a channel's folder. It is
+refused for a name another channel uses, for a change of case or spelling
+alone, and while a move of one of the channel's playlists is unfinished. It
+sets the folder, makes the channel's playlists in the old folder wait again
+in one transaction, and starts a run: one recorded move for each playlist.
+`PUT /api/youtube/channels/:key/sharing` sets **Share with knowledge base**
+on every followed playlist of the channel. A new follow of a channel starts
+shared when every followed playlist of that channel is (`sharedByDefault`).
+Nothing is stored for the channel, so its heading can never disagree with
+its playlists.
+
+`POST /api/settings` refuses a changed `youtube_download_dir` while a move is
+recorded or a run is going, because a record names its folders below that
+setting.
+
+`npm run placement:dry-run` (`src/server/placement-dry-run.ts`, built to
+`dist/server/placement-dry-run.js`) prints what a start would move, for each
+playlist: its channel, both folders, the files counted and every reason it
+would wait. It reads the library and writes its planning inside a database
+transaction it rolls back. Point `CONFIG_DIR` and `DATA_DIR` at copies:
+opening the database upgrades that copy as a start would. `--probe-links`
+also asks each root for a hard link, which writes one empty file there.
 
 **The manifest.** A move lists every file it relocates before it renames one:
 media, subtitles, translations, notes and correction backups, each with its
@@ -943,10 +1038,10 @@ Edit show the report in a banner:
 **A list of moves.** `moveFolders` in `batch.ts` takes proposed moves, runs
 them one at a time through `moveFolder`, stops at the first that does not
 finish and returns a report with one entry for each: `moved`, `refused`,
-`failed`, `error` or `not_run`. It starts nothing while the download folder
+`failed`, `error` or `not_run`. Before every move it starts nothing while the download folder
 or the notes folder is missing, empty or unreadable and the records name
-files there, which is what an unmounted volume looks like. Nothing calls it
-yet.
+files there, which is what an unmounted volume looks like. The placement run
+calls it.
 
 `scripts/folder-move-crash/matrix.mjs` kills a built server with SIGKILL at
 each point of a whole-folder and a shared-folder move, changes the disk

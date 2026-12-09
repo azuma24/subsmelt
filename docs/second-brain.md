@@ -29,7 +29,9 @@ SUBSMELT=http://192.168.1.10:3000
 
 Open **YouTube**, open a playlist, choose **Edit**, turn on **Share with
 knowledge base**, and choose **Save**. The playlist now carries the **Shared
-with knowledge base** tag, and **Settings → YouTube** lists it.
+with knowledge base** tag, and **Settings → YouTube** lists it. To share every
+playlist of a channel at once, turn on **Share with knowledge base** in the
+channel's heading on the YouTube page.
 
 Ask SubSmelt which playlists are shared:
 
@@ -44,7 +46,7 @@ You see the playlist you turned on:
   {
     "playlistId": "PLserenity0000000000000000000000001",
     "title": "Serenity talks",
-    "folder": "Serenity talks"
+    "folder": "Serenity/Talks"
   }
 ]
 ```
@@ -54,17 +56,23 @@ You see the playlist you turned on:
 Inside the container the notes folder is `/notes` (`NOTES_DIR`). On the host
 it is the folder your Docker volume maps there. Run from source, it is the
 folder `NOTES_DIR` names. The compose file in the
-README maps `./notes`. Each playlist writes into its own subfolder, the
-`folder` from step 1:
+README maps `./notes`. Each playlist writes into its own subfolder below its
+channel's folder, the `folder` from step 1:
 
 ```text
 notes/
-  Serenity talks/
-    Serenity session 1 (sereni00001).md
-    Serenity session 2 (sereni00002).md
-  Weeknight cooking/
-    Weeknight session 1 (cookin00001).md
+  Serenity/
+    Talks/
+      Serenity session 1 (sereni00001).md
+      Serenity session 2 (sereni00002).md
+  Anchor/
+    Weeknight cooking/
+      Weeknight session 1 (cookin00001).md
 ```
+
+A playlist followed before SubSmelt 1.0.2 had its folder straight below the
+notes folder. See [Channel folders](#channel-folders) for what moved and how a
+tool follows it.
 
 The **Notes** page in SubSmelt shows the same notes.
 
@@ -72,8 +80,8 @@ The **Notes** page in SubSmelt shows the same notes.
 
 Point your tool at the subfolders of shared playlists, and only those. The
 notes folder also holds the notes of playlists that are not shared, such as
-`Weeknight cooking` above. For an Obsidian vault, add or sync the
-`Serenity talks` folder into the vault. For an indexer, give it that folder
+`Anchor/Weeknight cooking` above. For an Obsidian vault, add or sync the
+`Serenity/Talks` folder into the vault. For an indexer, give it that folder
 as its source.
 
 If the tool copies whole folders, it can read the allowed folders from
@@ -84,7 +92,7 @@ curl -s "$SUBSMELT/api/youtube/second-brain"
 ```
 
 ```json
-{ "folders": ["Serenity talks"], "withheld": [] }
+{ "folders": ["Serenity/Talks"], "withheld": [] }
 ```
 
 A playlist in `withheld` is shared, but its folder also holds notes of a
@@ -110,7 +118,7 @@ Each event names one note:
   "kind": "upsert",
   "videoId": "sereni00001",
   "playlistId": "PLserenity0000000000000000000000001",
-  "notePath": "Serenity talks/Serenity session 1 (sereni00001).md",
+  "notePath": "Serenity/Talks/Serenity session 1 (sereni00001).md",
   "previousNotePath": null,
   "title": "Serenity session 1",
   "reason": null,
@@ -193,7 +201,16 @@ list and on their page. The **Shared with knowledge base** filter on the
 playlist list shows only them, and **Settings → YouTube** lists them with
 their note counts.
 
-- New follows start unshared.
+- A channel's heading on the YouTube page has the same switch for the whole
+  channel. Turning it on shares every followed playlist of the channel, and
+  turning it off stops sharing them all. Each playlist can still be set on its
+  own in Edit; the heading then reads "Some playlists are shared".
+  `PUT /api/youtube/channels/:key/sharing` with `{ "shared": true }` does the
+  same, and `GET /api/youtube/channels` lists each channel with its playlists
+  and `sharing`: `all`, `none` or `mixed`.
+- A new follow starts shared when every playlist already followed from its
+  channel is shared, and unshared otherwise. The Follow dialog shows the
+  choice before you save.
 - Playlists followed before this setting existed read as unshared.
 - Turning sharing off deletes nothing. Notes already written stay in the
   notes folder, and files a tool already copied stay wherever it put them.
@@ -230,7 +247,7 @@ text, at most 200 characters), `playlistId` (a followed playlist), `state` (`all
       "playlistId": "PLserenity0000000000000000000000001",
       "playlistTitle": "Serenity talks",
       "publishedAt": "2026-11-01",
-      "notePath": "Serenity talks/Serenity session 1 (sereni00001).md",
+      "notePath": "Serenity/Talks/Serenity session 1 (sereni00001).md",
       "exportedAt": "2026-12-08T14:54:18.203Z",
       "status": "saved",
       "reason": null
@@ -295,6 +312,42 @@ then that playlist takes the row over, note included, and the change feed
 reports the note under its new owner. Eligibility follows the owner: a video
 owned by an unshared playlist is not mirrored even if a shared playlist
 also lists it.
+
+### Channel folders
+
+Since SubSmelt 1.0.2 a playlist's folder is `Channel/Playlist`: one folder for
+each channel below the notes folder (and below the YouTube download folder),
+and one folder for each of its playlists inside. `selection[].folder`, the
+allowlist's `folders` and every `notePath` therefore have one more part than
+before: `Serenity/Talks/Serenity session 1 (sereni00001).md` where 1.0.1 wrote
+`Talks/Serenity session 1 (sereni00001).md`.
+
+What a tool that reads note paths must know:
+
+- **At the upgrade every followed playlist is moved once.** The first start
+  of 1.0.2 moves each playlist's notes and downloads into its channel's
+  folder, one playlist at a time. A playlist whose channel YouTube has not
+  named yet moves after its next check. The YouTube page reports what moved
+  and what waits.
+- **Each moved note is one `upsert` with `previousNotePath`**, as for any
+  folder move (next section). A mirror that follows the change feed moves its
+  copy. A mirror that keys notes by `videoId` needs no change at all.
+- **A mirror that copies whole folders must read the allowlist again.** The
+  old folder leaves `folders` and `Channel/Playlist` joins it, and
+  `selectionRevision` changes. A hand-kept list of folders must be edited:
+  the old folder is empty, or holds only the notes of playlists still waiting.
+- **The channel's folder is not a unit of sharing.** `Serenity` may hold a
+  shared `Serenity/Talks` and an unshared `Serenity/Latest`. Read the folders
+  in `folders`, never their parent.
+- **The folder keeps its name when the channel renames itself.** Only the
+  owner renames a channel's folder (the channel heading's menu on the YouTube
+  page), which moves each of its playlists the same way, one `upsert` with
+  `previousNotePath` for each note. Two channels with one name get two
+  folders, the second numbered: `Serenity` and `Serenity (2)`.
+- **A playlist's own folder name is kept.** A playlist that was in `My talks`
+  is in `Serenity/My talks` afterwards. A folder that had the channel's own
+  name takes the playlist's title: `Serenity` becomes `Serenity/Latest`, and a
+  followed channel's uploads become `Serenity/Videos`.
 
 ### When a playlist's folder moves
 
