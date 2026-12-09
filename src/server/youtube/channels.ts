@@ -115,6 +115,9 @@ export const learnChannel = db.transaction((playlistId: string, seen: ChannelSee
   const key = channelKey(seen);
   const name = seen.channel?.trim();
   if (!key || !name) return null;
+  // A listing that leaves the id out names the channel the playlist already has, not a second one.
+  const linked = channelOf(playlistId);
+  if (key.startsWith(NAME_KEY) && linked && folderKey(linked.name) === folderKey(name)) return linked;
   // A channel first known by its name alone is the same channel once YouTube gives its id.
   const byName = key.startsWith(NAME_KEY) ? undefined : findChannel(`${NAME_KEY}${folderKey(name)}`);
   if (byName && !findChannel(key)) {

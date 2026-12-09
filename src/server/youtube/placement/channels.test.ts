@@ -62,6 +62,14 @@ test("a channel known by name alone is the same channel once YouTube gives its i
   assert.equal(channels.channelOf(SERENITY)?.key, SERENITY_ID);
 });
 
+test("a later listing without the channel's id keeps the channel the playlist has", () => {
+  follow(SERENITY, "Latest", []);
+  channels.learnChannel(SERENITY, seen(SERENITY_ID, "Serenity"));
+  assert.equal(channels.learnChannel(SERENITY, seen(null, "serenity"))?.key, SERENITY_ID);
+  assert.deepEqual(channels.readChannels(), [{ key: SERENITY_ID, name: "Serenity", folder: "Serenity" }]);
+  assert.equal(channels.channelOf(SERENITY)?.key, SERENITY_ID);
+});
+
 test("each waiting playlist goes under its channel and keeps the folder name it has", () => {
   follow(SERENITY, "Latest", []);
   follow(ANCHOR, "My harbour talks", []);

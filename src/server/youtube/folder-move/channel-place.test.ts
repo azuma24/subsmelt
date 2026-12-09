@@ -146,6 +146,18 @@ test("a channel folder the disk spells differently refuses the move", async () =
   assert.equal(exact.kind, "moved", JSON.stringify(exact));
 });
 
+test("a folder that would lie above the new one under another spelling refuses the move into itself", async () => {
+  follow(SERENITY, "serenity", ["serenity001"]);
+  const before = everyFile();
+
+  const outcome = await moveFolder(deps, SERENITY, place("Serenity", "Latest"));
+
+  assert.equal(outcome.kind, "refused");
+  assert.deepEqual(outcome.plan.refusal, { code: "spelled_otherwise", path: "YouTube/serenity" });
+  assert.deepEqual(everyFile(), before);
+  assert.equal((await moveFolder(deps, SERENITY, place("serenity", "Latest"))).kind, "moved");
+});
+
 test("a change of case alone is still a rename of the folder itself", async () => {
   follow(SERENITY, "latest", ["serenity001"]);
   const outcome = await moveFolder(deps, SERENITY, "Latest");

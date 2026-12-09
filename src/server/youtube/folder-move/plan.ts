@@ -156,8 +156,10 @@ async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Pr
       if (link) links.push(shown(tree, link));
     }
     const other = await disk.spelledOtherwise(roots[tree], diskPath(roots, tree, folders.to));
-    // A change of case alone renames the folder itself, which is the one spelling the disk has.
-    if (other && other !== diskPath(roots, tree, folders.from)) respelled.push(shown(tree, other));
+    // Only a change of case alone renames the folder itself, which is then the one spelling the disk has.
+    // A source that would become a folder above the new one keeps its spelling, so it is in the way too.
+    const renamesItself = folderKey(folders.from) === folderKey(folders.to);
+    if (other && !(renamesItself && other === diskPath(roots, tree, folders.from))) respelled.push(shown(tree, other));
     const dir = diskPath(roots, tree, folders.from);
     const names = (await disk.filesBelow(roots[tree], dir, !split)).filter(
       (name) => !split || ownFile(tree, name, move),
