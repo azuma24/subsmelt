@@ -1,6 +1,8 @@
 // Breaks the folder move one guard at a time, in a copy of the source, and runs its tests against each
 // break. A break the tests do not notice is printed as SURVIVED and makes the exit code 1.
 // Usage: node scripts/folder-move-crash/mutants.mjs [--work=<dir for the copy>] [--only=<part of a name>]
+//          [--shard=<i>/<n>]   runs every n-th break, starting at the i-th, so n runs with work folders of
+//                              their own cover all of them side by side
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -310,7 +312,9 @@ function runTests() {
     timeout: 300_000,
   });
   const failed = [...`${run.stdout}${run.stderr}`.matchAll(/^✖ (.+?) \([\d.]+ms\)$/gm)].map((match) => match[1]);
-  return { ok: run.status === 0, failed: [...new Set(failed)] };
+  // A run that ran out of time noticed nothing: it must not count as a break the tests caught.
+  const timedOut = run.error !== undefined || run.signal !== null || /test timed out after/.test(run.stdout);
+  return { ok: run.status === 0, timedOut, failed: [...new Set(failed)] };
 }
 
 const clean = runTests();
@@ -318,8 +322,12 @@ if (!clean.ok) {
   console.error(`The tests fail before any break: ${clean.failed.join("; ")}`);
   process.exit(2);
 }
+const [shard, shards] = (opt.shard ?? "1/1").split("/").map(Number);
+const chosen = MUTANTS.filter(([name]) => !opt.only || name.includes(opt.only)).filter(
+  (_, index) => index % shards === shard - 1,
+);
 let survived = 0;
-for (const [name, file, from, to] of MUTANTS.filter(([name]) => !opt.only || name.includes(opt.only))) {
+for (const [name, file, from, to] of chosen) {
   const target = path.join(WORK, file);
   const source = fs.readFileSync(path.join(REPO, file), "utf8");
   if (source.split(from).length !== 2) {
@@ -328,12 +336,14 @@ for (const [name, file, from, to] of MUTANTS.filter(([name]) => !opt.only || nam
     continue;
   }
   fs.writeFileSync(target, source.replace(from, to));
-  const { ok, failed } = runTests();
+  const { ok, timedOut, failed } = runTests();
   fs.writeFileSync(target, source);
-  if (ok) survived++;
+  if (ok || timedOut) survived++;
   console.log(
-    `${ok ? "SURVIVED" : "killed  "}  ${name}${ok ? "" : `  <- ${failed[0] ?? "a test file that did not load"}`}`,
+    timedOut
+      ? `TIMED OUT  ${name}`
+      : `${ok ? "SURVIVED" : "killed  "}  ${name}${ok ? "" : `  <- ${failed[0] ?? "a test file that did not load"}`}`,
   );
 }
-console.log(`${MUTANTS.length - survived} of ${MUTANTS.length} killed`);
+console.log(`${chosen.length - survived} of ${chosen.length} killed`);
 process.exit(survived > 0 ? 1 : 0);
