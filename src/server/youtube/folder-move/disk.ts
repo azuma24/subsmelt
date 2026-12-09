@@ -249,6 +249,25 @@ export async function renameFolderOntoFree(from: string, to: string): Promise<vo
 const LINKS_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 
 /**
+ * Whether the disk under the folder can give a file a second name, tried with an empty file that is
+ * removed again. Without that, renameOntoFree can only read the new path and then rename onto it.
+ */
+export async function linksSupported(dir: string): Promise<boolean> {
+  const probe = path.join(dir, `.subsmelt-link-probe-${process.pid}-${Date.now()}`);
+  const second = `${probe}.2`;
+  try {
+    await fs.promises.writeFile(probe, "", { flag: "wx" });
+    await fs.promises.link(probe, second);
+    return true;
+  } catch (error) {
+    if (LINKS_UNSUPPORTED.has((error as NodeJS.ErrnoException).code ?? "")) return false;
+    throw unreadable(dir, error);
+  } finally {
+    for (const file of [second, probe]) await fs.promises.unlink(file).catch(() => undefined);
+  }
+}
+
+/**
  * Moves a file only onto a free path, whoever else writes there: the file gets its new name first,
  * which fails if anything holds that name, and only then loses its old one. A stop between the two
  * leaves one file under both names, which dropName finishes either way. On a disk without links the

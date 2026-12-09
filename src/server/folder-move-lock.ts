@@ -30,9 +30,20 @@ export class HeldByFolderMove extends Error {
 
 let running: RunningFolderMove | null = null;
 let runningHold: FolderMoveHold | null = null;
+/** Moves a run has decided on and not reached yet: nothing may write into a folder that waits its turn. */
+let queuedHolds: readonly FolderMoveHold[] = [];
+
+export function holdQueuedMoves(holds: readonly FolderMoveHold[]): void {
+  queuedHolds = holds;
+}
+
+export function releaseQueuedMove(playlistId: string): void {
+  queuedHolds = queuedHolds.filter((hold) => hold.playlistId !== playlistId);
+}
+
 export function folderMoveHolding(file: string): FolderMoveHold | null {
   if (runningHold?.covers(file)) return runningHold;
-  return recordedHolds().find((hold) => hold.covers(file)) ?? null;
+  return [...recordedHolds(), ...queuedHolds].find((hold) => hold.covers(file)) ?? null;
 }
 
 export function folderMoveHoldingAny(files: readonly (string | null | undefined)[]): FolderMoveHold | null {
@@ -50,7 +61,7 @@ export function assertNotHeld(file: string): void {
 
 export function folderMoveOfPlaylist(playlistId: string): FolderMoveHold | null {
   if (runningHold?.playlistId === playlistId) return runningHold;
-  return recordedHolds().find((hold) => hold.playlistId === playlistId) ?? null;
+  return [...recordedHolds(), ...queuedHolds].find((hold) => hold.playlistId === playlistId) ?? null;
 }
 let moves = 0;
 let waiting: (() => void)[] = [];

@@ -175,7 +175,7 @@ async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Pr
   return { entries, links: links.sort(), respelled: respelled.sort() };
 }
 
-const downloadRoot = (): string =>
+export const downloadRoot = (): string =>
   path.join(MEDIA_DIR, ...(normalizeMediaSubfolder(getSetting("youtube_download_dir")) ?? "").split("/"));
 
 /** Why a root cannot be trusted to hold what the records name: it is gone or empty, or it cannot be read. */
