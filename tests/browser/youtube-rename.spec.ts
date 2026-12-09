@@ -86,7 +86,7 @@ test("following a second Latest suggests the channel's name and refuses a folder
   await dialog.getByLabel("Playlist link").fill(`https://www.youtube.com/playlist?list=${ANCHOR}`);
   await dialog.getByRole("button", { name: "Look up" }).click();
   await expect(dialog.getByLabel("Name")).toHaveValue("Anchor");
-  await expect(dialog.getByLabel("Folder")).toHaveValue("Anchor");
+  await expect(dialog.getByLabel("Folder")).toHaveValue("Anchor/Latest");
 
   await dialog.getByLabel("Folder").fill("latest");
   await expect(dialog.getByRole("alert")).toContainText("Latest already saves into this folder");

@@ -100,8 +100,8 @@ export function PlacementBanner({ onOpen }: PlacementBannerProps) {
       aria-label={t("youtube.placement.label")}
       className={`space-y-3 rounded-md border px-4 py-3 ${tone.box}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0 space-y-1 md:flex-1">
           <h2 className="text-base font-semibold leading-6 text-text">
             {t(`youtube.placement.title.${standing}`, {
               count: standing === "moved" ? report.moved.length : report.entries.length,
@@ -113,7 +113,7 @@ export function PlacementBanner({ onOpen }: PlacementBannerProps) {
               : t(`youtube.placement.body.${standing}`, { count: report.moved.length })}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 md:shrink-0 md:justify-end">
           {standing === "moved" && (
             <ActionButton variant="quiet" size="sm" onClick={() => setDismissed(report.moved.length)}>
               {t("youtube.placement.dismiss")}
@@ -151,7 +151,8 @@ export function PlacementBanner({ onOpen }: PlacementBannerProps) {
                 </p>
                 <p className="break-words text-xs leading-5 text-muted">{waitText(t, entry)}</p>
               </div>
-              {entry.state === "waiting" && standing !== "running" && (
+              {/* A move that stopped has a record of its own: its playlist's banner is where it ends. */}
+              {entry.state === "waiting" && entry.wait?.code !== "stopped" && standing !== "running" && (
                 <ActionButton
                   variant="ghost"
                   size="sm"
