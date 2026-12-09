@@ -10,10 +10,17 @@ import { assertMediaPathAllowed } from "../transcription-client.js";
 import { type CueEditRefusal, cueTextForEdit } from "../translator/cue-edits.js";
 import type { CueEdit } from "../translator/utils.js";
 
-export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+/** Another job owns the output, or a worker holds this job: a write now could be lost or overwritten. */
+export function outputInUse(job: Pick<JobRow, "id" | "output_path">): boolean {
   const owner = getJobOutputOwner(job.output_path);
-  if (!owner || (owner.id === job.id && owner.status !== "translating")) return false;
-  res.status(409).json({ error: "This output belongs to another job or is being translated", code: "output_in_use" });
+  return Boolean(owner && (owner.id !== job.id || owner.status === "translating"));
+}
+
+export const OUTPUT_IN_USE = "This output belongs to another job or is being translated";
+
+export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+  if (!outputInUse(job)) return false;
+  res.status(409).json({ error: OUTPUT_IN_USE, code: "output_in_use" });
   return true;
 }
 
