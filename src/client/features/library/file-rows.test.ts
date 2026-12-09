@@ -70,6 +70,7 @@ test("each chip counts exactly the files it shows, and the chips add up to All",
     notQueued: 1,
     manual: 0,
     done: 0,
+    needsLook: 0,
   });
   for (const state of FILE_STATES) assert.equal(rowsWithState(rows, state).length, counts[state], state);
   assert.equal(rowsWithState(rows, "all").length, counts.all);
@@ -118,6 +119,7 @@ test("with a language chosen, Failed counts and lists exactly the files whose la
     notQueued: 1,
     manual: 0,
     done: 1,
+    needsLook: 0,
   });
   const chinese = rowsForLanguage(rowsOf(library, jobs), "chi");
   assert.deepEqual(

@@ -1,5 +1,6 @@
 import type { Job, TaskStatus } from "../../types";
-import type { FileSort } from "./dashboard-params";
+import type { FileSort, StatusFilter } from "./dashboard-params";
+import { type FlagCounts, jobFlagCounts } from "./flag-counts";
 import { folderInScope } from "./folder-scope";
 import { itemLanguageChips, itemTasks, languageState, type LibraryItem } from "./library-model";
 
@@ -11,6 +12,8 @@ export type FileState = (typeof FILE_STATES)[number];
 export interface LanguageStatus {
   task: TaskStatus;
   status: string;
+  /** What its finished translation has to look at; null when nothing, or while it is not finished. */
+  flags: FlagCounts | null;
 }
 
 /** One Library row: a file, its languages, and its state; null when no language applies to it. */
@@ -20,7 +23,8 @@ export interface FileRow {
   state: FileState | null;
 }
 
-export type StateCounts = Record<FileState | "all", number>;
+/** Files per state, and the files that need a look, whatever their state. */
+export type StateCounts = Record<StatusFilter, number>;
 
 const compareText = (a: string, b: string) => a.localeCompare(b) || (a < b ? -1 : a > b ? 1 : 0);
 
@@ -42,10 +46,17 @@ function fileState(item: LibraryItem, languages: LanguageStatus[]): FileState | 
 
 export function fileRows(items: LibraryItem[], jobsById: Map<number, Job>): FileRow[] {
   return items.map((item) => {
-    const languages = itemLanguageChips(item, jobsById);
+    const languages = itemLanguageChips(item, jobsById).map(({ task, status }) => ({
+      task,
+      status,
+      flags: languageState(status) === "done" && task.jobId !== null ? jobFlagCounts(jobsById.get(task.jobId)) : null,
+    }));
     return { item, languages, state: fileState(item, languages) };
   });
 }
+
+/** A finished translation of the file has open review flags or quality flags. */
+const needsLook = (row: FileRow) => row.languages.some(({ flags }) => flags !== null);
 
 export function stateCounts(rows: readonly FileRow[]): StateCounts {
   const counts: StateCounts = {
@@ -56,8 +67,12 @@ export function stateCounts(rows: readonly FileRow[]): StateCounts {
     notQueued: 0,
     manual: 0,
     done: 0,
+    needsLook: 0,
   };
-  for (const row of rows) if (row.state) counts[row.state]++;
+  for (const row of rows) {
+    if (row.state) counts[row.state]++;
+    if (needsLook(row)) counts.needsLook++;
+  }
   return counts;
 }
 
@@ -106,8 +121,21 @@ export function rowJobs({ item, languages }: FileRow, jobsById: ReadonlyMap<numb
   });
 }
 
-export function rowsWithState(rows: readonly FileRow[], state: FileState | "all"): FileRow[] {
-  return state === "all" ? [...rows] : rows.filter((row) => row.state === state);
+/** The finished translations the rows show with flags a Fix of every kind clears, one job per language chip. */
+export function fixableJobIds(rows: readonly FileRow[], jobsById: ReadonlyMap<number, Job>): number[] {
+  const ids = new Set<number>();
+  for (const { languages } of rows) {
+    for (const { task, flags } of languages) {
+      const job = flags && task.jobId !== null ? jobsById.get(task.jobId) : undefined;
+      if (job && (job.quality_tally?.fixable ?? 0) > 0) ids.add(job.id);
+    }
+  }
+  return [...ids];
+}
+
+export function rowsWithState(rows: readonly FileRow[], state: StatusFilter): FileRow[] {
+  if (state === "all") return [...rows];
+  return rows.filter(state === "needsLook" ? needsLook : (row) => row.state === state);
 }
 
 /** The rows in `folder` (subfolders included; "" is the whole library) whose path holds every word of `query`. */

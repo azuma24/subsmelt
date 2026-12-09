@@ -260,7 +260,10 @@
       "manual": "沒有等待你手動開始的檔案",
       "done": "尚未翻譯任何內容",
       "all": "這裡還沒有內容",
-      "queue": "沒有等待或正在翻譯的任務"
+      "queue": "沒有等待或正在翻譯的任務",
+      "needsLook": "沒有需要查看的檔案",
+      "needsLookHint": "已完成的翻譯中有未套用也未忽略的審校標記，或有字幕品質標記時，該檔案會顯示在這裡。",
+      "needsLookOff": "字幕品質檢查和翻譯審校都已關閉。在 設定 → 翻譯引擎 → 進階 中開啟任一項，被標記的檔案就會顯示在這裡。"
     },
     "reviewing": "正在審校譯文…"
   },
@@ -1881,7 +1884,8 @@
       "notQueued": "未翻譯",
       "manual": "僅手動",
       "done": "已完成",
-      "all": "全部"
+      "all": "全部",
+      "needsLook": "需要查看"
     },
     "moreActions": "更多動作",
     "language": {
@@ -1919,6 +1923,11 @@
     "transcriptions": {
       "emptyBody": "沒有字幕的影片可以在「檔案」中從它所在的列開始轉錄。每次轉錄都會顯示在這裡，最新的在前，失敗的可以重試。",
       "showVideos": "顯示沒有字幕的影片"
+    },
+    "flags": {
+      "review_other": "{{count}} 個審校標記",
+      "quality_other": "{{count}} 個品質標記",
+      "both": "{{review}}，{{quality}}"
     }
   },
   "llmStatus": {

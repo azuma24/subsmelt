@@ -271,7 +271,10 @@
       "manual": "Ningún archivo espera a que lo inicies",
       "done": "Aún no hay nada traducido",
       "all": "Aún no hay nada aquí",
-      "queue": "Nada en espera ni traduciéndose"
+      "queue": "Nada en espera ni traduciéndose",
+      "needsLook": "Ningún archivo necesita revisión",
+      "needsLookHint": "Un archivo aparece aquí mientras una traducción terminada tenga marcas de revisión que no aplicaste ni descartaste, o marcas de calidad de los subtítulos.",
+      "needsLookOff": "Las comprobaciones de calidad de subtítulos y la revisión de la traducción están desactivadas. Activa cualquiera de ellas en Configuración → Motor de traducción → Avanzado y los archivos que marquen aparecerán aquí."
     },
     "reviewing": "Revisando la traducción…"
   },
@@ -1950,7 +1953,8 @@
       "notQueued": "Sin traducir",
       "manual": "Solo manual",
       "done": "Terminados",
-      "all": "Todos"
+      "all": "Todos",
+      "needsLook": "Para revisar"
     },
     "moreActions": "Más acciones",
     "language": {
@@ -2008,6 +2012,15 @@
     "transcriptions": {
       "emptyBody": "Un vídeo sin subtítulos se puede transcribir desde su fila en «Archivos». Cada ejecución aparece aquí, la más reciente primero, con «Reintentar» si falla.",
       "showVideos": "Mostrar vídeos sin subtítulos"
+    },
+    "flags": {
+      "review_one": "{{count}} marca de revisión",
+      "review_many": "{{count}} marcas de revisión",
+      "review_other": "{{count}} marcas de revisión",
+      "quality_one": "{{count}} marca de calidad",
+      "quality_many": "{{count}} marcas de calidad",
+      "quality_other": "{{count}} marcas de calidad",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {

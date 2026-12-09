@@ -271,7 +271,10 @@
       "manual": "Aucun fichier n'attend que vous le lanciez",
       "done": "Rien n'a encore été traduit",
       "all": "Rien ici pour l'instant",
-      "queue": "Rien en attente ni en cours de traduction"
+      "queue": "Rien en attente ni en cours de traduction",
+      "needsLook": "Aucun fichier à vérifier",
+      "needsLookHint": "Un fichier apparaît ici tant qu'une traduction terminée a des signalements de relecture que vous n'avez ni appliqués ni écartés, ou des signalements de qualité des sous-titres.",
+      "needsLookOff": "Les contrôles de qualité des sous-titres et la relecture de la traduction sont tous deux désactivés. Activez l'un ou l'autre dans Paramètres → Moteur de traduction → Avancé, et les fichiers signalés apparaîtront ici."
     },
     "reviewing": "Relecture de la traduction…"
   },
@@ -1950,7 +1953,8 @@
       "notQueued": "Non traduits",
       "manual": "Manuel uniquement",
       "done": "Terminés",
-      "all": "Tous"
+      "all": "Tous",
+      "needsLook": "À vérifier"
     },
     "moreActions": "Plus d'actions",
     "language": {
@@ -2008,6 +2012,15 @@
     "transcriptions": {
       "emptyBody": "Une vidéo sans sous-titres se transcrit depuis sa ligne, dans « Fichiers ». Chaque passage s'affiche ici, le plus récent en premier, avec « Réessayer » en cas d'échec.",
       "showVideos": "Afficher les vidéos sans sous-titres"
+    },
+    "flags": {
+      "review_one": "{{count}} signalement de relecture",
+      "review_many": "{{count}} signalements de relecture",
+      "review_other": "{{count}} signalements de relecture",
+      "quality_one": "{{count}} signalement de qualité",
+      "quality_many": "{{count}} signalements de qualité",
+      "quality_other": "{{count}} signalements de qualité",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {

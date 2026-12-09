@@ -260,7 +260,10 @@
       "manual": "没有等待你手动开始的文件",
       "done": "尚未翻译任何内容",
       "all": "这里还没有内容",
-      "queue": "没有等待或正在翻译的任务"
+      "queue": "没有等待或正在翻译的任务",
+      "needsLook": "没有需要查看的文件",
+      "needsLookHint": "已完成的翻译中有未应用也未忽略的审校标记，或有字幕质量标记时，该文件会显示在这里。",
+      "needsLookOff": "字幕质量检查和翻译审校都已关闭。在 设置 → 翻译引擎 → 高级 中开启任意一项，被标记的文件就会显示在这里。"
     },
     "reviewing": "正在审校译文…"
   },
@@ -1881,7 +1884,8 @@
       "notQueued": "未翻译",
       "manual": "仅手动",
       "done": "已完成",
-      "all": "全部"
+      "all": "全部",
+      "needsLook": "需要查看"
     },
     "moreActions": "更多操作",
     "language": {
@@ -1919,6 +1923,11 @@
     "transcriptions": {
       "emptyBody": "没有字幕的视频可以在“文件”中从它所在的行开始转录。每次转录都会显示在这里，最新的在前，失败的可以重试。",
       "showVideos": "显示没有字幕的视频"
+    },
+    "flags": {
+      "review_other": "{{count}} 个审校标记",
+      "quality_other": "{{count}} 个质量标记",
+      "both": "{{review}}，{{quality}}"
     }
   },
   "llmStatus": {

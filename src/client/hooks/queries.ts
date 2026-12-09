@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../api";
+import { withPreviewCounts } from "./preview-counts";
 import { useSseConnected, useSsePollInterval } from "./sse";
 import type {
   JobPreview,
@@ -213,10 +214,21 @@ export function useTranscriptionHistoryQuery(enabled = true, limit = 10) {
   });
 }
 
+/** Reads a job's preview, and has the jobs list count the job as the preview found it. */
+function usePreviewFetch(jobId: number | null) {
+  const queryClient = useQueryClient();
+  return async ({ signal }: { signal: AbortSignal }): Promise<JobPreview> => {
+    const id = jobId as number;
+    const preview = await api.getJobPreview(id, { signal });
+    queryClient.setQueryData<JobsResponse>(["jobs"], (list) => withPreviewCounts(list, id, preview));
+    return preview;
+  };
+}
+
 export function useJobPreview(jobId: number | null) {
   return useQuery<JobPreview>({
     queryKey: ["job-preview", jobId],
-    queryFn: ({ signal }) => api.getJobPreview(jobId as number, { signal }),
+    queryFn: usePreviewFetch(jobId),
     enabled: jobId !== null,
     // In-flight jobs write cues to a .part file; keep Preview live while open.
     refetchInterval: jobId !== null ? 4_000 : false,
@@ -226,7 +238,7 @@ export function useJobPreview(jobId: number | null) {
 export function useFinishedJobPreview(jobId: number) {
   return useQuery<JobPreview>({
     queryKey: ["job-preview", jobId],
-    queryFn: ({ signal }) => api.getJobPreview(jobId, { signal }),
+    queryFn: usePreviewFetch(jobId),
   });
 }
 

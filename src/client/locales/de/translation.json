@@ -265,7 +265,10 @@
       "manual": "Keine Dateien warten darauf, dass du sie startest",
       "done": "Noch nichts übersetzt",
       "all": "Hier ist noch nichts",
-      "queue": "Nichts wartet oder wird übersetzt"
+      "queue": "Nichts wartet oder wird übersetzt",
+      "needsLook": "Keine Datei muss geprüft werden",
+      "needsLookHint": "Eine Datei erscheint hier, solange eine fertige Übersetzung Prüfungsmarkierungen hat, die du weder übernommen noch verworfen hast, oder Qualitätsmarkierungen.",
+      "needsLookOff": "Untertitel-Qualitätsprüfung und Übersetzungsprüfung sind beide aus. Schalte eine davon unter Einstellungen → Übersetzungs-Engine → Erweitert ein, dann erscheinen die markierten Dateien hier."
     },
     "reviewing": "Übersetzung wird geprüft…"
   },
@@ -1899,7 +1902,8 @@
       "notQueued": "Nicht übersetzt",
       "manual": "Nur manuell",
       "done": "Fertig",
-      "all": "Alle"
+      "all": "Alle",
+      "needsLook": "Zu prüfen"
     },
     "moreActions": "Weitere Aktionen",
     "language": {
@@ -1947,6 +1951,13 @@
     "transcriptions": {
       "emptyBody": "Ein Video ohne Untertitel lässt sich unter „Dateien“ in seiner Zeile transkribieren. Jeder Lauf erscheint hier, der neueste zuerst, mit „Erneut versuchen“, falls er fehlschlägt.",
       "showVideos": "Videos ohne Untertitel zeigen"
+    },
+    "flags": {
+      "review_one": "{{count}} Prüfungsmarkierung",
+      "review_other": "{{count}} Prüfungsmarkierungen",
+      "quality_one": "{{count}} Qualitätsmarkierung",
+      "quality_other": "{{count}} Qualitätsmarkierungen",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {

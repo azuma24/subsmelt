@@ -4,9 +4,12 @@ import { FILE_STATES, type FileState } from "./file-rows";
 export const LIBRARY_VIEWS = ["files", "transcriptions"] as const;
 export type LibraryView = (typeof LIBRARY_VIEWS)[number];
 
-/** The Library's status filter: every file, or the files in one state. */
-export const STATUS_FILTERS = ["all", ...FILE_STATES] as const;
-export type StatusFilter = FileState | "all";
+/**
+ * The Library's status filter: every file, the files in one state, or the
+ * files whose finished translations have open review flags or quality flags.
+ */
+export const STATUS_FILTERS = ["all", ...FILE_STATES, "needsLook"] as const;
+export type StatusFilter = FileState | "all" | "needsLook";
 
 export const FILE_SORTS = ["name-asc", "name-desc", "date-desc", "date-asc"] as const;
 export type FileSort = (typeof FILE_SORTS)[number];

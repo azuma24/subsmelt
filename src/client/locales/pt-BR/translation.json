@@ -271,7 +271,10 @@
       "manual": "Nenhum arquivo aguarda você iniciá-lo",
       "done": "Nada traduzido ainda",
       "all": "Nada aqui ainda",
-      "queue": "Nada aguardando ou sendo traduzido"
+      "queue": "Nada aguardando ou sendo traduzido",
+      "needsLook": "Nenhum arquivo precisa de revisão",
+      "needsLookHint": "Um arquivo aparece aqui enquanto uma tradução concluída tiver marcas da revisão que você não aplicou nem descartou, ou marcas de qualidade das legendas.",
+      "needsLookOff": "As verificações de qualidade das legendas e a revisão da tradução estão desativadas. Ative qualquer uma em Configurações → Mecanismo de tradução → Avançado, e os arquivos marcados aparecerão aqui."
     },
     "reviewing": "Revisando a tradução…"
   },
@@ -1950,7 +1953,8 @@
       "notQueued": "Não traduzidos",
       "manual": "Somente manual",
       "done": "Concluídos",
-      "all": "Todos"
+      "all": "Todos",
+      "needsLook": "Para revisar"
     },
     "moreActions": "Mais ações",
     "language": {
@@ -2008,6 +2012,15 @@
     "transcriptions": {
       "emptyBody": "Um vídeo sem legenda pode ser transcrito pela linha dele em “Arquivos”. Cada execução aparece aqui, a mais recente primeiro, com “Tentar novamente” se falhar.",
       "showVideos": "Mostrar vídeos sem legenda"
+    },
+    "flags": {
+      "review_one": "{{count}} marca da revisão",
+      "review_many": "{{count}} marcas da revisão",
+      "review_other": "{{count}} marcas da revisão",
+      "quality_one": "{{count}} marca de qualidade",
+      "quality_many": "{{count}} marcas de qualidade",
+      "quality_other": "{{count}} marcas de qualidade",
+      "both": "{{review}}, {{quality}}"
     }
   },
   "llmStatus": {

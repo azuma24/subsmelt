@@ -39,6 +39,7 @@ import {
 } from "./dashboard-params";
 import { rememberedFolderSort, rememberFolderSort } from "./folder-sort-memory";
 import { FileList, FileListSkeleton } from "./FileList";
+import { flagChecksOff } from "./flag-counts";
 import { FolderHeader } from "./FolderHeader";
 import { FolderTree } from "./FolderSidebar";
 import { findFolderNode, statsFor } from "./folder-scope";
@@ -196,6 +197,10 @@ export function LibraryPage() {
     : scanned
       ? t(`dashboard.empty.${status}`)
       : t("library.folders.notScannedEmpty");
+  const emptySubtext =
+    status === "needsLook" && !query.trim()
+      ? t(flagChecksOff(settingsQuery.data) ? "dashboard.empty.needsLookOff" : "dashboard.empty.needsLookHint")
+      : undefined;
   // A link can name the Transcriptions view while transcription is off; until the settings say, it is kept.
   const transcriptionsShown = settingsQuery.isPending ? params.view === "transcriptions" : transcriptionEnabled;
   const view = transcriptionsShown ? params.view : "files";
@@ -386,6 +391,7 @@ export function LibraryPage() {
                       openKey={openKey}
                       onOpen={setOpenKey}
                       emptyText={emptyText}
+                      emptySubtext={emptySubtext}
                       statusesUnavailable={statusesUnavailable}
                       selection={picking ? selection : undefined}
                     />
