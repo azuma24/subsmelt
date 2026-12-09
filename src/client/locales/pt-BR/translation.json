@@ -1802,7 +1802,9 @@
       "clear": "Limpar seleção",
       "clearTitleFolder": "Limpar trabalhos concluídos em {{folder}}",
       "clearTitleLibrary": "Limpar trabalhos concluídos de toda a biblioteca",
-      "clearLanguage": "Só os trabalhos em {{language}} são limpos."
+      "clearLanguage": "Só os trabalhos em {{language}} são limpos.",
+      "fixQualityFolder": "Corrigir a qualidade nesta pasta ({{count}})",
+      "fixQualityLibrary": "Corrigir a qualidade em toda a biblioteca ({{count}})"
     },
     "corrections": {
       "title": "Correções",
@@ -2005,7 +2007,11 @@
       "retried_other": "Tentando de novo {{count}} traduções",
       "removed_one": "{{count}} tradução removida da fila",
       "removed_many": "{{count}} traduções removidas da fila",
-      "removed_other": "{{count}} traduções removidas da fila"
+      "removed_other": "{{count}} traduções removidas da fila",
+      "fixable_one": "{{count}} corrigível por regra",
+      "fixable_many": "{{count}} corrigíveis por regra",
+      "fixable_other": "{{count}} corrigíveis por regra",
+      "fixQuality": "Corrigir qualidade"
     },
     "view": {
       "files": "Arquivos",
@@ -2366,6 +2372,41 @@
       "overlap": "Sobrepõe a seguinte em {{value}} s",
       "long_line": "Linha com {{value}} caracteres (máx. {{limit}})",
       "short": "Curta demais · {{value}} s (mín. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "Corrigir a qualidade das legendas em {{count}} arquivo?",
+      "confirmTitle_many": "Corrigir a qualidade das legendas em {{count}} arquivos?",
+      "confirmTitle_other": "Corrigir a qualidade das legendas em {{count}} arquivos?",
+      "confirmMessage": "Mudam apenas os tempos finais e as quebras de linha. As palavras e as legendas originais ficam como estão. Um arquivo que outro trabalho grava, ou que está sendo traduzido, é ignorado.",
+      "lines_one": "{{count}} linha",
+      "lines_many": "{{count}} linhas",
+      "lines_other": "{{count}} linhas",
+      "files_one": "{{count}} arquivo",
+      "files_many": "{{count}} arquivos",
+      "files_other": "{{count}} arquivos",
+      "fixed": "Corrigido: {{lines}} em {{files}}.",
+      "nothingFixed": "Não havia mais nada para corrigir por regra.",
+      "unchanged_one": "{{count}} arquivo não tinha mais nada para corrigir.",
+      "unchanged_many": "{{count}} arquivos não tinham mais nada para corrigir.",
+      "unchanged_other": "{{count}} arquivos não tinham mais nada para corrigir.",
+      "skipped": {
+        "not_finished_one": "{{count}} arquivo ignorado: não é mais uma tradução concluída.",
+        "not_finished_many": "{{count}} arquivos ignorados: não são mais traduções concluídas.",
+        "not_finished_other": "{{count}} arquivos ignorados: não são mais traduções concluídas.",
+        "in_use_one": "{{count}} arquivo ignorado: outro trabalho o grava, ou ele está sendo traduzido.",
+        "in_use_many": "{{count}} arquivos ignorados: outros trabalhos os gravam, ou eles estão sendo traduzidos.",
+        "in_use_other": "{{count}} arquivos ignorados: outros trabalhos os gravam, ou eles estão sendo traduzidos.",
+        "missing_one": "{{count}} arquivo ignorado: o arquivo traduzido não foi encontrado.",
+        "missing_many": "{{count}} arquivos ignorados: os arquivos traduzidos não foram encontrados.",
+        "missing_other": "{{count}} arquivos ignorados: os arquivos traduzidos não foram encontrados.",
+        "unsupported_one": "{{count}} arquivo ignorado: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "unsupported_many": "{{count}} arquivos ignorados: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "unsupported_other": "{{count}} arquivos ignorados: as correções de qualidade valem apenas para arquivos SRT e VTT.",
+        "failed_one": "{{count}} arquivo ignorado: não foi possível lê-lo ou gravá-lo.",
+        "failed_many": "{{count}} arquivos ignorados: não foi possível lê-los ou gravá-los.",
+        "failed_other": "{{count}} arquivos ignorados: não foi possível lê-los ou gravá-los."
+      },
+      "failed": "Não foi possível corrigir estes arquivos. Verifique a conexão com o SubSmelt e tente novamente."
     }
   },
   "review": {

@@ -1802,7 +1802,9 @@
       "clear": "Borrar selección",
       "clearTitleFolder": "Borrar trabajos terminados en {{folder}}",
       "clearTitleLibrary": "Borrar trabajos terminados de toda la biblioteca",
-      "clearLanguage": "Solo se borran los trabajos en {{language}}."
+      "clearLanguage": "Solo se borran los trabajos en {{language}}.",
+      "fixQualityFolder": "Corregir la calidad en esta carpeta ({{count}})",
+      "fixQualityLibrary": "Corregir la calidad en toda la biblioteca ({{count}})"
     },
     "corrections": {
       "title": "Correcciones",
@@ -2005,7 +2007,11 @@
       "retried_other": "Reintentando {{count}} traducciones",
       "removed_one": "Se quitó {{count}} traducción de la cola",
       "removed_many": "Se quitaron {{count}} traducciones de la cola",
-      "removed_other": "Se quitaron {{count}} traducciones de la cola"
+      "removed_other": "Se quitaron {{count}} traducciones de la cola",
+      "fixable_one": "{{count}} corregible por regla",
+      "fixable_many": "{{count}} corregibles por regla",
+      "fixable_other": "{{count}} corregibles por regla",
+      "fixQuality": "Corregir calidad"
     },
     "view": {
       "files": "Archivos",
@@ -2366,6 +2372,41 @@
       "overlap": "Se solapa con la siguiente {{value}} s",
       "long_line": "Línea de {{value}} caracteres (máx. {{limit}})",
       "short": "Demasiado corta · {{value}} s (mín. {{limit}} s)"
+    },
+    "bulk": {
+      "confirmTitle_one": "¿Corregir la calidad de los subtítulos en {{count}} archivo?",
+      "confirmTitle_many": "¿Corregir la calidad de los subtítulos en {{count}} archivos?",
+      "confirmTitle_other": "¿Corregir la calidad de los subtítulos en {{count}} archivos?",
+      "confirmMessage": "Solo cambian los tiempos de fin y los saltos de línea. Las palabras y los subtítulos originales quedan como están. Se omite un archivo que escribe otro trabajo o que se está traduciendo.",
+      "lines_one": "{{count}} línea",
+      "lines_many": "{{count}} líneas",
+      "lines_other": "{{count}} líneas",
+      "files_one": "{{count}} archivo",
+      "files_many": "{{count}} archivos",
+      "files_other": "{{count}} archivos",
+      "fixed": "Corregido: {{lines}} en {{files}}.",
+      "nothingFixed": "No quedaba nada que corregir por regla.",
+      "unchanged_one": "{{count}} archivo no tenía nada más que corregir.",
+      "unchanged_many": "{{count}} archivos no tenían nada más que corregir.",
+      "unchanged_other": "{{count}} archivos no tenían nada más que corregir.",
+      "skipped": {
+        "not_finished_one": "{{count}} archivo omitido: ya no es una traducción terminada.",
+        "not_finished_many": "{{count}} archivos omitidos: ya no son traducciones terminadas.",
+        "not_finished_other": "{{count}} archivos omitidos: ya no son traducciones terminadas.",
+        "in_use_one": "{{count}} archivo omitido: otro trabajo lo escribe, o se está traduciendo.",
+        "in_use_many": "{{count}} archivos omitidos: otros trabajos los escriben, o se están traduciendo.",
+        "in_use_other": "{{count}} archivos omitidos: otros trabajos los escriben, o se están traduciendo.",
+        "missing_one": "{{count}} archivo omitido: falta el archivo traducido.",
+        "missing_many": "{{count}} archivos omitidos: faltan los archivos traducidos.",
+        "missing_other": "{{count}} archivos omitidos: faltan los archivos traducidos.",
+        "unsupported_one": "{{count}} archivo omitido: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "unsupported_many": "{{count}} archivos omitidos: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "unsupported_other": "{{count}} archivos omitidos: las correcciones de calidad solo se aplican a archivos SRT y VTT.",
+        "failed_one": "{{count}} archivo omitido: no se pudo leer ni escribir.",
+        "failed_many": "{{count}} archivos omitidos: no se pudieron leer ni escribir.",
+        "failed_other": "{{count}} archivos omitidos: no se pudieron leer ni escribir."
+      },
+      "failed": "No se pudieron corregir estos archivos. Comprueba la conexión con SubSmelt e inténtalo de nuevo."
     }
   },
   "review": {

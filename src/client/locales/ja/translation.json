@@ -1747,7 +1747,9 @@
       "clear": "選択を解除",
       "clearTitleFolder": "{{folder}} の完了済みジョブをクリア",
       "clearTitleLibrary": "ライブラリ全体の完了済みジョブをクリア",
-      "clearLanguage": "{{language}} のジョブだけをクリアします。"
+      "clearLanguage": "{{language}} のジョブだけをクリアします。",
+      "fixQualityFolder": "このフォルダーの品質を修正 ({{count}})",
+      "fixQualityLibrary": "ライブラリ全体の品質を修正 ({{count}})"
     },
     "corrections": {
       "title": "修正ルール",
@@ -1914,7 +1916,9 @@
       "movedNext_other": "{{count}} 件をキューの先頭に移動しました。",
       "movedNextIgnored_other": "{{count}} 件はすでに待機中ではないため、そのままです。",
       "retried_other": "{{count}} 件の翻訳を再試行しています",
-      "removed_other": "{{count}} 件の翻訳をキューから外しました"
+      "removed_other": "{{count}} 件の翻訳をキューから外しました",
+      "fixable_other": "ルールで修正可能 {{count}}",
+      "fixQuality": "品質を修正"
     },
     "view": {
       "files": "ファイル",
@@ -2231,6 +2235,23 @@
       "overlap": "次の行と {{value}} 秒重なる",
       "long_line": "1 行 {{value}} 文字（上限 {{limit}}）",
       "short": "短すぎ · {{value}} 秒（下限 {{limit}} 秒）"
+    },
+    "bulk": {
+      "confirmTitle_other": "{{count}} 件のファイルの字幕品質を修正しますか？",
+      "confirmMessage": "変わるのは字幕の終了時刻と改行だけです。言葉と元の字幕はそのまま残ります。別のジョブが書き込んでいるファイルや翻訳中のファイルはスキップします。",
+      "lines_other": "{{count}} 行",
+      "files_other": "{{count}} 件のファイル",
+      "fixed": "{{files}}で {{lines}}を修正しました。",
+      "nothingFixed": "ルールで修正できるものは残っていませんでした。",
+      "unchanged_other": "{{count}} 件のファイルには修正するものが残っていませんでした。",
+      "skipped": {
+        "not_finished_other": "{{count}} 件のファイルをスキップしました。完了した翻訳ではなくなっています。",
+        "in_use_other": "{{count}} 件のファイルをスキップしました。別のジョブが書き込んでいるか、翻訳中です。",
+        "missing_other": "{{count}} 件のファイルをスキップしました。翻訳済みファイルが見つかりません。",
+        "unsupported_other": "{{count}} 件のファイルをスキップしました。品質の修正の対象は SRT と VTT ファイルだけです。",
+        "failed_other": "{{count}} 件のファイルをスキップしました。読み込みまたは書き込みができませんでした。"
+      },
+      "failed": "これらのファイルを修正できませんでした。SubSmelt への接続を確認して、もう一度お試しください。"
     }
   },
   "review": {

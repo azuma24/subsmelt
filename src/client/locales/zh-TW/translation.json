@@ -1747,7 +1747,9 @@
       "clear": "清除選取",
       "clearTitleFolder": "清除 {{folder}} 中已完成的任務",
       "clearTitleLibrary": "清除整個媒體庫中已完成的任務",
-      "clearLanguage": "只清除 {{language}} 的任務。"
+      "clearLanguage": "只清除 {{language}} 的任務。",
+      "fixQualityFolder": "修正此資料夾的品質 ({{count}})",
+      "fixQualityLibrary": "修正整個媒體庫的品質 ({{count}})"
     },
     "corrections": {
       "title": "字幕校正",
@@ -1914,7 +1916,9 @@
       "movedNext_other": "已將 {{count}} 個任務移到佇列最前面。",
       "movedNextIgnored_other": "{{count}} 個已不在等待中，維持不變。",
       "retried_other": "正在重試 {{count}} 個翻譯",
-      "removed_other": "已將 {{count}} 個翻譯移出佇列"
+      "removed_other": "已將 {{count}} 個翻譯移出佇列",
+      "fixable_other": "可依規則修正 {{count}}",
+      "fixQuality": "修正品質"
     },
     "view": {
       "files": "檔案",
@@ -2231,6 +2235,23 @@
       "overlap": "與下一行重疊 {{value}} 秒",
       "long_line": "單行 {{value}} 字（上限 {{limit}}）",
       "short": "過短 · {{value}} 秒（下限 {{limit}} 秒）"
+    },
+    "bulk": {
+      "confirmTitle_other": "修正 {{count}} 個檔案的字幕品質？",
+      "confirmMessage": "只會變更字幕的結束時間和換行。文字和原始字幕保持不變。另一個工作正在寫入或正在翻譯的檔案會被略過。",
+      "lines_other": "{{count}} 行",
+      "files_other": "{{count}} 個檔案",
+      "fixed": "已在 {{files}}中修正 {{lines}}。",
+      "nothingFixed": "沒有可以依規則修正的內容了。",
+      "unchanged_other": "{{count}} 個檔案沒有需要修正的內容了。",
+      "skipped": {
+        "not_finished_other": "已略過 {{count}} 個檔案：它們已不再是已完成的翻譯。",
+        "in_use_other": "已略過 {{count}} 個檔案：另一個工作正在寫入，或正在翻譯中。",
+        "missing_other": "已略過 {{count}} 個檔案：找不到翻譯後的檔案。",
+        "unsupported_other": "已略過 {{count}} 個檔案：品質修正僅適用於 SRT 和 VTT 檔案。",
+        "failed_other": "已略過 {{count}} 個檔案：無法讀取或寫入。"
+      },
+      "failed": "無法修正這些檔案。請檢查與 SubSmelt 的連線後再試一次。"
     }
   },
   "review": {

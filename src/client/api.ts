@@ -4,7 +4,13 @@ import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-
 import type { ScanHold } from "../shared/scan-hold";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
-import type { QualityFixRequest, QualityFixResult, QualityKind } from "../shared/quality";
+import type {
+  BulkQualityFixRequest,
+  BulkQualityFixResult,
+  QualityFixRequest,
+  QualityFixResult,
+  QualityKind,
+} from "../shared/quality";
 import type { ActiveReviewMode, ApplyAllResult } from "../shared/review";
 import type { TranscribeAgainPlan, TranscribeAgainRequest, TranscriptOnDisk } from "../shared/transcribe-again";
 import type {
@@ -326,6 +332,12 @@ export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts
     ...opts,
     method: "POST",
     body: JSON.stringify({ kinds } satisfies QualityFixRequest),
+  });
+/** Fix of every kind on each finished translation in `ids`, one after another on the server. */
+export const fixJobsQuality = (ids: number[]) =>
+  fetchJSON<BulkQualityFixResult>("/jobs/quality-fix", {
+    method: "POST",
+    body: JSON.stringify({ ids } satisfies BulkQualityFixRequest),
   });
 // URL for an <a href download> that streams the translated output file.
 export const jobDownloadUrl = (id: number) => `${BASE}/jobs/${id}/download`;
