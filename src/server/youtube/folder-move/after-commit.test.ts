@@ -195,8 +195,10 @@ test("after its stored paths were rewritten, a move whose rename fails keeps eve
   // One file is back at its old path, as a sync tool would put it, and the disk refuses to move it.
   fs.renameSync(moved(second!.media), second!.media);
   const link = fs.promises.link;
-  fs.promises.link = (async () => {
-    throw Object.assign(new Error("EIO: i/o error, link"), { code: "EIO" });
+  // Only that file fails, and only on its way to the new folder: a file could still be put back.
+  fs.promises.link = (async (from: fs.PathLike, to: fs.PathLike) => {
+    if (String(from) === second!.media) throw Object.assign(new Error("EIO: i/o error, link"), { code: "EIO" });
+    return link(from, to);
   }) as typeof link;
   t.after(() => {
     fs.promises.link = link;
