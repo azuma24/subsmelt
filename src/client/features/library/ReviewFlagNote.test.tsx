@@ -114,11 +114,11 @@ test("Apply refused because another job owns the output says so in its own words
   );
 });
 
-test("a flag dismissed in this preview no longer shows its issue or note, and offers Undo in their place", () => {
+test("a dismissed flag stays as a muted note that names its issue, without its note, and offers Undo", () => {
   const page = render({ ...flag, dismissed: true });
   assert.equal(
     page.text,
-    "Flag dismissed: it no longer counts, and the line is no longer marked. Undo the dismissal on line 4",
+    `${t(`review.issue.${flag.issue}`)} Flag dismissed: it no longer counts, and the line is no longer marked. Undo the dismissal on line 4`,
   );
   assert.deepEqual(page.buttons, ["Undo the dismissal on line 4"]);
 });

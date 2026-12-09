@@ -205,10 +205,17 @@ test("Apply all is offered once two suggestions are on offer, and counts them", 
   );
 });
 
-test("a flag dismissed before the preview opened marks nothing and counts toward nothing", () => {
+test("a flag dismissed before the preview opened counts toward nothing, and still shows as a muted note with Undo", () => {
   const page = overlay(withFlags(kenobi(1), kenobi(2, true)));
   assert.equal(page.text.split("Kenobi is a name.").length, 2, "only line 1 keeps its note");
   assert.ok(!page.buttons.some((button) => button.startsWith("Apply all")));
   assert.ok(page.buttons.includes("Dismiss the flag on line 1"));
   assert.ok(!page.buttons.includes("Dismiss the flag on line 2"));
+  assert.ok(page.buttons.includes("Undo the dismissal on line 2"), "the dismissal can still be taken back");
+});
+
+test("a file whose only flag was dismissed earlier offers no flags filter, and keeps the Undo", () => {
+  const page = overlay(withFlags(kenobi(1, true)));
+  assert.ok(!page.buttons.includes("Show only review flags"));
+  assert.ok(page.buttons.includes("Undo the dismissal on line 1"));
 });

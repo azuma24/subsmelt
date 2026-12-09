@@ -66,15 +66,37 @@ test("no review is offered for a job still running, or for an output the review 
   assert.equal(render(null, seeded(), { output_path: "/media/Serenity/Episode 1.fr.txt" }).text, "");
 });
 
-test("a review waiting in the queue, or running, says so in place of the earlier findings", () => {
+test("a review waiting in the queue, or running, says so above the earlier findings, with Cancel", () => {
+  const earlier = seeded({ outcome: flagged, flags: [flag(2, "meaning")] });
+  const waiting = render(flagged, earlier, { requested_review: "flag", review_state: "queued" });
   assert.equal(
-    render(flagged, seeded(), { status: "pending", requested_review: "flag" }).text,
-    "Translation review Waiting in the queue to review this translation.",
+    waiting.text,
+    "Translation review 1 meaning error Review flagged 1 line. The preview shows why it was flagged and offers any suggestion with Apply. Review queued Waiting in the queue to review this translation. Cancel review",
   );
+  assert.deepEqual(waiting.buttons, ["Cancel review"]);
+  const running = render(flagged, earlier, { requested_review: "flag", review_state: "running" });
   assert.match(
-    render(flagged, seeded(), { status: "translating", requested_review: "flag" }).text,
-    /Reviewing this translation now\. Its flags replace the earlier ones when it finishes\.$/,
+    running.text,
+    /Review flagged 1 line\..* Reviewing translation… Reviewing this translation now\. The earlier findings stay until it finishes\. Cancel review$/,
   );
+});
+
+test("a first review that waits says so with Cancel, and offers no second Review now", () => {
+  const page = render(null, seeded(), { requested_review: "flag", review_state: "queued" });
+  assert.equal(
+    page.text,
+    "Translation review Review queued Waiting in the queue to review this translation. Cancel review",
+  );
+});
+
+test("findings a later review could not replace say why, that they are the earlier ones, and offer Review again", () => {
+  const kept = { ...flagged, retry: "source_changed" } as const satisfies ReviewOutcome;
+  const page = render(kept, seeded({ outcome: kept, flags: [flag(2, "meaning")] }));
+  assert.match(
+    page.text,
+    /Review flagged 1 line\..* Review skipped: the source subtitle changed since this translation, so their lines no longer match\. The translation stays as it is\. Re-translate the file to review it against the new source\. The findings here are from the earlier review\./,
+  );
+  assert.deepEqual(page.buttons, ["Review again"]);
 });
 
 test("a skipped review says why, and that the translation stays as it is, and offers Review again", () => {

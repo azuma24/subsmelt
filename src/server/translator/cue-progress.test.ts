@@ -310,3 +310,20 @@ test("a chunk saved after a stopped review keeps the review's progress", async (
   assert.deepEqual([...saved.cues.keys()], [0, 1, 2], "the chunk of cue 3 was saved");
   assert.deepEqual(saved.review, SAVED_REVIEW);
 });
+
+test("a review saved mid-run keeps where the lines it could not read are", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-review-progress-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const output = path.join(dir, "Serenity.fr.srt");
+  const review = {
+    key: "k",
+    done: 80,
+    flags: [],
+    missed: { lines: 40, reason: "no_answer" as const },
+    unread: [[40, 80]] as [number, number][],
+  };
+
+  saveCueProgress(output, "review:k", new Map(), [], [], review);
+
+  assert.deepEqual(loadCueProgress(output, "review:k").review, review);
+});

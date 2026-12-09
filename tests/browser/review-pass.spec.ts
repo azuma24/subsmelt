@@ -281,12 +281,12 @@ test("Dismiss takes a flag out of the counts and its line's mark, with Undo in i
   const undo = line(page, 1).getByRole("button", { name: "Undo the dismissal on line 1" });
   await expect(undo, "focus moves to Undo in place of the note").toBeFocused();
   await expect(line(page, 1)).toContainText("Flag dismissed");
-  await expect(line(page, 1)).not.toContainText("Wrong name or number");
+  await expect(line(page, 1)).not.toContainText("The source names Anchor");
 
   await page.keyboard.press("Enter");
   const dismiss = line(page, 1).getByRole("button", { name: "Dismiss the flag on line 1" });
   await expect(dismiss, "Undo brings the note back with focus on its Dismiss").toBeFocused();
-  await expect(line(page, 1)).toContainText("Wrong name or number");
+  await expect(line(page, 1)).toContainText("The source names Anchor");
 
   await page.keyboard.press("Enter");
   await expect(undo).toBeFocused();
@@ -304,9 +304,73 @@ test("Dismiss takes a flag out of the counts and its line's mark, with Undo in i
 
   await page.getByRole("button", { name: "Preview", exact: true }).first().click();
   await expect(line(page, 2)).toContainText("Dawn is morning, not dusk.");
-  await expect(line(page, 1)).not.toContainText("Flag dismissed");
+  await expect(line(page, 1), "reopened, the dismissed flag is a muted note").toContainText("Flag dismissed");
   await expect(line(page, 1)).not.toContainText("The source names Anchor");
+  await expect(page.getByRole("button", { name: "Apply all (2)" }), "it stays out of the counts").toBeVisible();
+  await line(page, 1).getByRole("button", { name: "Undo the dismissal on line 1" }).click();
+  await expect(line(page, 1)).toContainText("The source names Anchor");
+  await expect(page.getByRole("button", { name: "Apply all (3)" })).toBeVisible();
   expect(fs.readFileSync(output, "utf8")).toBe(before);
+});
+
+test("a file whose review waits or runs stays a finished translation, says so, and Cancel leaves it as it was", async ({
+  page,
+  app,
+}) => {
+  const { output } = await reviewedJob(app, "Serenity waits.srt", { outcome: null, flags: [] });
+  const before = fs.readFileSync(output, "utf8");
+  // The one connection is held by a translation the fake model never answers, so the review waits behind it.
+  const busy = await app.enqueue("Anchor busy.srt");
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === busy)?.status).toBe("translating");
+
+  const queueReview = async () => {
+    const details = await openDetails(page);
+    await details.getByRole("button", { name: "Review now" }).click();
+    await page
+      .getByRole("dialog", { name: "Review this translation?" })
+      .getByRole("button", { name: "Review now" })
+      .click();
+    return details;
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=done`);
+  const row = page.getByRole("button", { name: /Serenity waits\.srt/ }).first();
+  await row.click();
+  let details = await queueReview();
+  await expect(details.getByText("Waiting in the queue to review this translation.")).toBeVisible();
+  await expect(details.getByText("Done", { exact: true }), "the job is still done").toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(row, "the file stays under Done, with its review named on the row").toContainText("Review queued");
+  await expect(page.getByText("1 waiting for review")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preview", exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Place \d+ in the queue/)).toHaveCount(0);
+
+  details = await openDetails(page);
+  await details.getByRole("button", { name: "Cancel review" }).click();
+  await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details, "Cancel review keeps focus in the details, so Escape still closes them").toBeHidden();
+  await expect(row).not.toContainText("Review queued");
+
+  expect((await fetch(`${app.url}/api/jobs/${busy}/cancel`, { method: "POST" })).ok).toBe(true);
+  await expect.poll(async () => (await app.jobs()).find((job) => job.id === busy)?.status).toBe("error");
+  details = await queueReview();
+  await expect(
+    details.getByText("Reviewing this translation now. The earlier findings stay until it finishes."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row).toContainText("Reviewing translation…");
+  await expect(page.getByRole("list", { name: "Currently translating" })).toContainText("Serenity waits.fra.srt");
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await expect(line(page, 1), "the preview opens on the finished file").toContainText("Cap sur Serenity.");
+  await page.keyboard.press("Escape");
+
+  details = await openDetails(page);
+  await details.getByRole("button", { name: "Cancel review" }).click();
+  await expect(details.getByText("This translation has not been reviewed.")).toBeVisible();
+  expect(fs.readFileSync(output, "utf8")).toBe(before);
+  expect(fs.existsSync(`${output}.part.json`), "a cancelled review leaves no progress file").toBe(false);
 });
 
 test("Apply all writes every suggestion on offer after a confirm, and says what it skipped and why", async ({
