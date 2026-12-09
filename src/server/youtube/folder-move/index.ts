@@ -7,15 +7,19 @@ import {
   type FolderMoveHold,
 } from "../../folder-move-lock.js";
 import { logger } from "../../logger.js";
+import { noSpeechVideos, transcriptionHistory } from "../../transcription-history.js";
 import type {
+  FolderMoveCause,
   FolderMoveFailure,
   FolderMovePlan,
+  FolderMoveRecordFault,
   FolderMoveRefusal,
   FolderMoveReport,
   FollowRef,
   StoppedFolderMove,
 } from "../../../shared/youtube-folders.js";
 import { findPlaylist } from "../playlists.js";
+import { causeAnswer } from "./answers.js";
 import {
   COMPETING,
   provesBack,
@@ -27,6 +31,7 @@ import {
   type SettledProof,
   type Standing,
 } from "./classify.js";
+import { DiskFault } from "./disk.js";
 import { provesResolved, surveyRows } from "./forget.js";
 import {
   clearIntent,
@@ -39,7 +44,7 @@ import {
   type Intent,
   type Phase,
 } from "./intent.js";
-import type { StoredMove } from "./move.js";
+import { movedPath, type StoredMove } from "./move.js";
 import {
   buildMove,
   busyRefusal,
@@ -53,7 +58,16 @@ import {
 } from "./plan.js";
 import { rewriteRecords } from "./records.js";
 import { folderMoveReport, tokenOf } from "./report.js";
-import { moveForward, putBack, viewOf, type Movable, type Progress, type StepFailure, type View } from "./steps.js";
+import {
+  faultStep,
+  moveForward,
+  putBack,
+  viewOf,
+  type Movable,
+  type Progress,
+  type StepFailure,
+  type View,
+} from "./steps.js";
 
 export type { FolderMoveDeps } from "./plan.js";
 export { folderMoveReport } from "./report.js";
@@ -62,7 +76,10 @@ type Finished =
   | { kind: "moved"; plan: FolderMovePlan }
   | { kind: "failed"; plan: FolderMovePlan; failure: FolderMoveFailure };
 export type FolderMoveOutcome = Finished | { kind: "refused"; plan: FolderMovePlan };
-export type ResumeOutcome = Finished | { kind: "unreadable"; playlistId: string; cause: string };
+export type ResumeOutcome =
+  | Finished
+  | { kind: "unreadable"; playlistId: string; fault: FolderMoveRecordFault; cause: string };
+type Failed = Extract<Finished, { kind: "failed" }>;
 type Readable = Extract<Intent, { kind: "readable" }>;
 
 /** The dry run of a move: its manifest's counts and every refusal, with nothing on disk or in the database changed. */
@@ -76,44 +93,65 @@ export async function planFolderMove(
   return (await buildMove(deps, playlist, folder)).plan;
 }
 
-const WORDS: Record<Exclude<EntryState, "old" | "new" | "linked">, string> = {
-  missing: "missing from both folders",
-  changed_old: "not the file the move listed",
-  changed_new: "not the file the move listed",
-  changed_linked: "not the file the move listed",
-  both: "in both folders",
-  blocked: "kept out by something at the path it would move to",
-  shadowed: "in the new folder, and another file has taken its old name",
-  conflict: "replaced by other files in both folders",
+type StoppingCause = Extract<FolderMoveCause, { more: number }>["code"];
+const STOPPING: Record<Exclude<EntryState, "old" | "new" | "linked">, StoppingCause> = {
+  missing: "missing",
+  changed_old: "changed",
+  changed_new: "changed",
+  changed_linked: "changed",
+  both: "both",
+  blocked: "blocked",
+  shadowed: "shadowed",
+  conflict: "conflict",
 };
 
 /** The first file that keeps the move from going on, and how many more are in its state. */
 function unproven(move: StoredMove, standing: Standing): StepFailure {
-  for (const state of Object.keys(WORDS) as (keyof typeof WORDS)[]) {
+  for (const state of Object.keys(STOPPING) as (keyof typeof STOPPING)[]) {
     const index = standing.states.indexOf(state);
     if (index < 0) continue;
-    const others = standing.counts[state] - 1;
-    const more = others > 0 ? ` (and ${others} more)` : "";
-    return { path: move.entries[index]!.from, cause: `is ${WORDS[state]}${more}` };
+    return { path: move.entries[index]!.from, cause: { code: STOPPING[state], more: standing.counts[state] - 1 } };
   }
-  return { path: move.media.from, cause: "has files that are not at their new path" };
+  return { path: move.media.from, cause: { code: "not_at_new" } };
 }
 
-function finish(move: StoredMove, proof: MovedProof | SettledProof): void {
+/**
+ * What follows the folders outside the database: the folders the correction rules name, the transcription
+ * history and the list of silent videos. Each can be saved again to the same end, so a move that cannot
+ * save one keeps its record, with its stored paths already rewritten, and Finish move repeats all three.
+ */
+async function finish(
+  deps: FolderMoveDeps,
+  move: StoredMove,
+  leftAtOld: ReadonlySet<string>,
+  proof: MovedProof | SettledProof,
+): Promise<StepFailure | null> {
+  const roots = rootsOf(deps.store);
+  const moved = (file: string) => (leftAtOld.has(file) ? null : movedPath(move, roots, "media", file));
   try {
     retargetCorrectionFolders(move.media.from, move.media.to, move.split.media);
+    await transcriptionHistory.movePaths(moved);
+    noSpeechVideos.movePaths(moved);
   } catch (error) {
-    logger.error(
-      "youtube",
-      `The correction scopes of ${move.media.from} were not moved to ${move.media.to}: ${errorMessage(error)}`,
-    );
+    return { path: move.media.to, cause: { code: "unsaved", system: errorMessage(error) } };
   }
   clearIntent(move.playlistId, proof);
+  return null;
 }
 
-function stop(move: StoredMove, failure: StepFailure): Finished {
-  markStopped(move.playlistId, `${failure.path}: ${failure.cause}`);
+function stop(move: StoredMove, failure: StepFailure): Failed {
+  markStopped(move.playlistId, `${failure.path}: ${causeAnswer(failure.cause)}`);
   return { kind: "failed", plan: planOf(move), failure: { state: "pending", ...failure } };
+}
+
+/** Runs work that reads the disk; a reading the disk refused stops the move where it is, with its record kept. */
+async function stoppedByFault<T>(deps: FolderMoveDeps, move: StoredMove, work: () => Promise<T>): Promise<T | Failed> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof DiskFault)) throw error;
+    return stop(move, faultStep(rootsOf(deps.store), error));
+  }
 }
 
 const unchanged = (move: StoredMove, failure: StepFailure): Finished => ({
@@ -125,11 +163,18 @@ const unchanged = (move: StoredMove, failure: StepFailure): Finished => ({
 /** After a rename or the records failed: every moved file goes back, and the record goes only once the disk proves it. */
 async function giveUp(deps: FolderMoveDeps, move: StoredMove, failure: StepFailure): Promise<Finished> {
   const roots = rootsOf(deps.store);
-  await putBack(move, await viewOf(move, roots), roots);
-  const { standing } = await viewOf(move, roots);
-  if (!provesBack(standing)) return stop(move, failure);
-  clearIntent(move.playlistId, standing);
-  return unchanged(move, failure);
+  try {
+    await putBack(move, await viewOf(move, roots), roots);
+    const { standing } = await viewOf(move, roots);
+    if (provesBack(standing)) {
+      clearIntent(move.playlistId, standing);
+      return unchanged(move, failure);
+    }
+  } catch (error) {
+    // Nothing proves the files back while the disk cannot be read.
+    if (!(error instanceof DiskFault)) throw error;
+  }
+  return stop(move, failure);
 }
 
 async function commit(
@@ -143,20 +188,28 @@ async function commit(
     try {
       rewriteRecords(deps.store, move, rootsOf(deps.store), proof, after.leftAtOld, new Date().toISOString());
     } catch (error) {
-      const failure = { path: move.media.to, cause: errorMessage(error) };
+      const failure: StepFailure = { path: move.media.to, cause: { code: "records", system: errorMessage(error) } };
       return provesMoved(proof) ? giveUp(deps, move, failure) : stop(move, failure);
     }
   }
-  finish(move, proof);
-  return { kind: "moved", plan: planOf(move) };
+  const unsaved = await finish(deps, move, after.leftAtOld, proof);
+  return unsaved ? stop(move, unsaved) : { kind: "moved", plan: planOf(move) };
 }
 
-async function carry(
+const carry = (
   deps: FolderMoveDeps,
   move: StoredMove,
   phase: Phase,
   onProgress: Progress,
   justRecorded = false,
+): Promise<Finished> => stoppedByFault(deps, move, () => carryRead(deps, move, phase, onProgress, justRecorded));
+
+async function carryRead(
+  deps: FolderMoveDeps,
+  move: StoredMove,
+  phase: Phase,
+  onProgress: Progress,
+  justRecorded: boolean,
 ): Promise<Finished> {
   const roots = rootsOf(deps.store);
   const before = await viewOf(move, roots);
@@ -253,7 +306,7 @@ export async function moveFolder(
   return outcome;
 }
 
-const HELD = "No file was changed. Work on its files waits until the move is finished from its playlist.";
+const HELD = "The move is not finished. Work on its files waits until it is finished from its playlist.";
 
 function logResumed(move: StoredMove, outcome: Finished): Finished {
   const { from, to } = move.folder;
@@ -262,7 +315,7 @@ function logResumed(move: StoredMove, outcome: Finished): Finished {
   else
     logger.error(
       "youtube",
-      `Moving the folder ${from} to ${to} stopped at ${outcome.failure.path}: ${outcome.failure.cause}. ` +
+      `Moving the folder ${from} to ${to} stopped at ${outcome.failure.path}: ${causeAnswer(outcome.failure.cause)}. ` +
         (outcome.failure.state === "unchanged" ? "Every file is back where it was." : HELD),
     );
   return outcome;
@@ -284,7 +337,7 @@ export async function resumeFolderMoves(deps: FolderMoveDeps): Promise<ResumeOut
         "youtube",
         `A folder move of ${title} cannot finish. ${intent.error}. Work on its files stays on hold.`,
       );
-      outcomes.push({ kind: "unreadable", playlistId, cause: intent.error });
+      outcomes.push({ kind: "unreadable", playlistId, fault: intent.fault, cause: intent.error });
       continue;
     }
     const outcome = await locked(deps, playlistId, null, (onProgress) => resume(deps, intent, onProgress));
@@ -317,7 +370,7 @@ export type FinishOutcome = ResumeOutcome | Refused | { kind: "none" };
 function ready(deps: FolderMoveDeps, playlistId: string): Readable | Exclude<FinishOutcome, Finished> {
   const intent = readIntent(playlistId);
   if (!intent) return { kind: "none" };
-  if (intent.kind === "unreadable") return { kind: "unreadable", playlistId, cause: intent.error };
+  if (intent.kind === "unreadable") return { kind: "unreadable", playlistId, fault: intent.fault, cause: intent.error };
   const busy = busyRefusal(deps, intent.move, rootsOf(deps.store));
   return busy ? { kind: "refused", refusal: busy } : intent;
 }
@@ -352,55 +405,71 @@ export async function finishFolderMoveAsFound(
     const intent = ready(deps, playlistId);
     if (intent.kind !== "readable") return intent;
     const roots = rootsOf(deps.store);
-    const away = await volumeAway(intent.move, roots);
-    if (away) return { kind: "refused", refusal: away };
-    const before = await viewOf(intent.move, roots);
-    const report = async () => (await folderMoveReport(deps, playlistId))!;
-    if (token !== tokenOf(intent.phase, before.standing)) return { kind: "changed", report: await report() };
-    if (COMPETING.some((state) => before.standing.counts[state] > 0))
-      return { kind: "competing", report: await report() };
-    return logResumed(intent.move, await carryAsFound(deps, intent, before, onProgress));
+    return stoppedByFault(deps, intent.move, async (): Promise<FinishAsFoundOutcome> => {
+      const away = await volumeAway(intent.move, roots);
+      if (away) return { kind: "refused", refusal: away };
+      const before = await viewOf(intent.move, roots);
+      const report = async () => (await folderMoveReport(deps, playlistId))!;
+      if (token !== tokenOf(intent.phase, before.standing)) return { kind: "changed", report: await report() };
+      if (COMPETING.some((state) => before.standing.counts[state] > 0))
+        return { kind: "competing", report: await report() };
+      return logResumed(intent.move, await carryAsFound(deps, intent, before, onProgress));
+    });
   });
   return outcome ?? lockTaken(deps, playlistId);
 }
 
-export type ForgetOutcome = { kind: "forgotten" } | { kind: "none" } | { kind: "unresolved"; report: FolderMoveReport };
+export type ForgetOutcome =
+  | { kind: "forgotten" }
+  | { kind: "none" }
+  | { kind: "unresolved"; report: FolderMoveReport }
+  /** Every file is where the stored paths say, but what follows them outside the database was not saved. */
+  | { kind: "failed"; failure: FolderMoveFailure };
+
+async function forget(deps: FolderMoveDeps, intent: Intent): Promise<"forgotten" | "unresolved" | Failed> {
+  const { playlistId } = intent;
+  const roots = rootsOf(deps.store);
+  const title = findPlaylist(playlistId)?.title ?? playlistId;
+  if (intent.kind === "unreadable") {
+    const survey = await surveyRows(deps.store, playlistId, roots);
+    if (!provesResolved(survey)) return "unresolved";
+    clearIntent(playlistId, survey);
+    logger.warn(
+      "youtube",
+      `Forgot the unfinished folder move of ${title}, whose record could not be read: the ${survey.resolved} files its rows name are on disk where they name them, and no file of the playlist is in another folder the record names. No file was moved and no stored path changed.`,
+    );
+    return "forgotten";
+  }
+  if (await volumeAway(intent.move, roots)) return "unresolved";
+  const { standing, leftAtOld } = await viewOf(intent.move, roots);
+  if (intent.phase === "committed") {
+    if (!provesSettled(standing)) return "unresolved";
+    const unsaved = await finish(deps, intent.move, leftAtOld, standing);
+    if (unsaved) return stop(intent.move, unsaved);
+  } else {
+    if (!provesUnmoved(standing)) return "unresolved";
+    clearIntent(playlistId, standing);
+  }
+  logger.warn(
+    "youtube",
+    `Forgot the unfinished folder move of ${title}: none of its ${standing.total} files is in the folder its records do not name. No file was moved and no stored path changed.`,
+  );
+  return "forgotten";
+}
 
 export async function forgetFolderMove(deps: FolderMoveDeps, playlistId: string): Promise<ForgetOutcome> {
   if (!pendingMove(playlistId)) return { kind: "none" };
   const outcome = await locked(deps, playlistId, null, async (): Promise<ForgetOutcome> => {
     const intent = readIntent(playlistId);
     if (!intent) return { kind: "none" };
-    const unresolved = async (): Promise<ForgetOutcome> => ({
-      kind: "unresolved",
-      report: (await folderMoveReport(deps, playlistId))!,
+    // A folder the disk would not read proves nothing: the report then says which one.
+    const ended = await forget(deps, intent).catch((error: unknown) => {
+      if (!(error instanceof DiskFault)) throw error;
+      return "unresolved" as const;
     });
-    const title = findPlaylist(playlistId)?.title ?? playlistId;
-    if (intent.kind === "unreadable") {
-      const survey = await surveyRows(deps.store, playlistId);
-      if (!provesResolved(survey)) return unresolved();
-      clearIntent(playlistId, survey);
-      logger.warn(
-        "youtube",
-        `Forgot the unfinished folder move of ${title}, whose record could not be read: the ${survey.resolved} files its rows name are on disk where they name them. No file was moved and no stored path changed.`,
-      );
-      return { kind: "forgotten" };
-    }
-    const roots = rootsOf(deps.store);
-    if (await volumeAway(intent.move, roots)) return unresolved();
-    const { standing } = await viewOf(intent.move, roots);
-    if (intent.phase === "committed") {
-      if (!provesSettled(standing)) return unresolved();
-      finish(intent.move, standing);
-    } else {
-      if (!provesUnmoved(standing)) return unresolved();
-      clearIntent(playlistId, standing);
-    }
-    logger.warn(
-      "youtube",
-      `Forgot the unfinished folder move of ${title}: none of its ${standing.total} files is in the folder its records do not name. No file was moved and no stored path changed.`,
-    );
-    return { kind: "forgotten" };
+    if (ended === "forgotten") return { kind: "forgotten" };
+    if (ended === "unresolved") return { kind: "unresolved", report: (await folderMoveReport(deps, playlistId))! };
+    return { kind: "failed", failure: ended.failure };
   });
   return outcome ?? { kind: "none" };
 }

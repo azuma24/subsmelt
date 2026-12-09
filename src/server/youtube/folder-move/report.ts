@@ -8,10 +8,11 @@ import {
   type NamedFiles,
 } from "../../../shared/youtube-folders.js";
 import { COMPETING, type EntryState, type Standing } from "./classify.js";
+import { DiskFault } from "./disk.js";
 import { surveyRows } from "./forget.js";
 import { readIntent, type Intent, type Phase } from "./intent.js";
 import type { StoredMove } from "./move.js";
-import { rootsOf, volumeAway, type FolderMoveDeps } from "./plan.js";
+import { faultRefusal, rootsOf, volumeAway, type FolderMoveDeps } from "./plan.js";
 import { viewOf } from "./steps.js";
 
 type Readable = Extract<Intent, { kind: "readable" }>;
@@ -33,7 +34,7 @@ function filesIn(move: StoredMove, standing: Standing, states: readonly EntrySta
 export const tokenOf = (phase: Phase, standing: Standing): string =>
   crypto
     .createHash("sha256")
-    .update(`${phase}\n${standing.states.join("\n")}`)
+    .update([phase, ...standing.states].join("\n"))
     .digest("hex")
     .slice(0, 16);
 
@@ -63,8 +64,9 @@ const STOPPING: readonly FolderMoveFileState[] = [
   "conflict",
 ];
 
-function forgetOf(intent: Readable, standing: Standing, away: boolean): FolderMoveReport["forget"] {
-  if (away) return { allowed: false, reason: "volume_away", files: named([]) };
+function forgetOf(intent: Readable, standing: Standing, away: FolderMoveRefusal | null): FolderMoveReport["forget"] {
+  if (away)
+    return { allowed: false, reason: away.code === "unreadable" ? "unreadable" : "volume_away", files: named([]) };
   const elsewhere: readonly EntryState[] =
     intent.phase === "committed"
       ? ["old", "linked", "changed_old", "changed_linked", "both", "blocked", "shadowed", "conflict"]
@@ -76,25 +78,30 @@ function forgetOf(intent: Readable, standing: Standing, away: boolean): FolderMo
   return { allowed: files.count === 0, reason: files.count === 0 ? null : "in_other_folder", files };
 }
 
-export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string): Promise<FolderMoveReport | null> {
-  const intent = readIntent(playlistId);
-  if (!intent) return null;
-  if (intent.kind === "unreadable") {
-    const survey = await surveyRows(deps.store, playlistId);
-    return {
-      readable: false,
-      files: null,
-      canFinish: false,
-      stoppedBy: [],
-      asFound: null,
-      forget: {
-        allowed: survey.gone.length === 0,
-        reason: survey.gone.length === 0 ? null : "not_on_disk",
-        files: named(survey.gone),
-      },
-      error: intent.error,
-    };
-  }
+/** What is known of a move whose record cannot be read: whether the playlist's own rows and folders are in order. */
+async function rowsReport(deps: FolderMoveDeps, intent: Exclude<Intent, Readable>): Promise<FolderMoveReport> {
+  const survey = await surveyRows(deps.store, intent.playlistId, rootsOf(deps.store));
+  const [reason, files] =
+    survey.gone.length > 0
+      ? (["not_on_disk", survey.gone] as const)
+      : survey.stranded.length > 0
+        ? (["in_other_folder", survey.stranded] as const)
+        : survey.looked
+          ? ([null, []] as const)
+          : (["unknown_folders", []] as const);
+  return {
+    readable: false,
+    blocked: null,
+    files: null,
+    canFinish: false,
+    stoppedBy: [],
+    asFound: null,
+    forget: { allowed: reason === null, reason, files: named(files) },
+    fault: intent.fault,
+  };
+}
+
+async function diskReport(deps: FolderMoveDeps, intent: Readable): Promise<FolderMoveReport> {
   const roots = rootsOf(deps.store);
   const { standing } = await viewOf(intent.move, roots);
   const away = await volumeAway(intent.move, roots);
@@ -102,6 +109,7 @@ export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string)
   const { changed_linked, ...shown } = standing.counts;
   return {
     readable: true,
+    blocked: null,
     files: { total: standing.total, ...shown, changed_old: shown.changed_old + changed_linked },
     canFinish: standing.status !== "stopped",
     stoppedBy: STOPPING.flatMap((state) => {
@@ -109,7 +117,31 @@ export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string)
       return files.count > 0 ? [{ state, files }] : [];
     }),
     asFound: asFoundPlan(intent, standing, away),
-    forget: forgetOf(intent, standing, away !== null),
-    error: null,
+    forget: forgetOf(intent, standing, away),
+    fault: null,
   };
+}
+
+/**
+ * Where a move that has not finished stands, read from the disk. A disk that refuses the reading gives a
+ * report that says so and counts no file: a folder that cannot be read is not an empty one.
+ */
+export async function folderMoveReport(deps: FolderMoveDeps, playlistId: string): Promise<FolderMoveReport | null> {
+  const intent = readIntent(playlistId);
+  if (!intent) return null;
+  try {
+    return await (intent.kind === "unreadable" ? rowsReport(deps, intent) : diskReport(deps, intent));
+  } catch (error) {
+    if (!(error instanceof DiskFault)) throw error;
+    return {
+      readable: intent.kind === "readable",
+      blocked: faultRefusal(rootsOf(deps.store), error),
+      files: null,
+      canFinish: false,
+      stoppedBy: [],
+      asFound: null,
+      forget: { allowed: false, reason: "unreadable", files: named([]) },
+      fault: intent.kind === "unreadable" ? intent.fault : null,
+    };
+  }
 }

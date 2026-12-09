@@ -1,6 +1,8 @@
 import type { Dirent } from "node:fs";
 import fs from "node:fs";
 import path from "node:path";
+import { errorMessage } from "../../errors.js";
+import { mkdirShared } from "../../shared-files.js";
 import { folderKey } from "../../../shared/youtube-folders.js";
 import {
   OBSTACLE,
@@ -38,6 +40,47 @@ export async function eachLimited<T>(
   await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, lane));
 }
 
+const ABSENT = new Set(["ENOENT", "ENOTDIR"]);
+const isAbsent = (error: unknown): boolean => ABSENT.has((error as NodeJS.ErrnoException | null)?.code ?? "");
+
+/**
+ * The disk did not say what is at a path: it refused the reading, or a link stands where a folder is
+ * expected. Only "no such file" means a path is free, so a move that meets this stops and proves nothing.
+ */
+export class DiskFault extends Error {
+  constructor(
+    readonly kind: "unreadable" | "link",
+    readonly path: string,
+    /** The operating system's own words; empty for a link. */
+    readonly system = "",
+  ) {
+    super(kind === "link" ? `${path} is a link` : `${path} cannot be read: ${system}`);
+    this.name = "DiskFault";
+  }
+}
+
+const unreadable = (file: string, error: unknown) => new DiskFault("unreadable", file, errorMessage(error));
+
+/** What is at the path, without following a link; null only when nothing is. */
+export async function lstatOrAbsent(file: string): Promise<fs.BigIntStats | null> {
+  try {
+    return await fs.promises.lstat(file, { bigint: true });
+  } catch (error) {
+    if (isAbsent(error)) return null;
+    throw unreadable(file, error);
+  }
+}
+
+/** The names in a folder; null only when the folder is not there. */
+async function namesOrAbsent(dir: string): Promise<Dirent[] | null> {
+  try {
+    return await fs.promises.readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (isAbsent(error)) return null;
+    throw unreadable(dir, error);
+  }
+}
+
 /**
  * One reading of the disk. Each folder is listed once, and a folder counts only under the exact name its
  * parent lists: on a disk that ignores case "Latest" opens as "latest" too, which would hide a change of case.
@@ -48,21 +91,23 @@ export class DiskReading {
   private names(dir: string): Promise<ReadonlyMap<string, Dirent> | null> {
     let names = this.listings.get(dir);
     if (!names) {
-      names = fs.promises.readdir(dir, { withFileTypes: true }).then(
-        (entries) => new Map(entries.map((entry) => [entry.name, entry])),
-        () => null,
-      );
+      names = namesOrAbsent(dir).then((entries) => entries && new Map(entries.map((entry) => [entry.name, entry])));
       this.listings.set(dir, names);
     }
     return names;
   }
 
-  /** The folder's entries, or null when it is not on disk under exactly this path below the root. */
+  /**
+   * The folder's entries, or null when it is not on disk under exactly this path below the root. A link
+   * there is a fault, whenever it turned up: what is behind it is not the move's to read or to fill.
+   */
   async folder(root: string, dir: string): Promise<ReadonlyMap<string, Dirent> | null> {
     if (dir !== root) {
       if (path.dirname(dir) === dir) return null;
       const parent = await this.folder(root, path.dirname(dir));
-      if (!parent?.get(path.basename(dir))?.isDirectory()) return null;
+      const entry = parent?.get(path.basename(dir));
+      if (entry?.isSymbolicLink()) throw new DiskFault("link", dir);
+      if (!entry?.isDirectory()) return null;
     }
     return this.names(dir);
   }
@@ -71,12 +116,10 @@ export class DiskReading {
     const entry = (await this.folder(root, path.dirname(file)))?.get(path.basename(file));
     if (!entry) return null;
     if (!entry.isFile()) return OBSTACLE;
-    try {
-      const { size, mtimeMs, dev, ino } = await fs.promises.lstat(file);
-      return { size, mtimeMs: Math.round(mtimeMs), id: `${dev}:${ino}` };
-    } catch {
-      return null;
-    }
+    // Gone since its folder was listed.
+    const stat = await lstatOrAbsent(file);
+    if (!stat) return null;
+    return { size: Number(stat.size), mtimeMs: Math.round(Number(stat.mtimeNs) / 1e6), id: `${stat.dev}:${stat.ino}` };
   }
 
   async linkOnTheWay(root: string, dir: string): Promise<string | null> {
@@ -126,10 +169,50 @@ export class PathTaken extends Error {
   }
 }
 
+export class NotOneFile extends Error {
+  constructor() {
+    super("is no longer one file under both names");
+    this.name = "NotOneFile";
+  }
+}
+
+// Read as whole numbers: a share may number its files past what a JavaScript number tells apart.
 const sameFileTwice = async (one: string, other: string): Promise<boolean> => {
-  const [a, b] = await Promise.all([fs.promises.lstat(one), fs.promises.lstat(other)]);
+  const [a, b] = await Promise.all([
+    fs.promises.lstat(one, { bigint: true }),
+    fs.promises.lstat(other, { bigint: true }),
+  ]);
   return a.isFile() && a.dev === b.dev && a.ino === b.ino;
 };
+
+export const within = (root: string, dir: string): boolean => {
+  const rel = path.relative(root, dir);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+};
+
+/** Fails when the folder, or one above it below the root, is a link. A folder not made yet is no link. */
+export async function assertNoLink(root: string, dir: string): Promise<void> {
+  if (dir === root) return;
+  if (!within(root, dir)) throw new Error(`${dir} is outside ${root}`);
+  let current = root;
+  for (const part of path.relative(root, dir).split(path.sep)) {
+    current = path.join(current, part);
+    const stat = await lstatOrAbsent(current);
+    if (!stat) return;
+    if (stat.isSymbolicLink()) throw new DiskFault("link", current);
+  }
+}
+
+/**
+ * Makes the folder and the missing ones above it, as the rest of SubSmelt makes folders on a share. The
+ * way there is read before, so nothing is made through a link, and after, so nothing is then moved
+ * through one that turned up meanwhile.
+ */
+export async function makeFolder(root: string, dir: string): Promise<void> {
+  await assertNoLink(root, dir);
+  mkdirShared(dir);
+  await assertNoLink(root, dir);
+}
 
 /**
  * Renames a folder only onto a free path. Node has no rename that refuses to replace, so the path is
@@ -137,10 +220,11 @@ const sameFileTwice = async (one: string, other: string): Promise<boolean> => {
  * the rename. A change of case alone names the same folder twice on a disk that ignores case.
  */
 export async function renameFolderOntoFree(from: string, to: string): Promise<void> {
-  const there = await fs.promises.lstat(to).catch(() => null);
+  const there = await lstatOrAbsent(to);
   if (there) {
-    const here = await fs.promises.lstat(from);
-    const sameUnderTwoNames = from !== to && folderKey(from) === folderKey(to) && here.ino === there.ino;
+    const here = await fs.promises.lstat(from, { bigint: true });
+    const sameUnderTwoNames =
+      from !== to && folderKey(from) === folderKey(to) && here.dev === there.dev && here.ino === there.ino;
     if (!sameUnderTwoNames) throw new PathTaken(to);
   }
   await fs.promises.rename(from, to);
@@ -161,7 +245,7 @@ export async function renameOntoFree(from: string, to: string): Promise<void> {
     const code = (error as NodeJS.ErrnoException).code ?? "";
     if (code === "EEXIST") throw new PathTaken(to);
     if (!LINKS_UNSUPPORTED.has(code)) throw error;
-    if (await fs.promises.lstat(to).catch(() => null)) throw new PathTaken(to);
+    if (await lstatOrAbsent(to)) throw new PathTaken(to);
     await fs.promises.rename(from, to);
     return;
   }
@@ -169,15 +253,14 @@ export async function renameOntoFree(from: string, to: string): Promise<void> {
 }
 
 export async function dropName(drop: string, keep: string): Promise<void> {
-  if (!(await sameFileTwice(drop, keep))) throw new Error("is no longer one file under both names");
+  if (!(await sameFileTwice(drop, keep))) throw new NotOneFile();
   await fs.promises.unlink(drop);
 }
 
-const within = (root: string, dir: string): boolean => {
-  const rel = path.relative(root, dir);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-};
-
+/**
+ * Removes the folder if it is empty, and the empty folders in it. A folder that cannot be read or removed
+ * is left: rmdir takes only an empty folder, so a failure here never costs a file and is no failure of the move.
+ */
 export async function pruneEmpty(root: string, dir: string): Promise<void> {
   if (!within(root, dir)) return;
   const self = await fs.promises.lstat(dir).catch(() => null);

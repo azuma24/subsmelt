@@ -1,28 +1,53 @@
-import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../../errors.js";
-import { folderKey } from "../../../shared/youtube-folders.js";
+import { folderKey, type FolderMoveCause } from "../../../shared/youtube-folders.js";
 import { standingOf, type EntryState, type Standing } from "./classify.js";
 import {
+  assertNoLink,
+  DiskFault,
   DiskReading,
   diskPath,
   dropName,
   eachLimited,
+  makeFolder,
+  NotOneFile,
+  PathTaken,
   pruneEmpty,
   readListing,
   renameFolderOntoFree,
   renameOntoFree,
+  within,
 } from "./disk.js";
 import { TREES, type Listing, type ManifestEntry, type Roots, type Tree } from "./manifest.js";
-import { treeOf, type StoredMove } from "./plan.js";
+import { treeOf, type StoredMove } from "./move.js";
 
 /** Few enough that a slow disk is not flooded, and the event loop turns after every one. */
 const RENAMES_AT_ONCE = 8;
 
 export interface StepFailure {
   path: string;
-  cause: string;
+  cause: FolderMoveCause;
 }
+
+export function causeOf(error: unknown): FolderMoveCause {
+  if (error instanceof DiskFault)
+    return error.kind === "link" ? { code: "link" } : { code: "unreadable", system: error.system };
+  if (error instanceof PathTaken) return { code: "path_taken" };
+  if (error instanceof NotOneFile) return { code: "not_one_file" };
+  return { code: "system", system: errorMessage(error) };
+}
+
+/** The path as a message shows it: below the media, notes or backups folder it is in. */
+export function shownPath(roots: Roots, file: string): string {
+  const root = TREES.map((tree) => roots[tree]).find((dir) => file === dir || within(dir, file));
+  return root === undefined ? file : path.relative(root, file).split(path.sep).join("/") || ".";
+}
+
+/** A reading or a step the disk refused, as the failure of the path it refused at. */
+export const faultStep = (roots: Roots, fault: DiskFault): StepFailure => ({
+  path: shownPath(roots, fault.path),
+  cause: causeOf(fault),
+});
 
 /** One reading of the disk for a move: where each of its files is, and what else sits in the old folders. */
 export interface View {
@@ -66,27 +91,34 @@ async function folderMovesWhole(tree: Tree, from: string, to: string, files: num
 }
 
 interface FileStep {
+  root: string;
   from: string;
   to: string;
   shown: string;
   linked: boolean;
 }
 
-async function renameEach(files: readonly FileStep[], moved: () => void): Promise<StepFailure | null> {
-  const made = new Set<string>();
+async function renameEach(roots: Roots, files: readonly FileStep[], moved: () => void): Promise<StepFailure | null> {
+  // Each folder is vetted once per pass: the one a file leaves for links, the one it enters made and vetted.
+  const left = new Map<string, Promise<void>>();
+  const entered = new Map<string, Promise<void>>();
+  const once = (seen: Map<string, Promise<void>>, dir: string, work: () => Promise<void>) => {
+    const known = seen.get(dir) ?? work();
+    seen.set(dir, known);
+    return known;
+  };
   let failure: StepFailure | null = null;
   await eachLimited(
     files,
-    async ({ from, to, shown, linked }) => {
+    async ({ root, from, to, shown, linked }) => {
       if (failure) return;
       try {
-        const dir = path.dirname(to);
-        if (!made.has(dir)) await fs.promises.mkdir(dir, { recursive: true });
-        made.add(dir);
+        await once(left, path.dirname(from), () => assertNoLink(root, path.dirname(from)));
+        await once(entered, path.dirname(to), () => makeFolder(root, path.dirname(to)));
         await (linked ? dropName(from, to) : renameOntoFree(from, to));
         moved();
       } catch (error) {
-        failure ??= { path: shown, cause: errorMessage(error) };
+        failure ??= error instanceof DiskFault ? faultStep(roots, error) : { path: shown, cause: causeOf(error) };
       }
     },
     RENAMES_AT_ONCE,
@@ -112,6 +144,7 @@ const stepsOf = (
     const [from, to] = direction === "forward" ? [entry.from, entry.to] : [entry.to, entry.from];
     return [
       {
+        root: roots[tree],
         from: diskPath(roots, tree, from),
         to: diskPath(roots, tree, to),
         shown: from,
@@ -136,15 +169,16 @@ async function moveTree(
   const asListed = inStates(move, view.standing, tree, ["old"]).length === all;
   if (all > 0 && asListed && !split && (await folderMovesWhole(tree, from, to, all, roots))) {
     try {
-      await fs.promises.mkdir(path.dirname(to), { recursive: true });
+      await assertNoLink(roots[tree], from);
+      await makeFolder(roots[tree], path.dirname(to));
       await renameFolderOntoFree(from, to);
       moved(all);
       return null;
     } catch (error) {
-      return { path: folders.from, cause: errorMessage(error) };
+      return error instanceof DiskFault ? faultStep(roots, error) : { path: folders.from, cause: causeOf(error) };
     }
   }
-  const failure = await renameEach(stepsOf(move, view, roots, tree, movable, "forward"), () => moved(1));
+  const failure = await renameEach(roots, stepsOf(move, view, roots, tree, movable, "forward"), () => moved(1));
   if (!failure && !split) await pruneEmpty(roots[tree], from);
   return failure;
 }
@@ -161,9 +195,14 @@ export async function moveForward(
     done += files;
     onProgress(done, move.entries.length);
   };
-  for (const tree of TREES) {
-    const failure = await moveTree(move, view, roots, tree, movable, moved);
-    if (failure) return failure;
+  try {
+    for (const tree of TREES) {
+      const failure = await moveTree(move, view, roots, tree, movable, moved);
+      if (failure) return failure;
+    }
+  } catch (error) {
+    if (!(error instanceof DiskFault)) throw error;
+    return faultStep(roots, error);
   }
   return null;
 }
@@ -173,7 +212,7 @@ export async function putBack(move: StoredMove, view: View, roots: Roots): Promi
     const { folders } = treeOf(move, tree);
     if (!folders) continue;
     // The reading that follows finds any file still at its new path.
-    await renameEach(stepsOf(move, view, roots, tree, ["new", "linked"], "back"), () => undefined);
+    await renameEach(roots, stepsOf(move, view, roots, tree, ["new", "linked"], "back"), () => undefined);
     await pruneEmpty(roots[tree], diskPath(roots, tree, folders.to));
   }
 }

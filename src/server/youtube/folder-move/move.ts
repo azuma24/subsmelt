@@ -44,12 +44,13 @@ function idsOf(move: StoredMove): ReadonlySet<string> {
   return ids;
 }
 
-/** True when the name carries the id of one of the move's videos, which is how a shared folder is split. */
-export function ownFile(tree: Tree, name: string, move: StoredMove): boolean {
-  const ids = idsOf(move);
+/** True when the name carries one of the video ids, which is how a shared folder is split. */
+export function namesVideo(tree: Tree, name: string, ids: ReadonlySet<string>): boolean {
   if (tree !== "notes") return [...name.matchAll(MEDIA_IDS)].some((match) => ids.has(match[1]!));
   return [NOTE_ID.exec(name)?.[1], BARE_NOTE_ID.exec(name)?.[1]].some((id) => id !== undefined && ids.has(id));
 }
+
+export const ownFile = (tree: Tree, name: string, move: StoredMove): boolean => namesVideo(tree, name, idsOf(move));
 
 /** Where a stored path under the old folder belongs after the move; null when the move does not own it. */
 export function movedPath(move: StoredMove, roots: Roots, tree: Tree, file: string): string | null {

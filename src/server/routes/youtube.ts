@@ -435,7 +435,9 @@ export function registerYoutubeRoutes(
     }
     broadcast("youtube:playlist", { playlistId: playlist.id });
     if (outcome.kind === "unreadable")
-      return res.status(409).json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable" });
+      return res
+        .status(409)
+        .json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable", fault: outcome.fault });
     if (outcome.kind === "failed")
       return res
         .status(409)
@@ -460,7 +462,9 @@ export function registerYoutubeRoutes(
         .json({ error: competingAnswer(outcome.report), code: "move_competing", report: outcome.report });
     broadcast("youtube:playlist", { playlistId: playlist.id });
     if (outcome.kind === "unreadable")
-      return res.status(409).json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable" });
+      return res
+        .status(409)
+        .json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable", fault: outcome.fault });
     if (outcome.kind === "failed")
       return res
         .status(409)
@@ -477,6 +481,10 @@ export function registerYoutubeRoutes(
       return res
         .status(409)
         .json({ error: forgetAnswer(outcome.report), code: "move_unresolved", report: outcome.report });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
     broadcast("youtube:playlist", { playlistId: playlist.id });
     res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
   });

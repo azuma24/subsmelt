@@ -42,6 +42,8 @@ export type FolderMoveRefusal =
   /** Another playlist's unfinished move uses the folder, at either end. */
   | { code: "folder_reserved"; playlist: FollowRef }
   | { code: "symlink"; path: string }
+  /** The disk refused to say what is at the path. A folder that cannot be read is never taken for an empty one. */
+  | { code: "unreadable"; path: string; system: string }
   /** The download or notes folder is missing or empty, as an unmounted volume is. */
   | { code: "volume_away"; tree: "media" | "notes"; path: string }
   | { code: "busy"; work: BusyWork[] };
@@ -71,11 +73,43 @@ export interface FolderMovePlan {
   refusals: FolderMoveRefusal[];
 }
 
+/**
+ * Why a move stopped at a path. The page says each in the reader's language; `system` is the operating
+ * system's or the database's own message, which stays as it came.
+ */
+export type FolderMoveCause =
+  /** The file is in a state Finish move cannot go on from, and so are `more` others. */
+  | { code: "missing" | "changed" | "both" | "blocked" | "shadowed" | "conflict"; more: number }
+  | { code: "not_at_new" }
+  /** Something holds the path the file would move to. */
+  | { code: "path_taken" }
+  /** A file that had both names is no longer one file under both. */
+  | { code: "not_one_file" }
+  /** The path is a link, or is reached through one. */
+  | { code: "link" }
+  | { code: "unreadable"; system: string }
+  /** The stored paths could not be rewritten. */
+  | { code: "records"; system: string }
+  /** The files moved and the stored paths follow them, but what is kept outside the database was not saved. */
+  | { code: "unsaved"; system: string }
+  | { code: "system"; system: string };
+
 export interface FolderMoveFailure {
+  /** unchanged: every file is back and the record is gone. pending: the move waits on its playlist. */
   state: "unchanged" | "pending";
   path: string;
-  cause: string;
+  cause: FolderMoveCause;
 }
+
+/** Why the record of a move cannot be read. Such a move is never carried out. */
+export type FolderMoveRecordFault =
+  | { code: "json"; system: string }
+  | { code: "version"; found: string; reads: number }
+  | { code: "shape" }
+  | { code: "playlist" }
+  /** It names folders that are not this playlist's own. */
+  | { code: "folders"; folder: string }
+  | { code: "files"; file: string };
 
 /** A folder move that has not finished: running now, or stopped. Its playlist's downloads wait until it does. */
 export interface StoppedFolderMove {
@@ -136,19 +170,26 @@ export interface FinishAsFoundPlan {
 export interface FolderMoveReport {
   /** False when the record of the move cannot be read: then only the playlist's own rows are known. */
   readable: boolean;
+  /** Why the disk could not be read; then `files` is null and no way out is offered but to check again. */
+  blocked: FolderMoveRefusal | null;
+  /** Null when the record or the disk cannot be read. */
   files: FolderMoveFiles | null;
   /** True when every listed file is at exactly one end with the other free, so Finish move completes it. */
   canFinish: boolean;
   stoppedBy: { state: FolderMoveFileState; files: NamedFiles }[];
-  /** Null when the record cannot be read. */
+  /** Null when the record or the disk cannot be read. */
   asFound: FinishAsFoundPlan | null;
   /** Forget this move: allowed when no file of the move is in the folder the records do not name. */
   forget: {
     allowed: boolean;
-    /** in_other_folder: listed files sit where the records do not point. not_on_disk: files the rows name are gone. */
-    reason: "in_other_folder" | "not_on_disk" | "volume_away" | null;
+    /**
+     * in_other_folder: files of the move sit where the records do not point. not_on_disk: files the rows
+     * name are gone. unreadable: a folder could not be read. unknown_folders: the record does not say
+     * which folders the move used, so the other folder cannot be looked into.
+     */
+    reason: "in_other_folder" | "not_on_disk" | "volume_away" | "unreadable" | "unknown_folders" | null;
     files: NamedFiles;
   };
   /** Why the record cannot be read; null for a readable one. */
-  error: string | null;
+  fault: FolderMoveRecordFault | null;
 }

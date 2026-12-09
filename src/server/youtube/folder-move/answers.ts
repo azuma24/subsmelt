@@ -1,6 +1,8 @@
 import type {
   BusyWork,
+  FolderMoveCause,
   FolderMoveFailure,
+  FolderMoveRecordFault,
   FolderMoveRefusal,
   FolderMoveReport,
   FollowRef,
@@ -58,6 +60,11 @@ export function refusalAnswer(refusal: FolderMoveRefusal): { status: number; err
         status: 409,
         error: `${refusal.path} is a link, or is reached through one. SubSmelt does not move files through links; replace it with the real folder or file first.`,
       };
+    case "unreadable":
+      return {
+        status: 409,
+        error: `${refusal.path} cannot be read, so SubSmelt does not know what is in it. Check its permissions and that its volume is mounted. Nothing was changed. The system's message: ${refusal.system}`,
+      };
     case "volume_away":
       return {
         status: 409,
@@ -70,12 +77,67 @@ export function refusalAnswer(refusal: FolderMoveRefusal): { status: number; err
   }
 }
 
+const andMore = (more: number) => (more > 0 ? ` (and ${more} more)` : "");
+
+export function causeAnswer(cause: FolderMoveCause): string {
+  switch (cause.code) {
+    case "missing":
+      return `is missing from both folders${andMore(cause.more)}`;
+    case "changed":
+      return `is not the file the move listed${andMore(cause.more)}`;
+    case "both":
+      return `is in both folders${andMore(cause.more)}`;
+    case "blocked":
+      return `is kept out by something at the path it would move to${andMore(cause.more)}`;
+    case "shadowed":
+      return `is in the new folder, and another file has taken its old name${andMore(cause.more)}`;
+    case "conflict":
+      return `is replaced by other files in both folders${andMore(cause.more)}`;
+    case "not_at_new":
+      return "has files that are not at their new path";
+    case "path_taken":
+      return "something is already at the path it would move to";
+    case "not_one_file":
+      return "is no longer one file under both names";
+    case "link":
+      return "is a link, or is reached through one, and SubSmelt does not move files through links";
+    case "unreadable":
+      return `cannot be read, so SubSmelt does not know what is in it (the system's message: ${cause.system})`;
+    case "records":
+      return `the stored paths could not be rewritten (the system's message: ${cause.system})`;
+    case "unsaved":
+      return `the files moved and the stored paths follow them, but the correction rules' folders, the transcription history or the list of silent videos could not be saved (the system's message: ${cause.system})`;
+    case "system":
+      return cause.system;
+  }
+}
+
 export function failureAnswer(failure: FolderMoveFailure): string {
   const state =
     failure.state === "unchanged"
       ? "Every file is back where it was."
-      : "No record was changed. Its playlist shows where the files are and what to do next.";
-  return `Moving the folder stopped at ${failure.path}: ${failure.cause}. ${state}`;
+      : "The move is not finished. Its playlist shows where the files are and what to do next.";
+  return `Moving the folder stopped at ${failure.path}: ${causeAnswer(failure.cause)}. ${state}`;
+}
+
+export function recordFaultAnswer(fault: FolderMoveRecordFault): string {
+  const why = (() => {
+    switch (fault.code) {
+      case "json":
+        return fault.system;
+      case "version":
+        return `it was written by another version of SubSmelt (record version ${fault.found}; this one reads version ${fault.reads})`;
+      case "shape":
+        return "it is not a folder move this version of SubSmelt knows";
+      case "playlist":
+        return "it names another playlist than the one it is filed under";
+      case "folders":
+        return `it names a folder that is not this playlist's own: ${fault.folder}`;
+      case "files":
+        return `it lists a file outside its folder: ${fault.file}`;
+    }
+  })();
+  return `Its record cannot be read: ${why}`;
 }
 
 export const reservedAnswer = (playlist: FollowRef): string =>
@@ -90,10 +152,15 @@ const FORGET_REASONS: Record<NonNullable<FolderMoveReport["forget"]["reason"]>, 
   not_on_disk: (files) =>
     `The records name files that are not on disk: ${namedFiles(files)}. Put them back there, then try again.`,
   volume_away: () => "The download or notes folder is missing or empty; is its volume mounted? Nothing was changed.",
+  unreadable: () =>
+    "A folder of the move cannot be read, so SubSmelt does not know where its files are. Nothing was changed.",
+  unknown_folders: () =>
+    "The record of the move does not say which folders it used, so SubSmelt cannot look for files it left in them. Nothing was changed.",
 };
 
 export function forgetAnswer(report: FolderMoveReport): string {
   const { reason, files } = report.forget;
+  if (report.blocked) return refusalAnswer(report.blocked).error;
   return reason ? FORGET_REASONS[reason](files) : "This move cannot be forgotten now.";
 }
 

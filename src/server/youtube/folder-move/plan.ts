@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import db from "../../db.js";
 import { getSetting } from "../../config.js";
@@ -15,16 +14,15 @@ import {
   type FolderMoveRefusal,
   type FollowRef,
 } from "../../../shared/youtube-folders.js";
-import { noteFolderSegments } from "../note.js";
-import { playlistFolder } from "../playlist-folder.js";
 import { parseFolderName, readPlaylists, type YoutubePlaylist } from "../playlists.js";
 import type { YoutubeStore } from "../store.js";
-import { standingOf } from "./classify.js";
-import { DiskReading, diskPath, eachLimited, readListing } from "./disk.js";
-import { COMPETING } from "./classify.js";
+import { COMPETING, standingOf } from "./classify.js";
+import { DiskFault, DiskReading, diskPath, eachLimited, readListing } from "./disk.js";
 import { pendingMove, pendingMoves } from "./intent.js";
 import { OBSTACLE, TREES, type ManifestEntry, type Roots, type Tree } from "./manifest.js";
 import { movedPath, ownFile, treeOf, type StoredMove } from "./move.js";
+import { foldersOf, notesFolderOf, parentOf, sharing, sharingNotes } from "./own-folders.js";
+import { shownPath } from "./steps.js";
 
 export { movedPath, treeOf, type StoredMove } from "./move.js";
 
@@ -41,13 +39,6 @@ export const rootsOf = (store: YoutubeStore): Roots => ({
   notes: store.notesRoot,
   originals: correctionOriginalsRoot(),
 });
-
-const parentOf = (folder: string) => (path.posix.dirname(folder) === "." ? "" : path.posix.dirname(folder));
-const sharing = (folder: string, others: readonly YoutubePlaylist[]) =>
-  others.filter((other) => folderWithin(folderKey(other.folder), folderKey(folder)));
-const notesFolderOf = (folder: string) => noteFolderSegments(folder).join("/");
-const sharingNotes = (notes: string, others: readonly YoutubePlaylist[]) =>
-  others.filter((other) => folderWithin(folderKey(notesFolderOf(other.folder)), folderKey(notes)));
 
 export function followRef(store: YoutubeStore, follow: YoutubePlaylist): FollowRef {
   const channel = store.db
@@ -77,13 +68,12 @@ function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown)
   const name = parseFolderName(raw);
   const toFolder = name.ok ? [parentOf(playlist.folder), name.value].filter(Boolean).join("/") : playlist.folder;
   const others = readPlaylists().filter((other) => other.id !== playlist.id);
-  const from = playlistFolder(playlist);
-  const to = playlistFolder({ folder: toFolder });
-  const notesFrom = notesFolderOf(playlist.folder);
-  const notesTo = notesFolderOf(toFolder);
-  const notes = notesFrom === notesTo ? null : { from: notesFrom, to: notesTo };
+  const { media, notes } = foldersOf({ from: playlist.folder, to: toFolder });
   const sharedWith = sharing(playlist.folder, others);
-  const split = { media: sharedWith.length > 0, notes: sharingNotes(notesFrom, others).length > 0 };
+  const split = {
+    media: sharedWith.length > 0,
+    notes: sharingNotes(notesFolderOf(playlist.folder), others).length > 0,
+  };
   const videoIds = store.db
     .prepare("SELECT video_id FROM youtube_videos WHERE playlist_id = ?")
     .pluck()
@@ -92,7 +82,7 @@ function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown)
     playlistId: playlist.id,
     mode: split.media ? "split" : "whole",
     folder: { from: playlist.folder, to: toFolder },
-    media: { from: from?.rel ?? "", to: to?.rel ?? "" },
+    media: media ?? { from: "", to: "" },
     notes,
     split,
     videoIds,
@@ -110,7 +100,7 @@ function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown)
     refusal: name.ok ? null : { code: "invalid_name", rule: name.rule },
     refusals: name.ok ? [] : [{ code: "invalid_name", rule: name.rule }],
   };
-  return { move, plan, others, insideRoot: Boolean(from && to) };
+  return { move, plan, others, insideRoot: media !== null };
 }
 
 export function reservedBy(exceptId: string | null, folders: readonly string[]): string | null {
@@ -180,9 +170,15 @@ async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Pr
 const downloadRoot = (): string =>
   path.join(MEDIA_DIR, ...(normalizeMediaSubfolder(getSetting("youtube_download_dir")) ?? "").split("/"));
 
-async function emptyOrGone(dir: string): Promise<boolean> {
-  const names = await fs.promises.readdir(dir).catch(() => null);
-  return !names || names.length === 0;
+/** Why a root cannot be trusted to hold what the records name: it is gone or empty, or it cannot be read. */
+async function rootAway(tree: "media" | "notes", dir: string): Promise<FolderMoveRefusal | null> {
+  try {
+    const names = await new DiskReading().folder(dir, dir);
+    return names && names.size > 0 ? null : { code: "volume_away", tree, path: dir };
+  } catch (error) {
+    if (!(error instanceof DiskFault)) throw error;
+    return { code: "unreadable", path: error.path, system: error.system };
+  }
 }
 
 async function linkTo(disk: DiskReading, folder: string): Promise<string | null> {
@@ -197,21 +193,19 @@ async function linkTo(disk: DiskReading, folder: string): Promise<string | null>
  */
 export async function volumeAway(move: StoredMove, roots: Roots): Promise<FolderMoveRefusal | null> {
   const lists = (tree: Tree) => move.entries.some((entry) => entry.tree === tree);
-  if (lists("media") && (await emptyOrGone(downloadRoot())))
-    return { code: "volume_away", tree: "media", path: downloadRoot() };
-  if (lists("notes") && (await emptyOrGone(roots.notes)))
-    return { code: "volume_away", tree: "notes", path: roots.notes };
-  return null;
+  return (
+    (lists("media") ? await rootAway("media", downloadRoot()) : null) ??
+    (lists("notes") ? await rootAway("notes", roots.notes) : null)
+  );
 }
 
 export async function libraryVolumeAway(store: YoutubeStore): Promise<FolderMoveRefusal | null> {
   const names = (column: "media_path" | "note_path") =>
     store.db.prepare(`SELECT 1 FROM youtube_videos WHERE ${column} IS NOT NULL LIMIT 1`).get() !== undefined;
-  if (names("media_path") && (await emptyOrGone(downloadRoot())))
-    return { code: "volume_away", tree: "media", path: downloadRoot() };
-  if (names("note_path") && (await emptyOrGone(store.notesRoot)))
-    return { code: "volume_away", tree: "notes", path: store.notesRoot };
-  return null;
+  return (
+    (names("media_path") ? await rootAway("media", downloadRoot()) : null) ??
+    (names("note_path") ? await rootAway("notes", store.notesRoot) : null)
+  );
 }
 
 export const likePrefix = (prefix: string) => `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -321,19 +315,51 @@ export async function buildMove(
   const disk = new DiskReading();
   const unplaceable = naming.some((refusal) => refusal.code === "download_root" || refusal.code === "same_folder");
   if (unplaceable) {
-    const link = (await linkTo(disk, move.folder.from)) ?? (await linkTo(disk, move.folder.to));
-    const refusals: FolderMoveRefusal[] = link ? [{ code: "symlink", path: link }] : naming;
+    const link = await faultsAsRefusals(roots, async () => {
+      const found = (await linkTo(disk, move.folder.from)) ?? (await linkTo(disk, move.folder.to));
+      return found ? [{ code: "symlink", path: found }] : [];
+    });
+    const refusals = link.length > 0 ? link : naming;
     return { plan: { ...draft.plan, refusal: refusals[0]!, refusals }, move: null };
   }
-  const { entries, links } = await manifestOf(move, roots, disk);
-  move.entries = entries;
-  const linked: FolderMoveRefusal[] = links.slice(0, 1).map((link) => ({ code: "symlink", path: link }));
-  const onDisk = [...linked, ...(await diskRefusals(deps.store, move, roots, disk))];
+  const onDisk = await readDisk(deps.store, move, roots, disk);
   // Read last and without a wait after it, so no work on these files can start between this and the record.
   const busy = busyRefusal(deps, move, roots);
   const refusals = [...naming, ...onDisk, ...(busy ? [busy] : [])];
   const plan = { ...planOf(move, draft.plan.sharedWith), refusal: refusals[0] ?? null, refusals };
   return { plan, move: refusals.length > 0 ? null : move };
+}
+
+/** Lists the move's files into it and gives every reason the disk has against it. A disk that cannot be read is one. */
+async function readDisk(
+  store: YoutubeStore,
+  move: StoredMove,
+  roots: Roots,
+  disk: DiskReading,
+): Promise<FolderMoveRefusal[]> {
+  return faultsAsRefusals(roots, async () => {
+    const { entries, links } = await manifestOf(move, roots, disk);
+    move.entries = entries;
+    const linked: FolderMoveRefusal[] = links.slice(0, 1).map((link) => ({ code: "symlink", path: link }));
+    return [...linked, ...(await diskRefusals(store, move, roots, disk))];
+  });
+}
+
+/** A fault of the disk as the reason a move cannot run now. */
+export function faultRefusal(roots: Roots, fault: DiskFault): FolderMoveRefusal {
+  const shown = shownPath(roots, fault.path);
+  return fault.kind === "link"
+    ? { code: "symlink", path: shown }
+    : { code: "unreadable", path: shown, system: fault.system };
+}
+
+async function faultsAsRefusals(roots: Roots, read: () => Promise<FolderMoveRefusal[]>): Promise<FolderMoveRefusal[]> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!(error instanceof DiskFault)) throw error;
+    return [faultRefusal(roots, error)];
+  }
 }
 
 export function busyRefusal(deps: FolderMoveDeps, move: StoredMove, roots: Roots): FolderMoveRefusal | null {

@@ -1,3 +1,5 @@
+import { recordedHolds } from "./youtube/folder-move/intent.js";
+
 export interface RunningFolderMove {
   playlistId: string;
   done: number;
@@ -28,12 +30,6 @@ export class HeldByFolderMove extends Error {
 
 let running: RunningFolderMove | null = null;
 let runningHold: FolderMoveHold | null = null;
-let recordedHolds: () => readonly FolderMoveHold[] = () => [];
-
-export function setRecordedHolds(read: () => readonly FolderMoveHold[]): void {
-  recordedHolds = read;
-}
-
 export function folderMoveHolding(file: string): FolderMoveHold | null {
   if (runningHold?.covers(file)) return runningHold;
   return recordedHolds().find((hold) => hold.covers(file)) ?? null;
