@@ -88,13 +88,38 @@ const source = (srtPath: string) => fs.readFileSync(srtPath, "utf8");
 const changesOf = async (job: number) =>
   (await (await callRoute(`${base}/${job}/transcript-cleanup`)).json()) as CleanupChanges;
 
-async function restore(job: number, lines: number[]) {
+const revisionOf = (changes: CleanupChanges) => (changes.status === "cleaned" ? changes.revision : "");
+
+/** Restores as the dialog does: with the revision of the list it shows, or of `listed` when the list is an older one. */
+async function restore(job: number, lines: number[], listed?: CleanupChanges) {
+  const revision = revisionOf(listed ?? (await changesOf(job)));
   const response = await callRoute(`${base}/${job}/transcript-cleanup/restore`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lines }),
+    body: JSON.stringify({ revision, lines }),
   });
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+}
+
+/** Settings for a Whisper backend that answers every upload with `transcript`, in English. */
+function useWhisper(t: TestContext, transcript: string): Record<string, string> {
+  const result = { type: "result", ok: true, content: transcript, language: "en", segments: 3 };
+  globalThis.fetch = (async () =>
+    new Response(`${JSON.stringify(result)}\n`, {
+      status: 200,
+      headers: { "Content-Type": "application/x-ndjson" },
+    })) as typeof fetch;
+  t.after(() => {
+    globalThis.fetch = moduleFetch;
+  });
+  return {
+    ...config.getAllSettings(),
+    transcription_enabled: "1",
+    transcription_backend_url: "http://whisper.test",
+    transcription_audio_only_upload: "0",
+    transcription_model: "small",
+    transcription_language: "auto",
+  };
 }
 
 async function translate(job: number) {
@@ -297,4 +322,73 @@ test("a transcript never cleaned has no cleanup to list", async (t) => {
   await translate(job);
 
   assert.deepEqual(await changesOf(job), { status: "unrecorded" });
+});
+
+test("a transcript Whisper wrote again and that was then edited by hand takes nothing from the earlier cleanup", async (t) => {
+  useLlm(t, fix(["cue 2", "Cue 2."]));
+  const video = path.join(mediaDir, "again.mkv");
+  const srtPath = path.join(mediaDir, "again.eng.srt");
+  fs.writeFileSync(video, "video");
+  fs.writeFileSync(srtPath, splitSrt(3), "utf8");
+  markTranscribed(srtPath);
+  config.setSetting("transcript_cleanup", "1");
+  const job = Number(
+    db.createJob({
+      task_id: taskId,
+      srt_path: srtPath,
+      output_path: path.join(mediaDir, "again.spa.srt"),
+      video_path: video,
+    }).lastInsertRowid,
+  );
+  t.after(() => {
+    config.setSetting("transcript_cleanup", "0");
+    db.deleteJob(job);
+  });
+  await translate(job);
+  assert.equal((await changesOf(job)).status, "cleaned");
+
+  // The new transcript happens to say in cue 2 what the old cleanup wrote there.
+  const second = splitSrt(3).replace("cue 1", "another take").replace("cue 2", "Cue 2.");
+  const { runTranscriptionAttempt } = await import("./transcription/runtime.js");
+  const run = await runTranscriptionAttempt({
+    videoPath: video,
+    postAction: "transcribe_only",
+    overwrite: true,
+    settings: useWhisper(t, second),
+  });
+  assert.equal(run.outputPath, srtPath);
+  const edited = second.replace("cue 3", "cue 3, by hand");
+  fs.writeFileSync(srtPath, edited, "utf8");
+
+  assert.deepEqual(await changesOf(job), { status: "unrecorded" });
+  const refused = await restore(job, [2]);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "nothing_to_restore");
+  assert.equal(source(srtPath), edited, "no text of the earlier transcript is written into this one");
+});
+
+test("restore is refused when the transcript was cleaned again after the list was read", async (t) => {
+  useLlm(t, fix(["cue 2", "Cue 2."], ["cue two", "Cue two."]));
+  const { job, srtPath, transcript } = useTranscript(t);
+  await translate(job);
+  const listed = await changesOf(job);
+  assert.deepEqual(listed.status === "cleaned" && listed.lines.map(({ index, before }) => [index, before]), [
+    [2, "cue 2"],
+  ]);
+
+  fs.writeFileSync(srtPath, transcript.replace("cue 2", "cue two"), "utf8");
+  markTranscribed(srtPath);
+  assert.equal(queue.forceJobFromScratch(job), 1);
+  await translate(job);
+  const cleanedAgain = source(srtPath);
+  assert.match(cleanedAgain, /Cue two\./);
+
+  const refused = await restore(job, [2], listed);
+
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "cleanup_changed");
+  assert.equal(source(srtPath), cleanedAgain, "the confirm named other text, so nothing is written");
+  const now = await changesOf(job);
+  assert.notEqual(revisionOf(now), revisionOf(listed));
+  assert.deepEqual((await restore(job, [2], now)).body, { ok: true, restored: 1, kept: 0 });
 });
