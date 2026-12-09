@@ -208,6 +208,7 @@ test("a flagged line keeps the translation it read, a trimmed note and its sugge
       },
     ],
     rejected: 0,
+    unread: [],
   });
 });
 
@@ -351,6 +352,12 @@ test("parts that fail in a row end the review after the third, and every line le
     flags: [],
     rejected: 0,
     gap: { lines: lines.length, of: lines.length, reason: "no_answer" },
+    unread: [
+      [0, REVIEW_BATCH_CUES],
+      [REVIEW_BATCH_CUES, 2 * REVIEW_BATCH_CUES],
+      [2 * REVIEW_BATCH_CUES, 3 * REVIEW_BATCH_CUES],
+      [3 * REVIEW_BATCH_CUES, lines.length],
+    ],
   });
   assert.equal(asked, 3 * (1 + REVIEW_RETRIES));
 });
@@ -512,7 +519,7 @@ test("a review that goes on from saved progress asks only the lines left, and ke
       asked.push(payloadOf(prompt).lines[0].index);
       return '{"flags": []}';
     },
-    { done: 2 * REVIEW_BATCH_CUES, flags: [savedFlag], missed: { lines: 7, reason: "no_answer" } },
+    { done: 2 * REVIEW_BATCH_CUES, flags: [savedFlag], missed: { lines: 7, reason: "no_answer" }, unread: [[33, 40]] },
     noSave,
   );
   assert.deepEqual(asked, [2 * REVIEW_BATCH_CUES + 1]);
@@ -520,6 +527,7 @@ test("a review that goes on from saved progress asks only the lines left, and ke
     flags: [savedFlag],
     rejected: 0,
     gap: { lines: 7, of: BATCHES.length, reason: "no_answer" },
+    unread: [[33, 40]],
   });
 });
 

@@ -4,6 +4,8 @@ import {
   countPendingJobs,
   claimJobOutput,
   claimPendingJob,
+  endJobReview,
+  returnJobToQueue,
   forceJob,
   getJob,
   getJobOutputOwner,
@@ -39,6 +41,7 @@ import {
   setStopRequested,
 } from "./queue/state.js";
 import { forgetConnectionLosses, type JobEnd, runJob } from "./queue/run-job.js";
+import { announceReview } from "./queue/review-now.js";
 import { writeJobTitle } from "./queue/titles.js";
 import { recordUsage } from "./usage.js";
 import { removeJobPartialOutput } from "./job-output.js";
@@ -327,7 +330,7 @@ export async function processQueue(onlyIds?: number[]) {
     // have no job-level settlement. Do not disturb jobs already settled.
     try {
       for (const id of claimedJobs) {
-        if (getJob(id)?.status === "translating") updateJob(id, { status: "pending", completed_cues: 0, error: null });
+        returnJobToQueue(id);
       }
     } finally {
       claimedJobs.clear();
@@ -401,6 +404,17 @@ function claimNextJob(filter: Set<number> | null): JobRow | null {
     const claimed = claimPendingJob(filter);
     if (!claimed) return null;
     claimedJobs.add(claimed.id);
+    if (claimed.requested_review) {
+      if (claimJobOutput(claimed.id, claimed.output_path)) {
+        registerActiveJob(claimed.id);
+        return claimed;
+      }
+      const file = path.basename(claimed.output_path);
+      logger.warn("queue", `Review skipped: another job writes ${file}`, claimed.id);
+      endJobReview(claimed.id);
+      announceReview(claimed.id, null, { result: "failed", file });
+      continue;
+    }
     const outputPath = resolvedOutputPath(claimed);
     const job = { ...claimed, output_path: outputPath };
     if (caseKey(outputPath) === caseKey(job.srt_path)) {

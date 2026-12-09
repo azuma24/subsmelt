@@ -18,6 +18,9 @@ interface BatchRow {
   failed: number;
 }
 
+// A job of the batch still to translate. A review asked for by hand on one of its finished jobs is not the batch's work.
+const OPEN = "status IN ('pending', 'translating') AND requested_review IS NULL";
+
 const TRANSITIONS: Record<"pause" | "resume" | "cancel", { from: BatchState[]; to: BatchState }> = {
   pause: { from: ["running"], to: "paused" },
   resume: { from: ["paused"], to: "running" },
@@ -39,7 +42,7 @@ export function setBatchTotal(id: number, total: number): void {
 function settleFinishedBatches(): void {
   db.prepare(
     `UPDATE translation_batches SET state = 'done' WHERE state = 'running' AND NOT EXISTS
-     (SELECT 1 FROM jobs WHERE jobs.batch_id = translation_batches.id AND jobs.status IN ('pending', 'translating'))`,
+     (SELECT 1 FROM jobs WHERE jobs.batch_id = translation_batches.id AND ${OPEN})`,
   ).run();
 }
 
@@ -48,8 +51,8 @@ export function listActiveBatches(): TranslationBatch[] {
   const rows = db
     .prepare(
       `SELECT b.id, b.folder, b.scope, b.task_id, b.state, b.total, b.created_at,
-        COUNT(CASE WHEN j.status IN ('pending', 'translating') THEN 1 END) AS open,
-        COUNT(CASE WHEN j.status = 'translating' THEN 1 END) AS translating,
+        COUNT(CASE WHEN ${OPEN} THEN 1 END) AS open,
+        COUNT(CASE WHEN ${OPEN} AND status = 'translating' THEN 1 END) AS translating,
         COUNT(CASE WHEN j.status = 'error' THEN 1 END) AS failed
       FROM translation_batches b LEFT JOIN jobs j ON j.batch_id = b.id
       WHERE b.state IN ('running', 'paused') GROUP BY b.id ORDER BY b.id`,
@@ -95,7 +98,7 @@ export function applyBatchAction(id: number, action: BatchAction): BatchActionRe
     return db.prepare("DELETE FROM jobs WHERE batch_id = ? AND status = 'pending'").run(id).changes;
   })();
   for (const job of pending) if (!getJob(job.id)) removeJobPartialOutput(job.output_path);
-  for (const job of getJobs("translating")) if (job.batch_id === id) cancelJob(job.id);
+  for (const job of getJobs("translating")) if (job.batch_id === id && !job.requested_review) cancelJob(job.id);
   logger.info("queue", `Folder translation #${id} cancelled: ${removed} waiting translation(s) removed`);
   return { kind: "changed", state: "cancelled" };
 }

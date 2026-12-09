@@ -511,11 +511,12 @@ test("a job's review flags survive a backup and restore, and the restored databa
       suggestion: "I can't come.",
       translation: "I can come.",
       applied: 1,
+      dismissed: 1,
     };
     f.db.prepare("UPDATE jobs SET review_pass = ? WHERE id = 1").run(outcome);
     f.db
       .prepare(
-        "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied) VALUES (@job_id, @cue_index, @issue, @note, @suggestion, @translation, @applied)",
+        "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation, applied, dismissed) VALUES (@job_id, @cue_index, @issue, @note, @suggestion, @translation, @applied, @dismissed)",
       )
       .run(flag);
 

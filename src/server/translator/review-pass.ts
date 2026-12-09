@@ -8,6 +8,7 @@ import {
   type ReviewGap,
   type ReviewIssue,
   type ReviewSkip,
+  type UnreadLines,
 } from "../../shared/review.js";
 import { estimateTokens } from "./benchmark-request.js";
 import { isAbort } from "./chunk-translator.js";
@@ -87,12 +88,16 @@ export interface ReviewProgress {
   flags: ReviewFlag[];
   /** Lines it went past without a usable answer, and why the last of them got none. */
   missed?: { lines: number; reason: ReviewSkip };
+  /** Where those lines are. */
+  unread?: UnreadLines;
 }
 
 export interface ReviewProposal {
   flags: ReviewFlag[];
   rejected: number;
   gap?: ReviewGap;
+  /** Where the gap's lines are. */
+  unread: UnreadLines;
 }
 
 /** What one request may hold: its prompt, the file's notes inside it, and the reply. */
@@ -145,6 +150,7 @@ export async function proposeReview(
 ): Promise<ReviewProposal> {
   const flags = [...progress.flags];
   let { missed } = progress;
+  const unread = [...(progress.unread ?? [])];
   let rejected = 0;
   let budget = reviewBudget(context.contextTokens);
   let cap = REVIEW_BATCH_CUES;
@@ -153,7 +159,9 @@ export async function proposeReview(
   let failedInARow = 0;
   const leaveOut = (start: number, end: number, reason: ReviewSkip) => {
     const count = countReviewable(lines, start, end);
-    if (count > 0) missed = { lines: (missed?.lines ?? 0) + count, reason };
+    if (count === 0) return;
+    missed = { lines: (missed?.lines ?? 0) + count, reason };
+    unread.push([start, end]);
   };
   for (let start = progress.done; start < lines.length; ) {
     if (deadline?.aborted) {
@@ -192,10 +200,10 @@ export async function proposeReview(
     }
     start = end;
     if (narrowed && start >= narrowed.until) narrowed = null;
-    onBatch({ done: end, flags: [...flags], ...(missed && { missed }) });
+    onBatch({ done: end, flags: [...flags], ...(missed && { missed, unread: [...unread] }) });
   }
   const of = countReviewable(lines, 0, lines.length);
-  return { flags, rejected, ...(missed && { gap: { ...missed, of } }) };
+  return { flags, rejected, ...(missed && { gap: { ...missed, of } }), unread };
 }
 
 /** The end of the batch from `start`: at most `limit`, and short enough to fit the budget, one line at least. */
@@ -312,7 +320,12 @@ function cutNotes(notes: string, maxTokens: number): string {
     .trim();
 }
 
-function acceptFlags(reply: string, lines: readonly ReviewLine[], start: number, end: number): ReviewProposal | null {
+function acceptFlags(
+  reply: string,
+  lines: readonly ReviewLine[],
+  start: number,
+  end: number,
+): Pick<ReviewProposal, "flags" | "rejected"> | null {
   const list = flagList(extractJsonFromText(reply));
   if (!list) return null;
   const flags = new Map<number, ReviewFlag>();

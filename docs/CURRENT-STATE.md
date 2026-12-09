@@ -461,8 +461,60 @@ ends depends only on its own text, so the small file answers for any file. A
 refused edit is a 400 with the `line` it names, a code per reason, and a
 message that says the reason. Either marks a
 flag applied exactly when its line then holds the suggestion. Turning the
-setting on does not run finished jobs again; Re-translate reviews them. Convert
-has no job row and is never reviewed.
+setting on does not run finished jobs again; Re-translate reviews them, and so
+does Review now. Convert has no job row and is never reviewed.
+
+Review now (`POST /api/jobs/:id/review`, `routes/job-review.ts`) runs the
+review alone on a finished job's output, in the mode the request names:
+`{ mode: "flag" | "fix" }`, and anything else is refused with
+`review_mode_invalid`. The client offers the setting's mode, or flag mode while
+the setting is off, names it in the confirm, and sends the mode the owner
+confirmed, so a setting changed in between cannot turn a Flag review into one
+that rewrites the file. It offers nothing until the settings have loaded. The
+route sets `jobs.requested_review` to that mode. The job is a finished
+translation the whole time:
+
+- While the review waits, the row's `status` stays `done`. The queue takes
+  waiting translations and these rows (`QUEUED_WORK` in `db.ts`), so a batch's
+  pause or cancel, a clean-up of waiting jobs and a task's move to another
+  language treat the row as the done job it is.
+- While the review runs, the row's `status` is `translating`, which keeps
+  Re-translate, delete and edits away from the file. `translationStatus`
+  (`shared/jobs.ts`) and its SQL twin `TRANSLATION_STATUS` report `done` to
+  everything that asks what the file's translation is: `GET /api/jobs` returns
+  `status: "done"` with `review_state` `queued` or `running`, and scans and
+  translate requests see a done job.
+- A stop, an outage or a restart sends the row back to `done` with
+  `requested_review` kept (`returnJobToQueue`), and the next run goes on from
+  `<output>.part.json`. A cancel (`DELETE /api/jobs/:id/review`), a failure or
+  a finished review clears `requested_review` and removes that file.
+
+SSE `job:review` carries `{ jobId, state }`, with `state` `queued`, `running`
+or null, and at the end a `result` of `reviewed`, `skipped` or `failed`. The
+review-only run leaves the row's `duration_seconds`, `started_at` and token
+counts alone, since the queue's time estimate and the translation estimate read
+them; its requests count in Usage as `review`.
+
+`reviewFinishedOutput` (`translator/review-output.ts`) pairs each source line
+with the output line at the same place. It first checks that the output's cues
+still sit where the source's do (`outputFollowsSource`: the same count with the
+same start times, or a subsequence when the output dropped cues). When they do
+not, the review does not run and its outcome is `skipped` with reason
+`source_changed`. A source whose text changed and whose timings did not is not
+detected.
+
+`saveJobReview` replaces earlier flags only where the new review read the
+lines. A review with no result leaves the earlier outcome and flags, and adds
+`retry` with the reason to that outcome. A review with a `gap` keeps the
+earlier flags, dismissed or not, on the lines it did not read
+(`ReviewReport.unread`). In fix mode a correction is written only while its
+line still reads what the review read.
+
+Dismiss (`PUT /api/jobs/:id/review-flags/:index`, `{ dismissed }`) takes a flag
+out of the counts and keeps its row. The preview returns dismissed flags, and
+shows each as a muted note with Undo. Apply all
+(`POST /api/jobs/:id/review-flags/apply`) writes every suggestion still on
+offer in one write and returns the lines it skipped with the reason.
 
 ### Transcription
 

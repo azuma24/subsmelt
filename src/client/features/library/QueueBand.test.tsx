@@ -178,3 +178,30 @@ test("Convert batches waiting for an LLM connection show in the band, with the w
   assert.ok(band.links.includes("Open Convert"));
   assert.doesNotMatch(renderBand([], [], false, null, [whisperAway()]).text, /Convert batches/);
 });
+
+test("a review asked for by hand is named as a review of the finished file, and never as a waiting translation", () => {
+  const reviewing = makeJob({
+    id: 4,
+    status: "done",
+    requested_review: "flag",
+    review_state: "running",
+    srt_path: "/media/Serenity/Episode 4.en.srt",
+    output_path: "/media/Serenity/Episode 4.ja.srt",
+    lang_code: "ja",
+    total_cues: 100,
+    completed_cues: 100,
+    reviewing_since: Date.UTC(2026, 11, 8, 14, 2),
+  });
+  const waiting = makeJob({ id: 5, status: "done", requested_review: "flag", review_state: "queued" });
+  const band = renderBand([reviewing, waiting], [], true, [4, 5]);
+  assert.match(band.text, /^Queue running 1 waiting for review ⏹ Stop/);
+  assert.match(band.text, /Episode 4\.ja\.srt Reviewing translation…/);
+  assert.doesNotMatch(band.text, /chosen translation|more in queue|100%/);
+});
+
+test("a review that waits while the queue is idle shows the band, with Run all to start it", () => {
+  const waiting = makeJob({ id: 5, status: "done", requested_review: "flag", review_state: "queued" });
+  const band = renderBand([waiting], [], false);
+  assert.match(band.text, /1 waiting for review/);
+  assert.doesNotMatch(band.html, /aria-disabled="true"[^>]*>[^<]*Run all/);
+});

@@ -53,6 +53,7 @@ const REVIEW: JobReview = {
       suggestion: "I can't come.",
       translation: "I can come.",
       applied: false,
+      dismissed: false,
     },
   ],
 };

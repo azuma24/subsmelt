@@ -88,6 +88,12 @@ function AppInner() {
         "success",
       );
     }
+    if (type === "job:review") {
+      const file = String(data.file ?? "");
+      if (data.result === "reviewed") addToast(t("review.now.finished", { file }), "success");
+      if (data.result === "skipped") addToast(`${file}: ${t(`review.skipped.${String(data.reason)}`)}`, "info");
+      if (data.result === "failed") addToast(t("review.now.ended", { file }), "error");
+    }
     if (type === "job:error") {
       failedJobsRef.current += 1;
       const count = failedJobsRef.current;

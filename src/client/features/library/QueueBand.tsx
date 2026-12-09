@@ -60,7 +60,11 @@ export function QueueBand({
   const waiting = jobs.filter((job) => job.status === "pending");
   const unbatchedPending = waiting.filter((job) => job.batch_id === null);
   const runnable = waiting.filter((job) => job.batch_id === null || running.has(job.batch_id));
-  const activeJobs = jobs.filter((job) => job.status === "translating").sort(byStartTime);
+  // A review asked for by hand is work on a finished file: the band names it as a review, never as a translation.
+  const activeJobs = jobs
+    .filter((job) => job.status === "translating" || job.review_state === "running")
+    .sort(byStartTime);
+  const queuedReviews = jobs.filter((job) => job.review_state === "queued").length;
   const hiddenActive = activeJobs.length - MAX_ACTIVE_LINES;
   const canStop = queueRunning || waitingFor !== null;
   const chosen = canStop && runOnly ? new Set(runOnly) : null;
@@ -74,11 +78,13 @@ export function QueueBand({
     !scansOnItsOwn &&
     !dependencyWait &&
     waiting.length === 0 &&
+    queuedReviews === 0 &&
     activeJobs.length === 0 &&
     batches.length === 0
   )
     return null;
 
+  const reviewNote = queuedReviews > 0 && t("review.band.queued", { count: queuedReviews });
   const stateLabel = queueRunning
     ? t("app.queueRunning")
     : waitingFor === "gpu"
@@ -99,7 +105,7 @@ export function QueueBand({
     <section aria-label={stateLabel} className="shrink-0 border-b border-border bg-surface-raised px-4">
       <div className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1">
         <span aria-hidden="true" title={stateLabel} className={`h-2 w-2 shrink-0 rounded-full ${stateDot}`} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+        <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-x-3">
           <span aria-live="polite" className="text-sm font-medium text-text">
             {stateLabel}
           </span>
@@ -118,24 +124,34 @@ export function QueueBand({
             {[
               inRun > 0 && t("dashboard.runOnlyChosen", { count: inRun }),
               leftOut > 0 && t("dashboard.runOnlyLeftOut", { count: leftOut }),
+              reviewNote,
             ]
               .filter(Boolean)
               .join(" · ")}
           </span>
         ) : (
-          unbatchedPending.length > 0 && (
-            <span
-              className="shrink-0 text-xs text-muted"
-              title={queueEtaMs === null ? undefined : t("dashboard.queueEta", { time: formatEta(queueEtaMs) })}
-            >
-              {t("dashboard.moreInQueue", { count: unbatchedPending.length })}
-            </span>
-          )
+          <>
+            {unbatchedPending.length > 0 && (
+              <span
+                className="shrink-0 text-xs text-muted"
+                title={queueEtaMs === null ? undefined : t("dashboard.queueEta", { time: formatEta(queueEtaMs) })}
+              >
+                {t("dashboard.moreInQueue", { count: unbatchedPending.length })}
+              </span>
+            )}
+            {reviewNote && <span className="min-w-0 text-xs text-muted">{reviewNote}</span>}
+          </>
         )}
         <div className="ml-auto flex gap-2">
           {(!canStop || leftOut > 0) && (
             // Secondary, so Scan stays the page's one filled action.
-            <ActionButton variant="ghost" size="sm" onClick={onRunAll} busy={busy} disabled={runnable.length === 0}>
+            <ActionButton
+              variant="ghost"
+              size="sm"
+              onClick={onRunAll}
+              busy={busy}
+              disabled={runnable.length + queuedReviews === 0}
+            >
               {t("dashboard.runAll")}
             </ActionButton>
           )}
@@ -247,8 +263,9 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
   const nameId = useId();
   // A file's cue count arrives before the analysis pass, so total_cues alone can't say it is running.
   const analysing = job.total_cues === 0 || (job.analyzing_since !== null && job.completed_cues === 0);
-  const reviewing = job.reviewing_since !== null;
-  const phase = analysing ? t("dashboard.analysing") : reviewing ? t("dashboard.reviewing") : null;
+  const reviewOnly = job.review_state === "running";
+  const reviewing = reviewOnly || job.reviewing_since !== null;
+  const phase = reviewing ? t("dashboard.reviewing") : analysing ? t("dashboard.analysing") : null;
   const pct = analysing ? 0 : Math.round((job.completed_cues / job.total_cues) * 100);
   const elapsedMs = elapsedSince(job.started_at, now);
   const eta =
@@ -265,7 +282,7 @@ function ActiveJobLine({ job, now }: { job: Job; now: number }) {
         className="min-w-0 flex-1 truncate text-sm text-text"
         title={[job.srt_path, connection?.label].filter(Boolean).join(" · ")}
       >
-        {job.srt_path.split("/").pop()} → {job.lang_code}
+        {reviewOnly ? job.output_path.split("/").pop() : `${job.srt_path.split("/").pop()} → ${job.lang_code}`}
       </span>
       <span
         className="hidden w-24 shrink-0 truncate text-xs text-muted sm:block"

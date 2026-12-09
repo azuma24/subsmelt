@@ -1,17 +1,18 @@
 import { logger } from "../logger.js";
 import { saveJobReview } from "../review-flags.js";
-import type { ReviewSkip } from "../../shared/review.js";
+import type { ReviewRefusal } from "../../shared/review.js";
 import type { ReviewReport } from "../translator/review-job.js";
 
-const SKIP_REASONS: Record<ReviewSkip, string> = {
+const SKIP_REASONS: Record<ReviewRefusal, string> = {
   no_answer: "the LLM gave no usable answer",
   unreachable: "the LLM could not be reached",
   too_long: "a request does not fit the model's context window",
   out_of_time: "the review ran out of time",
+  source_changed: "the source subtitle changed since this translation",
 };
 
 export function recordJobReview(jobId: number, srtName: string, review: ReviewReport): void {
-  saveJobReview(jobId, review);
+  saveJobReview(jobId, review, review.unread);
   const { outcome, flags, rejected } = review;
   const corrected = flags.filter((flag) => flag.applied).length;
   let message: string;
