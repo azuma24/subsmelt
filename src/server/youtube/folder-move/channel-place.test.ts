@@ -176,10 +176,26 @@ test("a record crafted at the new depth is unreadable unless it is the playlist'
     ["a channel part with a dot edge", to(".hidden/Latest"), ".hidden/Latest"],
     ["an untrimmed channel part", to(" Serenity/Latest"), " Serenity/Latest"],
     ["a media folder outside the download folder", to("Serenity/Latest", "Films/Latest"), "Serenity/Latest"],
-    ["a notes folder that is not the one its names give", to("Serenity/Latest", undefined, "Taken/Latest"), "Serenity/Latest"],
-    ["another playlist's folder as the source", { ...to("Serenity/Latest"), folder: { from: "Anchor", to: "Serenity/Latest" } }, "Serenity/Latest"],
-    ["a move into itself taken whole", { ...to("Latest/Inside"), mode: "whole", split: { media: false, notes: false } }, "Latest/Inside"],
-    ["a move into itself with whole notes", { ...to("Latest/Inside"), mode: "split", split: { media: true, notes: false } }, "Latest/Inside"],
+    [
+      "a notes folder that is not the one its names give",
+      to("Serenity/Latest", undefined, "Taken/Latest"),
+      "Serenity/Latest",
+    ],
+    [
+      "another playlist's folder as the source",
+      { ...to("Serenity/Latest"), folder: { from: "Anchor", to: "Serenity/Latest" } },
+      "Serenity/Latest",
+    ],
+    [
+      "a move into itself taken whole",
+      { ...to("Latest/Inside"), mode: "whole", split: { media: false, notes: false } },
+      "Latest/Inside",
+    ],
+    [
+      "a move into itself with whole notes",
+      { ...to("Latest/Inside"), mode: "split", split: { media: true, notes: false } },
+      "Latest/Inside",
+    ],
   ];
   const before = everyFile();
   for (const [what, record, target] of crafted) {

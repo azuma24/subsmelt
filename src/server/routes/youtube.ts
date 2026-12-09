@@ -69,7 +69,18 @@ import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
 import { errorMessage } from "../errors.js";
-import { folderTakenBy } from "../../shared/youtube-folders.js";
+import { folderKey, folderTakenBy } from "../../shared/youtube-folders.js";
+import {
+  channelSeen,
+  forgetPlaylistChannel,
+  learnChannel,
+  markPlaced,
+  sharedByDefault,
+  uploadsChannelId,
+} from "../youtube/channels.js";
+import { followFolder } from "../youtube/placement/targets.js";
+import { startPlacement } from "../youtube/placement/run.js";
+import { registerYoutubeChannelRoutes } from "./youtube-channels.js";
 
 const message = (error: unknown) => (error instanceof Error ? errorMessage(error) : String(error));
 // A day ahead of UTC, so a user east of Greenwich can pick the month that has already started for them.
@@ -167,12 +178,17 @@ export interface YoutubeRouteOptions {
   transcribeInputs?: () => readonly string[];
 }
 
+export interface YoutubeRoutes {
+  /** Starts the move of waiting playlists into their Channel/Playlist folders, as a start of SubSmelt does. */
+  placePlaylists: () => void;
+}
+
 export function registerYoutubeRoutes(
   app: Express,
   store: YoutubeStore,
   worker: YoutubeWorker,
   options: YoutubeRouteOptions = {},
-): void {
+): YoutubeRoutes {
   const moveDeps: FolderMoveDeps = {
     store,
     worker,
@@ -184,6 +200,10 @@ export function registerYoutubeRoutes(
     worker.kickSubtitles();
     if (countPendingJobs(null) > 0) runQueueSafely();
   };
+
+  registerYoutubeChannelRoutes(app, moveDeps, afterMove);
+  const placePlaylists = () => void startPlacement(moveDeps, { afterRun: afterMove });
+  worker.onChannelLearned = placePlaylists;
 
   app.get("/api/youtube/pipeline", (_req, res) => {
     res.json(pipelineStatus(store, worker));
@@ -310,20 +330,27 @@ export function registerYoutubeRoutes(
     }
     const title = listingTitle(listing);
     const follows = readPlaylists();
+    // A second generic list of one channel ("Latest", then "Videos") is told apart by its title.
     const name = suggestedFollowName({ title, channel: listing.channel }, (folder) =>
-      Boolean(folderTakenBy(folder, follows)),
+      follows.some((other) => [other.folder, other.title].some((used) => folderKey(used) === folderKey(folder))),
     );
+    const owner = channelSeen({ channelId: listing.channelId ?? null, channel: listing.channel });
+    const taken = (folder: string) => Boolean(folderTakenBy(folder, follows));
     const available = listing.entries.filter((e) => !isUnavailableEntry(e));
     res.json({
       id,
       title,
       channel: listing.channel,
+      channelId: listing.channelId ?? null,
       availability: listing.availability,
       count: listing.playlistCount ?? listing.entries.length,
       unavailable: listing.entries.length - available.length,
       followed: Boolean(findPlaylist(id)),
       name,
-      folder: folderFromTitle(name, id),
+      folder: owner
+        ? followFolder({ id, youtubeTitle: listing.title }, owner.folder, taken)
+        : folderFromTitle(name, id),
+      shared: owner ? sharedByDefault(owner.key, follows) : false,
       entries: available.map((e) => ({
         posted: e.publishedAt,
         durationS: e.durationS,
@@ -338,7 +365,18 @@ export function registerYoutubeRoutes(
     if (!id) return res.status(400).json({ error: "Paste a link to a YouTube playlist" });
     if (findPlaylist(id)) return res.status(409).json({ error: "This playlist is already followed" });
     const youtubeTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : id;
-    const fields = parsePlaylistFields(body, defaultPlaylistFields(folderFromTitle(youtubeTitle, id)), today());
+    const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim().slice(0, 200) : null);
+    const seen = { channelId: text(body.channelId) ?? uploadsChannelId(id), channel: text(body.channel) };
+    const channel = channelSeen(seen);
+    const follows = readPlaylists();
+    const defaults = defaultPlaylistFields(
+      channel
+        ? followFolder({ id, youtubeTitle }, channel.folder, (folder) => Boolean(folderTakenBy(folder, follows)))
+        : folderFromTitle(youtubeTitle, id),
+    );
+    // A new playlist of a channel whose playlists are all shared starts shared.
+    const shared = channel ? sharedByDefault(channel.key, follows) : false;
+    const fields = parsePlaylistFields(body, { ...defaults, secondBrainExport: shared }, today());
     if (!fields.ok) return res.status(400).json({ error: fields.error });
     const other = folderTakenBy(fields.value.folder, readPlaylists());
     if (other)
@@ -352,6 +390,9 @@ export function registerYoutubeRoutes(
 
     store.deleteSyncState(id);
     const playlist = savePlaylist({ id, title: youtubeTitle, youtubeTitle, ...fields.value });
+    // The owner chose this folder, so the follow is never moved on its own.
+    learnChannel(id, seen);
+    markPlaced(id, new Date().toISOString());
     logger.info("youtube", `Followed ${isChannelUploads(id) ? "channel" : "playlist"} ${playlist.title} (${id})`);
     worker.checkPlaylist(playlist, { asNewFollow: true }).catch(() => undefined);
     res.status(201).json(playlistSummary(store, worker, playlist));
@@ -494,6 +535,7 @@ export function registerYoutubeRoutes(
     if (!playlist) return;
     if (pendingMove(playlist.id)) return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
     removePlaylist(playlist.id);
+    forgetPlaylistChannel(playlist.id);
     store.deleteSyncState(playlist.id);
     logger.info("youtube", `Unfollowed playlist ${playlist.title} (${playlist.id}); files and video records kept`);
     broadcast("youtube:playlist", { playlistId: playlist.id });
@@ -606,4 +648,5 @@ export function registerYoutubeRoutes(
     });
     res.json({ videos });
   });
+  return { placePlaylists };
 }

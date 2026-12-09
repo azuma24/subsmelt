@@ -38,7 +38,9 @@ const PLACEHOLDER_TITLE_RE = /^\[(private|deleted) video\]$/i;
 export interface FlatListing {
   id: string;
   title: string;
+  /** The channel the playlist belongs to, which need not be the channel of any of its videos. */
   channel: string | null;
+  channelId?: string | null;
   availability: string | null;
   /** YouTube's own count, which includes private and deleted entries. */
   playlistCount: number | null;
@@ -74,6 +76,8 @@ export interface SyncDeps {
 
 export interface SyncResult {
   title: string;
+  channel: string | null;
+  channelId: string | null;
   total: number;
   added: number;
   removed: number;
@@ -110,6 +114,7 @@ export function parseFlatListing(json: string): FlatListing {
     id: str(data.id) ?? "",
     title: str(data.title) ?? str(data.id) ?? "",
     channel: str(data.channel) ?? str(data.uploader),
+    channelId: str(data.channel_id),
     availability: str(data.availability),
     playlistCount: num(data.playlist_count),
     entries,
@@ -192,6 +197,7 @@ export async function listChannelUploads(
     id: uploadsId,
     title: found[0]?.title ?? uploadsId,
     channel: found.find((l) => l.channel)?.channel ?? null,
+    channelId: `UC${uploadsId.slice(2)}`,
     availability: found[0]?.availability ?? null,
     playlistCount: counts.every((c) => c !== null) ? counts.reduce((sum, c) => sum! + c!, 0) : null,
     entries,
@@ -413,7 +419,13 @@ export async function syncPlaylist(
       availability: listing.availability,
       firstSyncAt: state.firstSyncAt ?? now,
     });
-    return { title: listingTitle(listing) || playlist.youtubeTitle, total: listing.entries.length, ...counts };
+    return {
+      title: listingTitle(listing) || playlist.youtubeTitle,
+      channel: listing.channel,
+      channelId: listing.channelId ?? null,
+      total: listing.entries.length,
+      ...counts,
+    };
   } catch (error) {
     store.updateSyncState(playlist.id, {
       lastCheckedAt: now,

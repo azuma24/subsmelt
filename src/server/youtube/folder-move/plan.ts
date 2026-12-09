@@ -349,7 +349,9 @@ async function readDisk(
     const { entries, links, respelled } = await manifestOf(move, roots, disk);
     move.entries = entries;
     const linked: FolderMoveRefusal[] = links.slice(0, 1).map((link) => ({ code: "symlink", path: link }));
-    const spelled: FolderMoveRefusal[] = respelled.slice(0, 1).map((file) => ({ code: "spelled_otherwise", path: file }));
+    const spelled: FolderMoveRefusal[] = respelled
+      .slice(0, 1)
+      .map((file) => ({ code: "spelled_otherwise", path: file }));
     return [...linked, ...spelled, ...(await diskRefusals(store, move, roots, disk))];
   });
 }

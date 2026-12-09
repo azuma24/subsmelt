@@ -79,12 +79,14 @@ test("preview parses a pasted share link and summarises the listing", async () =
     id: PL,
     title: "AI",
     channel: "Ada",
+    channelId: null,
     availability: "unlisted",
     count: 3,
     unavailable: 1,
     followed: false,
     name: "AI",
-    folder: "AI",
+    folder: "Ada/AI",
+    shared: false,
     entries: [
       { posted: "2026-09-30", durationS: 148, kind: null },
       { posted: "2025-06-30", durationS: 5798, kind: null },
@@ -111,7 +113,7 @@ test("a channel link previews and follows the channel's uploads", async () => {
     assert.equal(preview.status, 200);
     assert.equal(preview.body.id, "UUXuqSBlHAE6Xw-yeJA0Tunw");
     assert.equal(preview.body.title, "Linus Tech Tips");
-    assert.equal(preview.body.folder, "Linus Tech Tips");
+    assert.equal(preview.body.folder, "Linus Tech Tips/Videos");
     // The fake lists the same video as a video, a Short and a live stream; it is kept once, as a video.
     assert.deepEqual(
       preview.body.entries.map((e: { kind: string }) => e.kind),
@@ -360,7 +362,10 @@ test("a generic title is followed under its channel's name, and a folder another
   });
   try {
     const preview = await call("POST", "/api/youtube/playlists/preview", { url: "PLlatest0000001" });
-    assert.deepEqual([preview.body.title, preview.body.name, preview.body.folder], ["Latest", "Serenity", "Serenity"]);
+    assert.deepEqual(
+      [preview.body.title, preview.body.name, preview.body.folder],
+      ["Latest", "Serenity", "Serenity/Latest"],
+    );
   } finally {
     process.env.FAKE_YTDLP_STDOUT = listing;
   }

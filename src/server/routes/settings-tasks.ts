@@ -38,6 +38,11 @@ import { getWatcherStatus, syncWatcher } from "../watcher.js";
 import { parseTaskUpdate, settingError, validateOutputPattern } from "./validation.js";
 import { correctionRuleSetsErrors } from "../../shared/corrections.js";
 import { SECRET_SETTING_KEYS, SETTINGS } from "../settings-schema.js";
+import { pendingMoves } from "../youtube/folder-move/intent.js";
+import { placementRunning } from "../youtube/placement/run.js";
+
+const DOWNLOAD_DIR_HELD =
+  "The YouTube download folder cannot change while a folder move of a playlist is unfinished. Finish the move on the YouTube page first.";
 
 // Which keys are secrets is part of the settings schema (src/shared/settings.ts).
 // Recorded by the server and shown to clients, so they send it back with the whole
@@ -131,6 +136,13 @@ export function registerSettingsTasksRoutes(app: Express): void {
       if (folder) settings.youtube_download_dir = folder.replace(/\/+$/, "");
       else {
         invalid.youtube_download_dir = "The YouTube download folder must be a folder inside the media folder";
+        delete settings.youtube_download_dir;
+      }
+    }
+    // A record of a move names its folders below the download folder: under another one it cannot be read.
+    if (settings.youtube_download_dir !== undefined && settings.youtube_download_dir !== shown.youtube_download_dir) {
+      if (pendingMoves().length > 0 || placementRunning()) {
+        invalid.youtube_download_dir = DOWNLOAD_DIR_HELD;
         delete settings.youtube_download_dir;
       }
     }

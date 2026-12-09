@@ -148,7 +148,10 @@ test("a channel's sharing is all, none or mixed by its followed playlists", () =
 
 test("a new follow starts in its channel's folder under its own title", () => {
   const taken = (folder: string) => folder === "Serenity/Latest";
-  assert.equal(followFolder({ id: SERENITY, youtubeTitle: "Latest" }, "Serenity", () => false), "Serenity/Latest");
+  assert.equal(
+    followFolder({ id: SERENITY, youtubeTitle: "Latest" }, "Serenity", () => false),
+    "Serenity/Latest",
+  );
   assert.equal(followFolder({ id: SERENITY, youtubeTitle: "Latest" }, "Serenity", taken), "Serenity/Latest (2)");
   assert.equal(followFolder({ id: UPLOADS, youtubeTitle: "Serenity" }, "Serenity", taken), "Serenity/Videos");
 });

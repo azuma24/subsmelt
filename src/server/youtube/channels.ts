@@ -96,6 +96,16 @@ function freeChannelFolder(name: string, key: string): string {
   }
 }
 
+/** The channel a listing names, as it is or as it would be recorded; nothing is written. */
+export function channelSeen(seen: ChannelSeen): YoutubeChannel | null {
+  const key = channelKey(seen);
+  const name = seen.channel?.trim();
+  if (!key || !name) return null;
+  const known =
+    findChannel(key) ?? (key.startsWith(NAME_KEY) ? undefined : findChannel(`${NAME_KEY}${folderKey(name)}`));
+  return known ?? { key, name, folder: freeChannelFolder(name, key) };
+}
+
 /**
  * Records the channel a listing names for a playlist. A channel seen for the first time gets its folder
  * here; a channel that renamed itself keeps the folder it has. Returns the channel, or null when the
@@ -154,7 +164,9 @@ export const renameChannelFolder = db.transaction(
     const other = channelUsing(name.value, key);
     if (other) return { ok: false, code: "folder_in_use", by: other };
     const waiting = follows
-      .filter((playlist) => linkOf(playlist.id)?.channel_key === key && underChannelFolder(playlist.folder, channel.folder))
+      .filter(
+        (playlist) => linkOf(playlist.id)?.channel_key === key && underChannelFolder(playlist.folder, channel.folder),
+      )
       .map((playlist) => playlist.id);
     updateFolder.run(name.value, key);
     for (const playlistId of waiting) clearPlaced.run(playlistId);
@@ -175,6 +187,11 @@ export function channelSummaries(follows: readonly YoutubePlaylist[]): YoutubeCh
       },
     ];
   });
+}
+
+/** Whether a playlist of the channel followed now starts shared: every playlist of it already followed is. */
+export function sharedByDefault(key: string, follows: readonly YoutubePlaylist[]): boolean {
+  return channelSummaries(follows).find((channel) => channel.key === key)?.sharing === "all";
 }
 
 /** The channel id of a followed channel, which its uploads playlist id carries. */

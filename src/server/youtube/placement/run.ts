@@ -100,7 +100,9 @@ function wait(deps: FolderMoveDeps, playlistId: string, reason: PlacementWait): 
 const queuedIds = (): string[] => entries.filter((entry) => entry.state !== "waiting").map((entry) => entry.playlistId);
 
 /** The first root whose disk cannot give a file a second name. A root that is not there has nothing to move. */
-async function rootWithoutLinks(store: YoutubeStore): Promise<Extract<PlacementWait, { code: "no_hard_links" }> | null> {
+async function rootWithoutLinks(
+  store: YoutubeStore,
+): Promise<Extract<PlacementWait, { code: "no_hard_links" }> | null> {
   const roots: [PlacementTree, string][] = [
     ["media", downloadRoot()],
     ["notes", store.notesRoot],
@@ -140,35 +142,46 @@ async function dryRun(deps: FolderMoveDeps, targets: readonly PlacementTarget[])
   return clean;
 }
 
+/** Why a move of the list that did not finish leaves its playlist waiting. */
+function waitOf(entry: Exclude<BatchEntry, { state: "moved" }>): PlacementWait {
+  if (entry.state === "not_run") return { code: "not_run" };
+  if (entry.state === "error") return { code: "stopped", failure: null, error: entry.error };
+  if (entry.outcome.kind === "failed") return { code: "stopped", failure: entry.outcome.failure, error: null };
+  return { code: "refused", refusals: entry.outcome.plan.refusals };
+}
+
 function settle(deps: FolderMoveDeps, entry: BatchEntry, now: () => string): void {
-  const shown = entries.find((listed) => listed.playlistId === entry.playlistId);
-  if (entry.state === "moved") {
-    markPlaced(entry.playlistId, now());
-    releaseQueuedMove(entry.playlistId);
-    moved.push(shown?.title ?? entry.playlistId);
-    entries = entries.filter((listed) => listed.playlistId !== entry.playlistId);
-    deps.announce?.("youtube:placement", { playlistId: entry.playlistId });
+  if (entry.state !== "moved") {
+    wait(deps, entry.playlistId, waitOf(entry));
     return;
   }
-  if (entry.state === "not_run") return wait(deps, entry.playlistId, { code: "not_run" });
-  if (entry.state === "error")
-    return wait(deps, entry.playlistId, { code: "stopped", failure: null, error: entry.error });
-  if (entry.outcome.kind === "failed")
-    return wait(deps, entry.playlistId, { code: "stopped", failure: entry.outcome.failure, error: null });
-  wait(deps, entry.playlistId, { code: "refused", refusals: entry.outcome.plan.refusals });
+  const shown = entries.find((listed) => listed.playlistId === entry.playlistId);
+  markPlaced(entry.playlistId, now());
+  releaseQueuedMove(entry.playlistId);
+  moved.push(shown?.title ?? entry.playlistId);
+  entries = entries.filter((listed) => listed.playlistId !== entry.playlistId);
+  deps.announce?.("youtube:placement", { playlistId: entry.playlistId });
 }
 
 function logStop(entry: PlacementEntry): void {
   const why =
     entry.wait?.code === "stopped"
-      ? (entry.wait.error ?? (entry.wait.failure ? failureAnswer(entry.wait.failure) : "its earlier move did not finish"))
+      ? (entry.wait.error ??
+        (entry.wait.failure ? failureAnswer(entry.wait.failure) : "its earlier move did not finish"))
       : entry.wait?.code === "refused"
         ? entry.wait.refusals.map((each) => refusalAnswer(each).error).join("; ")
         : (entry.wait?.code ?? "");
-  logger.warn("youtube", `${entry.title} stays in ${entry.from} and was not moved to ${entry.to ?? "its channel's folder"}: ${why}`);
+  logger.warn(
+    "youtube",
+    `${entry.title} stays in ${entry.from} and was not moved to ${entry.to ?? "its channel's folder"}: ${why}`,
+  );
 }
 
-async function carryOut(deps: FolderMoveDeps, targets: readonly PlacementTarget[], options: PlacementOptions): Promise<void> {
+async function carryOut(
+  deps: FolderMoveDeps,
+  targets: readonly PlacementTarget[],
+  options: PlacementOptions,
+): Promise<void> {
   const now = () => new Date().toISOString();
   const stop = await runRefusal(deps, options);
   if (stop) {

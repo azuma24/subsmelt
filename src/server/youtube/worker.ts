@@ -5,6 +5,7 @@ import { gpuShared, setYoutubeBacklogSource, transcriptionMayStart, translationH
 import { logger } from "../logger.js";
 import { playlistFolder, type PlaylistFolder } from "./playlist-folder.js";
 import { folderMoveOfPlaylist } from "../folder-move-lock.js";
+import { channelOf, isPlaced, learnChannel } from "./channels.js";
 import { runQueueSafely, startHeldQueue } from "../queue.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { broadcast } from "../sse.js";
@@ -160,6 +161,8 @@ export interface ReconcileResult {
  * makes a restart at any point converge.
  */
 export class YoutubeWorker {
+  /** Called when a check names the channel of a playlist that still waits for its Channel/Playlist folder. */
+  onChannelLearned: (() => void) | null = null;
   private readonly now: () => Date;
   private readonly announce: (event: string, data: Record<string, unknown>) => void;
   private readonly checks = new Map<string, Promise<SyncResult>>();
@@ -668,6 +671,9 @@ export class YoutubeWorker {
       const current = findPlaylist(playlist.id);
       if (!current) this.store.deleteSyncState(playlist.id);
       else if (result.title && current.youtubeTitle !== result.title) setYoutubeTitle(current.id, result.title);
+      const knewChannel = current ? channelOf(current.id) !== null : true;
+      if (current && learnChannel(current.id, result) && !knewChannel && !isPlaced(current.id))
+        this.onChannelLearned?.();
       const shown = current?.name ?? result.title;
       const { lastCheckedAt } = this.store.getSyncState(playlist.id);
       logger.info(
