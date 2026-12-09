@@ -1462,7 +1462,7 @@
       "name": "Nom",
       "nameHint": "Laissez vide pour afficher le titre que lui donne YouTube.",
       "nameHintRenamed": "Sur YouTube : {{title}}. Effacez le nom pour afficher de nouveau ce titre.",
-      "folderHint": "Les téléchargements et les notes sont enregistrés dans ce dossier.",
+      "folderHint": "Les téléchargements et les notes sont enregistrés dans ce dossier : d’abord le dossier de la chaîne, puis celui de la playlist.",
       "folderMoveHint": "Renommer le dossier déplace les téléchargements et les notes de cette playlist dans le nouveau. Les applications qui synchronisent vos notes les voient comme déplacées.",
       "folderInUse": "{{title}} enregistre déjà dans ce dossier. Choisissez un autre nom pour garder leurs fichiers et notes séparés."
     },
@@ -1565,7 +1565,7 @@
       "noteCount_many": "{{count}} notes",
       "noteCount_other": "{{count}} notes",
       "noPlaylists": "Aucune playlist n’est encore suivie. Ajoutez d’abord une playlist ou une chaîne, puis partagez-la.",
-      "noneShared": "Aucune playlist n’est encore partagée. Ouvrez une playlist, choisissez Modifier et activez Partager avec la base de connaissances.",
+      "noneShared": "Aucune playlist n’est encore partagée. Sur la page YouTube, activez Partager avec la base de connaissances pour une chaîne, ou ouvrez une playlist, choisissez Modifier et activez-le là.",
       "openYoutube": "Ouvrir les playlists YouTube",
       "guide": {
         "title": "Comment d’autres outils lisent les notes partagées",
@@ -1666,7 +1666,8 @@
         "volumeAway": {
           "media": "Le dossier de téléchargement {{path}} est absent ou vide. Vérifiez que son volume est monté.",
           "notes": "Le dossier des notes {{path}} est absent ou vide. Vérifiez que son volume est monté."
-        }
+        },
+        "spelled_otherwise": "Le dossier {{path}} existe déjà sur le disque, écrit autrement que le dossier que ce déplacement créerait. Renommez l’un des deux pour qu’ils s’écrivent de la même façon."
       },
       "busy": {
         "download": "téléchargement de {{titles}}",
@@ -1768,6 +1769,86 @@
           "done": "Le déplacement a été oublié. Aucun fichier n’a été déplacé."
         },
         "unfollowFirst": "Un déplacement de dossier de {{title}} n’est pas terminé. Terminez-le depuis la playlist avant de ne plus la suivre."
+      }
+    },
+    "channel": {
+      "playlists_one": "{{count}} playlist",
+      "playlists_many": "{{count}} playlists",
+      "playlists_other": "{{count}} playlists",
+      "playlistsShown_one": "{{shown}} sur {{count}} playlist affichée",
+      "playlistsShown_many": "{{shown}} sur {{count}} playlists affichées",
+      "playlistsShown_other": "{{shown}} sur {{count}} playlists affichées",
+      "sharing": {
+        "all": "Toutes les playlists sont partagées, y compris celles ajoutées plus tard",
+        "none": "Aucune playlist n’est partagée",
+        "mixed": "Certaines playlists sont partagées. Activez pour toutes les partager."
+      },
+      "sharedToast_one": "{{count}} playlist de {{channel}} est partagée avec la base de connaissances",
+      "sharedToast_many": "{{count}} playlists de {{channel}} sont partagées avec la base de connaissances",
+      "sharedToast_other": "{{count}} playlists de {{channel}} sont partagées avec la base de connaissances",
+      "unsharedToast_one": "{{count}} playlist de {{channel}} n’est plus partagée avec la base de connaissances",
+      "unsharedToast_many": "{{count}} playlists de {{channel}} ne sont plus partagées avec la base de connaissances",
+      "unsharedToast_other": "{{count}} playlists de {{channel}} ne sont plus partagées avec la base de connaissances",
+      "renameFolder": "Renommer le dossier de la chaîne",
+      "unknown": "Chaîne pas encore connue",
+      "unknownHint": "YouTube indique la chaîne d’une playlist lors de sa prochaine vérification. Ces playlists rejoignent alors leur chaîne.",
+      "folderDialog": {
+        "title": "Renommer le dossier de {{channel}}",
+        "label": "Dossier de la chaîne",
+        "hint_one": "{{count}} playlist de ce dossier est déplacée dans le nouveau avec ses téléchargements, sous-titres et notes. Les applications qui synchronisent vos notes les voient comme déplacées.",
+        "hint_many": "{{count}} playlists de ce dossier sont déplacées dans le nouveau avec leurs téléchargements, sous-titres et notes, une playlist après l’autre. Les applications qui synchronisent vos notes les voient comme déplacées.",
+        "hint_other": "{{count}} playlists de ce dossier sont déplacées dans le nouveau avec leurs téléchargements, sous-titres et notes, une playlist après l’autre. Les applications qui synchronisent vos notes les voient comme déplacées.",
+        "action": "Renommer et déplacer",
+        "started": "Le dossier de {{channel}} est désormais {{folder}}. Ses playlists y sont en cours de déplacement."
+      }
+    },
+    "placement": {
+      "label": "Dossiers des chaînes",
+      "title": {
+        "running": "Déplacement des playlists dans les dossiers de leurs chaînes",
+        "refused": "Aucune playlist n’a été déplacée dans le dossier de sa chaîne",
+        "waiting_one": "{{count}} playlist n’est pas encore dans le dossier de sa chaîne",
+        "waiting_many": "{{count}} playlists ne sont pas encore dans les dossiers de leurs chaînes",
+        "waiting_other": "{{count}} playlists ne sont pas encore dans les dossiers de leurs chaînes",
+        "moved_one": "{{count}} playlist déplacée dans le dossier de sa chaîne",
+        "moved_many": "{{count}} playlists déplacées dans les dossiers de leurs chaînes",
+        "moved_other": "{{count}} playlists déplacées dans les dossiers de leurs chaînes"
+      },
+      "body": {
+        "running_one": "{{count}} playlist déplacée jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
+        "running_many": "{{count}} playlists déplacées jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
+        "running_other": "{{count}} playlists déplacées jusqu’ici. Les téléchargements et traductions des playlists ci-dessous attendent que chacune ait été déplacée.",
+        "waiting_one": "{{count}} playlist déplacée. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
+        "waiting_many": "{{count}} playlists déplacées. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
+        "waiting_other": "{{count}} playlists déplacées. Chaque playlist ci-dessous reste dans son ancien dossier sans aucun changement et continue d’y fonctionner. Continuer fait un nouvel essai.",
+        "moved_one": "Elle est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers.",
+        "moved_many": "Chacune est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers.",
+        "moved_other": "Chacune est désormais enregistrée sous le nom de sa chaîne, avec ses notes. Les chemins enregistrés ont suivi les fichiers."
+      },
+      "state": {
+        "moving": "Déplacement en cours",
+        "queued": "En attente de son tour"
+      },
+      "wait": {
+        "channel_unknown": "YouTube n’a pas encore indiqué la chaîne de cette playlist. Après sa prochaine vérification, elle sera déplacée d’elle-même.",
+        "not_run": "Pas essayé : l’exécution s’est arrêtée avant le tour de cette playlist.",
+        "no_hard_links": "Le disque de {{path}} ne peut pas donner un second nom à un fichier (un lien physique), ce qui permet à SubSmelt de déplacer un fichier sans jamais en remplacer un autre. Rien n’y est déplacé automatiquement.",
+        "stopped": "Son déplacement a commencé et ne s’est pas terminé. Ouvrez la playlist pour voir ce qui l’a arrêté.",
+        "error": "Son déplacement n’a pas pu s’exécuter : {{error}}"
+      },
+      "files_one": "{{count}} fichier",
+      "files_many": "{{count}} fichiers",
+      "files_other": "{{count}} fichiers",
+      "more_one": "et {{count}} autre playlist",
+      "more_many": "et {{count}} autres playlists",
+      "more_other": "et {{count}} autres playlists",
+      "continue": "Continuer",
+      "keep": "Laisser ici",
+      "dismiss": "Fermer",
+      "withoutLinks": {
+        "title": "Déplacer sans liens physiques ?",
+        "message": "Sur ce disque, SubSmelt peut seulement vérifier que le nouveau chemin d’un fichier est libre, puis renommer le fichier. Si un autre programme écrit un fichier à ce chemin entre ces deux étapes, le renommage le remplace. SubSmelt suspend ses propres téléchargements et traductions pendant ce temps. Ne continuez que si rien d’autre n’écrit en ce moment dans le dossier de téléchargement YouTube ou dans le dossier des notes.",
+        "action": "Déplacer sans liens physiques"
       }
     }
   },

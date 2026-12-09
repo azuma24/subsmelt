@@ -1462,7 +1462,7 @@
       "name": "Nombre",
       "nameHint": "Déjalo vacío para mostrar el título que le da YouTube.",
       "nameHintRenamed": "En YouTube: {{title}}. Borra el nombre para volver a mostrar ese título.",
-      "folderHint": "Las descargas y las notas se guardan en esta carpeta.",
+      "folderHint": "Las descargas y las notas se guardan en esta carpeta: primero la carpeta del canal y, dentro, la propia de la lista.",
       "folderMoveHint": "Al renombrar la carpeta, las descargas y notas de esta lista pasan a la nueva. Las aplicaciones que sincronizan tus notas las ven como movidas.",
       "folderInUse": "{{title}} ya guarda en esta carpeta. Elige otro nombre para que sus archivos y notas no se mezclen."
     },
@@ -1565,7 +1565,7 @@
       "noteCount_many": "{{count}} notas",
       "noteCount_other": "{{count}} notas",
       "noPlaylists": "Todavía no sigues ninguna lista. Añade primero una lista o un canal y luego compártelo.",
-      "noneShared": "Todavía no hay ninguna lista compartida. Abre una lista, elige Editar y activa Compartir con la base de conocimientos.",
+      "noneShared": "Todavía no hay ninguna lista compartida. En la página de YouTube, activa Compartir con la base de conocimientos para un canal, o abre una lista, elige Editar y actívalo allí.",
       "openYoutube": "Abrir listas de YouTube",
       "guide": {
         "title": "Cómo leen otras herramientas las notas compartidas",
@@ -1666,7 +1666,8 @@
         "volumeAway": {
           "media": "La carpeta de descargas {{path}} no está o está vacía. Comprueba que su volumen esté montado.",
           "notes": "La carpeta de notas {{path}} no está o está vacía. Comprueba que su volumen esté montado."
-        }
+        },
+        "spelled_otherwise": "La carpeta {{path}} ya está en el disco, escrita de otra forma que la carpeta que crearía este traslado. Renombra una de las dos para que se escriban igual."
       },
       "busy": {
         "download": "descargando {{titles}}",
@@ -1768,6 +1769,86 @@
           "done": "Se olvidó el traslado. No se movió ningún archivo."
         },
         "unfollowFirst": "Un traslado de carpeta de {{title}} no terminó. Termínalo desde la lista antes de dejar de seguirla."
+      }
+    },
+    "channel": {
+      "playlists_one": "{{count}} lista",
+      "playlists_many": "{{count}} listas",
+      "playlists_other": "{{count}} listas",
+      "playlistsShown_one": "Se muestra {{shown}} de {{count}} lista",
+      "playlistsShown_many": "Se muestran {{shown}} de {{count}} listas",
+      "playlistsShown_other": "Se muestran {{shown}} de {{count}} listas",
+      "sharing": {
+        "all": "Todas las listas están compartidas, también las que añadas más adelante",
+        "none": "Ninguna lista está compartida",
+        "mixed": "Algunas listas están compartidas. Actívalo para compartirlas todas."
+      },
+      "sharedToast_one": "{{count}} lista de {{channel}} se comparte con la base de conocimientos",
+      "sharedToast_many": "{{count}} listas de {{channel}} se comparten con la base de conocimientos",
+      "sharedToast_other": "{{count}} listas de {{channel}} se comparten con la base de conocimientos",
+      "unsharedToast_one": "{{count}} lista de {{channel}} ya no se comparte con la base de conocimientos",
+      "unsharedToast_many": "{{count}} listas de {{channel}} ya no se comparten con la base de conocimientos",
+      "unsharedToast_other": "{{count}} listas de {{channel}} ya no se comparten con la base de conocimientos",
+      "renameFolder": "Renombrar la carpeta del canal",
+      "unknown": "Canal aún desconocido",
+      "unknownHint": "YouTube indica el canal de una lista en su próxima comprobación. Entonces estas listas pasan a su canal.",
+      "folderDialog": {
+        "title": "Renombrar la carpeta de {{channel}}",
+        "label": "Carpeta del canal",
+        "hint_one": "{{count}} lista de esta carpeta pasa a la nueva con sus descargas, subtítulos y notas. Las aplicaciones que sincronizan tus notas las ven como movidas.",
+        "hint_many": "Las {{count}} listas de esta carpeta pasan a la nueva con sus descargas, subtítulos y notas, una lista tras otra. Las aplicaciones que sincronizan tus notas las ven como movidas.",
+        "hint_other": "Las {{count}} listas de esta carpeta pasan a la nueva con sus descargas, subtítulos y notas, una lista tras otra. Las aplicaciones que sincronizan tus notas las ven como movidas.",
+        "action": "Renombrar y mover",
+        "started": "La carpeta de {{channel}} ahora es {{folder}}. Sus listas se están trasladando allí."
+      }
+    },
+    "placement": {
+      "label": "Carpetas de canal",
+      "title": {
+        "running": "Trasladando las listas a las carpetas de sus canales",
+        "refused": "Ninguna lista se trasladó a la carpeta de su canal",
+        "waiting_one": "{{count}} lista aún no está en la carpeta de su canal",
+        "waiting_many": "{{count}} listas aún no están en las carpetas de sus canales",
+        "waiting_other": "{{count}} listas aún no están en las carpetas de sus canales",
+        "moved_one": "{{count}} lista trasladada a la carpeta de su canal",
+        "moved_many": "{{count}} listas trasladadas a las carpetas de sus canales",
+        "moved_other": "{{count}} listas trasladadas a las carpetas de sus canales"
+      },
+      "body": {
+        "running_one": "{{count}} lista trasladada hasta ahora. Las descargas y traducciones de las listas de abajo esperan hasta que cada una se haya trasladado.",
+        "running_many": "{{count}} listas trasladadas hasta ahora. Las descargas y traducciones de las listas de abajo esperan hasta que cada una se haya trasladado.",
+        "running_other": "{{count}} listas trasladadas hasta ahora. Las descargas y traducciones de las listas de abajo esperan hasta que cada una se haya trasladado.",
+        "waiting_one": "{{count}} lista trasladada. Cada lista de abajo se queda en su carpeta anterior sin ningún cambio y sigue funcionando allí. Continuar lo intenta de nuevo.",
+        "waiting_many": "{{count}} listas trasladadas. Cada lista de abajo se queda en su carpeta anterior sin ningún cambio y sigue funcionando allí. Continuar lo intenta de nuevo.",
+        "waiting_other": "{{count}} listas trasladadas. Cada lista de abajo se queda en su carpeta anterior sin ningún cambio y sigue funcionando allí. Continuar lo intenta de nuevo.",
+        "moved_one": "Ahora se guarda con el nombre de su canal, junto con sus notas. Las rutas guardadas se trasladaron con los archivos.",
+        "moved_many": "Cada una se guarda ahora con el nombre de su canal, junto con sus notas. Las rutas guardadas se trasladaron con los archivos.",
+        "moved_other": "Cada una se guarda ahora con el nombre de su canal, junto con sus notas. Las rutas guardadas se trasladaron con los archivos."
+      },
+      "state": {
+        "moving": "Trasladándose ahora",
+        "queued": "Esperando su turno"
+      },
+      "wait": {
+        "channel_unknown": "YouTube aún no ha indicado el canal de esta lista. Tras su próxima comprobación se trasladará sola.",
+        "not_run": "No se intentó: la ejecución se detuvo antes del turno de esta lista.",
+        "no_hard_links": "El disco de {{path}} no puede dar a un archivo un segundo nombre (un enlace duro), que es como SubSmelt mueve un archivo sin reemplazar nunca otro. Allí no se traslada nada automáticamente.",
+        "stopped": "Su traslado empezó y no terminó. Abre la lista para ver qué lo detuvo.",
+        "error": "Su traslado no se ejecutó: {{error}}"
+      },
+      "files_one": "{{count}} archivo",
+      "files_many": "{{count}} archivos",
+      "files_other": "{{count}} archivos",
+      "more_one": "y {{count}} lista más",
+      "more_many": "y {{count}} listas más",
+      "more_other": "y {{count}} listas más",
+      "continue": "Continuar",
+      "keep": "Dejarla aquí",
+      "dismiss": "Descartar",
+      "withoutLinks": {
+        "title": "¿Mover sin enlaces duros?",
+        "message": "En este disco SubSmelt solo puede comprobar que la nueva ruta de un archivo está libre y después renombrar el archivo. Si otro programa escribe un archivo en esa ruta justo entre medias, el cambio de nombre lo reemplaza. Mientras tanto, SubSmelt detiene sus propias descargas y traducciones. Continúa solo si ahora mismo nada más escribe en la carpeta de descargas de YouTube ni en la carpeta de notas.",
+        "action": "Mover sin enlaces duros"
       }
     }
   },

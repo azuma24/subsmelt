@@ -1462,7 +1462,7 @@
       "name": "Nome",
       "nameHint": "Deixe em branco para mostrar o título dado pelo YouTube.",
       "nameHintRenamed": "No YouTube: {{title}}. Apague o nome para mostrar esse título de novo.",
-      "folderHint": "Downloads e notas são salvos nesta pasta.",
+      "folderHint": "Downloads e notas são salvos nesta pasta: primeiro a pasta do canal, depois a própria pasta da playlist.",
       "folderMoveHint": "Renomear a pasta move os downloads e as notas desta playlist para a nova. Aplicativos que sincronizam suas notas as veem como movidas.",
       "folderInUse": "{{title}} já salva nesta pasta. Escolha outro nome para que os arquivos e as notas de cada uma fiquem separados."
     },
@@ -1565,7 +1565,7 @@
       "noteCount_many": "{{count}} notas",
       "noteCount_other": "{{count}} notas",
       "noPlaylists": "Você ainda não segue nenhuma playlist. Adicione primeiro uma playlist ou um canal e depois compartilhe.",
-      "noneShared": "Nenhuma playlist está compartilhada ainda. Abra uma playlist, escolha Editar e ative Compartilhar com a base de conhecimento.",
+      "noneShared": "Nenhuma playlist está compartilhada ainda. Na página do YouTube, ative Compartilhar com a base de conhecimento para um canal, ou abra uma playlist, escolha Editar e ative ali.",
       "openYoutube": "Abrir playlists do YouTube",
       "guide": {
         "title": "Como outras ferramentas leem as notas compartilhadas",
@@ -1666,7 +1666,8 @@
         "volumeAway": {
           "media": "A pasta de downloads {{path}} está ausente ou vazia. Verifique se o volume correspondente está montado.",
           "notes": "A pasta de notas {{path}} está ausente ou vazia. Verifique se o volume correspondente está montado."
-        }
+        },
+        "spelled_otherwise": "A pasta {{path}} já está no disco, escrita de forma diferente da pasta que esta movimentação criaria. Renomeie uma delas para que as duas fiquem escritas igual."
       },
       "busy": {
         "download": "baixando {{titles}}",
@@ -1768,6 +1769,86 @@
           "done": "A movimentação foi esquecida. Nenhum arquivo foi movido."
         },
         "unfollowFirst": "Uma movimentação de pasta de {{title}} não terminou. Conclua-a pela playlist antes de deixar de segui-la."
+      }
+    },
+    "channel": {
+      "playlists_one": "{{count}} playlist",
+      "playlists_many": "{{count}} playlists",
+      "playlists_other": "{{count}} playlists",
+      "playlistsShown_one": "{{shown}} de {{count}} playlist exibida",
+      "playlistsShown_many": "{{shown}} de {{count}} playlists exibidas",
+      "playlistsShown_other": "{{shown}} de {{count}} playlists exibidas",
+      "sharing": {
+        "all": "Todas as playlists estão compartilhadas, inclusive as que você adicionar depois",
+        "none": "Nenhuma playlist está compartilhada",
+        "mixed": "Algumas playlists estão compartilhadas. Ative para compartilhar todas."
+      },
+      "sharedToast_one": "{{count}} playlist de {{channel}} está compartilhada com a base de conhecimento",
+      "sharedToast_many": "{{count}} playlists de {{channel}} estão compartilhadas com a base de conhecimento",
+      "sharedToast_other": "{{count}} playlists de {{channel}} estão compartilhadas com a base de conhecimento",
+      "unsharedToast_one": "{{count}} playlist de {{channel}} não está mais compartilhada com a base de conhecimento",
+      "unsharedToast_many": "{{count}} playlists de {{channel}} não estão mais compartilhadas com a base de conhecimento",
+      "unsharedToast_other": "{{count}} playlists de {{channel}} não estão mais compartilhadas com a base de conhecimento",
+      "renameFolder": "Renomear pasta do canal",
+      "unknown": "Canal ainda desconhecido",
+      "unknownHint": "O YouTube informa o canal de uma playlist na próxima verificação dela. Essas playlists então passam para o canal delas.",
+      "folderDialog": {
+        "title": "Renomear a pasta de {{channel}}",
+        "label": "Pasta do canal",
+        "hint_one": "{{count}} playlist desta pasta vai para a nova com seus downloads, legendas e notas. Aplicativos que sincronizam suas notas as veem como movidas.",
+        "hint_many": "As {{count}} playlists desta pasta vão para a nova com seus downloads, legendas e notas, uma playlist após a outra. Aplicativos que sincronizam suas notas as veem como movidas.",
+        "hint_other": "As {{count}} playlists desta pasta vão para a nova com seus downloads, legendas e notas, uma playlist após a outra. Aplicativos que sincronizam suas notas as veem como movidas.",
+        "action": "Renomear e mover",
+        "started": "A pasta de {{channel}} agora é {{folder}}. As playlists do canal estão sendo movidas para lá."
+      }
+    },
+    "placement": {
+      "label": "Pastas de canal",
+      "title": {
+        "running": "Movendo as playlists para as pastas dos canais",
+        "refused": "Nenhuma playlist foi movida para a pasta do canal",
+        "waiting_one": "{{count}} playlist ainda não está na pasta do canal",
+        "waiting_many": "{{count}} playlists ainda não estão nas pastas dos canais",
+        "waiting_other": "{{count}} playlists ainda não estão nas pastas dos canais",
+        "moved_one": "{{count}} playlist movida para a pasta do canal",
+        "moved_many": "{{count}} playlists movidas para as pastas dos canais",
+        "moved_other": "{{count}} playlists movidas para as pastas dos canais"
+      },
+      "body": {
+        "running_one": "{{count}} playlist movida até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
+        "running_many": "{{count}} playlists movidas até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
+        "running_other": "{{count}} playlists movidas até agora. Downloads e traduções das playlists abaixo esperam até que cada uma tenha sido movida.",
+        "waiting_one": "{{count}} playlist movida. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
+        "waiting_many": "{{count}} playlists movidas. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
+        "waiting_other": "{{count}} playlists movidas. Cada playlist abaixo fica na pasta antiga sem nenhuma alteração e continua funcionando lá. Continuar tenta de novo.",
+        "moved_one": "Agora ela é salva com o nome do canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos.",
+        "moved_many": "Cada uma agora é salva com o nome do seu canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos.",
+        "moved_other": "Cada uma agora é salva com o nome do seu canal, junto com as notas. Os caminhos armazenados acompanharam os arquivos."
+      },
+      "state": {
+        "moving": "Movendo agora",
+        "queued": "Aguardando a vez"
+      },
+      "wait": {
+        "channel_unknown": "O YouTube ainda não informou o canal desta playlist. Depois da próxima verificação, ela será movida sozinha.",
+        "not_run": "Não tentada: a execução parou antes da vez desta playlist.",
+        "no_hard_links": "O disco em {{path}} não consegue dar um segundo nome a um arquivo (um link físico), que é como o SubSmelt move um arquivo sem nunca substituir outro. Nada é movido lá automaticamente.",
+        "stopped": "A movimentação dela começou e não terminou. Abra a playlist para ver o que a interrompeu.",
+        "error": "A movimentação dela não foi executada: {{error}}"
+      },
+      "files_one": "{{count}} arquivo",
+      "files_many": "{{count}} arquivos",
+      "files_other": "{{count}} arquivos",
+      "more_one": "e mais {{count}} playlist",
+      "more_many": "e mais {{count}} playlists",
+      "more_other": "e mais {{count}} playlists",
+      "continue": "Continuar",
+      "keep": "Deixar aqui",
+      "dismiss": "Dispensar",
+      "withoutLinks": {
+        "title": "Mover sem links físicos?",
+        "message": "Neste disco, o SubSmelt só consegue verificar se o novo caminho de um arquivo está livre e então renomear o arquivo. Se outro programa gravar um arquivo nesse caminho nesse intervalo, a renomeação o substitui. Enquanto isso, o SubSmelt pausa os próprios downloads e traduções. Continue só se nada mais estiver gravando na pasta de downloads do YouTube ou na pasta de notas agora.",
+        "action": "Mover sem links físicos"
       }
     }
   },
