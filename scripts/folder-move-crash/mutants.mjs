@@ -151,8 +151,8 @@ const MUTANTS = [
   [
     "two files that look alike read as one file under two names",
     `${MOVE}/classify.ts`,
-    'return state === "both" && oneFile ? "linked" : state;',
-    'return state === "both" ? "linked" : state;',
+    "if (!oneFile) return state;",
+    "if (false) return state;",
   ],
 ];
 
