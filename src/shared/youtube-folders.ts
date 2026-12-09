@@ -42,6 +42,8 @@ export type FolderMoveRefusal =
   /** Another playlist's unfinished move uses the folder, at either end. */
   | { code: "folder_reserved"; playlist: FollowRef }
   | { code: "symlink"; path: string }
+  /** The disk holds a folder on the way under another spelling of the same name, such as another case. */
+  | { code: "spelled_otherwise"; path: string }
   /** The disk refused to say what is at the path. A folder that cannot be read is never taken for an empty one. */
   | { code: "unreadable"; path: string; system: string }
   /** The download or notes folder is missing or empty, as an unmounted volume is. */

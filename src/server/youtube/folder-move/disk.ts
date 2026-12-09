@@ -130,6 +130,22 @@ export class DiskReading {
     return entry?.isSymbolicLink() ? dir : null;
   }
 
+  /**
+   * A folder on the way that the disk holds under another spelling of the same name ("serenity" for
+   * "Serenity"). On a disk that ignores case, files sent to the new spelling would land in the old one,
+   * where a reading by exact names does not find them.
+   */
+  async spelledOtherwise(root: string, dir: string): Promise<string | null> {
+    if (dir === root || path.dirname(dir) === dir) return null;
+    const above = await this.spelledOtherwise(root, path.dirname(dir));
+    if (above) return above;
+    const names = await this.names(path.dirname(dir));
+    if (!names || names.has(path.basename(dir))) return null;
+    const key = folderKey(path.basename(dir));
+    const other = [...names.keys()].find((name) => folderKey(name) === key);
+    return other === undefined ? null : path.join(path.dirname(dir), other);
+  }
+
   async filesBelow(root: string, dir: string, nested: boolean): Promise<string[]> {
     const entries = await this.folder(root, dir);
     if (!entries) return [];

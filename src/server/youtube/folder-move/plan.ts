@@ -14,14 +14,14 @@ import {
   type FolderMoveRefusal,
   type FollowRef,
 } from "../../../shared/youtube-folders.js";
-import { parseFolderName, readPlaylists, type YoutubePlaylist } from "../playlists.js";
+import { readPlaylists, type YoutubePlaylist } from "../playlists.js";
 import type { YoutubeStore } from "../store.js";
 import { COMPETING, standingOf } from "./classify.js";
 import { DiskFault, DiskReading, diskPath, eachLimited, readListing } from "./disk.js";
 import { pendingMove, pendingMoves } from "./intent.js";
 import { OBSTACLE, TREES, type ManifestEntry, type Roots, type Tree } from "./manifest.js";
 import { movedPath, ownFile, treeOf, type StoredMove } from "./move.js";
-import { foldersOf, notesFolderOf, parentOf, sharing, sharingNotes } from "./own-folders.js";
+import { destinationOf, foldersOf, nests, notesFolderOf, sharing, sharingNotes } from "./own-folders.js";
 import { shownPath } from "./steps.js";
 
 export { movedPath, treeOf, type StoredMove } from "./move.js";
@@ -65,14 +65,15 @@ interface Draft {
 }
 
 function draftMove(store: YoutubeStore, playlist: YoutubePlaylist, raw: unknown): Draft {
-  const name = parseFolderName(raw);
-  const toFolder = name.ok ? [parentOf(playlist.folder), name.value].filter(Boolean).join("/") : playlist.folder;
+  const name = destinationOf(playlist.folder, raw);
+  const toFolder = name.ok ? name.folder : playlist.folder;
   const others = readPlaylists().filter((other) => other.id !== playlist.id);
   const { media, notes } = foldersOf({ from: playlist.folder, to: toFolder });
   const sharedWith = sharing(playlist.folder, others);
+  // A folder that moves into itself (Serenity to Serenity/Videos) goes file by file, as a shared one does.
   const split = {
-    media: sharedWith.length > 0,
-    notes: sharingNotes(notesFolderOf(playlist.folder), others).length > 0,
+    media: sharedWith.length > 0 || nests({ from: playlist.folder, to: toFolder }),
+    notes: sharingNotes(notesFolderOf(playlist.folder), others).length > 0 || (notes !== null && nests(notes)),
   };
   const videoIds = store.db
     .prepare("SELECT video_id FROM youtube_videos WHERE playlist_id = ?")
@@ -138,18 +139,25 @@ function namingRefusals(store: YoutubeStore, draft: Draft, holdsLock: boolean): 
 interface Manifest {
   entries: ManifestEntry[];
   links: string[];
+  /** Folders on the way to a new folder that the disk holds under another spelling of the same name. */
+  respelled: string[];
 }
 
 async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Promise<Manifest> {
   const entries: ManifestEntry[] = [];
   const links: string[] = [];
+  const respelled: string[] = [];
+  const shown = (tree: Tree, file: string) => path.relative(roots[tree], file).split(path.sep).join("/");
   for (const tree of TREES) {
     const { folders, split } = treeOf(move, tree);
     if (!folders) continue;
     for (const folder of [folders.from, folders.to]) {
       const link = await disk.linkOnTheWay(roots[tree], diskPath(roots, tree, folder));
-      if (link) links.push(path.relative(roots[tree], link).split(path.sep).join("/"));
+      if (link) links.push(shown(tree, link));
     }
+    const other = await disk.spelledOtherwise(roots[tree], diskPath(roots, tree, folders.to));
+    // A change of case alone renames the folder itself, which is the one spelling the disk has.
+    if (other && other !== diskPath(roots, tree, folders.from)) respelled.push(shown(tree, other));
     const dir = diskPath(roots, tree, folders.from);
     const names = (await disk.filesBelow(roots[tree], dir, !split)).filter(
       (name) => !split || ownFile(tree, name, move),
@@ -164,7 +172,7 @@ async function manifestOf(move: StoredMove, roots: Roots, disk: DiskReading): Pr
     });
   }
   entries.sort((a, b) => TREES.indexOf(a.tree) - TREES.indexOf(b.tree) || (a.from < b.from ? -1 : 1));
-  return { entries, links: links.sort() };
+  return { entries, links: links.sort(), respelled: respelled.sort() };
 }
 
 const downloadRoot = (): string =>
@@ -338,10 +346,11 @@ async function readDisk(
   disk: DiskReading,
 ): Promise<FolderMoveRefusal[]> {
   return faultsAsRefusals(roots, async () => {
-    const { entries, links } = await manifestOf(move, roots, disk);
+    const { entries, links, respelled } = await manifestOf(move, roots, disk);
     move.entries = entries;
     const linked: FolderMoveRefusal[] = links.slice(0, 1).map((link) => ({ code: "symlink", path: link }));
-    return [...linked, ...(await diskRefusals(store, move, roots, disk))];
+    const spelled: FolderMoveRefusal[] = respelled.slice(0, 1).map((file) => ({ code: "spelled_otherwise", path: file }));
+    return [...linked, ...spelled, ...(await diskRefusals(store, move, roots, disk))];
   });
 }
 
