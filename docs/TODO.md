@@ -4,6 +4,146 @@ Known gaps with no work in progress. How SubSmelt works today is in
 [CURRENT-STATE.md](CURRENT-STATE.md). Shipped work is in
 [../CHANGELOG.md](../CHANGELOG.md).
 
+## 1.0.3
+
+The plan for the next release. 1.0.2 shipped on 2026-12-09.
+
+### Vocal separation before transcription
+
+- [ ] **Choose the model.** The prototype used UVR-MDX-NET Voc_FT on
+      onnxruntime, which has no licence that allows bundling. Candidates:
+      MERL's MRX (MIT weights, separate dialogue, music and effects outputs;
+      needs a one-time ONNX export) or Kim_Vocal_2 (its trainer permits any
+      use). Neither is measured yet: run the prototype's scripts on both.
+      NVIDIA's public models do not fit (non-commercial weights trained on
+      noise, or closed).
+- [ ] **Build it as an option, off by default,** in the Whisper backend
+      before recognition. Decided: on the CPU when the backend has no GPU
+      (about 21 to 26 minutes for a two-hour film), on the GPU when it has
+      one (about 4 minutes with CoreML). Keep sending 16 kHz audio; it holds
+      most of the gain.
+- [ ] **CoreML needs its batch size fixed to 1** and the ML Program format,
+      or it takes none of the model's nodes and runs on the CPU without
+      saying so.
+- [ ] **Windows needs a GPU runtime for it** (the installer bundles CUDA
+      for Whisper only), or the option says a film takes about 20 minutes
+      longer.
+- [ ] **Tell the user that song lyrics stay.** The model keeps a singer's
+      voice, so lyrics reach the transcript.
+- [ ] **This changes the backend,** so 1.0.3 ships `whisper-v1.0.3` with the
+      app, not the app alone.
+
+What the prototype measured: under an orchestral bed at -10 dB the word
+error rate fell from 0.54 to 0.12 (Whisper small) and 0.51 to 0.08
+(large-v3-turbo); clean speech was unharmed; output timing was sample-exact.
+One clip per cell, so differences under about 0.05 are noise.
+
+### Left open by 1.0.2
+
+1.0.2's features merged on passing CI and the automated review, without an
+independent review. These are the gaps their builders reported.
+
+**YouTube channel folders and folder moves**
+
+- [ ] **No move has run on a real network share.** Try "Move all into
+      channel folders" on the NAS volume: whether it hard-links, slow
+      renames, rounded file times, stale handles.
+- [ ] **The multi-playlist run is not crash-tested in the repo.** A kill
+      matrix for it exists on the local branch
+      `wip/channel-batch-crash-harness` (90 of 90 cells passed on an earlier
+      commit, when the run started at start-up). Port it to the button and
+      add it to `scripts/folder-move-crash/`, with `mutants.mjs` entries for
+      the placement guards.
+- [ ] **The move without hard links has a window** in which a file another
+      program writes can be replaced. It asks first; closing the window
+      needs another way to claim the destination.
+- [ ] **Convert and embedded-subtitle extraction do not ask whether a move
+      holds the folder.** They fail cleanly and can leave a stray file.
+- [ ] **A move record that names no checkable folder has no way out in the
+      app.**
+- [ ] **A transcription-history file with corrupt JSON reads as empty,** so
+      a move carries nothing from it.
+- [ ] **The hard-link probe leaves two empty dot-files** in the download
+      and notes folders when it is stopped midway; the next probe removes
+      them.
+
+**Transcribe again as…**
+
+- [ ] **A transcript made before 1.0.2 offers it only while its run is among
+      the last 100 in the history.**
+- [ ] **"Edited since" goes by the file's time,** so a tool that keeps file
+      times, or a share whose clock runs behind, hides an edit.
+- [ ] **A crash while a Corrections rule rewrites the new transcript leaves
+      a duplicate transcript** under the fallback name.
+- [ ] **An ordinary transcription can still write its fallback name over a
+      file that is there** (`<stem>.<fmt>`); only re-transcriptions check.
+- [ ] Never run against the real Whisper backend.
+
+**Transcript cleanup: changed lines and Restore original**
+
+- [ ] **A crash between writing the cleaned file and recording its edits
+      shows "no record".**
+- [ ] **Writers of translation outputs do not end a cleanup record,** so a
+      file written where a cleaned transcript was deleted outside SubSmelt
+      can meet a stale record; only the per-line check guards it.
+
+**Translation review**
+
+- [ ] **A source whose text changed under the same timings is not noticed**
+      by Review now; a finished job records no key of its source.
+- [ ] No browser test clicks Review now through to a fix-mode run, and none
+      covers a review in parallel or split connection mode.
+
+**Library flags and per-folder options**
+
+- [ ] **Measure the background quality count and the jobs list on a library
+      of thousands of files.**
+- [ ] **A translation changed outside SubSmelt keeps its old count** until
+      its preview opens.
+- [ ] **Going back to 1.0.1 can drop a folder record** that sets only the
+      three new options.
+- [ ] Per-folder options are untried through the real YouTube pipeline.
+
+**Everywhere**
+
+- [ ] **The nine translated locales of 1.0.2's strings were written without
+      a native reader.**
+- [ ] `src/server/routes/youtube.ts` has an unused import that Biome warns
+      about on every lint run.
+
+### Tests and CI
+
+- [ ] **Decide what a pull request runs.** A PR uses about 955 s of runner
+      time. Docker arm64 on `main` only saves about 94 s, Node 26.0.0 on
+      `main` only about 153 s; neither shortens the wait, because the
+      browser job is the longest.
+- [ ] **Three browser workers in CI** measured 130 s against 179 s on a
+      4-CPU Linux machine; untried on GitHub's runners.
+- [ ] **Six unit files at a time** measured 55 s against 77 s on Linux; it
+      needs its own CI command, since Node ignores the setting from the
+      environment.
+- [ ] **Idle queue workers sleep up to 5 s** before taking a job; waking
+      them when a job ends would shorten many queue tests and the app's own
+      pick-up time.
+- [ ] **A stopped connection retry keeps its 5 s timer,** which holds two
+      route test files open.
+- [ ] The listen-failure test hung for 30 s once, on its first run, cause
+      unknown.
+
+### Carried over
+
+- [ ] **Speaker labels in subtitles.** Nemotron-3-Diarization is
+      commercially usable and runs in the runtime the backend already has.
+      A diarization swap was set aside before, so this is its own decision.
+- [ ] **Keep the Library's view settings on the server,** so the per-folder
+      sort follows the user to another browser.
+- [ ] **A VTT file loses its NOTE and STYLE blocks when SubSmelt rewrites
+      it.**
+- [ ] **A cue cleared to nothing is dropped by ffmpeg** when the subtitle is
+      muxed.
+- [ ] **Mirror pull requests to Forgejo again.** PRs #11 to #17 went to
+      GitHub only; the agents' Forgejo API token answers 401.
+
 ## Security
 
 - [ ] **SubSmelt has no authentication and binds `0.0.0.0`.** The README says
@@ -81,7 +221,6 @@ excluded.
 
 ## Open questions
 
-- [ ] **Vocal separation before transcription: which model?** Planned for 1.0.3. A prototype with UVR-MDX-NET Voc_FT on onnxruntime cut the word error rate 3 to 6 times under loud instrumental music (0.54 to 0.12 at -10 dB with Whisper small), did no harm on clean speech and kept timing sample-exact. It keeps a singer's voice, so song lyrics still reach the transcript. Voc_FT has no licence that allows bundling. Candidates: MERL's MRX (MIT weights, separate dialogue, music and effects outputs; needs a one-time ONNX export and the same measurements) or Kim_Vocal_2 (its trainer permits any use; unmeasured). NVIDIA's public models do not fit: non-commercial weights trained on noise, or closed. Decided already: run on the CPU when the backend has no GPU (about 21 to 26 minutes for a two-hour film) and on the GPU when it has one (about 4 minutes with CoreML, batch size fixed to 1); 16 kHz input is enough.
 - [ ] **A resumed job can mix two models' wording in one file**, because the
       work key (`translator/work-key.ts`) leaves out the model. Add the model
       to the key, or leave it.
