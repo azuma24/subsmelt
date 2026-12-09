@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { updateJob, type JobRow } from "../db.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
+import { cleanupRestored, recordCleanup } from "../cleanup-changes.js";
 import { editCueTexts, rewriteSubtitleFile } from "../corrections.js";
 import { errorMessage } from "../errors.js";
 import { logger } from "../logger.js";
-import { contentSha, markTranscript, transcriptMark } from "../transcript-marks.js";
+import { contentSha, markTranscript, transcriptMark, type TranscriptMark } from "../transcript-marks.js";
 import { controlledAbortError } from "../translator/ai-client.js";
 import { isAbort } from "../translator/chunk-translator.js";
 import { ContextOverflowError } from "../translator/context-overflow.js";
@@ -14,7 +15,7 @@ import type { CueEdit } from "../translator/cue-edits.js";
 import { type AskLlm, createJsonAsk } from "../translator/json-ask.js";
 import { CLEANUP_REQUEST, proposeCleanup } from "../translator/transcript-cleanup.js";
 import { correctCueText, type CompiledCorrection } from "../../shared/corrections.js";
-import type { TranscriptCleanup } from "../../shared/transcript-cleanup.js";
+import type { TranscriptCleanup, TranscriptCleanupSkip } from "../../shared/transcript-cleanup.js";
 
 export interface CleanupStep {
   job: JobRow;
@@ -34,9 +35,7 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
   const bytes = fs.readFileSync(job.srt_path);
   const sha = contentSha(bytes);
   const mark = transcriptMark(sha);
-  if (mark !== "transcribed") {
-    return { status: "skipped", reason: mark === "cleaned" ? "already_cleaned" : "not_transcript" };
-  }
+  if (mark !== "transcribed") return { status: "skipped", reason: skipReason(job.srt_path, mark) };
   try {
     const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     const texts = cuesOf(parseSubtitle(content, formatOf(job.srt_path))).map((cue) => String(cue.data?.text ?? ""));
@@ -57,6 +56,11 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
     }
     // After the rename: a crash before it leaves these bytes on disk, to clean on the next run.
     markTranscript(sha, "cleaned");
+    recordCleanup(
+      job.srt_path,
+      texts.length,
+      edits.map(({ index, text }) => ({ index, before: texts[index - 1], after: text })),
+    );
     return { status: "cleaned", lines: edits.length };
   } catch (error) {
     if (isAbort(error) || error instanceof DependencyUnavailableError) throw error;
@@ -66,6 +70,11 @@ async function cleanTranscript(step: CleanupStep): Promise<TranscriptCleanup> {
     });
     return { status: "skipped", reason: "not_saved" };
   }
+}
+
+function skipReason(srtPath: string, mark: TranscriptMark | null): TranscriptCleanupSkip {
+  if (mark !== "cleaned") return "not_transcript";
+  return cleanupRestored(srtPath) ? "restored" : "already_cleaned";
 }
 
 function reapplyPlainRules(
@@ -109,6 +118,7 @@ function report({ job, srtName }: CleanupStep, outcome: TranscriptCleanup): void
 const SKIP_REASONS = {
   not_transcript: "not a transcript SubSmelt wrote, or changed since",
   already_cleaned: "already cleaned",
+  restored: "restored to its text before the cleanup, so it is not cleaned again",
   not_saved: "the cleaned transcript could not be saved",
   no_answer: "the LLM gave no usable answer, so the transcript stays as transcribed and the next run tries again",
 } as const;
