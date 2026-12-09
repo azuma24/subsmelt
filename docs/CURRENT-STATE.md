@@ -872,7 +872,9 @@ questions, and every writer asks one of them:
 | --- | --- | --- |
 | A translation claim | `claimPendingJob` in `db.ts`, from `queue.ts` | The job stays waiting; the next job that is not held is claimed |
 | A translation output, the fixes a review writes, the editor, quality Fix | `writeSubtitleFile` in `translator/cue-edits.ts` | Throws `HeldByFolderMove` |
-| The editor, a review suggestion applied, and quality Fix | `refuseOutputInUse` in `routes/job-cues.ts` | 409 `folder_move_pending`, naming the playlist |
+| The editor, a review suggestion applied (one or all), and quality Fix | `refuseOutputInUse` in `routes/job-cues.ts`, which `routes/job-review.ts` also asks | 409 `folder_move_pending`, naming the playlist |
+| Review now, a review of a finished translation that waits for the queue | `claimPendingJob` in `db.ts`, from `queue.ts` | The review stays queued; a running one counts as a translation in the busy refusal |
+| Transcribe again | `withTranscriptionRun` refuses the run. Between writing the new transcript and removing the old files the item stays on the Transcribe page, which the busy refusal reads, so no move starts or is finished meanwhile | The item fails with the hold's message, before any file is removed |
 | Corrections, applied or put back | `rewriteSubtitleFile` in `corrections.ts` | The file's result carries the message |
 | A transcription | `withTranscriptionRun` in `transcription/runtime.ts` | Throws `HeldByFolderMove` |
 | A note | `exportNoteForVideo` in `youtube/note-export.ts` | `NoteExportError` `folder_move`, 409 |
