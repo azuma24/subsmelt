@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../errors.js";
+import { changingFiles, folderMoveHolding } from "../folder-move-lock.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { noSpeechVideos } from "../transcription-history.js";
@@ -118,35 +119,42 @@ export async function dateDownloadedMedia(
   const result: MediaDating = { dated: 0, alreadyDated: 0, missing: 0, unknown: 0, failed: 0 };
   const retryAt = new Date(now.getTime() + UNDATED_RETRY_MS).toISOString();
   const downloaded = store.downloadedMedia(now.toISOString());
-  for (const { videoId, mediaPath, datedMtimeMs } of downloaded) {
-    if (stop.stopped) break;
-    const file = path.join(MEDIA_DIR, mediaPath);
+  /** Dates one file; false once the pass was told to stop. */
+  const dateOne = async ({ videoId, mediaPath, datedMtimeMs }: (typeof downloaded)[number]): Promise<boolean> => {
+    if (stop.stopped) return false;
+    // Read again: a folder move this file waited for has given it a new path.
+    const file = path.join(MEDIA_DIR, store.getVideo(videoId)?.media_path ?? mediaPath);
+    // A move that has not finished tells its files apart by their time: they are dated at a start after it ends.
+    if (folderMoveHolding(file)) return true;
     const stat = await fs.promises.lstat(file).catch(() => null);
     if (!stat?.isFile()) {
       result.missing += 1;
       store.mediaDatingWaits(videoId, retryAt);
-      continue;
+      return true;
     }
     if (datedMtimeMs !== null && sameTime(stat.mtimeMs, datedMtimeMs)) {
       result.alreadyDated += 1;
-      continue;
+      return true;
     }
     const date = await knownUploadTime(store, file, videoId);
     if (!date) {
       result.unknown += 1;
       store.mediaDatingWaits(videoId, retryAt);
-      continue;
+      return true;
     }
     if (sameTime(stat.mtimeMs, date.getTime())) result.alreadyDated += 1;
-    else if (stop.stopped) break;
+    else if (stop.stopped) return false;
     else if (await stop.changes(file, dateMediaFile(file, date))) result.dated += 1;
     else {
       result.failed += 1;
       store.mediaDatingWaits(videoId, retryAt);
-      continue;
+      return true;
     }
     store.mediaDated(videoId, date.getTime());
-  }
+    return true;
+  };
+  // A folder move tells its files apart by their time, so a file is dated only while no move runs.
+  for (const media of downloaded) if (!(await changingFiles(() => dateOne(media)))) break;
   if (downloaded.length > 0)
     logger.info(
       "youtube",

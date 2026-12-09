@@ -90,6 +90,8 @@ function rig(
   savePlaylist({
     id: PL,
     title: "AI",
+    youtubeTitle: "AI",
+    name: null,
     folder: "AI",
     enabled: true,
     mode: "auto",
@@ -178,6 +180,36 @@ const row = (store: Store) => {
     subtitle_path: v.subtitle_path,
   };
 };
+
+test("no subtitles are made for a playlist whose folder move did not finish, and they are once it has", async (t) => {
+  const { store, worker } = rig(t, {
+    taskIds: [ENG],
+    info: { language: "en", subtitles: { en: [{}] } },
+  });
+  const { writeIntent } = await import("./folder-move/intent.js");
+  writeIntent({
+    playlistId: PL,
+    mode: "whole",
+    folder: { from: "AI", to: "Talks" },
+    media: { from: "YouTube/AI", to: "YouTube/Talks" },
+    notes: { from: "AI", to: "Talks" },
+    split: { media: false, notes: false },
+    videoIds: [VID],
+    entries: [],
+  });
+  const forgetMove = () => db.default.prepare("DELETE FROM youtube_folder_moves").run();
+  t.after(forgetMove);
+
+  await worker.drainSubtitles();
+  assert.deepEqual([captionRuns(), row(store).status, filesOnDisk()], [[], "transcribing", {}]);
+
+  forgetMove();
+  await worker.drainSubtitles();
+  assert.deepEqual(
+    [captionRuns(), row(store).subtitle_path],
+    [["^en$"], "YouTube/AI/Short talk [iSn77jvjojA].eng.srt"],
+  );
+});
 
 test("creator captions give the transcript and one language, the same language is copied, and the rest becomes a translation job", async (t) => {
   const { store, worker, events, queueStarts, whisper } = rig(t, {

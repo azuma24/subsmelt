@@ -1,3 +1,4 @@
+import type { StoppedFolderMove } from "./youtube-folders.js";
 export const VIDEO_STATUSES = [
   "new",
   "queued",
@@ -49,6 +50,8 @@ export interface ChannelInclude {
 export interface YoutubePlaylist {
   id: string;
   title: string;
+  youtubeTitle: string;
+  name: string | null;
   folder: string;
   enabled: boolean;
   mode: PlaylistMode;
@@ -70,8 +73,7 @@ export interface YoutubePlaylist {
   secondBrainExport: boolean;
 }
 
-/** The fields a user sets when following or editing. id and title come from YouTube. */
-export type PlaylistFields = Omit<YoutubePlaylist, "id" | "title">;
+export type PlaylistFields = Omit<YoutubePlaylist, "id" | "title" | "youtubeTitle">;
 
 export interface PlaylistSyncState {
   lastCheckedAt: string | null;
@@ -135,6 +137,7 @@ export interface YoutubePlaylistSummary extends YoutubePlaylist {
   };
   counts: PlaylistCounts;
   undo: BackfillUndo | null;
+  folderMove: StoppedFolderMove | null;
 }
 
 /**
@@ -330,6 +333,7 @@ export interface YoutubePreview {
   count: number;
   unavailable: number;
   followed: boolean;
+  name: string;
   folder: string;
   entries: YoutubePreviewEntry[];
 }

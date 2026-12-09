@@ -1,4 +1,5 @@
 import path from "node:path";
+import { folderMoveCount, folderMoveRunning, untilNoFolderMove } from "./folder-move-lock.js";
 import { folderPolicy, type FolderPolicy } from "./folder-settings.js";
 import { caseKey } from "./media-paths.js";
 import { addIntakeSources, byNameLength, decideIntake } from "./scanner/intake.js";
@@ -35,8 +36,14 @@ export interface LibraryWalk {
 }
 
 export async function scanFolder(createJobs = true, options?: ScanOptions): Promise<ScanResult> {
-  const walk = await walkLibrary(options);
-  return createJobs ? walk.commit() : walk.draft();
+  if (!createJobs) return (await walkLibrary(options)).draft();
+  // A walk that a folder move overlapped saw files at paths they have left: jobs come from a walk made after it.
+  for (;;) {
+    if (folderMoveRunning()) await untilNoFolderMove();
+    const moves = folderMoveCount();
+    const walk = await walkLibrary(options);
+    if (!folderMoveRunning() && moves === folderMoveCount()) return walk.commit();
+  }
 }
 
 export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {

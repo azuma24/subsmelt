@@ -22,7 +22,7 @@ const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker } = await import("./worker.js");
 const { registerYoutubeRoutes } = await import("../routes/youtube.js");
 fs.mkdirSync(path.join(root, "Talks"), { recursive: true });
-savePlaylist({ id: PL, title: "Talks", ...defaultPlaylistFields("Talks") });
+savePlaylist({ id: PL, title: "Talks", youtubeTitle: "Talks", ...defaultPlaylistFields("Talks") });
 const db = new Database(":memory:");
 const store = new YoutubeStore(db, { notesRoot: root });
 const worker = new YoutubeWorker(store, { now: () => new Date(T0) });
@@ -188,6 +188,7 @@ test("selection changes move the revision and add no note event; an unfollow lea
   savePlaylist({
     id: SECOND,
     title: "Private",
+    youtubeTitle: "Private",
     ...defaultPlaylistFields("Talks/Private: 2026"),
     secondBrainExport: true,
   });

@@ -180,6 +180,29 @@ export function removeFolderSettings(folder: string): void {
   if (deleteRecord.run(folder).changes > 0) revision++;
 }
 
+const selectUnder = db
+  .prepare("SELECT path FROM folder_settings WHERE path = ? OR substr(path, 1, length(?) + 1) = ? || '/'")
+  .pluck();
+const renameRecord = db.prepare("UPDATE folder_settings SET path = ? WHERE path = ?");
+const renameTaskLinks = db.prepare("UPDATE folder_tasks SET folder = ? WHERE folder = ?");
+const renameBaseline = db.prepare("UPDATE folder_baseline SET folder = ? WHERE folder = ?");
+const renameBaselineItems = db.prepare(
+  "UPDATE folder_baseline SET path_key = ? || substr(path_key, length(?) + 1) WHERE substr(path_key, 1, length(?) + 1) = ? || '/'",
+);
+
+export function moveFolderSettings(from: string, to: string): void {
+  const folders = selectUnder.all(from, from, from) as string[];
+  db.pragma("defer_foreign_keys = ON");
+  for (const folder of folders) {
+    const target = to + folder.slice(from.length);
+    renameRecord.run(target, folder);
+    renameTaskLinks.run(target, folder);
+    renameBaseline.run(target, folder);
+  }
+  renameBaselineItems.run(to, from, from, from);
+  if (folders.length > 0) revision++;
+}
+
 export interface FolderPolicy {
   at(folder: string): ResolvedFolderSettings;
   leftAlone(item: string): LeftAlone | undefined;

@@ -20,6 +20,8 @@ const hour = (n: number) => new Date(DEC.getTime() + n * 3_600_000);
 const follow = (backfill: Backfill): YoutubePlaylist => ({
   id: PL,
   title: "AI",
+  youtubeTitle: "AI",
+  name: null,
   folder: "AI",
   enabled: true,
   mode: "auto",

@@ -1397,7 +1397,7 @@
       "routeCaptions": "創作者已上傳該語言的字幕：SubSmelt 會下載。",
       "routeTranslate": "否則：先轉錄，再翻譯。",
       "languagesHint": "語言來自你的翻譯清單。口語語言的轉錄文字一律會保留，供你的筆記使用。",
-      "more": "更多選項：下載時機、字幕、資料夾",
+      "more": "更多選項：下載時機和字幕",
       "modeLabel": "下載新影片",
       "modeAuto": "自動",
       "modeManual": "按下「下載」時",
@@ -1432,7 +1432,13 @@
         "shorts": "Shorts",
         "live": "直播",
         "includeHint": "預設為關閉。你排除的內容會列在「已略過」中。"
-      }
+      },
+      "name": "名稱",
+      "nameHint": "留空則顯示 YouTube 上的標題。",
+      "nameHintRenamed": "YouTube 上的標題：{{title}}。清空名稱即可再次顯示這個標題。",
+      "folderHint": "下載內容和筆記會儲存在這個資料夾。",
+      "folderMoveHint": "重新命名資料夾會把這份播放清單的下載內容和筆記移到新資料夾。同步你筆記的應用程式會將它們視為已移動。",
+      "folderInUse": "{{title}} 已經儲存到這個資料夾。請換個名稱，讓兩者的檔案和筆記分開存放。"
     },
     "removedCount": "已從播放清單中移除",
     "actions": {
@@ -1558,6 +1564,139 @@
         "refreshFailed": "無法重新整理共享狀態：{{message}}"
       },
       "folderWithheld": "此資料夾中也有未共享播放清單的筆記。在工具讀取檔案之前，請透過「編輯」、「更多選項」、「資料夾」為此播放清單設定獨立的資料夾。"
+    },
+    "onYoutube": "YouTube 上的標題：{{title}}",
+    "folderMove": {
+      "title": "要移動資料夾嗎？",
+      "summary": "{{files}}和 {{notes}}會移到新資料夾。之後的下載、字幕和翻譯都會在那裡繼續。",
+      "files_other": "{{count}} 個檔案",
+      "notes_other": "{{count}} 篇筆記",
+      "downloads": "下載內容",
+      "notesFolder": "筆記資料夾中的筆記",
+      "from": "原位置",
+      "to": "新位置",
+      "split": "{{folder}} 會保留給其他使用它的追蹤項目（{{titles}}）。只有這份播放清單的檔案和筆記會移出。",
+      "mirror": "同步你筆記的應用程式會把每篇筆記視為移動，而不是刪除後再新增。",
+      "confirm": "移動資料夾並儲存",
+      "moving": "正在移動檔案…",
+      "progress": "正在移動檔案：{{done}}/{{total}}",
+      "back": "返回",
+      "failedUnchanged": "移動在 {{path}} 停止：{{cause}}。所有檔案都已回到原處，沒有任何變更。",
+      "failedPending": "移動在 {{path}} 停止：{{cause}}。移動尚未完成。播放清單會顯示檔案所在位置以及接下來該怎麼做。",
+      "cause": {
+        "missing": "此檔案不在兩個資料夾中的任何一個",
+        "changed": "此檔案不是移動清單中記錄的那個檔案",
+        "both": "此檔案同時在兩個資料夾中",
+        "blocked": "此檔案要移到的路徑上已有別的東西",
+        "shadowed": "此檔案已在新資料夾中，而另一個檔案佔用了它原來的名稱",
+        "conflict": "兩個資料夾中都有別的檔案使用此檔案的名稱",
+        "not_at_new": "有些檔案不在新路徑上",
+        "path_taken": "要移到的路徑上已有別的東西",
+        "not_one_file": "它已不再是同時擁有兩個名稱的同一個檔案",
+        "link": "它是連結，或需要經由連結存取，而 SubSmelt 不會透過連結移動檔案",
+        "unreadable": "它無法讀取，因此 SubSmelt 不知道裡面有什麼。系統訊息：{{system}}",
+        "records": "無法改寫已儲存的路徑。系統訊息：{{system}}",
+        "unsaved": "檔案已移動，已儲存的路徑也已跟上，但更正規則的資料夾、轉錄記錄或無語音影片清單未能儲存。系統訊息：{{system}}",
+        "system": "系統訊息：{{system}}"
+      },
+      "savedAfterMove": "資料夾已移動，但其他變更未儲存：{{error}}",
+      "refusal": {
+        "invalidName": {
+          "empty": "請輸入資料夾名稱。",
+          "reserved_character": "資料夾名稱不能包含 / \\ : * ? \" < > | 或控制字元。",
+          "dot_edge": "資料夾名稱不能以句點開頭或結尾。",
+          "device_name": "Windows 將這個名稱保留給裝置使用。請另選一個名稱。",
+          "too_long": "資料夾名稱最多 80 個字元。",
+          "no_note_name": "名稱至少需要一個筆記資料夾能使用的文字或數字。"
+        },
+        "same_folder": "這已經是這份播放清單使用的資料夾。",
+        "download_root": "「設定」中的 YouTube 下載資料夾位於媒體資料夾之外。",
+        "folder_in_use": "{{title}} 已經儲存到那個資料夾。請換個名稱。",
+        "target_exists": "{{path}} 已存在且內有檔案。請換個名稱。",
+        "target_has_records": "SubSmelt 仍有 {{path}} 中檔案的記錄。請換個名稱。",
+        "source_missing": "磁碟上找不到 {{path}}。請確認它所在的磁碟區已掛載。",
+        "move_pending": "{{title}} 的資料夾移動尚未完成。請先開啟該播放清單並選擇「完成移動」。",
+        "busy": "SubSmelt 正在處理這個資料夾，因此無法移動：{{work}}。完成後再試一次。",
+        "backup_in_the_way": "SubSmelt 仍保留先前同名資料夾的校正備份 {{path}}，這次移動會覆寫它。請換一個名稱。",
+        "folder_reserved": "{{title}} 尚未完成的資料夾移動正在使用該資料夾。請先完成那次移動，或選擇其他名稱。",
+        "symlink": "{{path}} 是連結，或需要經由連結存取。SubSmelt 不會透過連結移動檔案；請先把它換成真正的資料夾或檔案。",
+        "unreadable": "{{path}} 無法讀取，因此 SubSmelt 不知道裡面有什麼。請檢查其權限，並確認它所在的磁碟區已掛載。系統訊息：{{system}}",
+        "volumeAway": {
+          "media": "下載資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。",
+          "notes": "筆記資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。"
+        }
+      },
+      "busy": {
+        "download": "正在下載 {{titles}}",
+        "subtitles": "正在為 {{titles}} 製作字幕",
+        "transcription": "正在轉錄 {{titles}}",
+        "translation": "正在翻譯 {{titles}}",
+        "transcribe_queue": "{{titles}} 正在「轉錄」頁面等待"
+      },
+      "followLabel": "{{title}}（{{detail}}）",
+      "andMore": "{{titles}}等，另有 {{more}} 項",
+      "moreFiles_other": "另有 {{count}} 個檔案",
+      "stopped": {
+        "title": "此播放清單的資料夾移動尚未完成。",
+        "checking": "正在讀取磁碟…",
+        "loadFailed": "SubSmelt 無法讀取檔案所在位置：{{error}}",
+        "where": "位於 {{to}} 的檔案：{{moved}}/{{total}}。仍在 {{from}} 的檔案：{{waiting}}。",
+        "held": "在移動結束之前，SubSmelt 不會為此播放清單下載新內容，也不會為它產生字幕或筆記；它的檔案不會被翻譯、轉錄或編輯。",
+        "stuck": "由於下列檔案，「完成移動」無法完成這次移動：",
+        "state": {
+          "missing_other": "{{from}} 和 {{to}} 中都沒有的檔案：{{count}} 個。",
+          "changed_old_other": "移動開始後在 {{from}} 中有變動的檔案：{{count}} 個。",
+          "changed_new_other": "移動開始後在 {{to}} 中有變動的檔案：{{count}} 個。",
+          "both_other": "同時位於 {{from}} 和 {{to}} 的檔案：{{count}} 個。",
+          "blocked_other": "仍在 {{from}}，而 {{to}} 中已有同名其他檔案的檔案：{{count}} 個。",
+          "shadowed_other": "已在 {{to}}，而 {{from}} 中已有同名其他檔案的檔案：{{count}} 個。",
+          "conflict_other": "不在移動所記錄的位置，且 {{from}} 和 {{to}} 中都有同名其他檔案的檔案：{{count}} 個。"
+        },
+        "unreadable": "SubSmelt 無法讀取這次移動的記錄，因此無法完成移動。",
+        "detail": "詳細資訊：{{error}}",
+        "record": {
+          "json": "記錄已損毀。系統訊息：{{system}}",
+          "version": "記錄是由另一個版本的 SubSmelt 寫入的（記錄版本 {{found}}；此版本讀取版本 {{reads}}）。",
+          "shape": "記錄不是此版本 SubSmelt 所認得的資料夾移動。",
+          "playlist": "記錄指向的播放清單與它所歸屬的播放清單不同。",
+          "folders": "記錄指向了不屬於此播放清單的資料夾：{{folder}}",
+          "files": "記錄中列出了其資料夾之外的檔案：{{file}}"
+        },
+        "finish": "完成移動",
+        "finishing": "正在完成…",
+        "finished": "資料夾已移到 {{folder}}。",
+        "checkAgain": "重新檢查",
+        "choice": {
+          "finish_other": "把仍在 {{from}} 的 {{count}} 個檔案移到 {{to}}，並結束這次移動。",
+          "finishMoved": "所有檔案都已在 {{to}} 中。此操作會結束這次移動。",
+          "asFound": "依檔案目前的狀態結束移動：仍在 {{from}} 的檔案移到 {{to}}，有變動的檔案保留不動，檔案已遺失的影片會顯示「{{label}}」。在做出任何變更之前，你會先看到清單。",
+          "asFoundCompeting_other": "有 {{count}} 個檔案在另一個資料夾中有不同的同名檔案，因此無法執行：{{files}}。請手動移動或重新命名每對檔案中的一個，然後選擇「重新檢查」。",
+          "forget": "結束這次移動，不移動任何檔案。播放清單繼續使用資料夾 {{folder}}。",
+          "forgetElsewhere_other": "這次移動有 {{count}} 個檔案位於播放清單未使用的資料夾中，因此無法執行：{{files}}。",
+          "forgetGone_other": "播放清單記錄中的 {{count}} 個檔案不在磁碟上，因此無法執行：{{files}}。請把它們放回原處，然後選擇「重新檢查」。",
+          "forgetVolume": "下載資料夾或筆記資料夾不存在或是空的，因此無法執行。請確認它所在的磁碟區已掛載。",
+          "forgetUnreadable": "移動涉及的某個資料夾無法讀取，因此無法執行。",
+          "forgetUnknownFolders": "無法執行：記錄沒有說明移動使用了哪些資料夾，因此 SubSmelt 無法在其中尋找遺留的檔案。",
+          "checkAgain": "在你手動移動檔案後，重新讀取磁碟。"
+        },
+        "asFound": {
+          "action": "依現狀完成",
+          "title": "要依現狀完成嗎？",
+          "intro": "移動會依檔案目前的狀態結束，之後播放清單使用資料夾 {{to}}。",
+          "move_other": "將移到 {{to}} 的檔案：{{count}} 個。",
+          "changed_other": "移動開始後有變動的檔案：{{count}} 個。它們會依目前狀態保留在 {{to}} 中。",
+          "missing_other": "兩個資料夾中都沒有的檔案：{{count}} 個。對應的影片會顯示「{{label}}」。",
+          "changedNotice": "讀取此清單後，磁碟上的檔案有了變動。請查看新清單，然後再次確認。",
+          "done": "已依現有檔案結束移動。播放清單使用資料夾 {{folder}}。"
+        },
+        "forget": {
+          "action": "放棄這次移動",
+          "title": "要放棄這次移動嗎？",
+          "message": "放棄後，移動會結束，不會移動或刪除任何檔案，也不會變更任何記錄。播放清單繼續使用資料夾 {{folder}}。",
+          "done": "已放棄這次移動。沒有移動任何檔案。"
+        },
+        "unfollowFirst": "{{title}} 的資料夾移動尚未完成。請先在播放清單中完成移動，再取消追蹤。"
+      }
     }
   },
   "stt": {

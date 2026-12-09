@@ -282,7 +282,7 @@ export class YoutubeStore {
   readonly notesRoot: string;
 
   constructor(
-    private readonly db: Database.Database,
+    readonly db: Database.Database,
     options: StoreOptions = {},
   ) {
     this.notesRoot = options.notesRoot ?? NOTES_ROOT;

@@ -17,6 +17,7 @@ const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker, youtubeTmpRoot } = await import("./worker.js");
 const { CooldownError } = await import("./lanes.js");
 const db = await import("../db.js");
+const { writeIntent } = await import("./folder-move/intent.js");
 type YoutubePlaylist = import("./playlists.js").YoutubePlaylist;
 type Store = InstanceType<typeof YoutubeStore>;
 
@@ -43,6 +44,8 @@ function playlist(overrides: Partial<YoutubePlaylist> = {}): YoutubePlaylist {
   return {
     id: PL,
     title: "AI",
+    youtubeTitle: "AI",
+    name: null,
     folder: "AI",
     enabled: true,
     mode: "auto",
@@ -180,6 +183,30 @@ test("a queued video downloads into the playlist folder with progress, a cookie 
     ["youtube:video", { videoId: VID, playlistId: PL, status: "downloading", pct: 99 }],
     ["youtube:video", { videoId: VID, playlistId: PL, status: "transcribing" }],
   ]);
+});
+
+test("a playlist whose folder move did not finish downloads nothing until the move is done", async (t) => {
+  const { store, worker } = rig(t);
+  writeIntent({
+    playlistId: PL,
+    mode: "whole",
+    folder: { from: "AI", to: "Talks" },
+    media: { from: "YouTube/AI", to: "YouTube/Talks" },
+    notes: { from: "AI", to: "Talks" },
+    split: { media: false, notes: false },
+    videoIds: [VID],
+    entries: [],
+  });
+  const forgetMove = () => db.default.prepare("DELETE FROM youtube_folder_moves").run();
+  t.after(forgetMove);
+
+  await worker.drain();
+  assert.equal(row(store).status, "queued");
+  assert.deepEqual(ytdlpRuns(), []);
+
+  forgetMove();
+  await worker.drain();
+  assert.deepEqual(row(store), DOWNLOADED);
 });
 
 test("a downloaded media file carries its YouTube upload time; its info JSON keeps the time it was written", async (t) => {

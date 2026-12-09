@@ -12,6 +12,7 @@ import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import { Icon } from "../../ui/Icon";
 import { Banner, Tag } from "./parts";
 import { UndoFilterBanner } from "./UndoFilterBanner";
+import { FolderMoveBanner } from "./FolderMoveBanner";
 import {
   availabilityLabel,
   followKind,
@@ -138,6 +139,7 @@ export function PlaylistDetail({
       {playlist.sync.lastError && (
         <Banner tone="bad" title={t("youtube.toast.checkFailed", { error: playlist.sync.lastError })} />
       )}
+      <FolderMoveBanner playlist={playlist} onSettled={() => headingRef.current?.focus()} />
       <UndoFilterBanner playlist={playlist} onClosed={() => headingRef.current?.focus()} />
 
       {blockedCount > 0 && (
@@ -159,6 +161,9 @@ export function PlaylistDetail({
             <Tag>{playlist.mode === "auto" ? t("youtube.modeAuto") : t("youtube.modeManual")}</Tag>
             {playlist.secondBrainExport && <Tag>{t("youtube.knowledgeBase.shared")}</Tag>}
           </h2>
+          {playlist.title !== playlist.youtubeTitle && (
+            <p className="text-xs leading-5 text-muted">{t("youtube.onYoutube", { title: playlist.youtubeTitle })}</p>
+          )}
           <p className="text-xs leading-5 text-faint">
             {t("youtube.summary.inPlaylist", { count: listed })} · {keepLabel(playlist.backfill, t, i18n.language)}
           </p>

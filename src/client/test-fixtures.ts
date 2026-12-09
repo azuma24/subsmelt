@@ -67,6 +67,8 @@ export function makeYoutubePlaylist(
   partial: Partial<YoutubePlaylist> & Pick<YoutubePlaylist, "id" | "title">,
 ): YoutubePlaylist {
   return {
+    youtubeTitle: partial.title,
+    name: null,
     folder: partial.title,
     enabled: true,
     mode: "auto",
@@ -88,6 +90,7 @@ export function makeYoutubePlaylist(
     },
     counts: { total: 0, removed: 0, byStatus: {}, byKind: {} },
     undo: null,
+    folderMove: null,
     ...partial,
   };
 }

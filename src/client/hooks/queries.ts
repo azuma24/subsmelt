@@ -259,6 +259,16 @@ export function useYoutubePlaylistsQuery() {
   });
 }
 
+/** A stopped folder move as the disk shows it now; any change to the playlist reads it again. */
+export function useYoutubeFolderMoveQuery(playlistId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["youtube", "folder-move", playlistId],
+    queryFn: ({ signal }) => api.getYoutubeFolderMove(playlistId, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useYoutubeVideosQuery(playlistId: string | null) {
   return useQuery({
     queryKey: ["youtube", "videos", playlistId],

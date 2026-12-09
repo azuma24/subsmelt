@@ -45,6 +45,11 @@ import type {
   YoutubeBackfill,
   YoutubeVideo,
   YoutubeVideoAction,
+  YoutubeFolderMoveFailure,
+  YoutubeFolderMovePlan,
+  YoutubeFolderMoveRecordFault,
+  YoutubeFolderMoveRefusal,
+  YoutubeFolderMoveReport,
 } from "./types";
 import { rebaseList } from "./lib/list-merge";
 
@@ -640,6 +645,57 @@ export const previewYoutubePlaylist = (url: string, kind: "playlist" | "channel"
   fetchJSON<YoutubePreview>("/youtube/playlists/preview", { method: "POST", body: JSON.stringify({ url, kind }) });
 export const followYoutubePlaylist = (payload: YoutubePlaylistFields & { url: string; title: string }) =>
   fetchJSON<YoutubePlaylist>("/youtube/playlists", { method: "POST", body: JSON.stringify(payload) });
+export const previewYoutubeFolderMove = (playlistId: string, folder: string) =>
+  fetchJSON<YoutubeFolderMovePlan>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/preview`, {
+    method: "POST",
+    body: JSON.stringify({ folder }),
+  });
+export type YoutubeFolderMoveResult =
+  | { ok: true; playlist: YoutubePlaylist; plan: YoutubeFolderMovePlan }
+  | { ok: false; error: string; plan?: YoutubeFolderMovePlan; failure?: YoutubeFolderMoveFailure };
+
+export async function moveYoutubeFolder(playlistId: string, folder: string): Promise<YoutubeFolderMoveResult> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/folder`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder }),
+  });
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
+}
+export type YoutubeFolderMoveOutcome =
+  | { ok: true; playlist: YoutubePlaylist }
+  | {
+      ok: false;
+      error: string;
+      code?: string;
+      failure?: YoutubeFolderMoveFailure;
+      refusal?: YoutubeFolderMoveRefusal;
+      report?: YoutubeFolderMoveReport;
+      fault?: YoutubeFolderMoveRecordFault;
+    };
+
+async function endYoutubeFolderMove(
+  playlistId: string,
+  route: string,
+  init: RequestInit,
+): Promise<YoutubeFolderMoveOutcome> {
+  const res = await fetch(`${BASE}/youtube/playlists/${encodeURIComponent(playlistId)}/${route}`, init);
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return res.ok ? { ok: true, ...body } : { ok: false, error: body.error ?? `HTTP ${res.status}`, ...body };
+}
+export const finishYoutubeFolderMove = (playlistId: string) =>
+  endYoutubeFolderMove(playlistId, "folder/finish", { method: "POST" });
+export const finishYoutubeFolderMoveAsFound = (playlistId: string, token: string) =>
+  endYoutubeFolderMove(playlistId, "folder/finish-as-found", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+export const forgetYoutubeFolderMove = (playlistId: string) =>
+  endYoutubeFolderMove(playlistId, "folder/move", { method: "DELETE" });
+export const getYoutubeFolderMove = (playlistId: string, opts?: FetchOpts) =>
+  fetchJSON<YoutubeFolderMoveReport>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, opts);
 export const updateYoutubePlaylist = (playlistId: string, payload: Partial<YoutubePlaylistFields>) =>
   fetchJSON<YoutubePlaylist>(`/youtube/playlists/${encodeURIComponent(playlistId)}`, {
     method: "PUT",

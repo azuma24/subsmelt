@@ -11,11 +11,13 @@ process.env.DATA_DIR = path.join(root, "data");
 const {
   defaultPlaylistFields,
   folderFromTitle,
+  parseFolderName,
   parsePlaylistFields,
   parseStoredPlaylists,
   readPlaylists,
   removePlaylist,
   savePlaylist,
+  suggestedFollowName,
 } = await import("./playlists.js");
 
 const TODAY = "2026-09-30";
@@ -35,6 +37,7 @@ test("parsePlaylistFields fills defaults and accepts a full video profile", () =
   assert.deepEqual(parsed, {
     ok: true,
     value: {
+      name: null,
       folder: "AI",
       enabled: true,
       mode: "manual",
@@ -92,9 +95,9 @@ test("parseStoredPlaylists drops entries that no longer validate", () => {
 });
 
 test("savePlaylist replaces by id and removePlaylist reports whether it removed", () => {
-  const playlist = { id: PL, title: "AI", ...defaultPlaylistFields("AI") };
+  const playlist = { id: PL, title: "AI", youtubeTitle: "AI", ...defaultPlaylistFields("AI") };
   savePlaylist(playlist);
-  savePlaylist({ ...playlist, title: "AI renamed" });
+  savePlaylist({ ...playlist, youtubeTitle: "AI renamed" });
   assert.deepEqual(
     readPlaylists().map((p) => p.title),
     ["AI renamed"],
@@ -151,4 +154,54 @@ test("a follow saved with the removed Added since backfill reads as Posted since
     parseStoredPlaylists(stored).map((p) => [p.id, p.backfill]),
     [[PL, { kind: "posted_since", date: "2026-09-01" }]],
   );
+});
+
+test("a feed whose title names no channel is suggested under the channel's name", () => {
+  const taken = new Set<string>();
+  const suggest = (title: string, channel: string | null) =>
+    suggestedFollowName({ title, channel }, (folder) => taken.has(folder));
+  for (const title of ["Latest", "Videos", "Popular videos", "Short videos", "Live streams", "Members-only videos"])
+    assert.equal(suggest(title, "Serenity"), "Serenity", title);
+  assert.equal(suggest("  latest ", "Serenity"), "Serenity");
+  assert.equal(suggest("Uploads from Anchor", "Anchor"), "Anchor");
+  taken.add("Serenity");
+  assert.equal(suggest("Latest", "Serenity"), "Serenity - Latest");
+  assert.equal(suggest("Talks about tides", "Anchor"), "Talks about tides");
+  assert.equal(suggest("Latest", null), "Latest");
+  assert.equal(suggest("Latest", "  "), "Latest");
+});
+
+test("a folder name is one trimmed path segment that every filesystem accepts", () => {
+  assert.deepEqual(parseFolderName("  Serenity - Latest  "), { ok: true, value: "Serenity - Latest" });
+  assert.deepEqual(parseFolderName("Anchor (talks) #2"), { ok: true, value: "Anchor (talks) #2" });
+  assert.equal(parseFolderName("é".repeat(80)).ok, true);
+  const refused = [
+    "",
+    "   ",
+    ".",
+    "..",
+    "a/b",
+    "a\\b",
+    "../up",
+    "x:y",
+    "what?",
+    "a*b",
+    'say "hi"',
+    "<a>",
+    "a|b",
+    "tab\there",
+    "bell\u0007",
+    "NUL",
+    "con.txt",
+    "Com1",
+    "lpt9.log",
+    "COM¹",
+    "next\u0085line",
+    "trailing.",
+    ".hidden",
+    "é".repeat(81),
+    42,
+    null,
+  ];
+  for (const raw of refused) assert.equal(parseFolderName(raw).ok, false, `refused ${JSON.stringify(raw)}`);
 });

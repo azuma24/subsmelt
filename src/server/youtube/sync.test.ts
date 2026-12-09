@@ -67,6 +67,8 @@ const PRIVATE = { id: "LKsEieYbUz4", title: "[Private video]", duration: null };
 const playlist = (overrides: Partial<YoutubePlaylist> = {}): YoutubePlaylist => ({
   id: PL,
   title: "AI",
+  youtubeTitle: "AI",
+  name: null,
   folder: "AI",
   enabled: true,
   mode: "auto",

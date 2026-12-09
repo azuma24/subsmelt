@@ -1,5 +1,6 @@
 import type { Express, Response } from "express";
 import { countPendingJobs } from "../db.js";
+import { runQueueSafely } from "../queue.js";
 import { currentTranslationGate, gpuShared, translationHoldsGpu } from "../gpu-gate.js";
 import { logger } from "../logger.js";
 import { broadcast } from "../sse.js";
@@ -8,6 +9,7 @@ import {
   findPlaylist,
   folderFromTitle,
   parseBackfill,
+  suggestedFollowName,
   parsePlaylistFields,
   readPlaylists,
   removePlaylist,
@@ -41,12 +43,33 @@ import { isChannelUploads, isPlaylistId, isVideoId, parseChannelInput, parsePlay
 import { USER_ACTIONS, type UserAction } from "../youtube/video-status.js";
 import type { YoutubePipeline, YoutubePlaylistSummary, YoutubeStatus } from "../../shared/youtube.js";
 import { CooldownError } from "../youtube/lanes.js";
-import { missingOutputs, playlistFolder, type YoutubeWorker } from "../youtube/worker.js";
+import { missingOutputs, type YoutubeWorker } from "../youtube/worker.js";
+import { playlistFolder } from "../youtube/playlist-folder.js";
+import {
+  finishFolderMove,
+  finishFolderMoveAsFound,
+  folderMoveReport,
+  folderReservedBy,
+  forgetFolderMove,
+  moveFolder,
+  planFolderMove,
+  stoppedMove,
+  type FolderMoveDeps,
+} from "../youtube/folder-move/index.js";
+import {
+  AS_FOUND_CHANGED,
+  competingAnswer,
+  failureAnswer,
+  forgetAnswer,
+  refusalAnswer,
+  reservedAnswer,
+} from "../youtube/folder-move/answers.js";
+import { pendingMove } from "../youtube/folder-move/intent.js";
 import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
-import { MEDIA_DIR } from "../scanner.js";
 import { transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
 import { errorMessage } from "../errors.js";
+import { folderTakenBy } from "../../shared/youtube-folders.js";
 
 const message = (error: unknown) => (error instanceof Error ? errorMessage(error) : String(error));
 // A day ahead of UTC, so a user east of Greenwich can pick the month that has already started for them.
@@ -57,6 +80,7 @@ const NOTE_ERROR_STATUS: Record<NoteExportFailure, number> = {
   no_media: 409,
   no_transcript: 409,
   notes_folder: 503,
+  folder_move: 409,
 };
 
 export async function youtubeStatus(notesRoot: string, worker?: YoutubeWorker): Promise<YoutubeStatus> {
@@ -103,6 +127,7 @@ function playlistSummary(
   worker: YoutubeWorker,
   playlist: YoutubePlaylist,
 ): YoutubePlaylistSummary {
+  const folderMove = stoppedMove(playlist.id);
   const { firstSyncAt: _firstSyncAt, undoBackfill: _undoBackfill, ...sync } = store.getSyncState(playlist.id);
   return {
     ...playlist,
@@ -114,6 +139,7 @@ function playlistSummary(
     },
     counts: store.counts(playlist.id),
     undo: pendingUndo(store, playlist.id, new Date().toISOString()),
+    folderMove,
   };
 }
 
@@ -123,6 +149,10 @@ const laneErrorStatus = (error: unknown, fallback: number) => (error instanceof 
 // One page of the list is 200 rows; a pick can span a few pages.
 const MAX_PICKED_VIDEOS = 1000;
 const FILTER_BUSY = "Another change to this playlist's filter is still being applied. Try again when it finishes.";
+const MOVE_BEFORE_UNFOLLOW = "A folder move of this playlist did not finish. Finish it before unfollowing.";
+const NO_MOVE = "No folder move of this playlist is waiting to finish";
+const FOLDER_NOT_EDITABLE =
+  "The folder changes only through PUT /api/youtube/playlists/:id/folder, which moves the files and notes with it";
 
 function withPlaylist(res: Response, id: string): YoutubePlaylist | null {
   const playlist = isPlaylistId(id) ? findPlaylist(id) : undefined;
@@ -133,7 +163,28 @@ function withPlaylist(res: Response, id: string): YoutubePlaylist | null {
   return playlist;
 }
 
-export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker: YoutubeWorker): void {
+export interface YoutubeRouteOptions {
+  transcribeInputs?: () => readonly string[];
+}
+
+export function registerYoutubeRoutes(
+  app: Express,
+  store: YoutubeStore,
+  worker: YoutubeWorker,
+  options: YoutubeRouteOptions = {},
+): void {
+  const moveDeps: FolderMoveDeps = {
+    store,
+    worker,
+    transcribeInputs: options.transcribeInputs,
+    announce: broadcast,
+  };
+  const afterMove = () => {
+    worker.kick();
+    worker.kickSubtitles();
+    if (countPendingJobs(null) > 0) runQueueSafely();
+  };
+
   app.get("/api/youtube/pipeline", (_req, res) => {
     res.json(pipelineStatus(store, worker));
   });
@@ -258,6 +309,10 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
       return res.status(laneErrorStatus(error, 502)).json({ error: message(error) });
     }
     const title = listingTitle(listing);
+    const follows = readPlaylists();
+    const name = suggestedFollowName({ title, channel: listing.channel }, (folder) =>
+      Boolean(folderTakenBy(folder, follows)),
+    );
     const available = listing.entries.filter((e) => !isUnavailableEntry(e));
     res.json({
       id,
@@ -267,7 +322,8 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
       count: listing.playlistCount ?? listing.entries.length,
       unavailable: listing.entries.length - available.length,
       followed: Boolean(findPlaylist(id)),
-      folder: folderFromTitle(title, id),
+      name,
+      folder: folderFromTitle(name, id),
       entries: available.map((e) => ({
         posted: e.publishedAt,
         durationS: e.durationS,
@@ -281,14 +337,22 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
     const id = typeof body.url === "string" ? parsePlaylistInput(body.url) : null;
     if (!id) return res.status(400).json({ error: "Paste a link to a YouTube playlist" });
     if (findPlaylist(id)) return res.status(409).json({ error: "This playlist is already followed" });
-    const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : id;
-    const fields = parsePlaylistFields(body, defaultPlaylistFields(folderFromTitle(title, id)), today());
+    const youtubeTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : id;
+    const fields = parsePlaylistFields(body, defaultPlaylistFields(folderFromTitle(youtubeTitle, id)), today());
     if (!fields.ok) return res.status(400).json({ error: fields.error });
+    const other = folderTakenBy(fields.value.folder, readPlaylists());
+    if (other)
+      return res.status(409).json({
+        error: `${other.title} already saves into the folder ${other.folder}. Choose another folder.`,
+        code: "folder_in_use",
+      });
+    const reserved = folderReservedBy(moveDeps, fields.value.folder);
+    if (reserved)
+      return res.status(409).json({ error: reservedAnswer(reserved), code: "folder_reserved", playlist: reserved });
 
-    const playlist: YoutubePlaylist = { id, title, ...fields.value };
     store.deleteSyncState(id);
-    savePlaylist(playlist);
-    logger.info("youtube", `Followed ${isChannelUploads(id) ? "channel" : "playlist"} ${title} (${id})`);
+    const playlist = savePlaylist({ id, title: youtubeTitle, youtubeTitle, ...fields.value });
+    logger.info("youtube", `Followed ${isChannelUploads(id) ? "channel" : "playlist"} ${playlist.title} (${id})`);
     worker.checkPlaylist(playlist, { asNewFollow: true }).catch(() => undefined);
     res.status(201).json(playlistSummary(store, worker, playlist));
   });
@@ -298,9 +362,10 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
     if (!playlist) return;
     // The backfill only changes through its own route, which re-applies it.
     const { backfill: _backfill, ...body } = req.body ?? {};
-    const { id: _id, title: _title, ...current } = playlist;
+    const { id: _id, title: _title, youtubeTitle: _youtubeTitle, ...current } = playlist;
     const fields = parsePlaylistFields(body, current, today());
     if (!fields.ok) return res.status(400).json({ error: fields.error });
+    if (fields.value.folder !== playlist.folder) return res.status(400).json({ error: FOLDER_NOT_EDITABLE });
     const updated: YoutubePlaylist = { ...playlist, ...fields.value };
     const includeChanged =
       isChannelUploads(playlist.id) && JSON.stringify(updated.include) !== JSON.stringify(playlist.include);
@@ -327,12 +392,107 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
       }
     }
     broadcast("youtube:playlist", { playlistId: playlist.id });
-    res.json(playlistSummary(store, worker, updated));
+    res.json(playlistSummary(store, worker, findPlaylist(playlist.id) ?? updated));
+  });
+
+  app.post("/api/youtube/playlists/:id/folder/preview", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (playlist) res.json(await planFolderMove(moveDeps, playlist.id, req.body?.folder));
+  });
+
+  app.put("/api/youtube/playlists/:id/folder", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = await moveFolder(moveDeps, playlist.id, req.body?.folder).finally(afterMove);
+    if (outcome.kind === "refused") {
+      const { status, error } = refusalAnswer(outcome.plan.refusal!);
+      return res.status(status).json({ error, code: outcome.plan.refusal!.code, plan: outcome.plan });
+    }
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    if (outcome.kind === "failed") {
+      const { failure } = outcome;
+      return res.status(500).json({ error: failureAnswer(failure), code: "move_failed", failure, plan: outcome.plan });
+    }
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!), plan: outcome.plan });
+  });
+
+  app.get("/api/youtube/playlists/:id/folder/move", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const report = await folderMoveReport(moveDeps, playlist.id);
+    if (!report) return res.status(404).json({ error: NO_MOVE, code: "no_move" });
+    res.json(report);
+  });
+
+  app.post("/api/youtube/playlists/:id/folder/finish", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = await finishFolderMove(moveDeps, playlist.id).finally(afterMove);
+    if (outcome.kind === "none") return res.status(404).json({ error: NO_MOVE, code: "no_move" });
+    if (outcome.kind === "refused") {
+      const { status, error } = refusalAnswer(outcome.refusal);
+      return res.status(status).json({ error, code: outcome.refusal.code, refusal: outcome.refusal });
+    }
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    if (outcome.kind === "unreadable")
+      return res
+        .status(409)
+        .json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable", fault: outcome.fault });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
+  });
+
+  app.post("/api/youtube/playlists/:id/folder/finish-as-found", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = await finishFolderMoveAsFound(moveDeps, playlist.id, req.body?.token).finally(afterMove);
+    if (outcome.kind === "none") return res.status(404).json({ error: NO_MOVE, code: "no_move" });
+    if (outcome.kind === "refused") {
+      const { status, error } = refusalAnswer(outcome.refusal);
+      return res.status(status).json({ error, code: outcome.refusal.code, refusal: outcome.refusal });
+    }
+    if (outcome.kind === "changed")
+      return res.status(409).json({ error: AS_FOUND_CHANGED, code: "move_changed", report: outcome.report });
+    if (outcome.kind === "competing")
+      return res
+        .status(409)
+        .json({ error: competingAnswer(outcome.report), code: "move_competing", report: outcome.report });
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    if (outcome.kind === "unreadable")
+      return res
+        .status(409)
+        .json({ error: `This move cannot finish. ${outcome.cause}`, code: "move_unreadable", fault: outcome.fault });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
+  });
+
+  app.delete("/api/youtube/playlists/:id/folder/move", async (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const outcome = await forgetFolderMove(moveDeps, playlist.id).finally(afterMove);
+    if (outcome.kind === "none") return res.status(404).json({ error: NO_MOVE, code: "no_move" });
+    if (outcome.kind === "unresolved")
+      return res
+        .status(409)
+        .json({ error: forgetAnswer(outcome.report), code: "move_unresolved", report: outcome.report });
+    if (outcome.kind === "failed")
+      return res
+        .status(409)
+        .json({ error: failureAnswer(outcome.failure), code: "move_failed", failure: outcome.failure });
+    broadcast("youtube:playlist", { playlistId: playlist.id });
+    res.json({ playlist: playlistSummary(store, worker, findPlaylist(playlist.id)!) });
   });
 
   app.delete("/api/youtube/playlists/:id", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
+    if (pendingMove(playlist.id)) return res.status(409).json({ error: MOVE_BEFORE_UNFOLLOW, code: "move_pending" });
     removePlaylist(playlist.id);
     store.deleteSyncState(playlist.id);
     logger.info("youtube", `Unfollowed playlist ${playlist.title} (${playlist.id}); files and video records kept`);
@@ -433,6 +593,7 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
   app.get("/api/youtube/playlists/:id/videos", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
+    const moving = pendingMove(playlist.id) !== null;
     const videos = store.playlistVideos(playlist.id).map((row) => {
       const { subtitle_plan, ...video } = row;
       const pct =
@@ -440,7 +601,7 @@ export function registerYoutubeRoutes(app: Express, store: YoutubeStore, worker:
           ? worker.progressOf(video.video_id)
           : undefined;
       const subtitles = subtitle_plan ? JSON.parse(subtitle_plan) : null;
-      const missing = video.status === "done" ? missingOutputs(row) : null;
+      const missing = video.status === "done" && !moving ? missingOutputs(row) : null;
       return { ...video, subtitles, ...(pct === undefined ? {} : { pct }), ...(missing ? { missing } : {}) };
     });
     res.json({ videos });

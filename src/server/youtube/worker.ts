@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getSetting } from "../config.js";
 import { countOpenJobsForSubtitle } from "../db.js";
 import { gpuShared, setYoutubeBacklogSource, transcriptionMayStart, translationHoldsGpu } from "../gpu-gate.js";
 import { logger } from "../logger.js";
-import { normalizeMediaSubfolder, resolveMediaSubfolder } from "../media-paths.js";
+import { playlistFolder, type PlaylistFolder } from "./playlist-folder.js";
+import { folderMoveOfPlaylist } from "../folder-move-lock.js";
 import { runQueueSafely, startHeldQueue } from "../queue.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { broadcast } from "../sse.js";
@@ -15,7 +15,7 @@ import {
   upcomingRetryAt,
   type DownloadResult,
 } from "./download.js";
-import { findPlaylist, nextCheckAt, readPlaylists, savePlaylist, type YoutubePlaylist } from "./playlists.js";
+import { findPlaylist, nextCheckAt, readPlaylists, setYoutubeTitle, type YoutubePlaylist } from "./playlists.js";
 import type { Cooldown, CooldownCause, SubtitlePlan, VideoRow, YoutubeStore } from "./store.js";
 import type { MissingOutputs } from "../../shared/youtube.js";
 import { CooldownError, type Lane, onMetadataLane, onVideoLane } from "./lanes.js";
@@ -126,21 +126,6 @@ const isCooldownCause = (cls: YtdlpErrorClass): cls is CooldownCause => cls === 
 export const unmountedFolderMessage = (rel: string) =>
   `Download folder ${rel} is not on a mounted volume: files written there stay inside the container and are lost when it is recreated`;
 
-export interface PlaylistFolder {
-  /** Where the files go. */
-  abs: string;
-  /** The same folder relative to MEDIA_DIR, as stored in media_path. */
-  rel: string;
-}
-
-/** The playlist's download folder, or null when the settings point outside the media folder. */
-export function playlistFolder(playlist: YoutubePlaylist): PlaylistFolder | null {
-  const base = normalizeMediaSubfolder(getSetting("youtube_download_dir"));
-  const rel = base ? normalizeMediaSubfolder(`${base}/${playlist.folder}`) : null;
-  const abs = rel ? resolveMediaSubfolder(rel, MEDIA_DIR) : null;
-  return rel && abs ? { abs, rel } : null;
-}
-
 /** The translation queue as the worker sees it. */
 export interface QueueControl {
   /** Starts a run through the GPU gate. */
@@ -190,6 +175,7 @@ export class YoutubeWorker {
   private readonly progress = new Map<string, number>();
   /** Videos whose onSubtitlesComplete is still running. */
   private readonly completing = new Set<string>();
+  private subtitling: string | null = null;
   private readonly abort = new AbortController();
   private readonly transcribe: NonNullable<WorkerOptions["transcribe"]>;
   private readonly queue: QueueControl;
@@ -325,6 +311,10 @@ export class YoutubeWorker {
 
   isChecking(playlistId: string): boolean {
     return this.checks.has(playlistId);
+  }
+
+  activeVideos(): ReadonlySet<string> {
+    return new Set([...this.completing, ...(this.subtitling ? [this.subtitling] : [])]);
   }
 
   isChangingFilter(playlistId: string): boolean {
@@ -559,12 +549,14 @@ export class YoutubeWorker {
     const nowIso = this.now().toISOString();
     const video = this.store
       .videosInStatus("transcribing")
+      .filter((v) => !folderMoveOfPlaylist(v.playlist_id))
       .find((v) => v.media_path && (!v.retry_after || v.retry_after <= nowIso));
     if (!video) return false;
     const playlist = findPlaylist(video.playlist_id);
     const mediaPath = path.join(MEDIA_DIR, video.media_path!);
     const report = this.progressReporter(video, "transcribing");
     let askedYoutube = false;
+    this.subtitling = video.video_id;
     try {
       const result = await produceSubtitles(
         {
@@ -633,6 +625,8 @@ export class YoutubeWorker {
         else this.retryOrFail(video, "transcribing", reason);
       }
       return true;
+    } finally {
+      this.subtitling = null;
     }
   }
 
@@ -673,14 +667,15 @@ export class YoutubeWorker {
       const result = await syncPlaylist(this.store, fresh, this.syncDeps());
       const current = findPlaylist(playlist.id);
       if (!current) this.store.deleteSyncState(playlist.id);
-      else if (result.title && current.title !== result.title) savePlaylist({ ...current, title: result.title });
+      else if (result.title && current.youtubeTitle !== result.title) setYoutubeTitle(current.id, result.title);
+      const shown = current?.name ?? result.title;
       const { lastCheckedAt } = this.store.getSyncState(playlist.id);
       logger.info(
         "youtube",
-        `Checked playlist ${result.title}: ${result.total} listed, ${result.added} new, ${result.removed} removed`,
+        `Checked playlist ${shown}: ${result.total} listed, ${result.added} new, ${result.removed} removed`,
       );
       const unconfirmed = this.store.unconfirmedDates(playlist.id);
-      if (unconfirmed > 0) logger.warn("youtube", unconfirmedDatesNote(result.title, unconfirmed));
+      if (unconfirmed > 0) logger.warn("youtube", unconfirmedDatesNote(shown, unconfirmed));
       this.announce("youtube:playlist", { playlistId: playlist.id, lastCheckedAt });
       this.kick();
       if (!firstListing && current) void this.retryDates(playlist.id);
@@ -760,12 +755,13 @@ export class YoutubeWorker {
 
   /** Takes the next queued video and downloads it. False when there was nothing to take. */
   private async downloadNext(): Promise<boolean> {
+    // The route that moved the folder kicks both steps again when the move ends.
     if (this.stopped) return false;
     const nowIso = this.now().toISOString();
     for (const video of this.store.dueWaiting(nowIso)) this.move(video, "queued", { now: nowIso });
     if (this.activeCooldown()) return false;
 
-    const playlists = readPlaylists();
+    const playlists = readPlaylists().filter((p) => !folderMoveOfPlaylist(p.id));
     const video = this.store.nextQueued(
       playlists.map((p) => p.id),
       nowIso,

@@ -38,6 +38,10 @@ export function usePlaylistActions() {
   };
 
   const unfollow = async (playlist: YoutubePlaylist): Promise<boolean> => {
+    if (playlist.folderMove) {
+      addToast(t("youtube.folderMove.stopped.unfollowFirst", { title: playlist.title }), "error");
+      return false;
+    }
     const ok = await confirm({
       title: t("youtube.unfollowConfirm.title", { title: playlist.title }),
       message: t("youtube.unfollowConfirm.message"),

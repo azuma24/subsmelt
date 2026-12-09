@@ -413,7 +413,7 @@ export async function syncPlaylist(
       availability: listing.availability,
       firstSyncAt: state.firstSyncAt ?? now,
     });
-    return { title: listingTitle(listing) || playlist.title, total: listing.entries.length, ...counts };
+    return { title: listingTitle(listing) || playlist.youtubeTitle, total: listing.entries.length, ...counts };
   } catch (error) {
     store.updateSyncState(playlist.id, {
       lastCheckedAt: now,

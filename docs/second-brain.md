@@ -278,7 +278,7 @@ writable in Docker.
   - an unshared playlist's note folder is nested inside it, or
   - the folder resolves to the notes folder itself.
 
-  Give the playlists separate folders (Edit → More → Folder) to release it.
+  Give the playlists separate folders (Edit → Folder, which moves their files and notes) to release it.
 
 A mirror that works note by note from the change feed below does not need
 this endpoint: it selects by the owning playlist's id, so shared and nested
@@ -295,6 +295,21 @@ then that playlist takes the row over, note included, and the change feed
 reports the note under its new owner. Eligibility follows the owner: a video
 owned by an unshared playlist is not mirrored even if a shared playlist
 also lists it.
+
+### When a playlist's folder moves
+
+Edit → Folder moves a playlist's notes with its downloads, at once. Each moved
+note is journaled as an `upsert` whose `notePath` is the new path and whose
+`previousNotePath` is the old one, in the same transaction as the row, so a
+mirror moves its copy instead of deleting it and fetching a new note. The
+body is unchanged. `selection[].folder` in sync-state, its
+`selectionRevision`, and the allowlist's `folders` change with the move, so a
+whole-folder mirror sees the old folder leave the list and the new one join
+it. When other follows share the folder, only this playlist's notes move.
+
+Renaming a playlist (Edit → Name) changes the `title` in sync-state and in new
+notes' front matter. Notes already written keep the old name until they are
+written again.
 
 ### The change feed
 
@@ -562,8 +577,6 @@ same way: start again.
   They are not on the allowlist unless a shared playlist uses that same
   folder name, and the detail route does not serve them until the playlist is
   followed again or another followed playlist takes the video over.
-- Changing a playlist's folder moves a note only when the note is written
-  again. Until then, older notes stay in the old folder.
 - The allowlist describes folders, not files. A mirror that copies a listed
   folder copies whatever is in it, including files put there by hand. A
   mirror that works from the change feed copies only notes SubSmelt wrote.

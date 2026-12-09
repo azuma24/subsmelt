@@ -4,14 +4,16 @@ import type { Express, Response } from "express";
 import { getJob, getJobOutputOwner, type JobRow } from "../db.js";
 import { errorMessage } from "../errors.js";
 import { type OutputEditResult, type RowEdit, writeOutputEdits } from "../finished-output.js";
+import { folderMoveHolding, heldMessage } from "../folder-move-lock.js";
 import { markReviewEdits } from "../review-flags.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 import { type CueEditRefusal, cueTextForEdit } from "../translator/cue-edits.js";
 import type { CueEdit } from "../translator/utils.js";
 
-/** Another job owns the output, or a worker holds this job: a write now could be lost or overwritten. */
+/** Another job owns the output, a worker holds this job, or its folder is being moved: a write now could be lost or overwritten. */
 export function outputInUse(job: Pick<JobRow, "id" | "output_path">): boolean {
+  if (folderMoveHolding(job.output_path)) return true;
   const owner = getJobOutputOwner(job.output_path);
   return Boolean(owner && (owner.id !== job.id || owner.status === "translating"));
 }
@@ -19,6 +21,11 @@ export function outputInUse(job: Pick<JobRow, "id" | "output_path">): boolean {
 export const OUTPUT_IN_USE = "This output belongs to another job or is being translated";
 
 export function refuseOutputInUse(res: Response, job: JobRow): boolean {
+  const hold = folderMoveHolding(job.output_path);
+  if (hold) {
+    res.status(409).json({ error: heldMessage(hold), code: "folder_move_pending", playlistId: hold.playlistId });
+    return true;
+  }
   if (!outputInUse(job)) return false;
   res.status(409).json({ error: OUTPUT_IN_USE, code: "output_in_use" });
   return true;

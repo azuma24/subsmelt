@@ -14,6 +14,7 @@ const { secondBrainFolders } = await import("./second-brain.js");
 const playlist = (id: string, folder: string, secondBrainExport: boolean) => ({
   id,
   title: id,
+  youtubeTitle: id,
   ...defaultPlaylistFields(folder),
   secondBrainExport,
 });

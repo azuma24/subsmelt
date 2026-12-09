@@ -22,8 +22,8 @@ const { defaultPlaylistFields, savePlaylist, removePlaylist } = await import("./
 const { YoutubeStore } = await import("./store.js");
 const { YoutubeWorker } = await import("./worker.js");
 const { registerYoutubeRoutes } = await import("../routes/youtube.js");
-savePlaylist({ id: PL, title: "Talks", ...defaultPlaylistFields("Talks") });
-savePlaylist({ id: SECOND, title: "Private", ...defaultPlaylistFields("Private") });
+savePlaylist({ id: PL, title: "Talks", youtubeTitle: "Talks", ...defaultPlaylistFields("Talks") });
+savePlaylist({ id: SECOND, title: "Private", youtubeTitle: "Private", ...defaultPlaylistFields("Private") });
 const store = new YoutubeStore(new Database(":memory:"), { notesRoot: root });
 const worker = new YoutubeWorker(store);
 worker.stop();

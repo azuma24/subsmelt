@@ -4,6 +4,7 @@ import {
   countPendingJobs,
   claimJobOutput,
   claimPendingJob,
+  nextPendingJob,
   endJobReview,
   returnJobToQueue,
   forceJob,
@@ -47,6 +48,7 @@ import { recordUsage } from "./usage.js";
 import { removeJobPartialOutput } from "./job-output.js";
 import type { DependencyUnavailableError } from "./dependency-unavailable.js";
 import type { Waiter } from "./dependency-wait.js";
+import { folderMoveHoldingAny } from "./folder-move-lock.js";
 import { llmWait } from "./llm-wait.js";
 import { DEFAULT_TEMPERATURE } from "../shared/llm.js";
 import type { QueueStartOutcome } from "../shared/jobs.js";
@@ -393,6 +395,9 @@ function resolvedOutputPath(job: JobRow): string {
   return owner && owner.id !== job.id && caseKey(existing) !== caseKey(standard) ? standard : existing;
 }
 
+const heldByFolderMove = (job: JobRow): boolean =>
+  folderMoveHoldingAny([job.srt_path, job.output_path, job.video_path]) !== null;
+
 /**
  * Atomically claim the next pending job. Synchronous on purpose: better-sqlite3
  * calls don't yield, so concurrent pool workers can never read-then-mark the
@@ -401,7 +406,7 @@ function resolvedOutputPath(job: JobRow): string {
  */
 function claimNextJob(filter: Set<number> | null): JobRow | null {
   while (!isStopRequested()) {
-    const claimed = claimPendingJob(filter);
+    const claimed = claimPendingJob(filter, heldByFolderMove);
     if (!claimed) return null;
     claimedJobs.add(claimed.id);
     if (claimed.requested_review) {
@@ -487,7 +492,7 @@ async function repairMissingTitles() {
 }
 
 function hasPendingJobs(filter: Set<number> | null): boolean {
-  return countPendingJobs(filter) > 0;
+  return nextPendingJob(filter, heldByFolderMove) !== null;
 }
 
 /**

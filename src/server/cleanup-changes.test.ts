@@ -413,3 +413,21 @@ test("a subtitle taken in at the path of a removed transcript takes nothing from
   assert.equal((await restore(job, [2], listed)).body.code, "nothing_to_restore");
   assert.equal(source(srtPath), imported);
 });
+
+test("a folder move carries the record of a cleanup to the transcript's new path, once", async () => {
+  const { cleanupRecord, moveCleanupRecords, recordCleanup } = await import("./cleanup-records.js");
+  const old = path.join(mediaDir, "Serenity", "Talk.eng.srt");
+  const kept = path.join(mediaDir, "Anchor", "Talk.eng.srt");
+  const moved = (file: string) =>
+    file.startsWith(path.join(mediaDir, "Serenity") + path.sep) ? file.replace("Serenity", "Serenity renamed") : null;
+  recordCleanup(old, 3, [{ index: 2, before: "cue 2", after: "Cue 2." }]);
+  recordCleanup(kept, 3, []);
+  const revision = cleanupRecord(old)?.revision;
+
+  assert.equal(moveCleanupRecords(moved), 1);
+  assert.equal(moveCleanupRecords(moved), 0);
+
+  assert.equal(cleanupRecord(old), null);
+  assert.equal(cleanupRecord(moved(old)!)?.revision, revision);
+  assert.notEqual(cleanupRecord(kept), null);
+});

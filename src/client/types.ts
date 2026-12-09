@@ -64,6 +64,17 @@ export type {
   YoutubeVideo,
 } from "../shared/youtube";
 export type {
+  FinishAsFoundPlan as YoutubeFinishAsFoundPlan,
+  FolderMoveCause as YoutubeFolderMoveCause,
+  FolderMoveFailure as YoutubeFolderMoveFailure,
+  FolderMoveRecordFault as YoutubeFolderMoveRecordFault,
+  FolderMovePlan as YoutubeFolderMovePlan,
+  FolderMoveRefusal as YoutubeFolderMoveRefusal,
+  FolderMoveReport as YoutubeFolderMoveReport,
+  FollowRef as YoutubeFollowRef,
+  NamedFiles as YoutubeNamedFiles,
+} from "../shared/youtube-folders";
+export type {
   UsageByKind,
   UsageByModel,
   UsageCall,

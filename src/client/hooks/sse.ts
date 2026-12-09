@@ -29,6 +29,7 @@ export type SSEEventName =
   | "youtube:video"
   | "youtube:note"
   | "youtube:cooldown"
+  | "youtube:folder-move"
   | "connection:benchmark"
   | "dependency:wait";
 
@@ -61,6 +62,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "youtube:video",
   "youtube:note",
   "youtube:cooldown",
+  "youtube:folder-move",
   "connection:benchmark",
   "dependency:wait",
 ];
@@ -168,6 +170,9 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
         ["youtube", "notes"],
         typeof data.videoId === "string" ? ["youtube", "note", data.videoId] : ["youtube", "note"],
       ];
+    case "youtube:folder-move":
+      // Read by the folder move's own banner and confirm step.
+      return [];
     case "youtube:cooldown":
       return [
         ["youtube", "status"],
@@ -401,7 +406,13 @@ function ensureSse(queryClient: ReturnType<typeof useQueryClient>): SseSingleton
 
         // Per-path transcription progress / per-model download progress are consumed
         // directly by their components via onEvent; they must not invalidate queries.
-        if (name === "transcription:progress" || name === "model:download" || name === "connection:benchmark") return;
+        if (
+          name === "transcription:progress" ||
+          name === "model:download" ||
+          name === "connection:benchmark" ||
+          name === "youtube:folder-move"
+        )
+          return;
 
         if (name === "youtube:video") {
           const { videoId, playlistId, status, pct } = data as {

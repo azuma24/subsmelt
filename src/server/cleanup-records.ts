@@ -49,6 +49,23 @@ export function forgetCleanup(srtPath: string): void {
   for (const { srt_path } of recorded) if (caseKey(srt_path) === key) forget.run(srt_path);
 }
 
+/**
+ * Carries each record to the path a folder move gave its transcript. A path the move
+ * did not take answers null and stays; calling it again changes nothing more.
+ */
+export function moveCleanupRecords(moved: (file: string) => string | null): number {
+  const recorded = db.prepare("SELECT srt_path FROM transcript_cleanups").all() as Array<{ srt_path: string }>;
+  const rename = db.prepare("UPDATE OR REPLACE transcript_cleanups SET srt_path = ? WHERE srt_path = ?");
+  let changed = 0;
+  for (const { srt_path } of recorded) {
+    const target = moved(srt_path);
+    if (target === null || target === srt_path) continue;
+    rename.run(target, srt_path);
+    changed += 1;
+  }
+  return changed;
+}
+
 export function cleanupRecord(srtPath: string): CleanupRecord | null {
   const row = db
     .prepare("SELECT cues, edits, cleaned_at, restored_at FROM transcript_cleanups WHERE srt_path = ?")

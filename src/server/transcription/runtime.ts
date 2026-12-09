@@ -36,6 +36,7 @@ import { errorMessage } from "../errors.js";
 import { publishSubtitleSidecar } from "../embedded-subtitles.js";
 import { forgetCleanup } from "../cleanup-records.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
+import { assertNotHeld } from "../folder-move-lock.js";
 import { probeMediaSeconds } from "./audio-tracks.js";
 
 const MAX_SUBTITLE_BYTES = 50 * 1024 * 1024; // 50 MB cap for written subtitle content
@@ -167,6 +168,7 @@ export async function withTranscriptionRun<T>(
   signal: AbortSignal | undefined,
   body: (run: TranscriptionRun) => Promise<T>,
 ): Promise<T> {
+  assertNotHeld(runId);
   const controller = beginTranscriptionRun(runId);
   const onCallerAbort = () => controller.abort();
   if (signal?.aborted) controller.abort();

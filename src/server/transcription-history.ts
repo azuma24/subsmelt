@@ -114,6 +114,9 @@ export class TranscriptionHistoryStore {
   // resulting JSON snapshot is appended to this chain to flush in FIFO order.
   private writeChain: Promise<void> = Promise.resolve();
 
+  /** True while the file on disk is behind the cache because a save of moved paths failed. */
+  private behind = false;
+
   private read(): TranscriptionHistoryEntry[] {
     if (this.cache === null) {
       this.cache = fs.existsSync(this.filePath) ? safeJsonParse(fs.readFileSync(this.filePath, "utf8")) : [];
@@ -242,6 +245,31 @@ export class TranscriptionHistoryStore {
     return true;
   }
 
+  /**
+   * Gives every attempt whose files a folder move took their new paths. Resolves once the history is on
+   * disk and rejects when it could not be saved; calling it again saves it, so the move can repeat it.
+   */
+  async movePaths(moved: (file: string) => string | null): Promise<number> {
+    const entries = this.read();
+    let changed = 0;
+    for (const entry of entries) {
+      const input = moved(entry.inputPath);
+      const output = moved(entry.outputPath);
+      if (input === null && output === null) continue;
+      entry.inputPath = input ?? entry.inputPath;
+      entry.outputPath = output ?? entry.outputPath;
+      changed += 1;
+    }
+    if (changed === 0 && !this.behind) return 0;
+    this.behind = true;
+    const json = JSON.stringify(entries, null, 2);
+    const saved = this.writeChain.then(() => this.flush(json));
+    this.writeChain = saved.catch(() => undefined);
+    await saved;
+    this.behind = false;
+    return changed;
+  }
+
   listRecent(limit = 20): TranscriptionHistoryEntry[] {
     return this.read().slice(0, Math.max(1, limit));
   }
@@ -285,6 +313,32 @@ export class NoSpeechRegistry {
     return recorded !== undefined && recorded === this.mtime(videoPath);
   }
 
+  /**
+   * Lists every silent video a folder move took under its new path; a rename keeps the time it is told
+   * apart by. Throws when the list cannot be saved; calling it again saves it.
+   */
+  movePaths(moved: (file: string) => string | null): number {
+    const entries = this.read();
+    // A list that could not be read is not an empty one: its paths were not carried.
+    if (this.unread) throw this.unread;
+    let changed = 0;
+    for (const [videoPath, mtimeMs] of Object.entries(entries)) {
+      const target = moved(videoPath);
+      if (target === null) continue;
+      delete entries[videoPath];
+      entries[target] = mtimeMs;
+      changed += 1;
+    }
+    if (changed === 0 && !this.behind) return 0;
+    this.behind = true;
+    this.persist();
+    this.behind = false;
+    return changed;
+  }
+
+  private behind = false;
+  private unread: Error | null = null;
+
   private mtime(videoPath: string): number | null {
     try {
       return fs.statSync(videoPath).mtimeMs;
@@ -299,17 +353,23 @@ export class NoSpeechRegistry {
         const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as unknown;
         this.entries =
           parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, number>) : {};
-      } catch {
+      } catch (error) {
+        const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+        if (!missing && !(error instanceof SyntaxError)) this.unread = error as Error;
         this.entries = {};
       }
     }
     return this.entries;
   }
 
+  private persist(): void {
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.writeFileSync(this.filePath, JSON.stringify(this.read(), null, 2), "utf8");
+  }
+
   private save(): void {
     try {
-      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      fs.writeFileSync(this.filePath, JSON.stringify(this.read(), null, 2), "utf8");
+      this.persist();
     } catch (error) {
       logger.error("system", `Saving the no-speech list failed: ${errorMessage(error) || error}`);
     }

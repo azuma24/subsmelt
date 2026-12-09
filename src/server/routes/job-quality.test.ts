@@ -368,6 +368,39 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
   assert.equal(fs.readFileSync(done.outputPath, "utf8"), TRANSLATED);
 });
 
+test("the editor, a review suggestion and Fix refuse a translation that an unfinished folder move covers, by the playlist's name", async (t) => {
+  const { takeFolderMoveLock } = await import("../folder-move-lock.js");
+  const job = fixture("held-by-a-move");
+  const hold = { playlistId: "PLserenity000001", title: "Serenity", covers: (file: string) => file === job.outputPath };
+  const lock = takeFolderMoveLock(hold.playlistId, hold);
+  t.after(() => lock?.release());
+  const before = fs.readFileSync(job.outputPath, "utf8");
+  const db = (await import("../db.js")).default;
+  db.prepare(
+    "INSERT INTO job_review_flags (job_id, cue_index, issue, note, suggestion, translation) VALUES (?, 3, 'meaning', 'n', 'Bye', 'Goodbye')",
+  ).run(job.id);
+
+  for (const [method, url, body] of [
+    ["PUT", `${base}/${job.id}/cues`, { edits: [{ index: 1, text: "edited" }] }],
+    ["POST", `${base}/${job.id}/review-flags/3/apply`, {}],
+    ["POST", `${base}/${job.id}/quality-fix`, { kinds: ["long_line"] }],
+  ] as const) {
+    const res = await fetch(url, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const answer = (await res.json()) as { code: string; error: string; playlistId: string };
+    assert.deepEqual(
+      [res.status, answer.code, answer.playlistId],
+      [409, "folder_move_pending", "PLserenity000001"],
+      url,
+    );
+    assert.match(answer.error, /The folder of the playlist Serenity is being moved/);
+  }
+  assert.equal(fs.readFileSync(job.outputPath, "utf8"), before);
+});
+
 test("quality checks follow the folder of the job's source, down to its subfolders", async (t) => {
   await saveFolderSettings({ ...emptyFolderSettings("Movies"), qualityChecks: "on" }, media);
   await saveFolderSettings({ ...emptyFolderSettings("YouTube"), qualityChecks: "off" }, media);
