@@ -7,7 +7,7 @@ import { useFolderSettings } from "../../folders/folder-model";
 import { ScanScheduleRow } from "./ScanScheduleRow";
 import { ScanHoldLimitField } from "../sections/ScanHoldLimitField";
 import { SELECT } from "./controls";
-import { folderList } from "./folder-summary";
+import { OverriddenNote } from "./OverriddenNote";
 
 const ROW_TITLE = "block text-sm font-medium text-text";
 
@@ -43,7 +43,7 @@ export function FolderDefaults({
             <label htmlFor={noSubtitleId} className={ROW_TITLE}>
               {t("settings.sources.defaults.noSubtitle")}
             </label>
-            <Overridden id={`${noSubtitleId}-note`} folders={overrides.noSubtitle} />
+            <OverriddenNote id={`${noSubtitleId}-note`} folders={overrides.noSubtitle} />
           </div>
           <select
             id={noSubtitleId}
@@ -65,18 +65,5 @@ export function FolderDefaults({
         />
       </div>
     </section>
-  );
-}
-
-function Overridden({ id, folders }: { id: string; folders: string[] }) {
-  const { t, i18n } = useTranslation();
-  if (folders.length === 0) return null;
-  return (
-    <p id={id} className="mt-1 text-xs text-muted">
-      {t("settings.sources.defaults.overridden", {
-        count: folders.length,
-        folders: folderList(folders, t, i18n.language),
-      })}
-    </p>
   );
 }

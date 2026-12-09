@@ -5,9 +5,12 @@ import { useTranslation } from "../../../i18n";
 export function ReviewPassField({
   settings,
   updateAndSave,
+  describedBy,
 }: {
   settings: Record<string, unknown>;
   updateAndSave: (key: string, value: unknown) => void;
+  /** A note outside the field that also describes the choice. */
+  describedBy?: string;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -24,7 +27,7 @@ export function ReviewPassField({
       <div
         role="radiogroup"
         aria-labelledby={titleId}
-        aria-describedby={hintId}
+        aria-describedby={describedBy ? `${hintId} ${describedBy}` : hintId}
         className="mt-3 grid gap-2 sm:grid-cols-3"
       >
         {REVIEW_MODES.map((mode) => (
