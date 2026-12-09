@@ -366,11 +366,11 @@ test("a quality fix refuses a request it cannot carry out and leaves the file al
 });
 
 test("the editor, a review suggestion and Fix refuse a translation that an unfinished folder move covers, by the playlist's name", async (t) => {
-  const { setRecordedHolds } = await import("../folder-move-lock.js");
+  const { takeFolderMoveLock } = await import("../folder-move-lock.js");
   const job = fixture("held-by-a-move");
   const hold = { playlistId: "PLserenity000001", title: "Serenity", covers: (file: string) => file === job.outputPath };
-  setRecordedHolds(() => [hold]);
-  t.after(() => setRecordedHolds(() => []));
+  const lock = takeFolderMoveLock(hold.playlistId, hold);
+  t.after(() => lock?.release());
   const before = fs.readFileSync(job.outputPath, "utf8");
   const db = (await import("../db.js")).default;
   db.prepare(

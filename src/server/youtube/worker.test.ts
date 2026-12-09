@@ -192,7 +192,7 @@ test("a playlist whose folder move did not finish downloads nothing until the mo
     mode: "whole",
     folder: { from: "AI", to: "Talks" },
     media: { from: "YouTube/AI", to: "YouTube/Talks" },
-    notes: null,
+    notes: { from: "AI", to: "Talks" },
     split: { media: false, notes: false },
     videoIds: [VID],
     entries: [],

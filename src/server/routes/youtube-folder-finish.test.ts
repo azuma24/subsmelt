@@ -63,7 +63,7 @@ function stoppedMove(file: string) {
     mode: "whole",
     folder: { from: "Latest", to: "Serenity" },
     media: { from: "YouTube/Latest", to: "YouTube/Serenity" },
-    notes: null,
+    notes: { from: "Latest", to: "Serenity" },
     split: { media: false, notes: false },
     videoIds: [],
     entries: [
@@ -104,7 +104,8 @@ test("a stopped move is shown on its playlist, keeps its folders, and finishes f
 
   const blocked = await call("POST", route("finish"));
   assert.deepEqual([blocked.status, blocked.body.code, blocked.body.failure.state], [409, "move_failed", "pending"]);
-  assert.equal(blocked.body.failure.cause, "is in both folders");
+  assert.deepEqual(blocked.body.failure.cause, { code: "both", more: 0 });
+  assert.match(blocked.body.error, /is in both folders\. The move is not finished\./);
   assert.ok(fs.existsSync(old) && fs.existsSync(moved), "nothing was moved or deleted");
 
   fs.rmSync(old);
@@ -134,7 +135,7 @@ test("Forget this move names the files in the other folder, then drops the recor
   fs.rmSync(moved);
   fs.mkdirSync(path.dirname(old), { recursive: true });
   fs.writeFileSync(old, "a restored copy");
-  assert.equal((await call("POST", route("finish"))).body.failure.cause, "is not the file the move listed");
+  assert.deepEqual((await call("POST", route("finish"))).body.failure.cause, { code: "changed", more: 0 });
   const forgotten = await call("DELETE", route("move"));
   assert.deepEqual(
     [forgotten.status, forgotten.body.playlist.folder, forgotten.body.playlist.folderMove],

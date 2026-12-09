@@ -165,7 +165,7 @@ test("a move that cannot be proven is forgotten only when every file its records
   const restored = path.join(LATEST, "Talk serenity002 [serenity002].m4a");
   fs.writeFileSync(restored, "restored from a backup");
   const stopped = await finishFolderMove(deps, SERENITY);
-  assert.equal(stopped.kind === "failed" && stopped.failure.cause, "is not the file the move listed");
+  assert.deepEqual(stopped.kind === "failed" && stopped.failure.cause, { code: "changed", more: 0 });
   const report = await folderMoveReport(deps, SERENITY);
   assert.deepEqual(
     [report?.canFinish, report?.files?.changed_old, report?.forget],
@@ -225,7 +225,7 @@ test("a move whose record cannot be read is forgotten once the playlist's own ro
   assert.deepEqual(report?.forget, {
     allowed: false,
     reason: "not_on_disk",
-    files: { count: 1, names: [video!.translation] },
+    files: { count: 1, names: ["YouTube/Latest/Talk serenity001 [serenity001].fr.srt"] },
   });
   assert.equal((await forgetFolderMove(deps, SERENITY)).kind, "unresolved");
   assert.equal(intent.pendingMoves()[0]?.playlistId, SERENITY);

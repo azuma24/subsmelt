@@ -50,9 +50,10 @@ const report = (over: Partial<YoutubeFolderMoveReport>): YoutubeFolderMoveReport
   files: files({}),
   canFinish: false,
   stoppedBy: [],
+  blocked: null,
   asFound: plan(),
   forget: { allowed: true, reason: null, files: NONE },
-  error: null,
+  fault: null,
   ...over,
 });
 
@@ -79,7 +80,8 @@ const STUCK = report({
 
 test("a stuck move names each file that keeps Finish move from completing it, twenty at most and a count of the rest", () => {
   const { text, html } = banner(STUCK);
-  assert.match(text, /Files in Serenity: 1 of 202\. Still in Latest: 0\. New downloads of this playlist wait/);
+  assert.match(text, /Files in Serenity: 1 of 202\. Still in Latest: 0\. Until the move ends, SubSmelt downloads/);
+  assert.match(text, /makes no subtitles or notes for it, and its files are not translated, transcribed or edited\./);
   assert.match(
     text,
     /1 file in Latest changed since the move began\. YouTube\/Latest\/Harbor talk \[serenity002\]\.m4a/,
@@ -146,12 +148,34 @@ test("a record that cannot be read shows why, and offers only what does not need
     files: null,
     asFound: null,
     forget: { allowed: true, reason: null, files: NONE },
-    error: "Its record cannot be read: it was written by another version of SubSmelt",
+    fault: { code: "version", found: "3", reads: 4 },
   });
   const { buttons, text } = banner(unreadable);
-  assert.match(text, /SubSmelt cannot read the record of this move, so it cannot finish it\. New downloads/);
-  assert.match(text, /Details: Its record cannot be read: it was written by another version of SubSmelt/);
+  assert.match(text, /SubSmelt cannot read the record of this move, so it cannot finish it\. Until the move ends/);
+  assert.match(
+    text,
+    /Details: The record was written by another version of SubSmelt \(record version 3; this version reads version 4\)\./,
+  );
   assert.deepEqual(buttons, ["Forget this move", "Check again"]);
+});
+
+test("a folder that cannot be read is named, no file is counted, and nothing is offered but to check again", () => {
+  const blocked = report({
+    blocked: { code: "unreadable", path: "YouTube/Serenity", system: "EACCES: permission denied, scandir" },
+    files: null,
+    asFound: null,
+    forget: { allowed: false, reason: "unreadable", files: NONE },
+  });
+  const { buttons, html, text } = banner(blocked);
+  assert.match(
+    text,
+    /YouTube\/Serenity cannot be read, so SubSmelt does not know what is in it\. Check its permissions and that its volume is mounted\. The system's message: EACCES: permission denied, scandir/,
+  );
+  assert.doesNotMatch(text, /Files in Serenity|in neither/);
+  assert.match(text, /Cannot run while a folder of the move cannot be read\./);
+  assert.deepEqual(buttons, ["Forget this move", "Check again"]);
+  assert.match(buttonTag(html, "Forget this move"), /disabled=""/);
+  assert.doesNotMatch(buttonTag(html, "Check again"), /disabled=""/);
 });
 
 test("while the disk is read the banner holds a skeleton, and a failed read says so with Check again", () => {

@@ -166,7 +166,7 @@ test("a stopped folder move names its missing file on its playlist and in Edit, 
   await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
   const banner = page.getByRole("region", { name: STOPPED });
   await expect(banner).toContainText("Files in Serenity: 1 of 4. Still in Latest: 2.");
-  await expect(banner).toContainText("New downloads of this playlist wait until the move ends.");
+  await expect(banner).toContainText("Until the move ends, SubSmelt downloads nothing new for this playlist");
   await expect(banner).toContainText(`1 file is in neither Latest nor Serenity.YouTube/Latest/${HARBOR}`);
   await expect(banner.getByRole("button", { name: "Finish move" })).toBeHidden();
   await expect(banner.getByRole("button", { name: "Finish with what is there" })).toBeEnabled();

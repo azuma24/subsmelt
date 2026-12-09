@@ -119,3 +119,35 @@ beforeEach(() => {
   active.clear();
   inFlightTranscriptions.clear();
 });
+
+/**
+ * Makes the disk refuse to list the folder and to read anything in it, as a share that lost its
+ * permissions does, until the returned function is called. Renames still work, so a move that goes on
+ * after such a reading is caught moving files, where a real refusal would have stopped it by luck.
+ */
+export function denyReading(dir: string): () => void {
+  const real = { readdir: fs.promises.readdir, lstat: fs.promises.lstat };
+  const refused = (call: string, file: string) =>
+    Object.assign(new Error(`EACCES: permission denied, ${call} '${file}'`), { code: "EACCES" });
+  const below = (file: string) => file.startsWith(dir + path.sep);
+  fs.promises.readdir = ((file: fs.PathLike, ...rest: unknown[]) =>
+    String(file) === dir || below(String(file))
+      ? Promise.reject(refused("scandir", String(file)))
+      : Reflect.apply(real.readdir, fs.promises, [file, ...rest])) as typeof fs.promises.readdir;
+  fs.promises.lstat = ((file: fs.PathLike, ...rest: unknown[]) =>
+    below(String(file))
+      ? Promise.reject(refused("lstat", String(file)))
+      : Reflect.apply(real.lstat, fs.promises, [file, ...rest])) as typeof fs.promises.lstat;
+  return () => Object.assign(fs.promises, real);
+}
+
+/** Every file under the media, notes and backups folders, and in a folder beside them, with its text. */
+export const everyFile = (): [string, string][] =>
+  [MEDIA, NOTES, ORIGINALS, path.join(tmp, "outside")]
+    .flatMap((root) => (fs.existsSync(root) ? fs.readdirSync(root, { recursive: true, withFileTypes: true }) : []))
+    .filter((entry) => entry.isFile())
+    .map((entry): [string, string] => {
+      const file = path.join(entry.parentPath, entry.name);
+      return [path.relative(tmp, file), fs.readFileSync(file, "utf8")];
+    })
+    .sort(([a], [b]) => (a < b ? -1 : 1));
