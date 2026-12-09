@@ -5,9 +5,9 @@ import { type QualityReport, type QualityTally, tallyOf } from "../shared/qualit
 import { getTask } from "./config.js";
 import db, { getJob, getJobOutputOwner, type JobRow } from "./db.js";
 import { errorMessage } from "./errors.js";
+import { type FolderPolicy, folderPolicy } from "./folder-settings.js";
 import { logger } from "./logger.js";
 import { MEDIA_DIR } from "./scanner.js";
-import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
 import { assertMediaPathAllowed } from "./transcription-client.js";
 import { assessDocument, jobQualityLanguage, qualityFormat } from "./translator/quality-file.js";
@@ -21,11 +21,13 @@ import { readSubtitleFileText } from "./translator/utils.js";
  * yet are counted in the background while the list is open.
  */
 
-type CountedJob = Pick<JobRow, "id" | "task_id" | "output_path">;
+type CountedJob = Pick<JobRow, "id" | "task_id" | "srt_path" | "output_path">;
 
-export const qualityChecksOn = (): boolean => readSettings().quality_checks;
+/** The quality checks of the folder the job's source is in, as FolderPolicy resolves them. */
+const checksFor = (job: Pick<JobRow, "srt_path">, folders: FolderPolicy = folderPolicy(MEDIA_DIR)): boolean =>
+  folders.qualityOptions(job.srt_path).qualityChecks;
 
-/** The job's stored count, as the list shows it: none while the checks are off. */
+/** The job's stored count, as the list shows it: none while its folder's checks are off. */
 export function shownTally(
   job: Pick<JobRow, "quality_flagged" | "quality_fixable">,
   checks: boolean,
@@ -50,14 +52,15 @@ export function storePreviewTally(jobId: number, report: QualityReport): void {
 
 /**
  * Counts the job's output as it is now (`content` when the caller has just
- * written it) and stores the count. With the checks off, or an output they do
- * not cover or cannot find, the count is cleared instead, so nothing stale
- * shows when they are turned on again. True when a count was stored. Never
- * throws: a count is not worth failing a translation or an edit over.
+ * written it) and stores the count. With the checks off in its folder
+ * (`checks` when the caller already knows), or an output they do not cover or
+ * cannot find, the count is cleared instead, so nothing stale shows when they
+ * are turned on again. True when a count was stored. Never throws: a count is
+ * not worth failing a translation or an edit over.
  */
-export function recountQuality(job: CountedJob, content?: string): boolean {
+export function recountQuality(job: CountedJob, given: { content?: string; checks?: boolean } = {}): boolean {
   try {
-    const tally = qualityChecksOn() ? countOutput(job, content) : null;
+    const tally = (given.checks ?? checksFor(job)) ? countOutput(job, given.content) : null;
     storeQualityTally(job.id, tally);
     return tally !== null;
   } catch (error) {
@@ -102,8 +105,8 @@ const needsCount = (job: JobRow) =>
  * is told to refresh once the pass has counted any.
  */
 export function countUncounted(jobs: readonly JobRow[]): void {
-  if (!qualityChecksOn()) return;
-  for (const job of jobs) if (needsCount(job)) waiting.add(job.id);
+  const folders = folderPolicy(MEDIA_DIR);
+  for (const job of jobs) if (needsCount(job) && checksFor(job, folders)) waiting.add(job.id);
   if (!draining && waiting.size > 0)
     drain().catch((error) => logger.warn("translate", `Counting quality flags stopped: ${errorMessage(error)}`));
 }
@@ -115,13 +118,10 @@ async function drain(): Promise<void> {
     for (const id of waiting) {
       waiting.delete(id);
       await nextTurn();
-      if (!qualityChecksOn()) {
-        waiting.clear();
-        break;
-      }
       const job = getJob(id);
-      if (!job || !needsCount(job)) continue;
-      if (recountQuality(job)) counted++;
+      // The checks may have gone off in its folder since the list asked.
+      if (!job || !needsCount(job) || !checksFor(job)) continue;
+      if (recountQuality(job, { checks: true })) counted++;
       else uncountable.add(id);
     }
   } finally {

@@ -602,7 +602,7 @@ function settleJob(ctx: JobContext, report: TranslationReport): void {
     kept_source_lines: report.keptSource,
     untranslated_lines: report.untranslated,
   });
-  recountQuality(job);
+  recountQuality(job, { checks: ctx.quality.qualityChecks });
   logReport(ctx, report);
   logger.info(
     "translate",

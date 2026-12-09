@@ -1,6 +1,8 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { config, db, queue, waitFor } from "./queue-split-harness.js";
+import fs from "node:fs";
+import path from "node:path";
+import { config, db, mediaDir, queue, splitSrt, taskId, useConnections, waitFor } from "./queue-split-harness.js";
 import {
   api,
   flagLine,
@@ -11,7 +13,10 @@ import {
   useLlm,
   useTranslatedJob,
 } from "./queue-review-harness.js";
+import { emptyFolderSettings } from "../shared/folder-settings.js";
 import { tallyOf } from "../shared/quality.js";
+
+const { removeFolderSettings, saveFolderSettings } = await import("./folder-settings.js");
 
 function useQualityChecks(t: TestContext) {
   config.setSetting("quality_checks", "1");
@@ -97,4 +102,46 @@ test("a fix-mode Review now recounts the file it corrected", async (t) => {
   const corrected = (await listed(job))?.quality_tally;
   assert.notDeepEqual(corrected, translated, "the corrected line is too long for one row");
   assert.deepEqual(corrected, await previewTally(job));
+});
+
+async function useFolderChecks(t: TestContext, folder: string, qualityChecks: "on" | "off") {
+  await saveFolderSettings({ ...emptyFolderSettings(folder), qualityChecks }, mediaDir);
+  t.after(() => removeFolderSettings(folder));
+}
+
+let seq = 0;
+function jobIn(t: TestContext, folder: string): number {
+  fs.mkdirSync(path.join(mediaDir, folder), { recursive: true });
+  const name = path.join(mediaDir, folder, `flag-count-${++seq}`);
+  fs.writeFileSync(`${name}.srt`, splitSrt(3), "utf8");
+  const srt_path = `${name}.srt`;
+  const job = Number(
+    db.createJob({ task_id: taskId, srt_path, output_path: `${name}.spa.srt`, video_path: null }).lastInsertRowid,
+  );
+  t.after(() => db.deleteJob(job));
+  return job;
+}
+
+test("a folder's own quality checks decide whether its translations are counted and listed", async (t) => {
+  useLlm(t, () => []);
+  useConnections("single", [
+    { id: "a", label: "Serenity", provider: "local", model: "m", endpoint: "http://serenity.test/v1", order: 0 },
+  ]);
+  await useFolderChecks(t, "Movies", "on");
+  await useFolderChecks(t, "YouTube", "off");
+  const movie = jobIn(t, "Movies/Classics");
+  const elsewhere = jobIn(t, "Anchor");
+
+  await queue.processQueue();
+
+  assert.ok((await listed(movie))?.quality_tally, "on in Movies while the global setting is off");
+  assert.equal((await listed(elsewhere))?.quality_tally, null);
+  assert.equal(db.getJob(elsewhere)?.quality_flagged, null, "nothing is counted where the checks are off");
+
+  useQualityChecks(t);
+  const talk = jobIn(t, "YouTube/Talks");
+  await queue.processQueue();
+  assert.equal((await listed(talk))?.quality_tally, null, "off in YouTube while the global setting is on");
+  await waitFor(() => db.getJob(elsewhere)?.quality_flagged !== null, "the background count of the file elsewhere");
+  assert.equal(db.getJob(talk)?.quality_flagged, null, "the background pass leaves YouTube alone");
 });

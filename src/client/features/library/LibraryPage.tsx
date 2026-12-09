@@ -28,6 +28,7 @@ import { PreviewOverlay } from "./PreviewOverlay";
 import { JobDetailsDrawer } from "./JobDetailsDrawer";
 import { useManualTranscription } from "./useManualTranscription";
 import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
+import { useFolderSettings } from "../folders/folder-model";
 import { isScanned, parseFolders } from "../settings/media-sources/model";
 import {
   DEFAULT_FILE_SORT,
@@ -79,6 +80,7 @@ export function LibraryPage() {
   const settingsQuery = useSettingsQuery();
   const queueStatusQuery = useQueueStatusQuery();
   const folderTree = useFolderTreeQuery();
+  const folders = useFolderSettings();
   const transcription = useManualTranscription();
   const scan = useScanFlow();
   const startQueueMutation = useMutationWithInvalidation(() => api.startQueue());
@@ -197,9 +199,10 @@ export function LibraryPage() {
     : scanned
       ? t(`dashboard.empty.${status}`)
       : t("library.folders.notScannedEmpty");
+  const flagsOff = settingsQuery.isSuccess && !folders.isLoading && flagChecksOff(folders.resolve(params.folder));
   const emptySubtext =
     status === "needsLook" && !query.trim()
-      ? t(flagChecksOff(settingsQuery.data) ? "dashboard.empty.needsLookOff" : "dashboard.empty.needsLookHint")
+      ? t(flagsOff ? "dashboard.empty.needsLookOff" : "dashboard.empty.needsLookHint")
       : undefined;
   // A link can name the Transcriptions view while transcription is off; until the settings say, it is kept.
   const transcriptionsShown = settingsQuery.isPending ? params.view === "transcriptions" : transcriptionEnabled;

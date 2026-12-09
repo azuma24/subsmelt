@@ -423,7 +423,7 @@
       "queue": "Nothing is waiting or translating",
       "needsLook": "No file needs a look",
       "needsLookHint": "A file shows here while a finished translation has review flags you have not applied or dismissed, or subtitle quality flags.",
-      "needsLookOff": "Subtitle quality checks and Translation review are both off. Turn either on under Settings → Translation Engine → Advanced, and the files they flag show here."
+      "needsLookOff": "Subtitle quality checks and Translation review are both off here. Turn either on under Settings → Translation Engine → Advanced, or in a folder's settings, and the files they flag show here."
     },
     "reviewing": "Reviewing translation…"
   },

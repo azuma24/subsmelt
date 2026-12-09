@@ -277,7 +277,7 @@
       "queue": "Nada aguardando ou sendo traduzido",
       "needsLook": "Nenhum arquivo precisa de revisão",
       "needsLookHint": "Um arquivo aparece aqui enquanto uma tradução concluída tiver marcas da revisão que você não aplicou nem descartou, ou marcas de qualidade das legendas.",
-      "needsLookOff": "As verificações de qualidade das legendas e a revisão da tradução estão desativadas. Ative qualquer uma em Configurações → Mecanismo de tradução → Avançado, e os arquivos marcados aparecerão aqui."
+      "needsLookOff": "As verificações de qualidade das legendas e a revisão da tradução estão desativadas aqui. Ative qualquer uma em Configurações → Mecanismo de tradução → Avançado, ou nas configurações de uma pasta, e os arquivos marcados aparecerão aqui."
     },
     "reviewing": "Revisando a tradução…"
   },

@@ -1,5 +1,4 @@
-import { reviewModeOf } from "../../../shared/review";
-import { str } from "../../lib/settings-value";
+import type { ResolvedFolderSettings } from "../../../shared/folder-settings";
 import type { Job } from "../../types";
 
 /** What a finished translation has for someone to look at: review flags still open, and quality flags. */
@@ -15,6 +14,6 @@ export function jobFlagCounts(job: Job | undefined): FlagCounts | null {
   return counts.review + counts.quality > 0 ? counts : null;
 }
 
-/** Neither the quality checks nor the review would flag a new translation; false until the settings are known. */
-export const flagChecksOff = (settings: Record<string, unknown> | undefined): boolean =>
-  settings !== undefined && str(settings.quality_checks) !== "1" && reviewModeOf(settings.review_pass) === "off";
+/** Neither the quality checks nor the review flag a new translation in the folder these settings resolve. */
+export const flagChecksOff = (folder: Pick<ResolvedFolderSettings, "qualityChecks" | "reviewPass">): boolean =>
+  !folder.qualityChecks.value && folder.reviewPass.value === "off";

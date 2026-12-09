@@ -270,7 +270,7 @@
       "queue": "Nichts wartet oder wird übersetzt",
       "needsLook": "Keine Datei muss geprüft werden",
       "needsLookHint": "Eine Datei erscheint hier, solange eine fertige Übersetzung Prüfungsmarkierungen hat, die du weder übernommen noch verworfen hast, oder Qualitätsmarkierungen.",
-      "needsLookOff": "Untertitel-Qualitätsprüfung und Übersetzungsprüfung sind beide aus. Schalte eine davon unter Einstellungen → Übersetzungs-Engine → Erweitert ein, dann erscheinen die markierten Dateien hier."
+      "needsLookOff": "Untertitel-Qualitätsprüfung und Übersetzungsprüfung sind hier beide aus. Schalte eine davon unter Einstellungen → Übersetzungs-Engine → Erweitert oder in den Einstellungen eines Ordners ein, dann erscheinen die markierten Dateien hier."
     },
     "reviewing": "Übersetzung wird geprüft…"
   },

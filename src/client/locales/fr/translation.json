@@ -277,7 +277,7 @@
       "queue": "Rien en attente ni en cours de traduction",
       "needsLook": "Aucun fichier à vérifier",
       "needsLookHint": "Un fichier apparaît ici tant qu'une traduction terminée a des signalements de relecture que vous n'avez ni appliqués ni écartés, ou des signalements de qualité des sous-titres.",
-      "needsLookOff": "Les contrôles de qualité des sous-titres et la relecture de la traduction sont tous deux désactivés. Activez l'un ou l'autre dans Paramètres → Moteur de traduction → Avancé, et les fichiers signalés apparaîtront ici."
+      "needsLookOff": "Les contrôles de qualité des sous-titres et la relecture de la traduction sont tous deux désactivés ici. Activez l'un ou l'autre dans Paramètres → Moteur de traduction → Avancé, ou dans les paramètres d'un dossier, et les fichiers signalés apparaîtront ici."
     },
     "reviewing": "Relecture de la traduction…"
   },

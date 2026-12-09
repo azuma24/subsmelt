@@ -277,7 +277,7 @@
       "queue": "Nada en espera ni traduciéndose",
       "needsLook": "Ningún archivo necesita revisión",
       "needsLookHint": "Un archivo aparece aquí mientras una traducción terminada tenga marcas de revisión que no aplicaste ni descartaste, o marcas de calidad de los subtítulos.",
-      "needsLookOff": "Las comprobaciones de calidad de subtítulos y la revisión de la traducción están desactivadas. Activa cualquiera de ellas en Configuración → Motor de traducción → Avanzado y los archivos que marquen aparecerán aquí."
+      "needsLookOff": "Las comprobaciones de calidad de subtítulos y la revisión de la traducción están desactivadas aquí. Activa cualquiera de ellas en Configuración → Motor de traducción → Avanzado, o en la configuración de una carpeta, y los archivos que marquen aparecerán aquí."
     },
     "reviewing": "Revisando la traducción…"
   },

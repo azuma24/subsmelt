@@ -13,7 +13,7 @@ type OutputJob = Pick<JobRow, "id" | "task_id" | "srt_path" | "output_path">;
 /** Every change to a finished output is written here, so its quality count follows the file. */
 export function writeFinishedOutput(job: OutputJob, content: string): void {
   writeSubtitleFile(job.output_path, content, MEDIA_DIR);
-  recountQuality(job, content);
+  recountQuality(job, { content });
 }
 
 /** An edit of a preview row's line; with `expected`, written only while the line still reads that. */
