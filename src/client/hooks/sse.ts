@@ -97,6 +97,8 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       // Library rows read live job status from the jobs list, so per-job events
       // skip the library refetch: each one walks the whole media folder.
       return [
+        // A job's preview carries its review, which a finished run has just replaced.
+        ...(typeof data.jobId === "number" ? [["job-preview", data.jobId]] : []),
         ["jobs"],
         ["queue-status"],
         ["logs"],

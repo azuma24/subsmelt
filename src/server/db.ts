@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { logger, setLogDb } from "./logger.js";
 import type { JobRow, LogRow } from "../shared/jobs.js";
+import type { ActiveReviewMode } from "../shared/review.js";
 import { logPattern } from "./log-pattern.js";
 import { caseKey } from "./media-paths.js";
 import { PLAYLISTS_TABLE_SQL } from "./youtube/playlists-table.js";
@@ -75,6 +76,7 @@ export function jobsTableSql(name: string): string {
     untranslated_lines INTEGER,
     transcript_cleanup TEXT,
     review_pass TEXT,
+    requested_review TEXT,
     UNIQUE(srt_path, task_id)
   )`;
 }
@@ -163,11 +165,20 @@ if (!jobColumns.some((c) => c.name === "transcript_cleanup")) {
 if (!jobColumns.some((c) => c.name === "review_pass")) {
   db.exec("ALTER TABLE jobs ADD COLUMN review_pass TEXT");
 }
+// The mode Review now asked for: the queue reviews the finished output instead of translating.
+if (!jobColumns.some((c) => c.name === "requested_review")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN requested_review TEXT");
+}
 db.exec(`CREATE TABLE IF NOT EXISTS job_review_flags (
   job_id INTEGER NOT NULL REFERENCES jobs (id) ON DELETE CASCADE, cue_index INTEGER NOT NULL,
   issue TEXT NOT NULL, note TEXT NOT NULL, suggestion TEXT, translation TEXT NOT NULL,
-  applied INTEGER NOT NULL DEFAULT 0 CHECK (applied IN (0, 1)), PRIMARY KEY (job_id, cue_index)
+  applied INTEGER NOT NULL DEFAULT 0 CHECK (applied IN (0, 1)),
+  dismissed INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)), PRIMARY KEY (job_id, cue_index)
 ) WITHOUT ROWID`);
+const flagColumns = db.prepare("PRAGMA table_info(job_review_flags)").all() as Array<{ name: string }>;
+if (!flagColumns.some((c) => c.name === "dismissed")) {
+  db.exec("ALTER TABLE job_review_flags ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1))");
+}
 db.exec("CREATE INDEX IF NOT EXISTS idx_jobs_batch ON jobs (batch_id, status) WHERE batch_id IS NOT NULL");
 
 export const AUTOMATIC_PRIORITY = 0;
@@ -354,7 +365,7 @@ export function getJobs(status?: string): JobRow[] {
  *  KB-scale blob only the preview endpoint reads. Shipping it for every row
  *  of every poll inflated the payload for nothing. */
 const JOB_LIST_COLUMNS =
-  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, review_pass, batch_id";
+  "id, task_id, srt_path, output_path, video_path, status, priority, force, total_cues, completed_cues, error, duration_seconds, started_at, created_at, updated_at, input_tokens, output_tokens, used_connections, kept_source_lines, untranslated_lines, transcript_cleanup, review_pass, requested_review, batch_id";
 
 export function getJobsForList(): JobRow[] {
   return db.prepare(`SELECT ${JOB_LIST_COLUMNS} FROM jobs ORDER BY priority DESC, created_at DESC`).all() as JobRow[];
@@ -483,13 +494,38 @@ export function claimPendingJob(ids?: Set<number> | null): JobRow | null {
   const claim = db.prepare(
     "UPDATE jobs SET status = 'translating', error = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, input_tokens = 0, output_tokens = 0, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
   );
+  // A review of a finished translation keeps what the translation left, its last review included, until it records its own.
+  const claimReview = db.prepare(
+    "UPDATE jobs SET status = 'translating', error = NULL, started_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'",
+  );
   const clearReviewFlags = db.prepare("DELETE FROM job_review_flags WHERE job_id = ?");
   return db.transaction(() => {
     const job = select.get(...values) as JobRow | undefined;
-    if (!job || claim.run(job.id).changes !== 1) return null;
+    if (!job) return null;
+    if (job.requested_review) return claimReview.run(job.id).changes === 1 ? job : null;
+    if (claim.run(job.id).changes !== 1) return null;
     clearReviewFlags.run(job.id);
     return job;
   })();
+}
+
+/**
+ * Queues Review now for a finished job: it waits in the queue like any job and
+ * reviews the translation on disk instead of translating. Returns 0 unless the job is done.
+ */
+export function requestJobReview(id: number, mode: ActiveReviewMode): number {
+  return db
+    .prepare(
+      "UPDATE jobs SET status = 'pending', requested_review = ?, error = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'done'",
+    )
+    .run(mode, id).changes;
+}
+
+/** Ends a review of a finished job, however it ended: the job is done again, as its translation is. */
+export function endJobReview(id: number): void {
+  db.prepare(
+    "UPDATE jobs SET status = 'done', requested_review = NULL, completed_cues = total_cues, updated_at = datetime('now') WHERE id = ?",
+  ).run(id);
 }
 
 /** Jobs translating `srtPath` that have not settled yet: pending or translating. */
@@ -516,7 +552,7 @@ export function getJobBySrtAndTask(srtPath: string, taskId: number): JobRow | un
 export function resetJob(id: number, outputPath?: string): number {
   return db
     .prepare(
-      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL,
+      `UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL,
        output_path = COALESCE(?, output_path),
        output_claim = CASE WHEN ? IS NULL OR output_claim = ? THEN output_claim END,
        updated_at = datetime('now') WHERE id = ? AND status != 'translating'`,
@@ -528,7 +564,7 @@ export function retryJobInBatch(id: number, batchId: number): number {
   return db
     .prepare(
       `UPDATE jobs SET status = 'pending', batch_id = ?, priority = ?, completed_cues = 0, error = NULL,
-       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
+       duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'`,
     )
     .run(batchId, BATCH_PRIORITY, id).changes;
 }
@@ -539,7 +575,7 @@ export function resetJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
+    "UPDATE jobs SET status = 'pending', completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'error'",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -563,7 +599,7 @@ export function countJobsOfRestoredTasks(ids: number[], statuses: readonly strin
 export function forceJob(id: number): number {
   return db
     .prepare(
-      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
+      "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL, updated_at = datetime('now') WHERE id = ? AND status != 'translating'",
     )
     .run(id).changes;
 }
@@ -574,7 +610,7 @@ export function forceJobs(ids: number[]): number[] {
   if (cleanIds.length === 0) return [];
 
   const stmt = db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('done', 'skipped')",
   );
   const updated: number[] = [];
   const tx = db.transaction(() => {
@@ -586,7 +622,7 @@ export function forceJobs(ids: number[]): number[] {
 
 export function forceAllJobs() {
   db.prepare(
-    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
+    "UPDATE jobs SET status = 'pending', force = 1, analysis_work_key = NULL, completed_cues = 0, error = NULL, duration_seconds = NULL, used_connections = NULL, kept_source_lines = NULL, untranslated_lines = NULL, transcript_cleanup = NULL, review_pass = NULL, requested_review = NULL, updated_at = datetime('now') WHERE status IN ('done', 'skipped')",
   ).run();
 }
 
@@ -614,7 +650,12 @@ export function unpinJob(id: number) {
   ).run(AUTOMATIC_PRIORITY, BATCH_PRIORITY, id);
 }
 
+// A queued Review now leaves the queue without the job: its translation is done, so removing it ends the review.
+const DROP_QUEUED_REVIEW =
+  "UPDATE jobs SET status = 'done', requested_review = NULL, completed_cues = total_cues, updated_at = datetime('now') WHERE id = ? AND status = 'pending' AND requested_review IS NOT NULL";
+
 export function deleteJob(id: number): number {
+  if (db.prepare(DROP_QUEUED_REVIEW).run(id).changes > 0) return 1;
   return db.prepare("DELETE FROM jobs WHERE id = ? AND status != 'translating'").run(id).changes;
 }
 
@@ -623,10 +664,11 @@ export function deleteJobs(ids: number[]) {
   if (cleanIds.length === 0) return 0;
 
   const stmt = db.prepare("DELETE FROM jobs WHERE id = ? AND status = 'pending'");
+  const dropReview = db.prepare(DROP_QUEUED_REVIEW);
   let deleted = 0;
   const tx = db.transaction(() => {
     for (const id of cleanIds) {
-      deleted += stmt.run(id).changes;
+      deleted += dropReview.run(id).changes || stmt.run(id).changes;
     }
   });
   tx();

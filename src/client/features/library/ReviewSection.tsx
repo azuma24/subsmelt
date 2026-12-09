@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import {
   type ActiveReviewMode,
   countReviewFlags,
+  isReviewableOutput,
+  type JobReviewFlag,
   parseReviewOutcome,
-  type ReviewFlag,
   type ReviewGap,
   type ReviewSkip,
 } from "../../../shared/review";
@@ -11,6 +13,7 @@ import { type TFunction, useTranslation } from "../../i18n";
 import type { Job } from "../../types";
 import { InlineError } from "../../ui/QueryState";
 import { TONE } from "./LanguageChip";
+import { ReviewNowAction } from "./ReviewNowAction";
 
 const HEADING = "mb-1 text-xs font-semibold uppercase tracking-wide text-faint";
 const CHIP = `inline-flex min-h-5 items-center rounded-full border px-2 text-xs ${TONE.warning}`;
@@ -22,34 +25,89 @@ const OUTCOME_KEYS: Record<ActiveReviewMode, { applied: string; open: string }> 
 };
 
 export function ReviewSection({ job }: { job: Job }) {
-  const outcome = parseReviewOutcome(job.review_pass);
-  if (!outcome) return null;
-  return outcome.status === "skipped" ? (
-    <ReviewSkipped reason={outcome.reason} />
-  ) : (
-    <ReviewFindings jobId={job.id} mode={outcome.mode} gap={outcome.gap} />
-  );
-}
-
-function ReviewSkipped({ reason }: { reason: ReviewSkip }) {
-  const { t } = useTranslation();
+  // Review now takes its own button away; focus on it would drop out of the drawer.
+  const region = useRef<HTMLElement>(null);
+  const keepFocus = () => {
+    if (region.current?.contains(document.activeElement)) region.current.focus({ preventScroll: true });
+  };
+  const body = reviewBody(job, keepFocus);
+  if (!body) return null;
+  // A body with nothing to show, as while a rerun replaces the review, leaves the section empty and hidden.
   return (
-    <section>
-      <div className={HEADING}>{t("review.title")}</div>
-      <p className="text-sm text-muted">{t(`review.skipped.${reason}`)}</p>
+    <section ref={region} tabIndex={-1} className="outline-none empty:hidden">
+      {body}
     </section>
   );
 }
 
-function ReviewFindings({ jobId, mode, gap }: { jobId: number; mode: ActiveReviewMode; gap?: ReviewGap }) {
+function ReviewHeading() {
+  const { t } = useTranslation();
+  return <div className={HEADING}>{t("review.title")}</div>;
+}
+
+function reviewBody(job: Job, onQueued: () => void) {
+  if (job.requested_review) return <ReviewQueued job={job} />;
+  const outcome = parseReviewOutcome(job.review_pass);
+  const offered = job.status === "done" && isReviewableOutput(job.output_path);
+  if (!outcome) return offered ? <NotReviewed job={job} onQueued={onQueued} /> : null;
+  const again = offered && <ReviewNowAction job={job} again onQueued={onQueued} />;
+  if (outcome.status === "skipped") return <ReviewSkipped reason={outcome.reason} action={again} />;
+  return <ReviewFindings jobId={job.id} mode={outcome.mode} gap={outcome.gap} action={outcome.gap && again} />;
+}
+
+function NotReviewed({ job, onQueued }: { job: Job; onQueued: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ReviewHeading />
+      <p className="text-sm text-text">{t("review.now.notReviewed")}</p>
+      <ReviewNowAction job={job} again={false} onQueued={onQueued} />
+    </>
+  );
+}
+
+function ReviewQueued({ job }: { job: Job }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ReviewHeading />
+      <p className="text-sm text-text" role="status">
+        {t(job.status === "translating" ? "review.now.running" : "review.now.waiting")}
+      </p>
+    </>
+  );
+}
+
+function ReviewSkipped({ reason, action }: { reason: ReviewSkip; action: React.ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ReviewHeading />
+      <p className="text-sm text-muted">{t(`review.skipped.${reason}`)}</p>
+      {action}
+    </>
+  );
+}
+
+function ReviewFindings({
+  jobId,
+  mode,
+  gap,
+  action,
+}: {
+  jobId: number;
+  mode: ActiveReviewMode;
+  gap?: ReviewGap;
+  action: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const preview = useFinishedJobPreview(jobId);
   const review = preview.data?.review;
   const loading = preview.isPending || (!review && preview.isFetching);
   if (preview.data && !review && !loading) return null;
   return (
-    <section aria-busy={loading}>
-      <div className={HEADING}>{t("review.title")}</div>
+    <div aria-busy={loading}>
+      <ReviewHeading />
       {loading ? (
         <ReviewSkeleton />
       ) : !review ? (
@@ -60,13 +118,16 @@ function ReviewFindings({ jobId, mode, gap }: { jobId: number; mode: ActiveRevie
         />
       ) : review.flags.length === 0 ? (
         <p className="text-sm text-text">{t("review.none")}</p>
+      ) : countReviewFlags(review.flags).flagged === 0 ? (
+        <p className="text-sm text-text">{t("review.allDismissed", { count: review.flags.length })}</p>
       ) : (
         <ReviewCounts mode={mode} flags={review.flags} />
       )}
       {gap && !loading && (
         <p className="mt-2 text-sm text-muted">{t(`review.gap.${gap.reason}`, { lines: gap.lines, total: gap.of })}</p>
       )}
-    </section>
+      {!loading && action}
+    </div>
   );
 }
 
@@ -84,7 +145,7 @@ function ReviewSkeleton() {
   );
 }
 
-function ReviewCounts({ mode, flags }: { mode: ActiveReviewMode; flags: ReviewFlag[] }) {
+function ReviewCounts({ mode, flags }: { mode: ActiveReviewMode; flags: JobReviewFlag[] }) {
   const { t } = useTranslation();
   const { counts } = countReviewFlags(flags);
   return (
@@ -101,11 +162,10 @@ function ReviewCounts({ mode, flags }: { mode: ActiveReviewMode; flags: ReviewFl
   );
 }
 
-export function reviewSummary(t: TFunction, mode: ActiveReviewMode, flags: readonly ReviewFlag[]): string {
-  const { applied } = countReviewFlags(flags);
-  const open = flags.length - applied;
+export function reviewSummary(t: TFunction, mode: ActiveReviewMode, flags: readonly JobReviewFlag[]): string {
+  const { flagged, applied, open } = countReviewFlags(flags);
   const keys = OUTCOME_KEYS[mode];
-  const sentences = [t("review.flaggedCount", { count: flags.length })];
+  const sentences = [t("review.flaggedCount", { count: flagged })];
   if (applied > 0) sentences.push(t(keys.applied, { count: applied }));
   if (open > 0) sentences.push(t(keys.open, { count: open }));
   return sentences.join(" ");

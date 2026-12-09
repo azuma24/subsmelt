@@ -64,6 +64,7 @@ import { readSettings } from "../settings-schema.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 import { jobReview } from "../review-flags.js";
 import { registerJobCueRoutes } from "./job-cues.js";
+import { registerJobReviewRoutes } from "./job-review.js";
 
 const keptBack = (restored: number) =>
   restored > 0 ? `; kept back ${restored} whose translation task was restored without its language` : "";
@@ -357,6 +358,7 @@ export function registerJobsRoutes(app: Express): void {
   });
 
   registerJobCueRoutes(app);
+  registerJobReviewRoutes(app);
 
   // Download the translated OUTPUT file as an attachment.
   app.get("/api/jobs/:id/download", (req, res) => {

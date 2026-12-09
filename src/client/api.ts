@@ -5,6 +5,7 @@ import type { ScanHold } from "../shared/scan-hold";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type { QualityFixRequest, QualityFixResult, QualityKind } from "../shared/quality";
+import type { ActiveReviewMode, ApplyAllResult } from "../shared/review";
 import type {
   UsageCleared,
   UsageRange,
@@ -302,6 +303,16 @@ export const saveJobCues = (id: number, edits: CueEditInput[], opts?: FetchOpts)
   });
 export const applyReviewFlag = (id: number, index: number, opts?: FetchOpts) =>
   fetchJSON<{ ok: boolean; updated: number }>(`/jobs/${id}/review-flags/${index}/apply`, { ...opts, method: "POST" });
+export const applyAllReviewFlags = (id: number, opts?: FetchOpts) =>
+  fetchJSON<ApplyAllResult>(`/jobs/${id}/review-flags/apply`, { ...opts, method: "POST" });
+export const setReviewFlagDismissed = (id: number, index: number, dismissed: boolean, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean }>(`/jobs/${id}/review-flags/${index}`, {
+    ...opts,
+    method: "PUT",
+    body: JSON.stringify({ dismissed }),
+  });
+export const reviewJobNow = (id: number, opts?: FetchOpts) =>
+  fetchJSON<{ ok: boolean; mode: ActiveReviewMode }>(`/jobs/${id}/review`, { ...opts, method: "POST" });
 export const fixJobQuality = (id: number, kinds: QualityKind[], opts?: FetchOpts) =>
   fetchJSON<QualityFixResult>(`/jobs/${id}/quality-fix`, {
     ...opts,

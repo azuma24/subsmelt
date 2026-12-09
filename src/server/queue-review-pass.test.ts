@@ -193,7 +193,17 @@ test("flag mode flags a meaning error and publishes the very bytes the job write
   assert.equal(llm.reviews.length, 1);
   assert.deepEqual((await preview(job)).review, {
     outcome: { status: "reviewed", mode: "flag" },
-    flags: [{ index: 2, issue: "meaning", note: NOTE, suggestion: CORRECTED, translation: "Z-cue 2", applied: false }],
+    flags: [
+      {
+        index: 2,
+        issue: "meaning",
+        note: NOTE,
+        suggestion: CORRECTED,
+        translation: "Z-cue 2",
+        applied: false,
+        dismissed: false,
+      },
+    ],
   });
   assert.deepEqual(
     usageKinds(job).filter((kind) => kind === "review"),
@@ -213,7 +223,15 @@ test("fix mode writes the suggestion and marks its flag applied, with every timi
   assert.deepEqual(srtCueTexts(output), ["Z-cue 1", CORRECTED, `Z-${uniqueLine}`]);
   assert.deepEqual(cueHeaders(output), cueHeaders(source));
   assert.deepEqual((await preview(job)).review?.flags, [
-    { index: 2, issue: "meaning", note: NOTE, suggestion: CORRECTED, translation: "Z-cue 2", applied: true },
+    {
+      index: 2,
+      issue: "meaning",
+      note: NOTE,
+      suggestion: CORRECTED,
+      translation: "Z-cue 2",
+      applied: true,
+      dismissed: false,
+    },
   ]);
   assert.ok(logMessages(job).includes(`Review flagged 1 line(s) in ${srtName}, 1 corrected`));
 });
@@ -531,7 +549,15 @@ test("a job stopped mid-review goes on from its finished batch: not asked again,
   );
   assert.equal(outputCues(outputPath)[1], CORRECTED);
   assert.deepEqual((await preview(job)).review?.flags, [
-    { index: 2, issue: "meaning", note: NOTE, suggestion: CORRECTED, translation: "Z-cue 2", applied: true },
+    {
+      index: 2,
+      issue: "meaning",
+      note: NOTE,
+      suggestion: CORRECTED,
+      translation: "Z-cue 2",
+      applied: true,
+      dismissed: false,
+    },
   ]);
 });
 

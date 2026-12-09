@@ -9,28 +9,22 @@ import { PageError, PageLoading } from "../../ui/QueryState";
 import { useToast } from "../../ui/Toast";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ApiError, getBilingualJobDownload, jobDownloadUrl, saveJobCues } from "../../api";
-import type { ReviewFlag } from "../../../shared/review";
+import { type JobReviewFlag, offersSuggestion } from "../../../shared/review";
 import type { PreviewLine } from "../../types";
 import { IconButton } from "../../ui/primitives";
 import { FixDialog } from "../corrections/FixDialog";
 import { triggerDownload } from "../convert/download-outputs";
 import { QualityFlagChips } from "./QualityFlagChips";
-import { type ApplyState, ReviewFlagNote } from "./ReviewFlagNote";
-import { useReviewApply } from "./useReviewApply";
+import { type FlagActionState, ReviewFlagNote } from "./ReviewFlagNote";
+import { useReviewActions } from "./useReviewActions";
+import { ApplyAllSuggestions } from "./ApplyAllSuggestions";
+import { PreviewAnalysis } from "./PreviewAnalysis";
 
 interface PreviewOverlayProps {
   jobId: number;
   previewSearch: string;
   setPreviewSearch: (v: string) => void;
   onClose: () => void;
-}
-
-function splitAnalysisSections(analysis: string) {
-  const plotMatch = analysis.match(/###\s*📝\s*Plot Summary([\s\S]*?)###\s*📚\s*Glossary/i);
-  const glossaryMatch = analysis.match(/###\s*📚\s*Glossary([\s\S]*)$/i);
-  const plot = plotMatch?.[1]?.trim() || "";
-  const glossary = glossaryMatch?.[1]?.trim() || "";
-  return { plot, glossary };
 }
 
 /** The message for each reason the server refuses a line's edit (`edit_` and the reason in cue-edits.ts). */
@@ -72,9 +66,10 @@ interface EditCtx {
   onChange: (index: number, value: string) => void;
   placeholder: string;
   editedLabel: string;
-  reviewFlag: (index: number) => ReviewFlag | undefined;
-  applyState: (index: number) => ApplyState | undefined;
-  applySuggestion: (flag: ReviewFlag) => void;
+  reviewFlag: (index: number) => JobReviewFlag | undefined;
+  applyState: (index: number) => FlagActionState | undefined;
+  applySuggestion: (flag: JobReviewFlag) => void;
+  dismissFlag: (flag: JobReviewFlag, dismissed: boolean) => void;
 }
 
 export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose }: PreviewOverlayProps) {
@@ -87,7 +82,6 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const previewData = previewQuery.data;
   const [showOnlyChanged, setShowOnlyChanged] = useState(false);
   const [showOnlyFlagged, setShowOnlyFlagged] = useState(false);
-  const [showAnalysis, setShowAnalysis] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   // Pending edits keyed by stable cue index → new translated text. Cleared on
@@ -134,17 +128,6 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     return () => document.removeEventListener("selectionchange", onSelectionChange);
   }, []);
 
-  const { plot, glossary } = useMemo(() => splitAnalysisSections(previewData?.analysis || ""), [previewData?.analysis]);
-  // First body line of the analysis (headings skipped) as the collapsed teaser.
-  const analysisHint = useMemo(
-    () =>
-      (previewData?.analysis || "")
-        .split("\n")
-        .map((line) => line.trim())
-        .find((line) => line && !line.startsWith("#")) || "",
-    [previewData?.analysis],
-  );
-
   const getValue = useCallback((index: number): string | undefined => edits.get(index), [edits]);
   const isDirty = useCallback(
     (index: number): boolean => {
@@ -161,18 +144,27 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     });
   }, []);
 
-  const reviewFlags = useMemo(
-    () => new Map((previewData?.review?.flags ?? []).map((flag) => [flag.index, flag])),
-    [previewData?.review],
-  );
-  const dropEdit = useCallback((index: number) => {
+  const dropEdits = useCallback((indexes: readonly number[]) => {
     setEdits((prev) => {
       const next = new Map(prev);
-      next.delete(index);
+      for (const index of indexes) next.delete(index);
       return next;
     });
   }, []);
-  const review = useReviewApply(jobId, dropEdit);
+  const review = useReviewActions(jobId, dropEdits);
+  // A flag dismissed before this preview opened marks nothing; one dismissed in it keeps its Undo.
+  const reviewFlags = useMemo(
+    () =>
+      new Map(
+        (previewData?.review?.flags ?? [])
+          .filter((flag) => !flag.dismissed || review.dismissedNow.has(flag.index))
+          .map((flag) => [flag.index, flag]),
+      ),
+    [previewData?.review, review.dismissedNow],
+  );
+  const offered = [...reviewFlags.values()].filter((flag) =>
+    offersSuggestion(flag, baseline.get(flag.index) ?? ""),
+  ).length;
 
   const editCtx: EditCtx = useMemo(
     () => ({
@@ -183,9 +175,10 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
       editedLabel: t("dashboard.preview.edited"),
       reviewFlag: (index: number) => reviewFlags.get(index),
       applyState: review.stateOf,
-      applySuggestion: (flag: ReviewFlag) => void review.apply(flag),
+      applySuggestion: (flag: JobReviewFlag) => void review.apply(flag),
+      dismissFlag: (flag: JobReviewFlag, dismissed: boolean) => void review.setDismissed(flag, dismissed),
     }),
-    [getValue, isDirty, onChange, t, reviewFlags, review.stateOf, review.apply],
+    [getValue, isDirty, onChange, t, reviewFlags, review.stateOf, review.apply, review.setDismissed],
   );
 
   // The effective translated text for a line: edited value if present, else
@@ -349,65 +342,13 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
                   : t("corrections.fix.fixAWord")}
               </button>
             )}
+            <ApplyAllSuggestions offered={offered} file={title} applyAll={review.applyAll} />
           </div>
         </div>
         <div ref={listRef} className="relative flex-1 overflow-y-auto">
           {previewQuery.isLoading && <PageLoading label={t("dashboard.preview.loading")} />}
           {previewQuery.isError && !previewQuery.isLoading && <PageError onRetry={() => void previewQuery.refetch()} />}
-          {previewData?.analysis && (
-            <div className="mx-4 mt-4 rounded-md border border-border bg-surface-raised">
-              {/* Collapsed by default: the analysis can run to hundreds of
-                    lines and used to push every cue row below the fold. */}
-              <button
-                type="button"
-                onClick={() => setShowAnalysis((v) => !v)}
-                aria-expanded={showAnalysis}
-                className="flex w-full flex-col gap-1 px-4 py-3 text-left"
-              >
-                <span className="flex w-full items-center justify-between gap-3">
-                  <span className="text-xs uppercase tracking-wide text-faint">
-                    {t("dashboard.preview.analysisTitle")}
-                  </span>
-                  <span className="shrink-0 text-xs text-accent">
-                    {showAnalysis ? t("dashboard.preview.hideAnalysis") : t("dashboard.preview.showAnalysis")}
-                  </span>
-                </span>
-                {!showAnalysis && analysisHint && (
-                  <span className="block w-full truncate text-xs text-muted">{analysisHint}</span>
-                )}
-              </button>
-              {showAnalysis && (
-                <div className="border-t border-border px-4 pb-4 pt-3">
-                  <pre className="max-h-[40vh] overflow-y-auto whitespace-pre-wrap text-xs text-text leading-relaxed">
-                    {previewData.analysis}
-                  </pre>
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(previewData.analysis || "", t("dashboard.preview.copiedContext"))}
-                      className="rounded-sm bg-surface-raised px-2 py-1 text-text"
-                    >
-                      {t("dashboard.preview.copyContext")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(plot || "", t("dashboard.preview.copiedPlot"))}
-                      className="rounded-sm bg-surface-raised px-2 py-1 text-text"
-                    >
-                      {t("dashboard.preview.copyPlot")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(glossary || "", t("dashboard.preview.copiedGlossary"))}
-                      className="rounded-sm bg-surface-raised px-2 py-1 text-text"
-                    >
-                      {t("dashboard.preview.copyGlossary")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {previewData?.analysis && <PreviewAnalysis analysis={previewData.analysis} onCopy={handleCopy} />}
           {previewData && filteredLines.length === 0 && !previewQuery.isLoading && (
             <div className="py-12 text-center text-sm text-faint">{t("dashboard.preview.noLines")}</div>
           )}
@@ -569,6 +510,7 @@ function TranslatedEditor({ line, editCtx }: { line: PreviewLine; editCtx: EditC
           current={line.translated}
           state={editCtx.applyState(line.index)}
           onApply={editCtx.applySuggestion}
+          onDismiss={editCtx.dismissFlag}
         />
       )}
     </>

@@ -2373,6 +2373,57 @@
       "unreachable": "Lignes non relues : {{lines}} sur {{total}}. Le LLM est devenu injoignable avant la fin de la relecture, ces lignes restent telles que traduites.",
       "too_long": "Lignes non relues : {{lines}} sur {{total}}. Cette partie du fichier ne tient pas dans la fenêtre de contexte du modèle ; chargé avec un contexte plus grand, le modèle peut la relire.",
       "out_of_time": "Lignes non relues : {{lines}} sur {{total}}. Le temps de la relecture s'est écoulé avant de les atteindre, ces lignes restent telles que traduites."
+    },
+    "dismiss": "Ignorer",
+    "dismissLine": "le signalement de la ligne {{index}}",
+    "dismissed": "Signalement ignoré : il ne compte plus, et la ligne n'est plus marquée.",
+    "undo": "Annuler",
+    "undoLine": "l'ignorance du signalement de la ligne {{index}}",
+    "dismissFailed": "Impossible de modifier le signalement. Vérifiez la connexion à SubSmelt et réessayez.",
+    "allDismissed": "Tous les signalements de cette relecture ont été ignorés.",
+    "applyAll": {
+      "button": "Tout appliquer ({{count}})",
+      "confirmTitle_one": "Appliquer {{count}} suggestion ?",
+      "confirmTitle_many": "Appliquer {{count}} suggestions ?",
+      "confirmTitle_other": "Appliquer {{count}} suggestions ?",
+      "confirmMessage": "Chaque ligne qui a une suggestion proposée la reçoit dans {{file}}, en un seul enregistrement. Une ligne modifiée depuis la relecture, ou une suggestion qui changerait les retours à la ligne, les balises ou les cues de la ligne, est ignorée. Les modifications non enregistrées des lignes qui reçoivent une suggestion sont remplacées.",
+      "confirm": "Tout appliquer",
+      "applied_one": "{{count}} suggestion appliquée.",
+      "applied_many": "{{count}} suggestions appliquées.",
+      "applied_other": "{{count}} suggestions appliquées.",
+      "noneApplied": "Aucune suggestion n'a été appliquée.",
+      "skipped": {
+        "changed_one": "{{count}} ligne modifiée depuis la relecture a été ignorée.",
+        "changed_many": "{{count}} lignes modifiées depuis la relecture ont été ignorées.",
+        "changed_other": "{{count}} lignes modifiées depuis la relecture ont été ignorées.",
+        "unsafe_one": "{{count}} suggestion qui changerait les retours à la ligne, les balises ou les cues de sa ligne a été ignorée.",
+        "unsafe_many": "{{count}} suggestions qui changeraient les retours à la ligne, les balises ou les cues de leur ligne ont été ignorées.",
+        "unsafe_other": "{{count}} suggestions qui changeraient les retours à la ligne, les balises ou les cues de leur ligne ont été ignorées."
+      }
+    },
+    "now": {
+      "button": "Relire maintenant",
+      "again": "Relire à nouveau",
+      "queuing": "Mise en file…",
+      "notReviewed": "Cette traduction n'a pas été relue.",
+      "offNote": "La relecture de traduction est désactivée dans les Réglages, elle s'exécute donc en mode Signaler : elle marque des lignes et ne change rien dans le fichier.",
+      "modeNote": {
+        "flag": "Mode Signaler : elle marque des lignes et ne change rien dans le fichier.",
+        "fix": "Mode Signaler et corriger : elle écrit aussi dans le fichier chaque correction possible."
+      },
+      "confirmTitle": "Relire cette traduction ?",
+      "confirm": {
+        "flag": "Le LLM lit chaque ligne de {{file}} à côté de sa source et marque les lignes dont le sens est faux. Rien ne change dans le fichier.",
+        "fix": "Le LLM lit chaque ligne de {{file}} à côté de sa source, marque les lignes dont le sens est faux et écrit dans le fichier les corrections qu'il peut faire."
+      },
+      "cost": "Cela coûte environ un passage de plus des jetons d'entrée du fichier, et attend dans la file comme une traduction.",
+      "replaces": "Elle relit tout le fichier à nouveau, et ses signalements remplacent les actuels, y compris ceux ignorés.",
+      "queued": "Relecture de {{file}} mise en file.",
+      "waiting": "En attente dans la file pour relire cette traduction.",
+      "running": "Relecture de cette traduction en cours. Ses signalements remplacent les précédents quand elle se termine.",
+      "outputMissing": "Le fichier traduit n'est pas sur le disque, il n'y a donc rien à relire.",
+      "noConnection": "Aucune connexion LLM n'est configurée. Ajoutez-en une dans les Réglages pour relire.",
+      "failed": "Impossible de mettre la relecture en file. Vérifiez la connexion à SubSmelt et réessayez."
     }
   }
 }

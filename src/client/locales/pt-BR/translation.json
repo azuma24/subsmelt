@@ -2373,6 +2373,57 @@
       "unreachable": "Linhas não revisadas: {{lines}} de {{total}}. Não foi possível contatar o LLM antes do fim da revisão, então essas linhas ficam como foram traduzidas.",
       "too_long": "Linhas não revisadas: {{lines}} de {{total}}. Essa parte do arquivo não cabe na janela de contexto do modelo; carregado com um contexto maior, o modelo consegue revisá-la.",
       "out_of_time": "Linhas não revisadas: {{lines}} de {{total}}. O tempo da revisão acabou antes de chegar a elas, então essas linhas ficam como traduzidas."
+    },
+    "dismiss": "Descartar",
+    "dismissLine": "a marcação da linha {{index}}",
+    "dismissed": "Marcação descartada: ela não conta mais, e a linha não está mais marcada.",
+    "undo": "Desfazer",
+    "undoLine": "o descarte da linha {{index}}",
+    "dismissFailed": "Não foi possível alterar a marcação. Verifique a conexão com o SubSmelt e tente de novo.",
+    "allDismissed": "Todas as marcações desta revisão foram descartadas.",
+    "applyAll": {
+      "button": "Aplicar tudo ({{count}})",
+      "confirmTitle_one": "Aplicar {{count}} sugestão?",
+      "confirmTitle_many": "Aplicar {{count}} sugestões?",
+      "confirmTitle_other": "Aplicar {{count}} sugestões?",
+      "confirmMessage": "Cada linha com uma sugestão disponível a recebe em {{file}}, em um único salvamento. Uma linha alterada desde a revisão, ou uma sugestão que mudaria as quebras, tags ou cues da linha, é ignorada. Edições não salvas nas linhas que recebem uma sugestão são substituídas.",
+      "confirm": "Aplicar tudo",
+      "applied_one": "{{count}} sugestão aplicada.",
+      "applied_many": "{{count}} sugestões aplicadas.",
+      "applied_other": "{{count}} sugestões aplicadas.",
+      "noneApplied": "Nenhuma sugestão foi aplicada.",
+      "skipped": {
+        "changed_one": "{{count}} linha alterada desde a revisão foi ignorada.",
+        "changed_many": "{{count}} linhas alteradas desde a revisão foram ignoradas.",
+        "changed_other": "{{count}} linhas alteradas desde a revisão foram ignoradas.",
+        "unsafe_one": "{{count}} sugestão que mudaria as quebras, tags ou cues da sua linha foi ignorada.",
+        "unsafe_many": "{{count}} sugestões que mudariam as quebras, tags ou cues da sua linha foram ignoradas.",
+        "unsafe_other": "{{count}} sugestões que mudariam as quebras, tags ou cues da sua linha foram ignoradas."
+      }
+    },
+    "now": {
+      "button": "Revisar agora",
+      "again": "Revisar de novo",
+      "queuing": "Colocando na fila…",
+      "notReviewed": "Esta tradução não foi revisada.",
+      "offNote": "A revisão de tradução está desligada nas Configurações, então isto roda no modo Marcar: marca linhas e não muda nada no arquivo.",
+      "modeNote": {
+        "flag": "Modo Marcar: marca linhas e não muda nada no arquivo.",
+        "fix": "Modo Marcar e corrigir: também grava no arquivo cada correção que conseguir fazer."
+      },
+      "confirmTitle": "Revisar esta tradução?",
+      "confirm": {
+        "flag": "O LLM lê cada linha de {{file}} ao lado do original e marca as linhas com sentido errado. Nada muda no arquivo.",
+        "fix": "O LLM lê cada linha de {{file}} ao lado do original, marca as linhas com sentido errado e grava no arquivo as correções que conseguir fazer."
+      },
+      "cost": "Custa cerca de mais uma passada dos tokens de entrada do arquivo e espera na fila como uma tradução.",
+      "replaces": "Revisa o arquivo inteiro de novo, e as novas marcações substituem as atuais, inclusive as descartadas.",
+      "queued": "Revisão de {{file}} na fila.",
+      "waiting": "Esperando na fila para revisar esta tradução.",
+      "running": "Revisando esta tradução agora. As marcações dela substituem as anteriores quando terminar.",
+      "outputMissing": "O arquivo traduzido não está no disco, então não há nada para revisar.",
+      "noConnection": "Nenhuma conexão LLM está configurada. Adicione uma nas Configurações para revisar.",
+      "failed": "Não foi possível colocar a revisão na fila. Verifique a conexão com o SubSmelt e tente de novo."
     }
   }
 }

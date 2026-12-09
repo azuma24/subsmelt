@@ -2228,6 +2228,49 @@
       "unreachable": "未审校的行：{{total}} 行中有 {{lines}} 行。审校途中无法连接 LLM，这些行保持原来的译文。",
       "too_long": "未审校的行：{{total}} 行中有 {{lines}} 行。文件的这一部分超出模型的上下文长度；用更大的上下文加载模型即可审校。",
       "out_of_time": "未审校的行：{{total}} 行中的 {{lines}} 行。审校在处理到这些行之前就超时了，这些行保持译文原样。"
+    },
+    "dismiss": "忽略",
+    "dismissLine": "第 {{index}} 行的标记",
+    "dismissed": "已忽略该标记：它不再计数，该行也不再被标记。",
+    "undo": "撤销",
+    "undoLine": "第 {{index}} 行的忽略",
+    "dismissFailed": "无法更改该标记。请检查与 SubSmelt 的连接后重试。",
+    "allDismissed": "本次审校的标记已全部忽略。",
+    "applyAll": {
+      "button": "全部应用（{{count}}）",
+      "confirmTitle_other": "应用 {{count}} 条建议？",
+      "confirmMessage": "每个有可用建议的行都会在 {{file}} 中采用该建议，一次保存完成。审校后改动过的行，或会改变该行换行、标签或字幕条的建议，会被跳过。采用建议的行上未保存的编辑会被替换。",
+      "confirm": "全部应用",
+      "applied_other": "已应用 {{count}} 条建议。",
+      "noneApplied": "没有应用任何建议。",
+      "skipped": {
+        "changed_other": "已跳过 {{count}} 行审校后改动过的行。",
+        "unsafe_other": "已跳过 {{count}} 条会改变该行换行、标签或字幕条的建议。"
+      }
+    },
+    "now": {
+      "button": "立即审校",
+      "again": "重新审校",
+      "queuing": "正在加入队列…",
+      "notReviewed": "此翻译尚未审校。",
+      "offNote": "设置中的翻译审校已关闭，因此以“标记”模式运行：只标记行，不改动文件。",
+      "modeNote": {
+        "flag": "“标记”模式：只标记行，不改动文件。",
+        "fix": "“标记并修正”模式：还会把能做的修正写入文件。"
+      },
+      "confirmTitle": "审校此翻译？",
+      "confirm": {
+        "flag": "LLM 会把 {{file}} 的每一行与原文对照阅读，标记意思有误的行。文件不会改动。",
+        "fix": "LLM 会把 {{file}} 的每一行与原文对照阅读，标记意思有误的行，并把能做的修正写入文件。"
+      },
+      "cost": "大约再花费一遍该文件的输入 token，并像翻译一样在队列中等待。",
+      "replaces": "它会重新审校整个文件，新的标记会替换当前的标记，包括已忽略的。",
+      "queued": "已将 {{file}} 的审校加入队列。",
+      "waiting": "正在队列中等待审校此翻译。",
+      "running": "正在审校此翻译。完成后，新的标记会替换之前的标记。",
+      "outputMissing": "磁盘上没有译文文件，没有可审校的内容。",
+      "noConnection": "尚未设置 LLM 连接。请在设置中添加后再审校。",
+      "failed": "无法将审校加入队列。请检查与 SubSmelt 的连接后重试。"
     }
   }
 }

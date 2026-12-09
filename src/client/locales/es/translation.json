@@ -2373,6 +2373,57 @@
       "unreachable": "Líneas sin revisar: {{lines}} de {{total}}. No se pudo contactar con el LLM antes de terminar la revisión, así que esas líneas quedan como se tradujeron.",
       "too_long": "Líneas sin revisar: {{lines}} de {{total}}. Esa parte del archivo no cabe en la ventana de contexto del modelo; cargado con un contexto mayor, el modelo puede revisarla.",
       "out_of_time": "Líneas sin revisar: {{lines}} de {{total}}. Se acabó el tiempo de la revisión antes de llegar a ellas, así que quedan como se tradujeron."
+    },
+    "dismiss": "Descartar",
+    "dismissLine": "la marca de la línea {{index}}",
+    "dismissed": "Marca descartada: ya no cuenta y la línea ya no está marcada.",
+    "undo": "Deshacer",
+    "undoLine": "el descarte de la línea {{index}}",
+    "dismissFailed": "No se pudo cambiar la marca. Comprueba la conexión con SubSmelt e inténtalo de nuevo.",
+    "allDismissed": "Se descartaron todas las marcas de esta revisión.",
+    "applyAll": {
+      "button": "Aplicar todo ({{count}})",
+      "confirmTitle_one": "¿Aplicar {{count}} sugerencia?",
+      "confirmTitle_many": "¿Aplicar {{count}} sugerencias?",
+      "confirmTitle_other": "¿Aplicar {{count}} sugerencias?",
+      "confirmMessage": "Cada línea con una sugerencia disponible la recibe en {{file}}, en un solo guardado. Se omite una línea cambiada desde la revisión o una sugerencia que cambiaría los saltos, etiquetas o cues de la línea. Las ediciones sin guardar de las líneas que reciben una sugerencia se reemplazan.",
+      "confirm": "Aplicar todo",
+      "applied_one": "Se aplicó {{count}} sugerencia.",
+      "applied_many": "Se aplicaron {{count}} sugerencias.",
+      "applied_other": "Se aplicaron {{count}} sugerencias.",
+      "noneApplied": "No se aplicó ninguna sugerencia.",
+      "skipped": {
+        "changed_one": "Se omitió {{count}} línea que cambió desde la revisión.",
+        "changed_many": "Se omitieron {{count}} líneas que cambiaron desde la revisión.",
+        "changed_other": "Se omitieron {{count}} líneas que cambiaron desde la revisión.",
+        "unsafe_one": "Se omitió {{count}} sugerencia que cambiaría los saltos, etiquetas o cues de su línea.",
+        "unsafe_many": "Se omitieron {{count}} sugerencias que cambiarían los saltos, etiquetas o cues de su línea.",
+        "unsafe_other": "Se omitieron {{count}} sugerencias que cambiarían los saltos, etiquetas o cues de su línea."
+      }
+    },
+    "now": {
+      "button": "Revisar ahora",
+      "again": "Revisar de nuevo",
+      "queuing": "Poniendo en cola…",
+      "notReviewed": "Esta traducción no se ha revisado.",
+      "offNote": "La revisión de traducción está desactivada en Ajustes, así que se ejecuta en modo Marcar: marca líneas y no cambia nada en el archivo.",
+      "modeNote": {
+        "flag": "Modo Marcar: marca líneas y no cambia nada en el archivo.",
+        "fix": "Modo Marcar y corregir: también escribe en el archivo cada corrección que puede hacer."
+      },
+      "confirmTitle": "¿Revisar esta traducción?",
+      "confirm": {
+        "flag": "El LLM lee cada línea de {{file}} junto a su original y marca las líneas cuyo sentido es incorrecto. Nada cambia en el archivo.",
+        "fix": "El LLM lee cada línea de {{file}} junto a su original, marca las líneas cuyo sentido es incorrecto y escribe en el archivo las correcciones que puede hacer."
+      },
+      "cost": "Cuesta aproximadamente otra pasada de los tokens de entrada del archivo y espera en la cola como una traducción.",
+      "replaces": "Revisa de nuevo el archivo entero, y sus marcas reemplazan a las actuales, incluidas las descartadas.",
+      "queued": "Revisión de {{file}} en cola.",
+      "waiting": "Esperando en la cola para revisar esta traducción.",
+      "running": "Revisando esta traducción ahora. Sus marcas reemplazan a las anteriores cuando termine.",
+      "outputMissing": "El archivo traducido no está en el disco, así que no hay nada que revisar.",
+      "noConnection": "No hay ninguna conexión LLM configurada. Añade una en Ajustes para revisar.",
+      "failed": "No se pudo poner la revisión en cola. Comprueba la conexión con SubSmelt e inténtalo de nuevo."
     }
   }
 }

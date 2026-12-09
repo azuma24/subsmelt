@@ -1,6 +1,6 @@
 import type { DependencyWaitStatus } from "./dependency-wait.js";
 import type { QualityFlag, QualityReport } from "./quality.js";
-import type { JobReview } from "./review.js";
+import type { ActiveReviewMode, JobReview } from "./review.js";
 import type { TranslationBatch } from "./translation-batches.js";
 
 export type JobStatus = "pending" | "translating" | "done" | "error" | "skipped";
@@ -29,6 +29,8 @@ export interface JobRow {
   /** What the transcript cleanup did, as JSON (see transcript-cleanup.ts); null when it never ran for this job. */
   transcript_cleanup: string | null;
   review_pass: string | null;
+  /** The mode Review now asked for while the job waits for or runs that review; null for a translation. */
+  requested_review: ActiveReviewMode | null;
   duration_seconds: number | null;
   input_tokens: number | null;
   output_tokens: number | null;

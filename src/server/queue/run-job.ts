@@ -41,6 +41,9 @@ import { loadSeriesGlossary } from "../translator/context.js";
 import { idleFirst } from "../translator/translation-job.js";
 import { type CleanupStep, cleanJobTranscript, withSourceLock } from "./transcript-cleanup.js";
 import { recordJobReview } from "./review-pass.js";
+import { abandonReview, reviewFinishedJob, settleReview } from "./review-now.js";
+import type { AskLlm } from "../translator/json-ask.js";
+import type { UsageKind } from "../../shared/usage.js";
 import { loadCueProgress } from "../translator/cue-progress.js";
 import { correctSubtitleFile, correctionsForFile } from "../corrections.js";
 import { fileLangCodes } from "../language-codes.js";
@@ -60,7 +63,7 @@ import {
 const PROGRESS_WRITE_THROTTLE_MS = 250;
 
 /** Everything one job's stages share, built once when the job starts. */
-interface JobContext {
+export interface JobContext {
   job: JobRow;
   /** The file name shown in logs and events. */
   srtName: string;
@@ -101,7 +104,7 @@ interface JobCorrections {
 }
 
 /** The job's primary connection, prompt and translation plan. */
-interface JobPlan {
+export interface JobPlan {
   primary: ResolvedConnection;
   prompt: string;
   translation: TranslationPlan;
@@ -150,10 +153,17 @@ export async function runJob(
   const ctx = beginJob(job, conns, llmMode, reservedConnectionIds, splitFile);
   let end: JobEnd = "settled";
   try {
-    await extractJobSource(job, ctx.abort.signal);
-    const plan = await planJob(ctx);
-    settleJob(ctx, await translateJob(ctx, plan));
-    if (ctx.typed.title_sidecar) await translateJobTitle(ctx, plan);
+    if (job.requested_review) {
+      const plan = await planJob(ctx);
+      const llm = jobLlm(ctx, plan, "review", "Translation review");
+      const report = await reviewFinishedJob(ctx, plan, job.requested_review, llm, smallestWindow(plan.translation));
+      settleReview(ctx, report);
+    } else {
+      await extractJobSource(job, ctx.abort.signal);
+      const plan = await planJob(ctx);
+      settleJob(ctx, await translateJob(ctx, plan));
+      if (ctx.typed.title_sidecar) await translateJobTitle(ctx, plan);
+    }
   } catch (error) {
     end = failJob(ctx, error);
   } finally {
@@ -450,33 +460,39 @@ function prepareSource(ctx: JobContext, plan: JobPlan): Promise<JobCorrections> 
 }
 
 function cleanupStep(ctx: JobContext, plan: JobPlan, sourceRules: CompiledCorrection[]): CleanupStep {
-  const { job, conns } = ctx;
+  const { job } = ctx;
   const sourceLang = ctx.task?.source_lang;
   const seriesTerms = ctx.typed.series_memory ? Object.keys(loadSeriesGlossary(job.srt_path).terms) : [];
-  const isBusy = busyWithTranscription(job.id, conns);
   return {
     job,
     srtName: ctx.srtName,
     language: sourceLang && sourceLang !== "Automatic" ? sourceLang : undefined,
     hints: [...correctionGlossaryTerms(sourceRules), ...seriesTerms],
     plainSourceRules: splitChecked(sourceRules).plain,
-    llm: {
-      connections: conns,
-      health: createConnectionHealth({
-        ...connectionHealthEvents(ctx),
-        acquireConnection: tryAcquireConnectionLock,
-        reservedConnectionIds: ctx.reservedConnectionIds,
-        abortSignal: ctx.abort.signal,
+    llm: jobLlm(ctx, plan, "cleanup", "Transcript cleanup"),
+  };
+}
+
+/** The job's connections for a JSON pass beside the translation, counted in Usage as `kind`. */
+function jobLlm(ctx: JobContext, plan: JobPlan, kind: UsageKind, label: string): AskLlm {
+  const { job, conns } = ctx;
+  const isBusy = busyWithTranscription(job.id, conns);
+  return {
+    connections: conns,
+    health: createConnectionHealth({
+      ...connectionHealthEvents(ctx),
+      acquireConnection: tryAcquireConnectionLock,
+      reservedConnectionIds: ctx.reservedConnectionIds,
+      abortSignal: ctx.abort.signal,
+    }),
+    signal: ctx.abort.signal,
+    requestTimeoutMs: plan.translation.options.requestTimeoutMs,
+    idleFirst: (order) => idleFirst(order, isBusy),
+    onUsage: (connection, usage) => recordJobUsage(ctx, { ...usage, kind, connection }),
+    onConnectionError: (conn, error) =>
+      logger.warn("translate", `${label}: ${conn.label} (${conn.id}) failed — ${errorMessage(error)}`, job.id, {
+        stage: "llm_connection_error",
       }),
-      signal: ctx.abort.signal,
-      requestTimeoutMs: plan.translation.options.requestTimeoutMs,
-      idleFirst: (order) => idleFirst(order, isBusy),
-      onUsage: (connection, usage) => recordJobUsage(ctx, { ...usage, kind: "cleanup", connection }),
-      onConnectionError: ({ id, label }, error) =>
-        logger.warn("translate", `Transcript cleanup: ${label} (${id}) failed — ${errorMessage(error)}`, job.id, {
-          stage: "llm_connection_error",
-        }),
-    },
   };
 }
 
@@ -634,6 +650,7 @@ function failJob(ctx: JobContext, error: unknown): JobEnd {
   // A stop wins over a cancel: every interrupted job goes back to pending,
   // none gets picked out as "Cancelled by user".
   if (!isStopRequested() && (message === "JOB_CANCELLED" || isJobCancelled(job.id))) {
+    if (job.requested_review) return abandonReview(ctx, "it was cancelled");
     // A user cancel is terminal: the job ends as a cancelled error (Retry is
     // offered from there) instead of returning to the queue. Its finished chunks
     // stay on disk, so a later retry continues from them.
@@ -699,6 +716,7 @@ const KEPT_CHUNKS_NOTE = "Finished chunks are kept, and Retry continues from the
 function recordFailure(ctx: JobContext, error: unknown, durationSeconds: number): JobEnd {
   const { job, srtName, langCode, typed } = ctx;
   const message = errorMessage(error);
+  if (job.requested_review) return abandonReview(ctx, message);
   // Log raw error shape to help debug "Unknown translation error" cases
   logger.info(
     "translate",

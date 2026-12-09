@@ -2228,6 +2228,49 @@
       "unreachable": "未審校的行：{{total}} 行中有 {{lines}} 行。審校途中無法連上 LLM，這些行維持原本的翻譯。",
       "too_long": "未審校的行：{{total}} 行中有 {{lines}} 行。檔案的這一部分超出模型的上下文長度；以較大的上下文載入模型即可審校。",
       "out_of_time": "未審校的行：{{total}} 行中的 {{lines}} 行。審校在處理到這些行之前就逾時了，這些行維持譯文原樣。"
+    },
+    "dismiss": "忽略",
+    "dismissLine": "第 {{index}} 行的標記",
+    "dismissed": "已忽略此標記：它不再計數，該行也不再被標記。",
+    "undo": "復原",
+    "undoLine": "第 {{index}} 行的忽略",
+    "dismissFailed": "無法變更此標記。請檢查與 SubSmelt 的連線後再試一次。",
+    "allDismissed": "這次審校的標記已全部忽略。",
+    "applyAll": {
+      "button": "全部套用（{{count}}）",
+      "confirmTitle_other": "要套用 {{count}} 則建議嗎？",
+      "confirmMessage": "每個有可用建議的行都會在 {{file}} 中採用該建議，一次儲存完成。審校後改動過的行，或會改變該行換行、標籤或字幕條的建議，會被略過。採用建議的行上未儲存的編輯會被取代。",
+      "confirm": "全部套用",
+      "applied_other": "已套用 {{count}} 則建議。",
+      "noneApplied": "沒有套用任何建議。",
+      "skipped": {
+        "changed_other": "已略過 {{count}} 行審校後改動過的行。",
+        "unsafe_other": "已略過 {{count}} 則會改變該行換行、標籤或字幕條的建議。"
+      }
+    },
+    "now": {
+      "button": "立即審校",
+      "again": "重新審校",
+      "queuing": "正在加入佇列…",
+      "notReviewed": "這份翻譯尚未審校。",
+      "offNote": "設定中的翻譯審校已關閉，因此以「標記」模式執行：只標記行，不改動檔案。",
+      "modeNote": {
+        "flag": "「標記」模式：只標記行，不改動檔案。",
+        "fix": "「標記並修正」模式：也會把能做的修正寫入檔案。"
+      },
+      "confirmTitle": "要審校這份翻譯嗎？",
+      "confirm": {
+        "flag": "LLM 會把 {{file}} 的每一行與原文對照閱讀，標記意思有誤的行。檔案不會改動。",
+        "fix": "LLM 會把 {{file}} 的每一行與原文對照閱讀，標記意思有誤的行，並把能做的修正寫入檔案。"
+      },
+      "cost": "大約再花費一遍該檔案的輸入 token，並像翻譯一樣在佇列中等候。",
+      "replaces": "它會重新審校整個檔案，新的標記會取代目前的標記，包括已忽略的。",
+      "queued": "已將 {{file}} 的審校加入佇列。",
+      "waiting": "正在佇列中等候審校這份翻譯。",
+      "running": "正在審校這份翻譯。完成後，新的標記會取代先前的標記。",
+      "outputMissing": "磁碟上沒有譯文檔案，沒有可審校的內容。",
+      "noConnection": "尚未設定 LLM 連線。請在設定中新增後再審校。",
+      "failed": "無法將審校加入佇列。請檢查與 SubSmelt 的連線後再試一次。"
     }
   }
 }

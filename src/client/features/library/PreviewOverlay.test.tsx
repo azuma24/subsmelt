@@ -101,6 +101,7 @@ test("a line the review flagged shows its note after the quality chips, and only
           suggestion: "你好。",
           translation: "你好啊？",
           applied: true,
+          dismissed: false,
         },
         {
           index: 2,
@@ -109,6 +110,7 @@ test("a line the review flagged shows its note after the quality chips, and only
           suggestion: "肯諾比將軍！",
           translation: "肯諾比將軍。",
           applied: false,
+          dismissed: false,
         },
       ],
     },
@@ -160,6 +162,7 @@ test("a flagged line whose text changed since the review offers no Apply", () =>
           suggestion: "肯諾比將軍！",
           translation: "肯諾比將軍。",
           applied: false,
+          dismissed: false,
         },
       ],
     },
@@ -171,4 +174,41 @@ test("a flagged line whose text changed since the review offers no Apply", () =>
 
   assert.match(page.text, /Suggestion: 肯諾比將軍！ This line changed since the review\./);
   assert.ok(!page.buttons.some((button) => button.startsWith("Apply")));
+});
+
+const kenobi = (index: number, dismissed = false) => ({
+  index,
+  issue: "name_or_number" as const,
+  note: "Kenobi is a name.",
+  suggestion: `肯諾比將軍${index}！`,
+  translation: preview.lines[index - 1].translated,
+  applied: false,
+  dismissed,
+});
+
+const withFlags = (...flags: ReturnType<typeof kenobi>[]): JobPreview => ({
+  ...preview,
+  analysis: "",
+  review: { outcome: { status: "reviewed", mode: "flag" }, flags },
+});
+
+const overlay = (data: JobPreview) =>
+  renderPage(<PreviewOverlay jobId={7} previewSearch="" setPreviewSearch={() => {}} onClose={() => {}} />, [
+    [["job-preview", 7], data],
+  ]);
+
+test("Apply all is offered once two suggestions are on offer, and counts them", () => {
+  assert.ok(overlay(withFlags(kenobi(1), kenobi(2))).buttons.includes("Apply all (2)"));
+  assert.ok(
+    !overlay(withFlags(kenobi(1))).buttons.some((button) => button.startsWith("Apply all")),
+    "one suggestion keeps its own Apply only",
+  );
+});
+
+test("a flag dismissed before the preview opened marks nothing and counts toward nothing", () => {
+  const page = overlay(withFlags(kenobi(1), kenobi(2, true)));
+  assert.equal(page.text.split("Kenobi is a name.").length, 2, "only line 1 keeps its note");
+  assert.ok(!page.buttons.some((button) => button.startsWith("Apply all")));
+  assert.ok(page.buttons.includes("Dismiss the flag on line 1"));
+  assert.ok(!page.buttons.includes("Dismiss the flag on line 2"));
 });

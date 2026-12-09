@@ -4,6 +4,7 @@ import {
   countPendingJobs,
   claimJobOutput,
   claimPendingJob,
+  endJobReview,
   forceJob,
   getJob,
   getJobOutputOwner,
@@ -401,6 +402,15 @@ function claimNextJob(filter: Set<number> | null): JobRow | null {
     const claimed = claimPendingJob(filter);
     if (!claimed) return null;
     claimedJobs.add(claimed.id);
+    if (claimed.requested_review) {
+      if (claimJobOutput(claimed.id, claimed.output_path)) {
+        registerActiveJob(claimed.id);
+        return claimed;
+      }
+      logger.warn("queue", `Review skipped: another job writes ${path.basename(claimed.output_path)}`, claimed.id);
+      endJobReview(claimed.id);
+      continue;
+    }
     const outputPath = resolvedOutputPath(claimed);
     const job = { ...claimed, output_path: outputPath };
     if (caseKey(outputPath) === caseKey(job.srt_path)) {
