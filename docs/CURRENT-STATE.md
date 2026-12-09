@@ -789,10 +789,10 @@ there is one. The `error` string beside it is the same in English.
 
 **The record is checked when it is read** (`intent.ts`). It carries a
 `version`; any other version is unreadable, and the message says which
-version the record has. Every folder and every file name must be a relative
-path with no empty, `.` or `..` part, no absolute form and no NUL, and the
-record must name the playlist it is filed under. Its folders must also be its
-playlist's own (`own-folders.ts`): the folder the playlist uses now (the old
+version the record has. Every file name must be a relative path with no
+empty, `.` or `..` part, no absolute form and no NUL, and the record must
+name the playlist it is filed under. Its folders must be its playlist's own
+(`own-folders.ts`), which also keeps each inside its root: the folder the playlist uses now (the old
 one before the commit, the new one after), a destination beside it whose last
 part is a valid folder name, the download and notes folders that follow from
 those two names by the settings, the same two names in its `source` and

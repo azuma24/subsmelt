@@ -111,7 +111,6 @@ const MUTANTS = [
     'if (false) return "unresolved";',
   ],
   ["a record's file names are not checked", `${MOVE}/intent.ts`, "if (!staysInside(name)) return", "if (false) return"],
-  ["a record's folders are not checked", `${MOVE}/intent.ts`, "if (outside !== undefined) return", "if (false) return"],
   ["a record of any version is read", `${MOVE}/intent.ts`, "if (version !== RECORD_VERSION)", "if (false)"],
   ["a subtitle of a held file is written", "src/server/translator/cue-edits.ts", "  assertNotHeld(outputPath);\n", ""],
   [

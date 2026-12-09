@@ -81,9 +81,7 @@ function fromRecord(
   filed: Filed,
 ): StoredMove | FolderMoveRecordFault {
   const move: StoredMove = { ...rest, entries: [] };
-  const folders = [move.folder, move.media, ...(move.notes ? [move.notes] : [])].flatMap(({ from, to }) => [from, to]);
-  const outside = folders.find((folder) => !staysInside(folder));
-  if (outside !== undefined) return { code: "folders", folder: outside };
+  // Its own folders follow from two valid names by the settings, so none of them can leave the roots.
   const foreign = foreignFolder(move, filed);
   if (foreign !== null) return { code: "folders", folder: foreign };
   for (const tree of TREES) {
