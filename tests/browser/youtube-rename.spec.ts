@@ -115,7 +115,7 @@ function recordStoppedMove(app: App) {
     mode: "whole",
     folder: { from: "Latest", to: "Serenity" },
     media: { from: "YouTube/Latest", to: "YouTube/Serenity" },
-    notes: null,
+    notes: { from: "Latest", to: "Serenity" },
     split: { media: false, notes: false },
     videoIds: [],
     files: { media: files, notes: [], originals: [] },
@@ -284,6 +284,50 @@ test("Finish with what is there lists what it will do by name, asks again when t
   expect([playlists[0].folder, playlists[0].folderMove]).toEqual(["Serenity", null]);
   expect(fs.readdirSync(path.join(youtubeDir(app), "Serenity")).sort()).toEqual([HARBOR, TIDE].sort());
   expect(fs.readFileSync(path.join(youtubeDir(app), "Serenity", HARBOR), "utf8")).toBe(`a newer copy of ${HARBOR}`);
+});
+
+test("a stopped move whose folder cannot be read names the folder, counts no file, and finishes once it can be read", async ({
+  page,
+  app,
+}) => {
+  test.skip(process.getuid?.() === 0, "no permission stops root from reading a folder");
+  await stopMidMove(app);
+  const serenity = path.join(youtubeDir(app), "Serenity");
+  fs.chmodSync(serenity, 0o000);
+  try {
+    await app.start();
+    await page.goto(`${app.url}/youtube?playlist=${SERENITY}`);
+    const banner = page.getByRole("region", { name: STOPPED });
+    await expect(banner).toContainText(
+      "YouTube/Serenity cannot be read, so SubSmelt does not know what is in it. Check its permissions and that its volume is mounted. The system's message: EACCES",
+    );
+    await expect(banner).not.toContainText("Files in Serenity");
+    await expect(banner).not.toContainText("in neither");
+    await expect(banner.getByRole("button", { name: "Finish move" })).toBeHidden();
+    await expect(banner.getByRole("button", { name: "Finish with what is there" })).toBeHidden();
+    await expect(banner.getByRole("button", { name: "Forget this move" })).toBeDisabled();
+    await expect(banner).toContainText("Cannot run while a folder of the move cannot be read.");
+    // Set by a run that keeps pictures of the banner; the folder is outside the repository.
+    const shots = process.env.FOLDER_MOVE_SHOTS;
+    for (const width of shots ? [375, 1280] : []) {
+      await page.setViewportSize({ width, height: 900 });
+      await banner.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(shots!, `banner-unreadable-${width}.png`), fullPage: true });
+    }
+
+    fs.chmodSync(serenity, 0o755);
+    await banner.getByRole("button", { name: "Check again" }).click();
+    await expect(banner).toContainText("Files in Serenity: 1 of 4. Still in Latest: 3.");
+    for (const width of shots ? [375, 1280] : []) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: path.join(shots!, `banner-stopped-${width}.png`), fullPage: true });
+    }
+    await banner.getByRole("button", { name: "Finish move" }).click();
+    await expect(page.getByText("The folder moved to Serenity.")).toBeVisible();
+    expect(fs.readdirSync(serenity).sort()).toEqual([...TALKS].sort());
+  } finally {
+    fs.chmodSync(serenity, 0o755);
+  }
 });
 
 test("a folder move cut short by a stop is finished when SubSmelt starts again", async ({ page, app }) => {
