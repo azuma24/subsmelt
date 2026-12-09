@@ -2454,10 +2454,8 @@
       "button": "Relire maintenant",
       "again": "Relire à nouveau",
       "queuing": "Mise en file…",
-      "modeLoading": "Lecture du mode de relecture dans les Réglages…",
-      "modeFailed": "Impossible de lire le mode de relecture dans les Réglages : aucune relecture ne peut donc démarrer.",
       "notReviewed": "Cette traduction n'a pas été relue.",
-      "offNote": "La relecture de traduction est désactivée dans les Réglages, elle s'exécute donc en mode Signaler : elle marque des lignes et ne change rien dans le fichier.",
+      "offNote": "La relecture de traduction est désactivée pour ce dossier, elle s'exécute donc en mode Signaler : elle marque des lignes et ne change rien dans le fichier.",
       "modeNote": {
         "flag": "Mode Signaler : elle marque des lignes et ne change rien dans le fichier.",
         "fix": "Mode Signaler et corriger : elle écrit aussi dans le fichier chaque correction possible."

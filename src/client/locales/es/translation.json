@@ -2454,10 +2454,8 @@
       "button": "Revisar ahora",
       "again": "Revisar de nuevo",
       "queuing": "Poniendo en cola…",
-      "modeLoading": "Leyendo el modo de revisión en Ajustes…",
-      "modeFailed": "No se pudo leer el modo de revisión en Ajustes, así que no se puede iniciar una revisión.",
       "notReviewed": "Esta traducción no se ha revisado.",
-      "offNote": "La revisión de traducción está desactivada en Ajustes, así que se ejecuta en modo Marcar: marca líneas y no cambia nada en el archivo.",
+      "offNote": "La revisión de traducción está desactivada para esta carpeta, así que se ejecuta en modo Marcar: marca líneas y no cambia nada en el archivo.",
       "modeNote": {
         "flag": "Modo Marcar: marca líneas y no cambia nada en el archivo.",
         "fix": "Modo Marcar y corregir: también escribe en el archivo cada corrección que puede hacer."

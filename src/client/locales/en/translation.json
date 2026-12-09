@@ -2353,10 +2353,8 @@
       "button": "Review now",
       "again": "Review again",
       "queuing": "Queuing…",
-      "modeLoading": "Reading the review mode from Settings…",
-      "modeFailed": "Could not read the review mode from Settings, so a review cannot start.",
       "notReviewed": "This translation has not been reviewed.",
-      "offNote": "Translation review is off in Settings, so this runs in Flag mode: it marks lines and changes nothing in the file.",
+      "offNote": "Translation review is off for this folder, so this runs in Flag mode: it marks lines and changes nothing in the file.",
       "modeNote": {
         "flag": "Flag mode: it marks lines and changes nothing in the file.",
         "fix": "Flag and fix mode: it also writes each correction it can make into the file."

@@ -2353,10 +2353,8 @@
       "button": "Jetzt prüfen",
       "again": "Erneut prüfen",
       "queuing": "Wird eingereiht…",
-      "modeLoading": "Der Prüfmodus wird aus den Einstellungen gelesen…",
-      "modeFailed": "Der Prüfmodus konnte nicht aus den Einstellungen gelesen werden, daher kann keine Prüfung starten.",
       "notReviewed": "Diese Übersetzung wurde nicht geprüft.",
-      "offNote": "Die Übersetzungsprüfung ist in den Einstellungen aus, daher läuft dies im Modus Markieren: Zeilen werden markiert, die Datei bleibt unverändert.",
+      "offNote": "Die Übersetzungsprüfung ist für diesen Ordner aus, daher läuft dies im Modus Markieren: Zeilen werden markiert, die Datei bleibt unverändert.",
       "modeNote": {
         "flag": "Modus Markieren: Zeilen werden markiert, die Datei bleibt unverändert.",
         "fix": "Modus Markieren und korrigieren: Jede mögliche Korrektur wird auch in die Datei geschrieben."

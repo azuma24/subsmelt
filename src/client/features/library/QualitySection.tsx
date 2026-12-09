@@ -2,9 +2,8 @@ import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { QUALITY_KINDS, type QualityFixResult, type QualityKind, type QualityKindCount } from "../../../shared/quality";
 import { ApiError, fixJobQuality } from "../../api";
-import { useFinishedJobPreview, useSettingsQuery } from "../../hooks";
+import { useFinishedJobPreview } from "../../hooks";
 import { type TFunction, useTranslation } from "../../i18n";
-import { str } from "../../lib/settings-value";
 import type { Job } from "../../types";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ActionButton } from "../../ui/primitives";
@@ -26,8 +25,7 @@ const manualSteps = (t: TFunction, counts: readonly QualityKindCount[]) =>
   );
 
 export function QualitySection({ job }: { job: Job }) {
-  const settings = useSettingsQuery().data;
-  if (job.status !== "done" || str(settings?.quality_checks) !== "1") return null;
+  if (job.status !== "done" || !job.quality_options.qualityChecks) return null;
   return <QualityCheck job={job} />;
 }
 
