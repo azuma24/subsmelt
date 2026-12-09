@@ -250,6 +250,7 @@
       "cleanupSkipped": {
         "not_transcript": "Nettoyage ignoré : pas une transcription de SubSmelt, ou modifiée depuis",
         "already_cleaned": "Nettoyage ignoré : déjà nettoyée",
+        "restored": "Nettoyage ignoré : la transcription a été restaurée à son texte d'avant le nettoyage",
         "not_saved": "Nettoyage non enregistré ; le journal indique pourquoi",
         "no_answer": "Nettoyage ignoré : le LLM n'a donné aucune réponse exploitable, la transcription reste telle quelle et la prochaine exécution réessaie"
       }
@@ -2291,6 +2292,51 @@
     "scan": {
       "hint": "Enregistré immédiatement. Un dossier ignoré ignore tout son contenu.",
       "skippedBy": "Non analysé, car {{folder}} est ignoré. Réactivez l’analyse sur ce dossier."
+    }
+  },
+  "cleanupChanges": {
+    "show": "Voir les lignes modifiées",
+    "title": "Nettoyage de la transcription",
+    "summary_one": "{{count}} ligne modifiée le {{date}}",
+    "summary_many": "{{count}} lignes modifiées le {{date}}",
+    "summary_other": "{{count}} lignes modifiées le {{date}}",
+    "loading": "Chargement des lignes modifiées…",
+    "loadFailed": "Impossible de charger les lignes modifiées par le nettoyage.",
+    "none": "Le nettoyage n'a modifié aucune ligne de cette transcription.",
+    "status": {
+      "unrecorded": "SubSmelt n'a pas gardé trace des lignes modifiées par ce nettoyage.",
+      "missing": "Le fichier de la transcription n'existe plus.",
+      "retranscribed": "Whisper a réécrit cette transcription après le nettoyage, le fichier ne contient donc aucune de ses modifications.",
+      "cues_changed": "Des sous-titres ont été ajoutés à la transcription ou retirés après le nettoyage, ses modifications ne correspondent donc plus aux lignes du fichier.",
+      "restored": "Restaurée le {{date}} : les modifications du nettoyage ont été annulées, sauf sur les lignes modifiées de nouveau depuis. Le nettoyage ne s'exécute plus sur cette transcription."
+    },
+    "before": "Avant",
+    "after": "Après",
+    "now": "Maintenant",
+    "changedSince": "Modifiée depuis",
+    "changedSinceNote_one": "{{count}} ligne a été modifiée de nouveau après le nettoyage, à la main ou par une règle de Corrections. Restaurer la laisse telle qu'elle est maintenant.",
+    "changedSinceNote_many": "{{count}} lignes ont été modifiées de nouveau après le nettoyage, à la main ou par une règle de Corrections. Restaurer les laisse telles qu'elles sont maintenant.",
+    "changedSinceNote_other": "{{count}} lignes ont été modifiées de nouveau après le nettoyage, à la main ou par une règle de Corrections. Restaurer les laisse telles qu'elles sont maintenant.",
+    "nothingToRestore": "Chaque ligne ici a été modifiée de nouveau après le nettoyage, il n'y a donc rien à restaurer.",
+    "restore": "Restaurer l'original",
+    "restoring": "Restauration…",
+    "confirmTitle": "Restaurer la transcription d'origine ?",
+    "confirmLines_one": "{{count}} ligne retrouve son texte d'avant le nettoyage, et le nettoyage ne s'exécute plus sur cette transcription.",
+    "confirmLines_many": "{{count}} lignes retrouvent leur texte d'avant le nettoyage, et le nettoyage ne s'exécute plus sur cette transcription.",
+    "confirmLines_other": "{{count}} lignes retrouvent leur texte d'avant le nettoyage, et le nettoyage ne s'exécute plus sur cette transcription.",
+    "confirmKept_one": "{{count}} ligne modifiée de nouveau après le nettoyage, à la main ou par une règle de Corrections, reste telle qu'elle est maintenant.",
+    "confirmKept_many": "{{count}} lignes modifiées de nouveau après le nettoyage, à la main ou par une règle de Corrections, restent telles qu'elles sont maintenant.",
+    "confirmKept_other": "{{count}} lignes modifiées de nouveau après le nettoyage, à la main ou par une règle de Corrections, restent telles qu'elles sont maintenant.",
+    "confirmTranslations": "Les traductions déjà faites à partir de la transcription nettoyée restent telles quelles. Re-translate les refait à partir de la transcription restaurée.",
+    "confirm": "Restaurer",
+    "restored_one": "{{count}} ligne a retrouvé son texte d'avant le nettoyage.",
+    "restored_many": "{{count}} lignes ont retrouvé leur texte d'avant le nettoyage.",
+    "restored_other": "{{count}} lignes ont retrouvé leur texte d'avant le nettoyage.",
+    "error": {
+      "transcript_in_use": "Une tâche traduit à partir de cette transcription. Restaurez-la quand cette tâche est terminée ou arrêtée.",
+      "cleanup_changed": "La transcription a changé pendant que cette liste était ouverte. La liste est à jour maintenant ; vérifiez-la et restaurez de nouveau.",
+      "nothing_to_restore": "Aucune ligne ne contient plus ce que le nettoyage a écrit, il n'y a donc rien à restaurer.",
+      "failed": "Impossible de restaurer la transcription : {{message}}"
     }
   },
   "qualityChecks": {

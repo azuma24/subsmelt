@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import type { ReviewResult } from "../../src/shared/review";
+import type { CleanupEdit } from "../../src/shared/transcript-cleanup";
 import { caseKey } from "../../src/server/media-paths";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -38,6 +39,8 @@ export interface AppFixture {
   claimOutputWhileStopped: (jobId: number, outputPath: string) => void;
   /** What the fake model answers to every review request from now on: these flags. */
   answerReviews: (flags: object[]) => void;
+  /** Records that the transcript cleanup changed `edits` in the job's source, which has `cues` cues. */
+  cleanupWhileStopped: (jobId: number, cues: number, edits: CleanupEdit[]) => void;
   /** What the fake yt-dlp lists for any playlist from now on. */
   youtubeListing: (listing: object) => void;
 }
@@ -283,6 +286,16 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
         database
           .prepare("UPDATE jobs SET output_path = ?, output_claim = ? WHERE id = ?")
           .run(outputPath, caseKey(outputPath), jobId);
+      }),
+    cleanupWhileStopped: (jobId, cues, edits) =>
+      editStoppedDatabase((database) => {
+        const outcome = JSON.stringify({ status: "cleaned", lines: edits.length });
+        database.prepare("UPDATE jobs SET transcript_cleanup = ? WHERE id = ?").run(outcome, jobId);
+        database
+          .prepare(
+            "INSERT INTO transcript_cleanups (srt_path, cues, edits) SELECT srt_path, ?, ? FROM jobs WHERE id = ?",
+          )
+          .run(cues, JSON.stringify(edits), jobId);
       }),
   };
 

@@ -244,6 +244,7 @@
       "cleanupSkipped": {
         "not_transcript": "Transkript-Bereinigung übersprungen: kein Transkript von SubSmelt, oder seitdem bearbeitet",
         "already_cleaned": "Transkript-Bereinigung übersprungen: bereits bereinigt",
+        "restored": "Transkript-Bereinigung übersprungen: Das Transkript wurde auf seinen Text von vor der Bereinigung zurückgesetzt",
         "not_saved": "Transkript-Bereinigung nicht gespeichert; das Protokoll nennt den Grund",
         "no_answer": "Transkript-Bereinigung übersprungen: Das LLM gab keine brauchbare Antwort, das Transkript bleibt wie transkribiert und der nächste Lauf versucht es erneut"
       }
@@ -2216,6 +2217,46 @@
     "scan": {
       "hint": "Wird sofort gespeichert. Ein übersprungener Ordner überspringt alles darin.",
       "skippedBy": "Nicht gescannt, weil {{folder}} übersprungen wird. Schalte das Scannen dort wieder ein."
+    }
+  },
+  "cleanupChanges": {
+    "show": "Geänderte Zeilen anzeigen",
+    "title": "Transkript-Bereinigung",
+    "summary_one": "{{count}} Zeile geändert am {{date}}",
+    "summary_other": "{{count}} Zeilen geändert am {{date}}",
+    "loading": "Geänderte Zeilen werden geladen…",
+    "loadFailed": "Die von der Bereinigung geänderten Zeilen konnten nicht geladen werden.",
+    "none": "Die Bereinigung hat in diesem Transkript keine Zeile geändert.",
+    "status": {
+      "unrecorded": "SubSmelt hat keine Aufzeichnung darüber, welche Zeilen diese Bereinigung geändert hat.",
+      "missing": "Die Transkriptdatei ist nicht mehr vorhanden.",
+      "retranscribed": "Whisper hat dieses Transkript nach der Bereinigung neu geschrieben, die Datei enthält also keine ihrer Änderungen.",
+      "cues_changed": "Nach der Bereinigung wurden dem Transkript Untertitel hinzugefügt oder entfernt, daher passen ihre Änderungen nicht mehr zu den Zeilen der Datei.",
+      "restored": "Wiederhergestellt am {{date}}: Die Änderungen der Bereinigung wurden rückgängig gemacht, außer in Zeilen, die seitdem erneut geändert wurden. Die Bereinigung läuft für dieses Transkript nicht noch einmal."
+    },
+    "before": "Vorher",
+    "after": "Nachher",
+    "now": "Jetzt",
+    "changedSince": "Seitdem geändert",
+    "changedSinceNote_one": "{{count}} Zeile wurde nach der Bereinigung erneut geändert, von Hand oder durch eine Korrekturen-Regel. Wiederherstellen lässt sie, wie sie jetzt lautet.",
+    "changedSinceNote_other": "{{count}} Zeilen wurden nach der Bereinigung erneut geändert, von Hand oder durch eine Korrekturen-Regel. Wiederherstellen lässt sie, wie sie jetzt lauten.",
+    "nothingToRestore": "Jede Zeile hier wurde nach der Bereinigung erneut geändert, es gibt also nichts wiederherzustellen.",
+    "restore": "Original wiederherstellen",
+    "restoring": "Wird wiederhergestellt…",
+    "confirmTitle": "Ursprüngliches Transkript wiederherstellen?",
+    "confirmLines_one": "{{count}} Zeile erhält wieder ihren Text von vor der Bereinigung, und die Bereinigung läuft für dieses Transkript nicht noch einmal.",
+    "confirmLines_other": "{{count}} Zeilen erhalten wieder ihren Text von vor der Bereinigung, und die Bereinigung läuft für dieses Transkript nicht noch einmal.",
+    "confirmKept_one": "{{count}} Zeile, die nach der Bereinigung von Hand oder durch eine Korrekturen-Regel erneut geändert wurde, bleibt, wie sie jetzt lautet.",
+    "confirmKept_other": "{{count}} Zeilen, die nach der Bereinigung von Hand oder durch eine Korrekturen-Regel erneut geändert wurden, bleiben, wie sie jetzt lauten.",
+    "confirmTranslations": "Übersetzungen, die schon aus dem bereinigten Transkript entstanden sind, bleiben, wie sie sind. Re-translate erstellt sie aus dem wiederhergestellten Transkript neu.",
+    "confirm": "Wiederherstellen",
+    "restored_one": "{{count}} Zeile hat wieder ihren Text von vor der Bereinigung.",
+    "restored_other": "{{count}} Zeilen haben wieder ihren Text von vor der Bereinigung.",
+    "error": {
+      "transcript_in_use": "Ein Auftrag übersetzt gerade aus diesem Transkript. Stelle es wieder her, sobald der Auftrag fertig oder angehalten ist.",
+      "cleanup_changed": "Das Transkript hat sich geändert, während diese Liste offen war. Die Liste ist jetzt aktuell; prüfe sie und stelle es erneut wieder her.",
+      "nothing_to_restore": "Keine Zeile lautet mehr so, wie die Bereinigung sie geschrieben hat, es gibt also nichts wiederherzustellen.",
+      "failed": "Das Transkript konnte nicht wiederhergestellt werden: {{message}}"
     }
   },
   "qualityChecks": {

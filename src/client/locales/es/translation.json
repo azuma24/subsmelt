@@ -250,6 +250,7 @@
       "cleanupSkipped": {
         "not_transcript": "Limpieza omitida: no es una transcripción de SubSmelt, o se editó después",
         "already_cleaned": "Limpieza omitida: ya se limpió",
+        "restored": "Limpieza omitida: la transcripción se restauró a su texto de antes de la limpieza",
         "not_saved": "La limpieza no se guardó; el registro indica por qué",
         "no_answer": "Limpieza omitida: el LLM no dio una respuesta útil, así que la transcripción queda como se transcribió y la próxima ejecución lo vuelve a intentar"
       }
@@ -2291,6 +2292,51 @@
     "scan": {
       "hint": "Se guarda al instante. Una carpeta omitida omite todo lo que contiene.",
       "skippedBy": "No se escanea porque se omite {{folder}}. Vuelve a activar el escaneo allí."
+    }
+  },
+  "cleanupChanges": {
+    "show": "Ver las líneas cambiadas",
+    "title": "Limpieza de la transcripción",
+    "summary_one": "{{count}} línea cambiada el {{date}}",
+    "summary_many": "{{count}} líneas cambiadas el {{date}}",
+    "summary_other": "{{count}} líneas cambiadas el {{date}}",
+    "loading": "Cargando las líneas cambiadas…",
+    "loadFailed": "No se pudieron cargar las líneas que cambió la limpieza.",
+    "none": "La limpieza no cambió ninguna línea de esta transcripción.",
+    "status": {
+      "unrecorded": "SubSmelt no tiene registro de qué líneas cambió esta limpieza.",
+      "missing": "El archivo de la transcripción ya no existe.",
+      "retranscribed": "Whisper volvió a escribir esta transcripción después de la limpieza, así que el archivo no tiene ninguno de sus cambios.",
+      "cues_changed": "Se añadieron o quitaron subtítulos de la transcripción después de la limpieza, así que sus cambios ya no coinciden con las líneas del archivo.",
+      "restored": "Restaurada el {{date}}: se deshicieron los cambios de la limpieza, salvo en las líneas cambiadas de nuevo desde entonces. La limpieza no vuelve a ejecutarse en esta transcripción."
+    },
+    "before": "Antes",
+    "after": "Después",
+    "now": "Ahora",
+    "changedSince": "Cambiada después",
+    "changedSinceNote_one": "{{count}} línea se cambió de nuevo después de la limpieza, a mano o con una regla de Correcciones. Restaurar la deja como está ahora.",
+    "changedSinceNote_many": "{{count}} líneas se cambiaron de nuevo después de la limpieza, a mano o con una regla de Correcciones. Restaurar las deja como están ahora.",
+    "changedSinceNote_other": "{{count}} líneas se cambiaron de nuevo después de la limpieza, a mano o con una regla de Correcciones. Restaurar las deja como están ahora.",
+    "nothingToRestore": "Todas las líneas de aquí se cambiaron de nuevo después de la limpieza, así que no hay nada que restaurar.",
+    "restore": "Restaurar original",
+    "restoring": "Restaurando…",
+    "confirmTitle": "¿Restaurar la transcripción original?",
+    "confirmLines_one": "{{count}} línea vuelve a su texto de antes de la limpieza, y la limpieza no vuelve a ejecutarse en esta transcripción.",
+    "confirmLines_many": "{{count}} líneas vuelven a su texto de antes de la limpieza, y la limpieza no vuelve a ejecutarse en esta transcripción.",
+    "confirmLines_other": "{{count}} líneas vuelven a su texto de antes de la limpieza, y la limpieza no vuelve a ejecutarse en esta transcripción.",
+    "confirmKept_one": "{{count}} línea cambiada de nuevo después de la limpieza, a mano o con una regla de Correcciones, se queda como está ahora.",
+    "confirmKept_many": "{{count}} líneas cambiadas de nuevo después de la limpieza, a mano o con una regla de Correcciones, se quedan como están ahora.",
+    "confirmKept_other": "{{count}} líneas cambiadas de nuevo después de la limpieza, a mano o con una regla de Correcciones, se quedan como están ahora.",
+    "confirmTranslations": "Las traducciones ya hechas a partir de la transcripción limpia se quedan como están. Re-translate las vuelve a hacer a partir de la restaurada.",
+    "confirm": "Restaurar",
+    "restored_one": "{{count}} línea volvió a su texto de antes de la limpieza.",
+    "restored_many": "{{count}} líneas volvieron a su texto de antes de la limpieza.",
+    "restored_other": "{{count}} líneas volvieron a su texto de antes de la limpieza.",
+    "error": {
+      "transcript_in_use": "Un trabajo está traduciendo a partir de esta transcripción. Restáurala cuando ese trabajo termine o se detenga.",
+      "cleanup_changed": "La transcripción cambió mientras esta lista estaba abierta. La lista ya está al día; revísala y vuelve a restaurar.",
+      "nothing_to_restore": "Ninguna línea dice ya lo que escribió la limpieza, así que no hay nada que restaurar.",
+      "failed": "No se pudo restaurar la transcripción: {{message}}"
     }
   },
   "qualityChecks": {

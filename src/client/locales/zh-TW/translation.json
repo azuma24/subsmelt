@@ -239,6 +239,7 @@
       "cleanupSkipped": {
         "not_transcript": "已略過轉錄校正：不是 SubSmelt 產生的轉錄，或之後被編輯過",
         "already_cleaned": "已略過轉錄校正：已校正過",
+        "restored": "已略過轉錄校正：轉錄已還原為校正前的文字",
         "not_saved": "轉錄校正未儲存；原因請見記錄",
         "no_answer": "已略過轉錄校正：LLM 沒有給出可用回覆，轉錄保持原樣，下次執行會重試"
       }
@@ -2184,6 +2185,41 @@
     "scan": {
       "hint": "立即儲存。略過某個資料夾會略過其中的所有內容。",
       "skippedBy": "由於略過了 {{folder}}，此資料夾不會被掃描。請在那裡重新開啟掃描。"
+    }
+  },
+  "cleanupChanges": {
+    "show": "檢視變更的行",
+    "title": "轉錄校正",
+    "summary_other": "{{date}} 變更了 {{count}} 行",
+    "loading": "正在載入變更的行…",
+    "loadFailed": "無法載入校正變更的行。",
+    "none": "校正沒有變更此轉錄中的任何行。",
+    "status": {
+      "unrecorded": "SubSmelt 沒有記錄此次校正變更了哪些行。",
+      "missing": "轉錄檔案已不存在。",
+      "retranscribed": "校正之後 Whisper 重新寫了此轉錄，檔案中已沒有校正的任何變更。",
+      "cues_changed": "校正之後轉錄中新增或刪除了字幕，校正的變更已無法對應檔案中的行。",
+      "restored": "已於 {{date}} 還原：校正的變更已復原，之後再次變更的行除外。此轉錄不會再次校正。"
+    },
+    "before": "之前",
+    "after": "之後",
+    "now": "現在",
+    "changedSince": "之後已變更",
+    "changedSinceNote_other": "{{count}} 行在校正之後被手動或字幕校正規則再次變更。還原時這些行保持現在的內容。",
+    "nothingToRestore": "這裡的每一行在校正之後都被再次變更，沒有可還原的內容。",
+    "restore": "還原原文",
+    "restoring": "正在還原…",
+    "confirmTitle": "還原原始轉錄？",
+    "confirmLines_other": "{{count}} 行將還原為校正前的文字，此轉錄也不會再次校正。",
+    "confirmKept_other": "校正之後被手動或字幕校正規則再次變更的 {{count}} 行保持現在的內容。",
+    "confirmTranslations": "已從校正後轉錄產生的翻譯保持不變。重新翻譯會從還原後的轉錄重新產生。",
+    "confirm": "還原",
+    "restored_other": "已將 {{count}} 行還原為校正前的文字。",
+    "error": {
+      "transcript_in_use": "有工作正在翻譯此轉錄。請在該工作完成或停止後再還原。",
+      "cleanup_changed": "此清單開啟期間轉錄發生了變化。清單現已更新，請檢查後再次還原。",
+      "nothing_to_restore": "沒有哪一行還是校正寫入的內容，沒有可還原的內容。",
+      "failed": "無法還原轉錄：{{message}}"
     }
   },
   "qualityChecks": {
