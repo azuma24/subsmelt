@@ -11,8 +11,10 @@ import type {
   ContentKind,
   Cooldown,
   CooldownCause,
+  FailureCause,
   PlaylistCounts,
   PlaylistSyncState,
+  RetryAllResult,
   SubtitlePlan,
 } from "../../shared/youtube.js";
 
@@ -40,7 +42,8 @@ function videosTableSql(name: string): string {
     updated_at    TEXT NOT NULL,
     subtitle_plan TEXT,
     transcript_source TEXT,
-    content_kind  TEXT
+    content_kind  TEXT,
+    failure_cause TEXT
   )`;
 }
 
@@ -134,6 +137,8 @@ export interface VideoRow {
   /** JSON SubtitlePlan: the spoken language and the route each picked language took. */
   subtitle_plan: string | null;
   content_kind: ContentKind | null;
+  /** Why the video failed, a FailureCause; set by the step that failed, null for rows that failed before it was kept. */
+  failure_cause: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -170,6 +175,8 @@ export interface StatusFields {
   transcriptSource?: string | null;
   subtitlePlan?: SubtitlePlan | null;
   userQueuedAt?: string | null;
+  /** Why the step failed, with `reason`. Unset clears, as reason does. */
+  failure?: FailureCause | null;
 }
 
 export interface VideoMetadata {
@@ -290,7 +297,7 @@ export class YoutubeStore {
     const columns = db.prepare("PRAGMA table_info(youtube_videos)").all() as { name: string }[];
     if (!columns.some((c) => c.name === "user_queued_at"))
       db.exec("ALTER TABLE youtube_videos ADD COLUMN user_queued_at TEXT");
-    for (const column of ["subtitle_plan", "transcript_source", "content_kind"]) {
+    for (const column of ["subtitle_plan", "transcript_source", "content_kind", "failure_cause"]) {
       if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE youtube_videos ADD COLUMN ${column} TEXT`);
     }
     if (!hasForeignKey(db, "youtube_videos", "playlist_id", "youtube_playlists")) {
@@ -514,7 +521,7 @@ export class YoutubeStore {
     if (!canTransition(current.status, to)) throw new IllegalTransitionError(videoId, current.status, to);
     this.db
       .prepare(`
-        UPDATE youtube_videos SET status = @to, skip_kind = @skipKind, reason = @reason, retry_after = @retryAfter,
+        UPDATE youtube_videos SET status = @to, skip_kind = @skipKind, reason = @reason, failure_cause = @failure, retry_after = @retryAfter,
           attempts = @attempts, media_path = @mediaPath, subtitle_path = @subtitlePath, transcript_source = @transcriptSource, subtitle_plan = @subtitlePlan, user_queued_at = @userQueuedAt, updated_at = @now
         WHERE video_id = @videoId
       `)
@@ -523,6 +530,7 @@ export class YoutubeStore {
         to,
         skipKind: to === "skipped" ? (fields.skipKind ?? "user") : null,
         reason: fields.reason ?? null,
+        failure: fields.failure ?? null,
         retryAfter: fields.retryAfter ?? null,
         attempts: fields.attempts ?? current.attempts,
         mediaPath: fields.mediaPath === undefined ? current.media_path : fields.mediaPath,
@@ -554,6 +562,28 @@ export class YoutubeStore {
       return this.getVideo(videoId)!;
     }
     return this.setStatus(videoId, "queued", { attempts: 0, userQueuedAt: now, now });
+  }
+
+  /**
+   * Retry all: every failed video the playlist owns and still lists goes to
+   * the front of the lane as Retry sends it, in one transaction. A failed
+   * video the playlist no longer lists, or that another playlist downloads,
+   * stays failed and is counted.
+   */
+  retryFailed(playlistId: string, now: string): RetryAllResult {
+    return this.db.transaction((): RetryAllResult => {
+      const result = { queued: 0, removed: 0, otherPlaylist: 0 };
+      for (const video of this.playlistVideos(playlistId)) {
+        if (video.status !== "failed") continue;
+        if (video.removed_at) result.removed += 1;
+        else if (video.playlist_id !== playlistId) result.otherPlaylist += 1;
+        else {
+          this.applyUserAction(video.video_id, "retry", now);
+          result.queued += 1;
+        }
+      }
+      return result;
+    })();
   }
 
   /** Refreshes what the downloaded info JSON knows better than the flat listing. */

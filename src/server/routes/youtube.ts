@@ -41,9 +41,11 @@ import {
 import { pendingUndo, undoBackfillChange } from "../youtube/backfill-undo.js";
 import { isChannelUploads, isPlaylistId, isVideoId, parseChannelInput, parsePlaylistInput } from "../youtube/urls.js";
 import { USER_ACTIONS, type UserAction } from "../youtube/video-status.js";
-import type { YoutubePipeline, YoutubePlaylistSummary, YoutubeStatus } from "../../shared/youtube.js";
+import type { RetryAllResult, YoutubePipeline, YoutubePlaylistSummary, YoutubeStatus } from "../../shared/youtube.js";
 import { CooldownError } from "../youtube/lanes.js";
 import { missingOutputs, type YoutubeWorker } from "../youtube/worker.js";
+import { videoFailure } from "../youtube/failure-cause.js";
+import { folderMoveOfPlaylist, heldMessage } from "../folder-move-lock.js";
 import { playlistFolder } from "../youtube/playlist-folder.js";
 import {
   finishFolderMove,
@@ -629,19 +631,40 @@ export function registerYoutubeRoutes(
     res.json({ downloaded, refused: new Set(ids as string[]).size - downloaded });
   });
 
+  // Retry all on the Needs attention tab: one request, and the store retries every failed video in one transaction.
+  app.post("/api/youtube/playlists/:id/videos/retry", (req, res) => {
+    const playlist = withPlaylist(res, req.params.id);
+    if (!playlist) return;
+    const hold = folderMoveOfPlaylist(playlist.id);
+    if (hold) return res.status(409).json({ error: heldMessage(hold), code: "folder_move_pending" });
+    const result: RetryAllResult = store.retryFailed(playlist.id, new Date().toISOString());
+    if (result.queued > 0) {
+      logger.info("youtube", `Retrying ${result.queued} failed videos of ${playlist.title}`);
+      broadcast("youtube:playlist", { playlistId: playlist.id });
+      worker.kick();
+    }
+    res.json(result);
+  });
+
   app.get("/api/youtube/playlists/:id/videos", (req, res) => {
     const playlist = withPlaylist(res, req.params.id);
     if (!playlist) return;
     const moving = pendingMove(playlist.id) !== null;
     const videos = store.playlistVideos(playlist.id).map((row) => {
-      const { subtitle_plan, ...video } = row;
+      const { subtitle_plan, failure_cause: _failureCause, ...video } = row;
       const pct =
         video.status === "downloading" || video.status === "transcribing"
           ? worker.progressOf(video.video_id)
           : undefined;
       const subtitles = subtitle_plan ? JSON.parse(subtitle_plan) : null;
       const missing = video.status === "done" && !moving ? missingOutputs(row) : null;
-      return { ...video, subtitles, ...(pct === undefined ? {} : { pct }), ...(missing ? { missing } : {}) };
+      return {
+        ...video,
+        subtitles,
+        failure: videoFailure(row),
+        ...(pct === undefined ? {} : { pct }),
+        ...(missing ? { missing } : {}),
+      };
     });
     res.json({ videos });
   });

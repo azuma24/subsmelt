@@ -392,6 +392,19 @@ test("a Whisper failure backs off, and the fourth one fails the video", async (t
     retry_after: null,
     subtitle_path: null,
   });
+  assert.equal(store.getVideo(VID)!.failure_cause, "transcription_failed");
+});
+
+test("a Whisper failure after the media file was deleted says the file is missing", async (t) => {
+  const { store, worker } = rig(t, { taskIds: [], info: {}, whisperFails: "Transcription backend returned HTTP 500" });
+  fs.rmSync(`${STEM}.m4a`);
+
+  await worker.drainSubtitles();
+
+  assert.deepEqual(
+    [row(store).status, row(store).attempts, store.getVideo(VID)!.failure_cause],
+    ["transcribing", 1, "media_missing"],
+  );
 });
 
 test("a transcript and a language already on disk from a run that crashed are not fetched again", async (t) => {
@@ -749,6 +762,7 @@ test("a run that a proxy cuts off after the health check passed waits without sp
   assert.equal(row(store).status, "failed");
   assert.match(row(store).reason ?? "", /went away 3 times/);
   assert.match(row(store).reason ?? "", /HTTP 504/);
+  assert.equal(store.getVideo(VID)!.failure_cause, "backend_lost");
 
   await comeRoundAgain(worker, clock);
   assert.equal(backend.runs, 3, "a failed video is not run again");
@@ -1003,6 +1017,7 @@ test("a translating video whose subtitle files were deleted fails with the reaso
 
   const reason = `No subtitle found beside YouTube/AI/Short talk [${VID}].m4a`;
   assert.deepEqual([store.getVideo(VID)!.status, store.getVideo(VID)!.reason], ["failed", reason]);
+  assert.equal(store.getVideo(VID)!.failure_cause, "no_transcript");
   assert.deepEqual(warnings(), [`Note of ${VID} failed: ${reason}`]);
   assert.deepEqual(events.map(([name, data]) => [name, data.status]).at(-1), ["youtube:video", "failed"]);
 });
@@ -1046,6 +1061,7 @@ test("a translation that ends in error fails the video with the job's error, and
 
   const reason = `Translation to Japanese failed: ${LLM_DOWN}`;
   assert.deepEqual([store.getVideo(VID)!.status, store.getVideo(VID)!.reason], ["failed", reason]);
+  assert.equal(store.getVideo(VID)!.failure_cause, "translation_failed");
   assert.match(fs.readFileSync(NOTE, "utf8"), /caption en/);
   assert.deepEqual(warnings(), [`Video ${VID} failed: ${reason}`]);
   assert.deepEqual(

@@ -338,3 +338,70 @@ test("a video an earlier version failed for having no speech is skipped for that
   assert.deepEqual(row("uXspbC2srEQ"), ["skipped", "no_speech", "No speech found"]);
   assert.deepEqual(row("BHPDsGVciDk"), ["failed", null, "Backend crashed"]);
 });
+
+test("a database from before failure causes gains the column once, and its failed rows keep their reason", () => {
+  const db = new Database(":memory:");
+  db.exec(
+    "CREATE TABLE youtube_videos (video_id TEXT PRIMARY KEY, playlist_id TEXT NOT NULL, title TEXT NOT NULL, channel TEXT, duration_s INTEGER, published_at TEXT, added_at TEXT, status TEXT NOT NULL, skip_kind TEXT, reason TEXT, attempts INTEGER NOT NULL DEFAULT 0, retry_after TEXT, media_path TEXT, subtitle_path TEXT, note_path TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  );
+  db.prepare(
+    "INSERT INTO youtube_videos (video_id, playlist_id, title, status, reason, attempts, created_at, updated_at) VALUES ('aaaaaaaaaa1', ?, 'Harbour talk', 'failed', 'fetch failed', 4, ?, ?)",
+  ).run(PL, T0, T0);
+
+  new YoutubeStore(db);
+  const reopened = new YoutubeStore(db);
+
+  const columns = (db.prepare("PRAGMA table_info(youtube_videos)").all() as { name: string }[]).map((c) => c.name);
+  assert.equal(columns.filter((name) => name === "failure_cause").length, 1);
+  const video = reopened.getVideo("aaaaaaaaaa1")!;
+  assert.deepEqual(
+    [video.status, video.reason, video.attempts, video.failure_cause],
+    ["failed", "fetch failed", 4, null],
+  );
+});
+
+test("a failure keeps its cause beside its reason, and the next move clears both", () => {
+  const store = freshStore();
+  store.applyListing(PL, [listed("aaaaaaaaaa1", 1)], { complete: true, now: T0 });
+  store.setStatus("aaaaaaaaaa1", "downloading", { now: T0 });
+  store.setStatus("aaaaaaaaaa1", "failed", { now: T0, reason: "ERROR: boom", failure: "download_failed", attempts: 4 });
+  assert.equal(store.getVideo("aaaaaaaaaa1")!.failure_cause, "download_failed");
+
+  const retried = store.applyUserAction("aaaaaaaaaa1", "retry", T1);
+  assert.deepEqual([retried.status, retried.reason, retried.failure_cause], ["queued", null, null]);
+});
+
+test("Retry all queues every failed video the playlist owns and lists, and counts the failed ones it leaves", () => {
+  const store = freshStore();
+  const ids = ["aaaaaaaaaa1", "aaaaaaaaaa2", "aaaaaaaaaa3", "aaaaaaaaaa4", "aaaaaaaaaa5", "aaaaaaaaaa6"];
+  store.applyListing(
+    PL,
+    ids.map((id, i) => listed(id, i + 1)),
+    { complete: true, now: T0 },
+  );
+  for (const id of ids.slice(0, 5)) store.setStatus(id, "downloading", { now: T0 });
+  for (const id of ids.slice(0, 4))
+    store.setStatus(id, "failed", { now: T0, reason: "fetch failed", failure: "backend_unreachable", attempts: 4 });
+  store.setStatus("aaaaaaaaaa5", "unavailable", { now: T0, reason: "ERROR: Private video" });
+  // The playlist drops one failed video, and another playlist takes over another.
+  store.applyListing(
+    PL,
+    ids.filter((id) => id !== "aaaaaaaaaa2").map((id, i) => listed(id, i + 1)),
+    { complete: true, now: T0 },
+  );
+  store.applyListing(OTHER, [], { complete: false, now: T0 });
+  store.db.prepare("UPDATE youtube_videos SET playlist_id = ? WHERE video_id = 'aaaaaaaaaa3'").run(OTHER);
+
+  assert.deepEqual(store.retryFailed(PL, T1), { queued: 2, removed: 1, otherPlaylist: 1 });
+  assert.deepEqual(Object.fromEntries(ids.map((id) => [id, store.getVideo(id)!.status])), {
+    aaaaaaaaaa1: "queued",
+    aaaaaaaaaa2: "failed",
+    aaaaaaaaaa3: "failed",
+    aaaaaaaaaa4: "queued",
+    aaaaaaaaaa5: "unavailable",
+    aaaaaaaaaa6: "queued",
+  });
+  const retried = store.getVideo("aaaaaaaaaa1")!;
+  assert.deepEqual([retried.attempts, retried.user_queued_at, retried.failure_cause], [0, T1, null]);
+  assert.deepEqual(store.retryFailed(PL, T1), { queued: 0, removed: 1, otherPlaylist: 1 });
+});

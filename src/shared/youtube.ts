@@ -21,6 +21,37 @@ export type SkipKind = "user" | "before_start" | "date_unknown" | "members_only"
 export type ContentKind = "video" | "short" | "live";
 export type UserAction = "download" | "retry" | "skip" | "rerun";
 
+/**
+ * Why a video failed, kept beside its reason so the app can say what to do
+ * next without reading the message. Rows that failed before causes were
+ * recorded get one from their reason's text on the server.
+ */
+export const FAILURE_CAUSES = [
+  "backend_unreachable",
+  "backend_lost",
+  "transcription_failed",
+  "media_missing",
+  "no_transcript",
+  "download_unavailable",
+  "download_restricted",
+  "download_rate_limited",
+  "download_format",
+  "download_folder",
+  "download_failed",
+  "translation_failed",
+  "unknown",
+] as const;
+export type FailureCause = (typeof FAILURE_CAUSES)[number];
+
+/** POST /api/youtube/playlists/:id/videos/retry: what Retry all queued, and the failed videos it left alone. */
+export interface RetryAllResult {
+  queued: number;
+  /** Failed videos the playlist no longer lists. */
+  removed: number;
+  /** Failed videos listed here that another playlist downloads; they are retried from that playlist. */
+  otherPlaylist: number;
+}
+
 export type Backfill = { kind: "all" } | { kind: "none" } | { kind: "posted_since"; date: string };
 
 export const VIDEO_HEIGHTS = [480, 720, 1080, 1440, 2160] as const;
@@ -200,6 +231,8 @@ export interface YoutubeVideo {
   pct?: number;
   /** On a done video, what is no longer on disk; absent when nothing is missing. */
   missing?: MissingOutputs;
+  /** Why a failed video failed, or why one that tries again on its own failed last; null otherwise. */
+  failure: FailureCause | null;
 }
 
 /** What a done video lacks on disk now. Run again downloads or translates it again. */

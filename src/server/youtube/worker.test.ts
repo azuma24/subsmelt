@@ -339,24 +339,25 @@ test("a format error that survives the retry fails the video", async (t) => {
     media_path: null,
     skip_kind: null,
   });
+  assert.equal(store.getVideo(VID)!.failure_cause, "download_format");
   assert.deepEqual(sortArgs(), ["lang,acodec:m4a", "lang"]);
 });
 
 test("other failures back off 10 minutes, 1 hour, 6 hours, and the fourth fails the video", async (t) => {
   const broken = "ERROR: Postprocessing: Conversion failed!\n";
   const { store, clock, worker } = rig(t, { FAKE_YTDLP_STDERR: broken, FAKE_YTDLP_EXIT: "1" });
-  const seen: [string, number, string | null][] = [];
+  const seen: [string, number, string | null, string | null][] = [];
   for (const at of [T0, "2026-09-30T10:10:00.000Z", "2026-09-30T11:10:00.000Z", "2026-09-30T17:10:00.000Z"]) {
     later(clock, at);
     await worker.drain();
     const { status, attempts, retry_after } = row(store);
-    seen.push([status, attempts, retry_after]);
+    seen.push([status, attempts, retry_after, store.getVideo(VID)!.failure_cause]);
   }
   assert.deepEqual(seen, [
-    ["queued", 1, "2026-09-30T10:10:00.000Z"],
-    ["queued", 2, "2026-09-30T11:10:00.000Z"],
-    ["queued", 3, "2026-09-30T17:10:00.000Z"],
-    ["failed", 4, null],
+    ["queued", 1, "2026-09-30T10:10:00.000Z", "download_failed"],
+    ["queued", 2, "2026-09-30T11:10:00.000Z", "download_failed"],
+    ["queued", 3, "2026-09-30T17:10:00.000Z", "download_failed"],
+    ["failed", 4, null, "download_failed"],
   ]);
   assert.equal(row(store).reason, broken.trim());
 });

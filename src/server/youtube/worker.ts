@@ -51,6 +51,7 @@ import {
 } from "./whisper.js";
 import { classifyYtdlpError, youtubeTmpRoot, type YtdlpErrorClass } from "./ytdlp.js";
 import { inContainerFilesystem } from "./mounts.js";
+import { downloadFailureCause, subtitleFailureCause, type FailureCause } from "./failure-cause.js";
 import { BACKEND_LOSS_LIMIT, whisperWait } from "../transcription/backend-wait.js";
 import type { Waiter } from "../dependency-wait.js";
 import { outageMessage } from "../dependency-unavailable.js";
@@ -449,10 +450,10 @@ export class YoutubeWorker {
     if (video?.status !== "translating") return;
     try {
       await exportNoteForVideo({ store: this.store, announce: this.announce }, videoId);
-      const failure = failedTranslations(video);
-      if (failure) {
-        this.move(video, "failed", { now: this.now().toISOString(), ...failure });
-        logger.warn("youtube", `Video ${videoId} failed: ${failure.reason}`);
+      const failed = failedTranslations(video);
+      if (failed) {
+        this.move(video, "failed", { now: this.now().toISOString(), ...failed, failure: "translation_failed" });
+        logger.warn("youtube", `Video ${videoId} failed: ${failed.reason}`);
         return;
       }
       this.move(video, "done", { now: this.now().toISOString() });
@@ -461,7 +462,7 @@ export class YoutubeWorker {
       const reason = message(error);
       const nowIso = this.now().toISOString();
       if (error instanceof NoteExportError && error.kind === "no_transcript") {
-        this.move(video, "failed", { now: nowIso, reason });
+        this.move(video, "failed", { now: nowIso, reason, failure: "no_transcript" });
         logger.warn("youtube", `Note of ${videoId} failed: ${reason}`);
         return;
       }
@@ -622,8 +623,13 @@ export class YoutubeWorker {
         if (!isNoSpeechError(error)) logger.warn("youtube", `Subtitles of ${video.video_id} failed: ${reason}`);
         if (isNoSpeechError(error)) this.skipSilent(video, reason);
         else if (error instanceof BackendLostTooOftenError)
-          this.move(video, "failed", { now: this.now().toISOString(), reason, attempts: video.attempts + 1 });
-        else this.retryOrFail(video, "transcribing", reason);
+          this.move(video, "failed", {
+            now: this.now().toISOString(),
+            reason,
+            failure: "backend_lost",
+            attempts: video.attempts + 1,
+          });
+        else this.retryOrFail(video, "transcribing", reason, subtitleFailureCause(error, mediaPath));
       }
       return true;
     } finally {
@@ -721,15 +727,20 @@ export class YoutubeWorker {
   }
 
   /** An ordinary failure: back off 10 minutes, an hour, then 6 hours; the fourth failure sets failed. */
-  private retryOrFail(video: VideoRow, retryStatus: "queued" | "transcribing", reason: string): void {
+  private retryOrFail(
+    video: VideoRow,
+    retryStatus: "queued" | "transcribing",
+    reason: string,
+    failure: FailureCause,
+  ): void {
     const nowIso = this.now().toISOString();
     const attempts = video.attempts + 1;
     if (attempts > BACKOFF_MS.length) {
-      this.move(video, "failed", { now: nowIso, reason, attempts });
+      this.move(video, "failed", { now: nowIso, reason, failure, attempts });
       return;
     }
     const retryAfter = new Date(this.now().getTime() + BACKOFF_MS[attempts - 1]).toISOString();
-    this.move(video, retryStatus, { now: nowIso, reason, attempts, retryAfter });
+    this.move(video, retryStatus, { now: nowIso, reason, failure, attempts, retryAfter });
   }
 
   /**
@@ -773,7 +784,11 @@ export class YoutubeWorker {
     const folder = playlistFolder(playlist);
     if (!folder) {
       this.store.setStatus(video.video_id, "downloading", { now: nowIso });
-      this.move(video, "failed", { now: nowIso, reason: "The YouTube download folder is not inside the media folder" });
+      this.move(video, "failed", {
+        now: nowIso,
+        reason: "The YouTube download folder is not inside the media folder",
+        failure: "download_folder",
+      });
       return true;
     }
     if (this.adoptExisting(video, folder)) return true;
@@ -848,10 +863,10 @@ export class YoutubeWorker {
         this.move(video, "waiting", { now: nowIso, reason, retryAfter: upcomingRetryAt(reason, this.now()) });
         return;
       case "format":
-        this.move(video, "failed", { now: nowIso, reason });
+        this.move(video, "failed", { now: nowIso, reason, failure: "download_format" });
         return;
       case "other":
-        this.retryOrFail(video, "queued", reason);
+        this.retryOrFail(video, "queued", reason, downloadFailureCause(reason));
     }
   }
 }

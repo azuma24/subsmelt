@@ -53,6 +53,7 @@ function video(
     subtitles: null,
     transcript_source: null,
     content_kind: null,
+    failure: null,
   };
 }
 
