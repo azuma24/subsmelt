@@ -184,7 +184,12 @@ try {
   // The record stays, so its playlist stays held; the rest of SubSmelt still starts.
   logger.error("youtube", `A stopped folder move could not be resumed: ${errorMessage(error)}`);
 }
-app.listen(PORT, HOST, async () => {
+app.listen(PORT, HOST, async (error?: Error) => {
+  // Express also calls back when the server cannot listen, such as on a port already in use.
+  if (error) {
+    logger.error("system", `SubSmelt could not listen on ${HOST}:${PORT}: ${error.message}`);
+    process.exit(1);
+  }
   // Reconcile any transcription attempts left "running" by a previous process
   // (e.g. crash/restart mid-transcription) so they no longer hang in history.
   const reconciled = transcriptionHistory.reconcileRunning();
