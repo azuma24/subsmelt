@@ -1592,7 +1592,23 @@
       "progress": "Dateien werden verschoben: {{done}} von {{total}}",
       "back": "Zurück",
       "failedUnchanged": "Das Verschieben stoppte bei {{path}}: {{cause}}. Jede Datei liegt wieder an ihrem Platz; nichts wurde geändert.",
-      "failedPending": "Das Verschieben wurde bei {{path}} angehalten: {{cause}}. Kein Eintrag wurde geändert. Die Playlist zeigt, wo ihre Dateien liegen und was als Nächstes zu tun ist.",
+      "failedPending": "Das Verschieben wurde bei {{path}} angehalten: {{cause}}. Das Verschieben ist nicht abgeschlossen. Die Playlist zeigt, wo ihre Dateien liegen und was als Nächstes zu tun ist.",
+      "cause": {
+        "missing": "diese Datei liegt in keinem der beiden Ordner",
+        "changed": "diese Datei ist nicht die, die das Verschieben aufgelistet hat",
+        "both": "diese Datei liegt in beiden Ordnern",
+        "blocked": "am Zielpfad dieser Datei liegt etwas anderes",
+        "shadowed": "diese Datei liegt im neuen Ordner, und eine andere Datei hat ihren alten Namen übernommen",
+        "conflict": "in beiden Ordnern tragen andere Dateien den Namen dieser Datei",
+        "not_at_new": "einige Dateien liegen nicht an ihrem neuen Pfad",
+        "path_taken": "am Zielpfad liegt bereits etwas",
+        "not_one_file": "es ist nicht mehr eine einzige Datei unter beiden Namen",
+        "link": "es ist ein Link oder wird über einen Link erreicht, und SubSmelt verschiebt keine Dateien über Links",
+        "unreadable": "der Pfad lässt sich nicht lesen, daher weiß SubSmelt nicht, was darin liegt. Meldung des Systems: {{system}}",
+        "records": "die gespeicherten Pfade konnten nicht umgeschrieben werden. Meldung des Systems: {{system}}",
+        "unsaved": "die Dateien sind verschoben und die gespeicherten Pfade folgen ihnen, aber die Ordner der Korrekturregeln, der Transkriptionsverlauf oder die Liste der stummen Videos konnten nicht gespeichert werden. Meldung des Systems: {{system}}",
+        "system": "Meldung des Systems: {{system}}"
+      },
       "savedAfterMove": "Der Ordner wurde verschoben, aber die übrigen Änderungen wurden nicht gespeichert: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1614,6 +1630,7 @@
         "backup_in_the_way": "SubSmelt hat noch eine Korrektursicherung eines früheren Ordners mit diesem Namen, {{path}}, die dieses Verschieben ersetzen würde. Wähle einen anderen Namen.",
         "folder_reserved": "Ein nicht abgeschlossenes Verschieben des Ordners von {{title}} nutzt diesen Ordner. Schließe dieses Verschieben zuerst ab oder wähle einen anderen Namen.",
         "symlink": "{{path}} ist ein Link oder wird über einen Link erreicht. SubSmelt verschiebt keine Dateien über Links; ersetze ihn zuerst durch den echten Ordner oder die echte Datei.",
+        "unreadable": "{{path}} lässt sich nicht lesen, daher weiß SubSmelt nicht, was darin liegt. Prüfe die Berechtigungen und ob das zugehörige Volume eingebunden ist. Meldung des Systems: {{system}}",
         "volumeAway": {
           "media": "Der Download-Ordner {{path}} fehlt oder ist leer. Prüfe, ob das zugehörige Volume eingebunden ist.",
           "notes": "Der Notizordner {{path}} fehlt oder ist leer. Prüfe, ob das zugehörige Volume eingebunden ist."
@@ -1635,7 +1652,7 @@
         "checking": "Datenträger wird gelesen…",
         "loadFailed": "SubSmelt konnte nicht lesen, wo die Dateien liegen: {{error}}",
         "where": "Dateien in {{to}}: {{moved}} von {{total}}. Noch in {{from}}: {{waiting}}.",
-        "held": "Neue Downloads dieser Playlist warten, bis das Verschieben beendet ist.",
+        "held": "Bis das Verschieben beendet ist, lädt SubSmelt für diese Playlist nichts Neues herunter und erstellt für sie keine Untertitel oder Notizen; ihre Dateien werden nicht übersetzt, transkribiert oder bearbeitet.",
         "stuck": "„Verschieben abschließen“ kann es wegen dieser Dateien nicht abschließen:",
         "state": {
           "missing_one": "{{count}} Datei liegt weder in {{from}} noch in {{to}}.",
@@ -1655,6 +1672,14 @@
         },
         "unreadable": "SubSmelt kann die Aufzeichnung dieses Verschiebens nicht lesen und es daher nicht abschließen.",
         "detail": "Details: {{error}}",
+        "record": {
+          "json": "Die Aufzeichnung ist beschädigt. Meldung des Systems: {{system}}",
+          "version": "Die Aufzeichnung stammt von einer anderen Version von SubSmelt (Aufzeichnungsversion {{found}}; diese Version liest Version {{reads}}).",
+          "shape": "Die Aufzeichnung ist kein Ordner-Verschieben, das diese Version von SubSmelt kennt.",
+          "playlist": "Die Aufzeichnung nennt eine andere Playlist als die, unter der sie abgelegt ist.",
+          "folders": "Die Aufzeichnung nennt einen Ordner, der nicht zu dieser Playlist gehört: {{folder}}.",
+          "files": "Die Aufzeichnung führt eine Datei außerhalb ihres Ordners auf: {{file}}."
+        },
         "finish": "Verschieben abschließen",
         "finishing": "Wird abgeschlossen…",
         "finished": "Der Ordner liegt jetzt in {{folder}}.",
@@ -1672,6 +1697,8 @@
           "forgetGone_one": "Nicht möglich, solange {{count}} Datei aus den Einträgen der Playlist nicht auf dem Datenträger ist: {{files}}. Lege sie zurück und wähle dann „Erneut prüfen“.",
           "forgetGone_other": "Nicht möglich, solange {{count}} Dateien aus den Einträgen der Playlist nicht auf dem Datenträger sind: {{files}}. Lege sie zurück und wähle dann „Erneut prüfen“.",
           "forgetVolume": "Nicht möglich, solange der Download- oder Notizordner fehlt oder leer ist. Prüfe, ob das zugehörige Volume eingebunden ist.",
+          "forgetUnreadable": "Nicht möglich, solange sich ein Ordner des Verschiebens nicht lesen lässt.",
+          "forgetUnknownFolders": "Nicht möglich: Die Aufzeichnung sagt nicht, welche Ordner das Verschieben benutzt hat, daher kann SubSmelt dort nicht nach zurückgelassenen Dateien suchen.",
           "checkAgain": "Liest den Datenträger erneut, nachdem du Dateien von Hand verschoben hast."
         },
         "asFound": {

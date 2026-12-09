@@ -1575,7 +1575,23 @@
       "progress": "正在移動檔案：{{done}}/{{total}}",
       "back": "返回",
       "failedUnchanged": "移動在 {{path}} 停止：{{cause}}。所有檔案都已回到原處，沒有任何變更。",
-      "failedPending": "移動在 {{path}} 停止：{{cause}}。沒有變更任何記錄。播放清單會顯示檔案所在位置以及接下來該怎麼做。",
+      "failedPending": "移動在 {{path}} 停止：{{cause}}。移動尚未完成。播放清單會顯示檔案所在位置以及接下來該怎麼做。",
+      "cause": {
+        "missing": "此檔案不在兩個資料夾中的任何一個",
+        "changed": "此檔案不是移動清單中記錄的那個檔案",
+        "both": "此檔案同時在兩個資料夾中",
+        "blocked": "此檔案要移到的路徑上已有別的東西",
+        "shadowed": "此檔案已在新資料夾中，而另一個檔案佔用了它原來的名稱",
+        "conflict": "兩個資料夾中都有別的檔案使用此檔案的名稱",
+        "not_at_new": "有些檔案不在新路徑上",
+        "path_taken": "要移到的路徑上已有別的東西",
+        "not_one_file": "它已不再是同時擁有兩個名稱的同一個檔案",
+        "link": "它是連結，或需要經由連結存取，而 SubSmelt 不會透過連結移動檔案",
+        "unreadable": "它無法讀取，因此 SubSmelt 不知道裡面有什麼。系統訊息：{{system}}",
+        "records": "無法改寫已儲存的路徑。系統訊息：{{system}}",
+        "unsaved": "檔案已移動，已儲存的路徑也已跟上，但更正規則的資料夾、轉錄記錄或無語音影片清單未能儲存。系統訊息：{{system}}",
+        "system": "系統訊息：{{system}}"
+      },
       "savedAfterMove": "資料夾已移動，但其他變更未儲存：{{error}}",
       "refusal": {
         "invalidName": {
@@ -1597,6 +1613,7 @@
         "backup_in_the_way": "SubSmelt 仍保留先前同名資料夾的校正備份 {{path}}，這次移動會覆寫它。請換一個名稱。",
         "folder_reserved": "{{title}} 尚未完成的資料夾移動正在使用該資料夾。請先完成那次移動，或選擇其他名稱。",
         "symlink": "{{path}} 是連結，或需要經由連結存取。SubSmelt 不會透過連結移動檔案；請先把它換成真正的資料夾或檔案。",
+        "unreadable": "{{path}} 無法讀取，因此 SubSmelt 不知道裡面有什麼。請檢查其權限，並確認它所在的磁碟區已掛載。系統訊息：{{system}}",
         "volumeAway": {
           "media": "下載資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。",
           "notes": "筆記資料夾 {{path}} 不存在或是空的。請確認它所在的磁碟區已掛載。"
@@ -1617,7 +1634,7 @@
         "checking": "正在讀取磁碟…",
         "loadFailed": "SubSmelt 無法讀取檔案所在位置：{{error}}",
         "where": "位於 {{to}} 的檔案：{{moved}}/{{total}}。仍在 {{from}} 的檔案：{{waiting}}。",
-        "held": "此播放清單的新下載會等到移動結束後再開始。",
+        "held": "在移動結束之前，SubSmelt 不會為此播放清單下載新內容，也不會為它產生字幕或筆記；它的檔案不會被翻譯、轉錄或編輯。",
         "stuck": "由於下列檔案，「完成移動」無法完成這次移動：",
         "state": {
           "missing_other": "{{from}} 和 {{to}} 中都沒有的檔案：{{count}} 個。",
@@ -1630,6 +1647,14 @@
         },
         "unreadable": "SubSmelt 無法讀取這次移動的記錄，因此無法完成移動。",
         "detail": "詳細資訊：{{error}}",
+        "record": {
+          "json": "記錄已損毀。系統訊息：{{system}}",
+          "version": "記錄是由另一個版本的 SubSmelt 寫入的（記錄版本 {{found}}；此版本讀取版本 {{reads}}）。",
+          "shape": "記錄不是此版本 SubSmelt 所認得的資料夾移動。",
+          "playlist": "記錄指向的播放清單與它所歸屬的播放清單不同。",
+          "folders": "記錄指向了不屬於此播放清單的資料夾：{{folder}}",
+          "files": "記錄中列出了其資料夾之外的檔案：{{file}}"
+        },
         "finish": "完成移動",
         "finishing": "正在完成…",
         "finished": "資料夾已移到 {{folder}}。",
@@ -1643,6 +1668,8 @@
           "forgetElsewhere_other": "這次移動有 {{count}} 個檔案位於播放清單未使用的資料夾中，因此無法執行：{{files}}。",
           "forgetGone_other": "播放清單記錄中的 {{count}} 個檔案不在磁碟上，因此無法執行：{{files}}。請把它們放回原處，然後選擇「重新檢查」。",
           "forgetVolume": "下載資料夾或筆記資料夾不存在或是空的，因此無法執行。請確認它所在的磁碟區已掛載。",
+          "forgetUnreadable": "移動涉及的某個資料夾無法讀取，因此無法執行。",
+          "forgetUnknownFolders": "無法執行：記錄沒有說明移動使用了哪些資料夾，因此 SubSmelt 無法在其中尋找遺留的檔案。",
           "checkAgain": "在你手動移動檔案後，重新讀取磁碟。"
         },
         "asFound": {

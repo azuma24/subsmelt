@@ -3,7 +3,9 @@ import { followDetail } from "../../../shared/youtube-folders";
 import type { YoutubeFolderMoveOutcome } from "../../api";
 import type {
   YoutubeFinishAsFoundPlan,
+  YoutubeFolderMoveCause,
   YoutubeFolderMoveFailure,
+  YoutubeFolderMoveRecordFault,
   YoutubeFolderMoveRefusal,
   YoutubeFolderMoveReport,
   YoutubeFollowRef,
@@ -39,6 +41,8 @@ export function refusalText(t: TFunction, refusal: YoutubeFolderMoveRefusal): st
     case "backup_in_the_way":
     case "symlink":
       return t(key, { path: refusal.path });
+    case "unreadable":
+      return t(key, { path: refusal.path, system: refusal.system });
     case "move_pending":
     case "folder_reserved":
       return t(key, { title: followLabel(t, refusal.playlist) });
@@ -56,8 +60,20 @@ export function refusalText(t: TFunction, refusal: YoutubeFolderMoveRefusal): st
   }
 }
 
+/** Why a move stopped, in the reader's language; only the system's own message stays as it came. */
+export function causeText(t: TFunction, cause: YoutubeFolderMoveCause): string {
+  const said = t(`youtube.folderMove.cause.${cause.code}`, "system" in cause ? { system: cause.system } : {});
+  if (!("more" in cause) || cause.more === 0) return said;
+  return `${said} (${t("youtube.folderMove.moreFiles", { count: cause.more })})`;
+}
+
+export function recordFaultText(t: TFunction, fault: YoutubeFolderMoveRecordFault): string {
+  const { code, ...values } = fault;
+  return t(`youtube.folderMove.stopped.record.${code}`, values);
+}
+
 export function failureText(t: TFunction, failure: YoutubeFolderMoveFailure): string {
-  const values = { path: failure.path, cause: failure.cause };
+  const values = { path: failure.path, cause: causeText(t, failure.cause) };
   return failure.state === "unchanged"
     ? t("youtube.folderMove.failedUnchanged", values)
     : t("youtube.folderMove.failedPending", values);
@@ -81,6 +97,10 @@ export function forgetBlockedText(t: TFunction, forget: YoutubeFolderMoveReport[
       return t("youtube.folderMove.stopped.choice.forgetGone", values);
     case "volume_away":
       return t("youtube.folderMove.stopped.choice.forgetVolume");
+    case "unreadable":
+      return t("youtube.folderMove.stopped.choice.forgetUnreadable");
+    case "unknown_folders":
+      return t("youtube.folderMove.stopped.choice.forgetUnknownFolders");
     case null:
       return null;
   }
@@ -89,7 +109,10 @@ export function forgetBlockedText(t: TFunction, forget: YoutubeFolderMoveReport[
 export function outcomeErrorText(t: TFunction, outcome: Extract<YoutubeFolderMoveOutcome, { ok: false }>): string {
   if (outcome.failure) return failureText(t, outcome.failure);
   if (outcome.refusal) return refusalText(t, outcome.refusal);
+  if (outcome.code === "move_unreadable" && outcome.fault)
+    return `${t("youtube.folderMove.stopped.unreadable")} ${recordFaultText(t, outcome.fault)}`;
   const { report } = outcome;
+  if (report?.blocked) return refusalText(t, report.blocked);
   if (outcome.code === "move_unresolved" && report) return forgetBlockedText(t, report.forget) ?? outcome.error;
   if (outcome.code === "move_competing" && report?.asFound)
     return asFoundBlockedText(t, report.asFound) ?? outcome.error;

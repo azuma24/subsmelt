@@ -1575,7 +1575,23 @@
       "progress": "正在移动文件：{{done}}/{{total}}",
       "back": "返回",
       "failedUnchanged": "移动在 {{path}} 停止：{{cause}}。所有文件都已回到原处，没有任何改动。",
-      "failedPending": "移动在 {{path}} 处停止：{{cause}}。没有更改任何记录。播放列表会显示文件所在位置以及下一步该做什么。",
+      "failedPending": "移动在 {{path}} 处停止：{{cause}}。移动尚未完成。播放列表会显示文件所在位置以及下一步该做什么。",
+      "cause": {
+        "missing": "此文件不在两个文件夹中的任何一个",
+        "changed": "此文件不是移动清单中记录的那个文件",
+        "both": "此文件同时在两个文件夹中",
+        "blocked": "此文件要移到的路径上已有别的东西",
+        "shadowed": "此文件已在新文件夹中，而另一个文件占用了它原来的名称",
+        "conflict": "两个文件夹中都有别的文件使用此文件的名称",
+        "not_at_new": "有些文件不在新路径上",
+        "path_taken": "要移到的路径上已有别的东西",
+        "not_one_file": "它已不再是同时拥有两个名称的同一个文件",
+        "link": "它是链接，或需要经由链接访问，而 SubSmelt 不会通过链接移动文件",
+        "unreadable": "它无法读取，因此 SubSmelt 不知道其中有什么。系统消息：{{system}}",
+        "records": "无法改写已保存的路径。系统消息：{{system}}",
+        "unsaved": "文件已移动，已保存的路径也已跟随，但更正规则的文件夹、转录历史或无语音视频列表未能保存。系统消息：{{system}}",
+        "system": "系统消息：{{system}}"
+      },
       "savedAfterMove": "文件夹已移动，但其他更改未保存：{{error}}",
       "refusal": {
         "invalidName": {
@@ -1597,6 +1613,7 @@
         "backup_in_the_way": "SubSmelt 还保留着先前同名文件夹的校正备份 {{path}}，此次移动会覆盖它。请换一个名称。",
         "folder_reserved": "{{title}} 未完成的文件夹移动正在使用该文件夹。请先完成那次移动，或选择其他名称。",
         "symlink": "{{path}} 是链接，或需要经由链接访问。SubSmelt 不会通过链接移动文件；请先将其替换为真实的文件夹或文件。",
+        "unreadable": "{{path}} 无法读取，因此 SubSmelt 不知道其中有什么。请检查其权限，并确认其所在的卷已挂载。系统消息：{{system}}",
         "volumeAway": {
           "media": "下载文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。",
           "notes": "笔记文件夹 {{path}} 不存在或为空。请确认其所在的卷已挂载。"
@@ -1617,7 +1634,7 @@
         "checking": "正在读取磁盘…",
         "loadFailed": "SubSmelt 无法读取文件所在位置：{{error}}",
         "where": "位于 {{to}} 的文件：{{moved}}/{{total}}。仍在 {{from}} 的文件：{{waiting}}。",
-        "held": "此播放列表的新下载会等到移动结束后再开始。",
+        "held": "在移动结束之前，SubSmelt 不会为此播放列表下载新内容，也不会为它生成字幕或笔记；它的文件不会被翻译、转录或编辑。",
         "stuck": "由于以下文件，“完成移动”无法完成此次移动：",
         "state": {
           "missing_other": "{{from}} 和 {{to}} 中都没有的文件：{{count}} 个。",
@@ -1630,6 +1647,14 @@
         },
         "unreadable": "SubSmelt 无法读取此次移动的记录，因此无法完成移动。",
         "detail": "详细信息：{{error}}",
+        "record": {
+          "json": "记录已损坏。系统消息：{{system}}",
+          "version": "记录由另一个版本的 SubSmelt 写入（记录版本 {{found}}；此版本读取版本 {{reads}}）。",
+          "shape": "记录不是此版本 SubSmelt 所认识的文件夹移动。",
+          "playlist": "记录指向的播放列表与它所归属的播放列表不同。",
+          "folders": "记录指向了不属于此播放列表的文件夹：{{folder}}",
+          "files": "记录中列出了其文件夹之外的文件：{{file}}"
+        },
         "finish": "完成移动",
         "finishing": "正在完成…",
         "finished": "文件夹已移到 {{folder}}。",
@@ -1643,6 +1668,8 @@
           "forgetElsewhere_other": "此次移动有 {{count}} 个文件位于播放列表未使用的文件夹中，因此无法执行：{{files}}。",
           "forgetGone_other": "播放列表记录中的 {{count}} 个文件不在磁盘上，因此无法执行：{{files}}。请把它们放回原处，然后选择“重新检查”。",
           "forgetVolume": "下载文件夹或笔记文件夹不存在或为空，因此无法执行。请确认其所在的卷已挂载。",
+          "forgetUnreadable": "移动涉及的某个文件夹无法读取，因此无法执行。",
+          "forgetUnknownFolders": "无法执行：记录没有说明移动使用了哪些文件夹，因此 SubSmelt 无法在其中查找遗留的文件。",
           "checkAgain": "在你手动移动文件后，重新读取磁盘。"
         },
         "asFound": {

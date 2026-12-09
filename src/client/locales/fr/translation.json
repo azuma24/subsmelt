@@ -1620,7 +1620,23 @@
       "progress": "Déplacement des fichiers : {{done}} sur {{total}}",
       "back": "Retour",
       "failedUnchanged": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Chaque fichier est revenu à sa place ; rien n’a changé.",
-      "failedPending": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Aucun enregistrement n’a été modifié. La playlist indique où se trouvent ses fichiers et quoi faire ensuite.",
+      "failedPending": "Le déplacement s’est arrêté à {{path}} : {{cause}}. Le déplacement n’est pas terminé. La playlist indique où se trouvent ses fichiers et quoi faire ensuite.",
+      "cause": {
+        "missing": "ce fichier n’est dans aucun des deux dossiers",
+        "changed": "ce fichier n’est pas celui que le déplacement avait listé",
+        "both": "ce fichier est dans les deux dossiers",
+        "blocked": "autre chose se trouve à l’emplacement où ce fichier irait",
+        "shadowed": "ce fichier est dans le nouveau dossier, et un autre fichier a pris son ancien nom",
+        "conflict": "d’autres fichiers portent le nom de ce fichier dans les deux dossiers",
+        "not_at_new": "certains fichiers ne sont pas à leur nouvel emplacement",
+        "path_taken": "quelque chose se trouve déjà à l’emplacement où il irait",
+        "not_one_file": "ce n’est plus un seul fichier sous les deux noms",
+        "link": "c’est un lien, ou il n’est atteint que par un lien, et SubSmelt ne déplace pas de fichiers à travers des liens",
+        "unreadable": "il est illisible, donc SubSmelt ne sait pas ce qu’il contient. Message du système : {{system}}",
+        "records": "les chemins enregistrés n’ont pas pu être réécrits. Message du système : {{system}}",
+        "unsaved": "les fichiers sont déplacés et les chemins enregistrés les suivent, mais les dossiers des règles de correction, l’historique des transcriptions ou la liste des vidéos sans parole n’ont pas pu être enregistrés. Message du système : {{system}}",
+        "system": "message du système : {{system}}"
+      },
       "savedAfterMove": "Le dossier a été déplacé, mais les autres modifications n’ont pas été enregistrées : {{error}}",
       "refusal": {
         "invalidName": {
@@ -1642,6 +1658,7 @@
         "backup_in_the_way": "SubSmelt conserve une sauvegarde de correction d’un ancien dossier de ce nom, {{path}}, que ce déplacement remplacerait. Choisissez un autre nom.",
         "folder_reserved": "Un déplacement de dossier de {{title}} non terminé utilise ce dossier. Terminez d’abord ce déplacement ou choisissez un autre nom.",
         "symlink": "{{path}} est un lien, ou n’est atteint que par un lien. SubSmelt ne déplace pas de fichiers à travers des liens ; remplacez-le d’abord par le vrai dossier ou fichier.",
+        "unreadable": "{{path}} est illisible, donc SubSmelt ne sait pas ce qu’il contient. Vérifiez ses autorisations et que son volume est monté. Message du système : {{system}}",
         "volumeAway": {
           "media": "Le dossier de téléchargement {{path}} est absent ou vide. Vérifiez que son volume est monté.",
           "notes": "Le dossier des notes {{path}} est absent ou vide. Vérifiez que son volume est monté."
@@ -1664,7 +1681,7 @@
         "checking": "Lecture du disque…",
         "loadFailed": "SubSmelt n’a pas pu lire où se trouvent les fichiers : {{error}}",
         "where": "Fichiers dans {{to}} : {{moved}} sur {{total}}. Encore dans {{from}} : {{waiting}}.",
-        "held": "Les nouveaux téléchargements de cette playlist attendent la fin du déplacement.",
+        "held": "Jusqu’à la fin du déplacement, SubSmelt ne télécharge rien de nouveau pour cette playlist et ne crée pour elle ni sous-titres ni notes ; ses fichiers ne sont ni traduits, ni transcrits, ni modifiés.",
         "stuck": "Terminer le déplacement ne peut pas l’achever à cause de ces fichiers :",
         "state": {
           "missing_one": "{{count}} fichier n’est ni dans {{from}} ni dans {{to}}.",
@@ -1691,6 +1708,14 @@
         },
         "unreadable": "SubSmelt ne peut pas lire l’enregistrement de ce déplacement et ne peut donc pas le terminer.",
         "detail": "Détails : {{error}}",
+        "record": {
+          "json": "L’enregistrement est endommagé. Message du système : {{system}}",
+          "version": "L’enregistrement a été écrit par une autre version de SubSmelt (version de l’enregistrement {{found}} ; cette version lit la version {{reads}}).",
+          "shape": "L’enregistrement n’est pas un déplacement de dossier que cette version de SubSmelt connaît.",
+          "playlist": "L’enregistrement nomme une autre playlist que celle sous laquelle il est rangé.",
+          "folders": "L’enregistrement nomme un dossier qui n’est pas celui de cette playlist : {{folder}}.",
+          "files": "L’enregistrement liste un fichier hors de son dossier : {{file}}."
+        },
         "finish": "Terminer le déplacement",
         "finishing": "Finalisation…",
         "finished": "Le dossier a été déplacé vers {{folder}}.",
@@ -1712,6 +1737,8 @@
           "forgetGone_many": "Impossible tant que {{count}} fichiers cités par les enregistrements de la playlist sont absents du disque : {{files}}. Remettez-les en place, puis choisissez Vérifier à nouveau.",
           "forgetGone_other": "Impossible tant que {{count}} fichiers cités par les enregistrements de la playlist sont absents du disque : {{files}}. Remettez-les en place, puis choisissez Vérifier à nouveau.",
           "forgetVolume": "Impossible tant que le dossier de téléchargement ou celui des notes est absent ou vide. Vérifiez que son volume est monté.",
+          "forgetUnreadable": "Impossible tant qu’un dossier du déplacement est illisible.",
+          "forgetUnknownFolders": "Impossible : l’enregistrement ne dit pas quels dossiers le déplacement a utilisés, donc SubSmelt ne peut pas y chercher les fichiers qu’il y aurait laissés.",
           "checkAgain": "Relit le disque, une fois que vous avez déplacé des fichiers à la main."
         },
         "asFound": {

@@ -1620,7 +1620,23 @@
       "progress": "Moviendo archivos: {{done}} de {{total}}",
       "back": "Volver",
       "failedUnchanged": "El traslado se detuvo en {{path}}: {{cause}}. Todos los archivos volvieron a su sitio; no cambió nada.",
-      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. No se cambió ningún registro. La lista muestra dónde están sus archivos y qué hacer a continuación.",
+      "failedPending": "El traslado se detuvo en {{path}}: {{cause}}. El traslado no ha terminado. La lista muestra dónde están sus archivos y qué hacer a continuación.",
+      "cause": {
+        "missing": "este archivo no está en ninguna de las dos carpetas",
+        "changed": "este archivo no es el que el traslado tenía en su lista",
+        "both": "este archivo está en las dos carpetas",
+        "blocked": "hay otra cosa en la ruta a la que iría este archivo",
+        "shadowed": "este archivo está en la carpeta nueva y otro archivo ha tomado su nombre antiguo",
+        "conflict": "otros archivos tienen el nombre de este archivo en las dos carpetas",
+        "not_at_new": "algunos archivos no están en su ruta nueva",
+        "path_taken": "ya hay algo en la ruta a la que iría",
+        "not_one_file": "ya no es un único archivo con los dos nombres",
+        "link": "es un enlace o se llega a través de uno, y SubSmelt no mueve archivos a través de enlaces",
+        "unreadable": "no se puede leer, así que SubSmelt no sabe qué contiene. Mensaje del sistema: {{system}}",
+        "records": "no se pudieron reescribir las rutas guardadas. Mensaje del sistema: {{system}}",
+        "unsaved": "los archivos se movieron y las rutas guardadas los siguen, pero no se pudieron guardar las carpetas de las reglas de corrección, el historial de transcripción o la lista de vídeos sin voz. Mensaje del sistema: {{system}}",
+        "system": "mensaje del sistema: {{system}}"
+      },
       "savedAfterMove": "La carpeta se movió, pero los demás cambios no se guardaron: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1642,6 +1658,7 @@
         "backup_in_the_way": "SubSmelt guarda una copia de corrección de una carpeta anterior con este nombre, {{path}}, que este traslado reemplazaría. Elige otro nombre.",
         "folder_reserved": "Un traslado de carpeta de {{title}} que no terminó usa esa carpeta. Termina primero ese traslado o elige otro nombre.",
         "symlink": "{{path}} es un enlace o se llega a través de uno. SubSmelt no mueve archivos a través de enlaces; sustitúyelo primero por la carpeta o el archivo real.",
+        "unreadable": "{{path}} no se puede leer, así que SubSmelt no sabe qué contiene. Comprueba sus permisos y que su volumen esté montado. Mensaje del sistema: {{system}}",
         "volumeAway": {
           "media": "La carpeta de descargas {{path}} no está o está vacía. Comprueba que su volumen esté montado.",
           "notes": "La carpeta de notas {{path}} no está o está vacía. Comprueba que su volumen esté montado."
@@ -1664,7 +1681,7 @@
         "checking": "Leyendo el disco…",
         "loadFailed": "SubSmelt no pudo leer dónde están los archivos: {{error}}",
         "where": "Archivos en {{to}}: {{moved}} de {{total}}. Aún en {{from}}: {{waiting}}.",
-        "held": "Las nuevas descargas de esta lista esperan hasta que acabe el traslado.",
+        "held": "Hasta que acabe el traslado, SubSmelt no descarga nada nuevo de esta lista ni crea subtítulos o notas para ella, y sus archivos no se traducen, transcriben ni editan.",
         "stuck": "Terminar traslado no puede completarlo por estos archivos:",
         "state": {
           "missing_one": "{{count}} archivo no está ni en {{from}} ni en {{to}}.",
@@ -1691,6 +1708,14 @@
         },
         "unreadable": "SubSmelt no puede leer el registro de este traslado, así que no puede terminarlo.",
         "detail": "Detalles: {{error}}",
+        "record": {
+          "json": "El registro está dañado. Mensaje del sistema: {{system}}",
+          "version": "El registro lo escribió otra versión de SubSmelt (versión del registro {{found}}; esta versión lee la versión {{reads}}).",
+          "shape": "El registro no es un traslado de carpeta que esta versión de SubSmelt conozca.",
+          "playlist": "El registro nombra una lista distinta de aquella bajo la que está guardado.",
+          "folders": "El registro nombra una carpeta que no es de esta lista: {{folder}}.",
+          "files": "El registro incluye un archivo fuera de su carpeta: {{file}}."
+        },
         "finish": "Terminar traslado",
         "finishing": "Terminando…",
         "finished": "La carpeta se trasladó a {{folder}}.",
@@ -1712,6 +1737,8 @@
           "forgetGone_many": "No se puede mientras {{count}} archivos que nombran los registros de la lista no estén en el disco: {{files}}. Devuélvelos a su sitio y luego elige Comprobar de nuevo.",
           "forgetGone_other": "No se puede mientras {{count}} archivos que nombran los registros de la lista no estén en el disco: {{files}}. Devuélvelos a su sitio y luego elige Comprobar de nuevo.",
           "forgetVolume": "No se puede mientras la carpeta de descargas o la de notas no esté o esté vacía. Comprueba que su volumen esté montado.",
+          "forgetUnreadable": "No se puede mientras no se pueda leer una carpeta del traslado.",
+          "forgetUnknownFolders": "No se puede: el registro no dice qué carpetas usó el traslado, así que SubSmelt no puede buscar en ellas archivos que haya dejado.",
           "checkAgain": "Vuelve a leer el disco, después de que muevas archivos a mano."
         },
         "asFound": {

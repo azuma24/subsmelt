@@ -11,7 +11,13 @@ import { ActionButton } from "../../ui/primitives";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { useToast } from "../../ui/Toast";
 import { FinishAsFoundDialog } from "./FinishAsFoundDialog";
-import { asFoundBlockedText, forgetBlockedText, outcomeErrorText } from "./folder-move-text";
+import {
+  asFoundBlockedText,
+  forgetBlockedText,
+  outcomeErrorText,
+  recordFaultText,
+  refusalText,
+} from "./folder-move-text";
 import { NamedFileList } from "./parts";
 import { useFolderMoveProgress } from "./useFolderMoveProgress";
 
@@ -302,7 +308,7 @@ export function FolderMoveBanner(props: FolderMoveBannerProps) {
   else if (loading) summary = <span className="sr-only">{t("youtube.folderMove.stopped.checking")}</span>;
   else if (!report) summary = held;
   else if (!report.readable) summary = `${t("youtube.folderMove.stopped.unreadable")} ${held}`;
-  else summary = `${where} ${held}`;
+  else summary = where ? `${where} ${held}` : held;
 
   const choices =
     report && !(running && !ending) ? choicesOf(t, stopped, playlist.folder, report, endings, checkAgain) : [];
@@ -338,9 +344,14 @@ export function FolderMoveBanner(props: FolderMoveBannerProps) {
               {t("youtube.folderMove.stopped.checkAgain")}
             </ActionButton>
           )}
-          {report && !report.readable && report.error && (
+          {report?.blocked && !running && (
+            <p role="alert" className="text-danger [overflow-wrap:anywhere]">
+              {refusalText(t, report.blocked)}
+            </p>
+          )}
+          {report?.fault && (
             <p className="text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-              {t("youtube.folderMove.stopped.detail", { error: report.error })}
+              {t("youtube.folderMove.stopped.detail", { error: recordFaultText(t, report.fault) })}
             </p>
           )}
           {report?.readable && !report.canFinish && !running && <StoppedByList stopped={stopped} report={report} />}

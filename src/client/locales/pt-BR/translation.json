@@ -1620,7 +1620,23 @@
       "progress": "Movendo arquivos: {{done}} de {{total}}",
       "back": "Voltar",
       "failedUnchanged": "A movimentação parou em {{path}}: {{cause}}. Todos os arquivos voltaram ao lugar; nada mudou.",
-      "failedPending": "A movimentação parou em {{path}}: {{cause}}. Nenhum registro foi alterado. A playlist mostra onde estão os arquivos e o que fazer em seguida.",
+      "failedPending": "A movimentação parou em {{path}}: {{cause}}. A movimentação não terminou. A playlist mostra onde estão os arquivos e o que fazer em seguida.",
+      "cause": {
+        "missing": "este arquivo não está em nenhuma das duas pastas",
+        "changed": "este arquivo não é o que a movimentação listou",
+        "both": "este arquivo está nas duas pastas",
+        "blocked": "há outra coisa no caminho para onde este arquivo iria",
+        "shadowed": "este arquivo está na pasta nova, e outro arquivo ficou com o nome antigo dele",
+        "conflict": "outros arquivos têm o nome deste arquivo nas duas pastas",
+        "not_at_new": "alguns arquivos não estão no caminho novo",
+        "path_taken": "já há algo no caminho para onde ele iria",
+        "not_one_file": "já não é um único arquivo com os dois nomes",
+        "link": "é um link ou é acessado por meio de um, e o SubSmelt não move arquivos através de links",
+        "unreadable": "não pode ser lido, então o SubSmelt não sabe o que há nele. Mensagem do sistema: {{system}}",
+        "records": "não foi possível reescrever os caminhos salvos. Mensagem do sistema: {{system}}",
+        "unsaved": "os arquivos foram movidos e os caminhos salvos os acompanham, mas não foi possível salvar as pastas das regras de correção, o histórico de transcrições ou a lista de vídeos sem fala. Mensagem do sistema: {{system}}",
+        "system": "mensagem do sistema: {{system}}"
+      },
       "savedAfterMove": "A pasta foi movida, mas as outras alterações não foram salvas: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1642,6 +1658,7 @@
         "backup_in_the_way": "O SubSmelt guarda um backup de correção de uma pasta anterior com este nome, {{path}}, que esta movimentação substituiria. Escolha outro nome.",
         "folder_reserved": "Uma movimentação de pasta de {{title}} que não terminou usa essa pasta. Conclua essa movimentação primeiro ou escolha outro nome.",
         "symlink": "{{path}} é um link ou é acessado por meio de um. O SubSmelt não move arquivos através de links; substitua-o primeiro pela pasta ou pelo arquivo real.",
+        "unreadable": "{{path}} não pode ser lido, então o SubSmelt não sabe o que há nele. Verifique as permissões e se o volume correspondente está montado. Mensagem do sistema: {{system}}",
         "volumeAway": {
           "media": "A pasta de downloads {{path}} está ausente ou vazia. Verifique se o volume correspondente está montado.",
           "notes": "A pasta de notas {{path}} está ausente ou vazia. Verifique se o volume correspondente está montado."
@@ -1664,7 +1681,7 @@
         "checking": "Lendo o disco…",
         "loadFailed": "O SubSmelt não conseguiu ler onde estão os arquivos: {{error}}",
         "where": "Arquivos em {{to}}: {{moved}} de {{total}}. Ainda em {{from}}: {{waiting}}.",
-        "held": "Os novos downloads desta playlist esperam até a movimentação acabar.",
+        "held": "Até a movimentação acabar, o SubSmelt não baixa nada novo desta playlist nem cria legendas ou notas para ela, e os arquivos dela não são traduzidos, transcritos nem editados.",
         "stuck": "Concluir movimentação não consegue completá-la por causa destes arquivos:",
         "state": {
           "missing_one": "{{count}} arquivo não está nem em {{from}} nem em {{to}}.",
@@ -1691,6 +1708,14 @@
         },
         "unreadable": "O SubSmelt não consegue ler o registro desta movimentação, então não pode concluí-la.",
         "detail": "Detalhes: {{error}}",
+        "record": {
+          "json": "O registro está danificado. Mensagem do sistema: {{system}}",
+          "version": "O registro foi escrito por outra versão do SubSmelt (versão do registro {{found}}; esta versão lê a versão {{reads}}).",
+          "shape": "O registro não é uma movimentação de pasta que esta versão do SubSmelt conheça.",
+          "playlist": "O registro indica uma playlist diferente daquela em que está guardado.",
+          "folders": "O registro indica uma pasta que não é desta playlist: {{folder}}.",
+          "files": "O registro lista um arquivo fora da pasta dele: {{file}}."
+        },
         "finish": "Concluir movimentação",
         "finishing": "Concluindo…",
         "finished": "A pasta foi movida para {{folder}}.",
@@ -1712,6 +1737,8 @@
           "forgetGone_many": "Não é possível enquanto {{count}} arquivos citados nos registros da playlist não estiverem no disco: {{files}}. Coloque-os de volta e escolha Verificar de novo.",
           "forgetGone_other": "Não é possível enquanto {{count}} arquivos citados nos registros da playlist não estiverem no disco: {{files}}. Coloque-os de volta e escolha Verificar de novo.",
           "forgetVolume": "Não é possível enquanto a pasta de downloads ou a de notas estiver ausente ou vazia. Verifique se o volume correspondente está montado.",
+          "forgetUnreadable": "Não é possível enquanto uma pasta da movimentação não puder ser lida.",
+          "forgetUnknownFolders": "Não é possível: o registro não diz quais pastas a movimentação usou, então o SubSmelt não consegue procurar nelas arquivos que tenham ficado.",
           "checkAgain": "Lê o disco de novo, depois que você mover arquivos manualmente."
         },
         "asFound": {

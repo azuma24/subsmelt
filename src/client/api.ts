@@ -38,6 +38,7 @@ import type {
   YoutubeVideoAction,
   YoutubeFolderMoveFailure,
   YoutubeFolderMovePlan,
+  YoutubeFolderMoveRecordFault,
   YoutubeFolderMoveRefusal,
   YoutubeFolderMoveReport,
 } from "./types";
@@ -619,6 +620,7 @@ export type YoutubeFolderMoveOutcome =
       failure?: YoutubeFolderMoveFailure;
       refusal?: YoutubeFolderMoveRefusal;
       report?: YoutubeFolderMoveReport;
+      fault?: YoutubeFolderMoveRecordFault;
     };
 
 async function endYoutubeFolderMove(

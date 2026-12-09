@@ -1592,7 +1592,23 @@
       "progress": "Moving files: {{done}} of {{total}}",
       "back": "Back",
       "failedUnchanged": "Moving stopped at {{path}}: {{cause}}. Every file is back where it was; nothing changed.",
-      "failedPending": "Moving stopped at {{path}}: {{cause}}. No record was changed. The playlist shows where its files are and what to do next.",
+      "failedPending": "Moving stopped at {{path}}: {{cause}}. The move is not finished. The playlist shows where its files are and what to do next.",
+      "cause": {
+        "missing": "this file is in neither folder",
+        "changed": "this file is not the one the move listed",
+        "both": "this file is in both folders",
+        "blocked": "something else is at the path this file would move to",
+        "shadowed": "this file is in the new folder, and another file has taken its old name",
+        "conflict": "other files have this file's name in both folders",
+        "not_at_new": "some files are not at their new path",
+        "path_taken": "something is already at the path it would move to",
+        "not_one_file": "it is no longer one file under both names",
+        "link": "it is a link, or is reached through one, and SubSmelt does not move files through links",
+        "unreadable": "it cannot be read, so SubSmelt does not know what is in it. The system's message: {{system}}",
+        "records": "the stored paths could not be rewritten. The system's message: {{system}}",
+        "unsaved": "the files moved and the stored paths follow them, but the folders of the correction rules, the transcription history or the list of silent videos could not be saved. The system's message: {{system}}",
+        "system": "the system's message: {{system}}"
+      },
       "savedAfterMove": "The folder moved, but the other changes were not saved: {{error}}",
       "refusal": {
         "invalidName": {
@@ -1614,6 +1630,7 @@
         "backup_in_the_way": "SubSmelt keeps a correction backup of an earlier folder with this name, {{path}}, that this move would replace. Choose another name.",
         "folder_reserved": "An unfinished folder move of {{title}} uses that folder. Finish that move first, or choose another name.",
         "symlink": "{{path}} is a link, or is reached through one. SubSmelt does not move files through links; replace it with the real folder or file first.",
+        "unreadable": "{{path}} cannot be read, so SubSmelt does not know what is in it. Check its permissions and that its volume is mounted. The system's message: {{system}}",
         "volumeAway": {
           "media": "The download folder {{path}} is missing or empty. Check that its volume is mounted.",
           "notes": "The notes folder {{path}} is missing or empty. Check that its volume is mounted."
@@ -1635,7 +1652,7 @@
         "checking": "Reading the disk…",
         "loadFailed": "SubSmelt could not read where the files are: {{error}}",
         "where": "Files in {{to}}: {{moved}} of {{total}}. Still in {{from}}: {{waiting}}.",
-        "held": "New downloads of this playlist wait until the move ends.",
+        "held": "Until the move ends, SubSmelt downloads nothing new for this playlist and makes no subtitles or notes for it, and its files are not translated, transcribed or edited.",
         "stuck": "Finish move cannot complete it because of these files:",
         "state": {
           "missing_one": "{{count}} file is in neither {{from}} nor {{to}}.",
@@ -1655,6 +1672,14 @@
         },
         "unreadable": "SubSmelt cannot read the record of this move, so it cannot finish it.",
         "detail": "Details: {{error}}",
+        "record": {
+          "json": "The record is damaged. The system's message: {{system}}",
+          "version": "The record was written by another version of SubSmelt (record version {{found}}; this version reads version {{reads}}).",
+          "shape": "The record is not a folder move this version of SubSmelt knows.",
+          "playlist": "The record names another playlist than the one it is filed under.",
+          "folders": "The record names a folder that is not this playlist's own: {{folder}}.",
+          "files": "The record lists a file outside its folder: {{file}}."
+        },
         "finish": "Finish move",
         "finishing": "Finishing…",
         "finished": "The folder moved to {{folder}}.",
@@ -1672,6 +1697,8 @@
           "forgetGone_one": "Cannot run while {{count}} file the playlist's records name is not on disk: {{files}}. Put it back, then choose Check again.",
           "forgetGone_other": "Cannot run while {{count}} files the playlist's records name are not on disk: {{files}}. Put them back, then choose Check again.",
           "forgetVolume": "Cannot run while the download or notes folder is missing or empty. Check that its volume is mounted.",
+          "forgetUnreadable": "Cannot run while a folder of the move cannot be read.",
+          "forgetUnknownFolders": "Cannot run: the record does not say which folders the move used, so SubSmelt cannot look for files it left in them.",
           "checkAgain": "Reads the disk again, after you move files by hand."
         },
         "asFound": {
