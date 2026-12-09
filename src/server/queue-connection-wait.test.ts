@@ -173,11 +173,18 @@ interface RunOptions {
   /** Gives the job this many cues, translated `cuesPerChunk` per chunk and one chunk at a time. */
   cues?: number;
   cuesPerChunk?: number;
+  /** Runs on the mocked clock before the queue starts, so a timer it sets is one the test controls and clears. */
+  before?: () => void;
 }
 
 /** Two connections, in fallback mode unless `mode` says otherwise, so "every connection" means more than one. */
-function useQueueRun(t: TestContext, reply: Reply, { mode = "fallback", cues, cuesPerChunk = 1 }: RunOptions = {}) {
+function useQueueRun(
+  t: TestContext,
+  reply: Reply,
+  { mode = "fallback", cues, cuesPerChunk = 1, before }: RunOptions = {},
+) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  before?.();
   useConnections(mode === "fallback" ? "fallback" : "parallel", [
     { id: "serenity", label: "Serenity", provider: "local", model: "m", endpoint: "http://serenity.test/v1", order: 0 },
     { id: "anchor", label: "Anchor", provider: "local", model: "m", endpoint: "http://anchor.test/v1", order: 1 },
@@ -258,9 +265,10 @@ test("Stop during the wait ends it, and the job stays pending", async (t) => {
 
 test("while Convert waits for a connection, a queue start joins the wait instead of failing a job to find out", async (t) => {
   const convertWork = { engine: "convert" as const, hasWork: () => true, resume: () => {} };
-  llmWait.enter(convertWork, new DependencyUnavailableError("No LLM connection can be reached"));
+  const { llm, job, run } = useQueueRun(t, "unreachable", {
+    before: () => llmWait.enter(convertWork, new DependencyUnavailableError("No LLM connection can be reached")),
+  });
   t.after(() => llmWait.leave("convert"));
-  const { llm, job, run } = useQueueRun(t, "unreachable");
   await advance(t, MINUTE_MS / 2, settled(run));
 
   assert.equal(db.getJob(job)?.status, "pending");
