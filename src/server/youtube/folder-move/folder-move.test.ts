@@ -358,6 +358,7 @@ const PATH_COLUMNS: Record<string, string> = {
   "folder_baseline.folder": "moved with the folder",
   "folder_baseline.path_key": "moved with the folder",
   "translation_batches.folder": "moved with the folder",
+  "transcript_cleanups.srt_path": "rewritten after the move commits, repeatable",
   "youtube_note_changes.note_path": "append-only history; the move adds events",
   "youtube_note_changes.previous_note_path": "append-only history; the move adds events",
 };
