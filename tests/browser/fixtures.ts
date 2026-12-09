@@ -117,8 +117,8 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
   });
   await new Promise<void>((resolve) => model.listen(0, "127.0.0.1", resolve));
   const modelPort = (model.address() as net.AddressInfo).port;
-  const port = await unusedPort();
-  const url = `http://127.0.0.1:${port}`;
+  let port = await unusedPort();
+  let url = `http://127.0.0.1:${port}`;
   fs.writeFileSync(
     path.join(configDirectory, "config.json"),
     JSON.stringify({
@@ -306,7 +306,20 @@ export async function createApp(browserName: string): Promise<{ app: AppFixture;
     fs.rmSync(directory, { recursive: true, force: true });
   };
   try {
-    await start();
+    // Another process can take the port between unusedPort() and the server's listen. Until a test has used the
+    // server, another port does as well.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await start();
+        break;
+      } catch (error) {
+        if (attempt === 3 || !logs.includes("EADDRINUSE")) throw error;
+        await stop();
+        port = await unusedPort();
+        url = `http://127.0.0.1:${port}`;
+        app.url = url;
+      }
+    }
     return { app, dispose };
   } catch (error) {
     await dispose();

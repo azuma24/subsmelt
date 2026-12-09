@@ -2,8 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
-  fullyParallel: false,
-  workers: 1,
+  // Every test starts its own server, with its own port and scratch folders (fixtures.ts), so tests run side by
+  // side; Playwright's default gives each run half the machine's cores.
+  fullyParallel: true,
   retries: 0,
   timeout: 30_000,
   expect: { timeout: 10_000 },
