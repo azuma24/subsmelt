@@ -346,6 +346,7 @@ function remapState(stage: string, source: StateDirectories, target: StateDirect
       jobs: ["srt_path", "output_path", "video_path", "output_claim"],
       youtube_videos: ["media_path", "subtitle_path", "note_path"],
       llm_usage: ["srt_name"],
+      transcript_cleanups: ["srt_path"],
     };
     db.transaction(() => {
       for (const [table, candidates] of Object.entries(tables)) {

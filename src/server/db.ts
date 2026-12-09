@@ -584,6 +584,12 @@ export function countOpenJobsForSubtitle(srtPath: string): number {
   ).count;
 }
 
+export function isSubtitleTranslating(srtPath: string): boolean {
+  return (
+    db.prepare("SELECT 1 FROM jobs WHERE srt_path = ? AND status = 'translating' LIMIT 1").get(srtPath) !== undefined
+  );
+}
+
 export function getJob(id: number): JobRow | undefined {
   return db.prepare(`SELECT * FROM jobs WHERE id = ?`).get(id) as JobRow | undefined;
 }

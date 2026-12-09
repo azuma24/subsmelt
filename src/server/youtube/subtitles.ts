@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { forgetCleanup } from "../cleanup-records.js";
 import { getTask, preferredChinese, type TranslationTask } from "../config.js";
 import { createJob, findJobForTask, getJobBySrtAndTask, resetJob } from "../db.js";
 import { logger } from "../logger.js";
@@ -87,7 +88,10 @@ function suffixLanguage(file: string, stem: string): string | null {
 }
 
 function moveInto(from: string, to: string): void {
-  if (from !== to) fs.renameSync(from, to);
+  if (from !== to) {
+    forgetCleanup(to);
+    fs.renameSync(from, to);
+  }
   shareFile(to);
 }
 

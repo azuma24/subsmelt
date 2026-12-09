@@ -397,6 +397,7 @@
       "cleanupSkipped": {
         "not_transcript": "Transcript cleanup skipped: not a transcript SubSmelt wrote, or edited since",
         "already_cleaned": "Transcript cleanup skipped: already cleaned",
+        "restored": "Transcript cleanup skipped: the transcript was restored to its text from before the cleanup",
         "not_saved": "Transcript cleanup not saved; the log says why",
         "no_answer": "Transcript cleanup skipped: the LLM gave no usable answer, so the transcript stays as transcribed and the next run tries again"
       }
@@ -2225,6 +2226,46 @@
     "scan": {
       "hint": "Saves right away. A skipped folder skips everything inside it.",
       "skippedBy": "Not scanned because {{folder}} is skipped. Turn scanning back on there."
+    }
+  },
+  "cleanupChanges": {
+    "show": "Show changed lines",
+    "title": "Transcript cleanup",
+    "summary_one": "{{count}} line changed on {{date}}",
+    "summary_other": "{{count}} lines changed on {{date}}",
+    "loading": "Loading the changed lines…",
+    "loadFailed": "Could not load the lines the cleanup changed.",
+    "none": "The cleanup changed no lines in this transcript.",
+    "status": {
+      "unrecorded": "SubSmelt has no record of which lines this cleanup changed.",
+      "missing": "The transcript file is gone.",
+      "retranscribed": "Whisper wrote this transcript again after the cleanup, so the file holds none of its changes.",
+      "cues_changed": "Cues were added to or removed from the transcript after the cleanup, so its changes no longer match the file's lines.",
+      "restored": "Restored on {{date}}: the cleanup's changes were undone, apart from lines changed again since. The cleanup does not run on this transcript again."
+    },
+    "before": "Before",
+    "after": "After",
+    "now": "Now",
+    "changedSince": "Changed since",
+    "changedSinceNote_one": "{{count}} line was changed again after the cleanup, by hand or by a Corrections rule. Restore leaves it as it reads now.",
+    "changedSinceNote_other": "{{count}} lines were changed again after the cleanup, by hand or by a Corrections rule. Restore leaves them as they read now.",
+    "nothingToRestore": "Every line here was changed again after the cleanup, so there is nothing to restore.",
+    "restore": "Restore original",
+    "restoring": "Restoring…",
+    "confirmTitle": "Restore the original transcript?",
+    "confirmLines_one": "{{count}} line goes back to its text from before the cleanup, and the cleanup does not run on this transcript again.",
+    "confirmLines_other": "{{count}} lines go back to their text from before the cleanup, and the cleanup does not run on this transcript again.",
+    "confirmKept_one": "{{count}} line changed again after the cleanup, by hand or by a Corrections rule, stays as it reads now.",
+    "confirmKept_other": "{{count}} lines changed again after the cleanup, by hand or by a Corrections rule, stay as they read now.",
+    "confirmTranslations": "Translations already made from the cleaned transcript stay as they are. Re-translate makes them again from the restored one.",
+    "confirm": "Restore",
+    "restored_one": "Restored {{count}} line to its text from before the cleanup.",
+    "restored_other": "Restored {{count}} lines to their text from before the cleanup.",
+    "error": {
+      "transcript_in_use": "A job is translating from this transcript. Restore it once that job is done or stopped.",
+      "cleanup_changed": "The transcript changed while this list was open. The list is up to date now; check it and restore again.",
+      "nothing_to_restore": "No line still reads what the cleanup wrote, so there is nothing to restore.",
+      "failed": "Could not restore the transcript: {{message}}"
     }
   },
   "qualityChecks": {

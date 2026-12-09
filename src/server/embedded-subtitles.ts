@@ -8,6 +8,7 @@ import type {
   EmbeddedSubtitleTrack,
 } from "../shared/embedded-subtitles.js";
 import { SUBTITLE_LANGUAGE_TAG } from "../shared/subtitle-intake.js";
+import { forgetCleanup } from "./cleanup-records.js";
 import { preferredChinese } from "./config.js";
 import { standardLangCode } from "./language-codes.js";
 import { findAnyCase, stripLangSuffix } from "./output-names.js";
@@ -226,6 +227,7 @@ export async function publishSubtitleSidecar(
     if (beforePublish) await beforePublish(staged);
     signal?.throwIfAborted();
     if (findAnyCase(destination)) throw existingSidecar();
+    forgetCleanup(destination);
     await link(staged, destination);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw existingSidecar();

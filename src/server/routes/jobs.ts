@@ -63,6 +63,7 @@ import { errorMessage } from "../errors.js";
 import { removeJobPartialOutput } from "../job-output.js";
 import { jobQualityLanguage, previewQuality } from "../translator/quality-file.js";
 import { jobReview } from "../review-flags.js";
+import { registerJobCleanupRoutes } from "./job-cleanup.js";
 import { registerJobCueRoutes } from "./job-cues.js";
 import { registerJobReviewRoutes } from "./job-review.js";
 
@@ -365,6 +366,7 @@ export function registerJobsRoutes(app: Express): void {
 
   registerJobCueRoutes(app);
   registerJobReviewRoutes(app);
+  registerJobCleanupRoutes(app);
 
   // Download the translated OUTPUT file as an attachment.
   app.get("/api/jobs/:id/download", (req, res) => {

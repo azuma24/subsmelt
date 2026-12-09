@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { forgetCleanup } from "../cleanup-records.js";
 import db, { clearFinishedJobs } from "../db.js";
 import { jobIsOver, removeDeadJobs } from "../dead-jobs.js";
 import { errorMessage } from "../errors.js";
@@ -103,6 +104,7 @@ const hasActiveJob = (transcript: string) =>
 function removeTranscript(transcript: ConfirmedFile): boolean {
   if (hasActiveJob(transcript.path)) return false;
   if (fs.existsSync(transcript.path) && (!unchanged(transcript) || !deleteFile(transcript.path))) return false;
+  forgetCleanup(transcript.path);
   const jobs = db
     .prepare("SELECT id, srt_path, output_path, status, source_track FROM jobs WHERE srt_path = ?")
     .all(transcript.path) as Array<{ id: number; srt_path: string; output_path: string; status: string }>;

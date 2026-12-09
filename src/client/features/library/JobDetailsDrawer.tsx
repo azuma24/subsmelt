@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { type TFunction, useTranslation } from "../../i18n";
 import { parseTranscriptCleanup, type TranscriptCleanup } from "../../../shared/transcript-cleanup";
@@ -6,6 +7,7 @@ import type { Job } from "../../types";
 import { Drawer } from "../../ui/primitives";
 import { JobStatusBadge } from "../jobs/JobStatusBadge";
 import { formatDur, formatTokens, formatCost } from "../../lib";
+import { CleanupChangesDialog } from "./CleanupChangesDialog";
 import { QualitySection } from "./QualitySection";
 import { ReviewSection } from "./ReviewSection";
 
@@ -20,6 +22,7 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
   const { t } = useTranslation();
   // Queue jobs fail against the LLM connection, not the Whisper backend.
   const errorHint = errorHintKeys(classifyError(job?.error ?? null), "translation");
+  const [showChanges, setShowChanges] = useState(false);
 
   if (!job) return null;
 
@@ -100,7 +103,20 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
               {t("dashboard.details.untranslated", { count: job.untranslated_lines })}
             </p>
           ) : null}
-          {cleanup ? <p className="mt-1 text-xs text-muted">{cleanupNote(cleanup, t)}</p> : null}
+          {cleanup ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2">
+              <p className="text-xs text-muted">{cleanupNote(cleanup, t)}</p>
+              {hasChangesToShow(cleanup) && (
+                <button
+                  type="button"
+                  onClick={() => setShowChanges(true)}
+                  className="-mx-1 inline-flex min-h-touch items-center rounded-sm px-1 text-xs font-medium text-accent hover:underline"
+                >
+                  {t("cleanupChanges.show")}
+                </button>
+              )}
+            </div>
+          ) : null}
         </section>
 
         <QualitySection job={job} />
@@ -200,8 +216,17 @@ export function JobDetailsDrawer({ job, open, onClose, onOpenLogs }: JobDetailsD
           </NavLink>
         </div>
       </div>
+      {showChanges && (
+        <CleanupChangesDialog jobId={job.id} srtPath={job.srt_path} onClose={() => setShowChanges(false)} />
+      )}
     </Drawer>
   );
+}
+
+/** A job whose cleanup changed lines, or that found its transcript cleaned or restored, can show what changed. */
+function hasChangesToShow(cleanup: TranscriptCleanup): boolean {
+  if (cleanup.status === "cleaned") return cleanup.lines > 0;
+  return cleanup.reason === "already_cleaned" || cleanup.reason === "restored";
 }
 
 function cleanupNote(cleanup: TranscriptCleanup, t: TFunction): string {
