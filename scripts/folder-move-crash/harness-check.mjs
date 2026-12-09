@@ -42,9 +42,23 @@ const BREAKS = [
   [
     "Forget this move goes ahead with files in the other folder",
     `${MOVE}/index.js`,
-    "if (!provesUnmoved(standing))\n                return unresolved();",
-    "if (false)\n                return unresolved();",
+    'if (!provesUnmoved(standing))\n            return "unresolved";',
+    'if (false)\n            return "unresolved";',
     { scenario: "changed-old-forget", mode: "split", kill: "unlink:50" },
+  ],
+  [
+    "a folder that cannot be listed reads as a folder that is not there",
+    `${MOVE}/disk.js`,
+    "if (isAbsent(error))\n            return null;\n        throw unreadable(dir, error);",
+    "return null;",
+    { scenario: "unreadableFolder", mode: "split", kill: "link:50" },
+  ],
+  [
+    "Forget this move answers without dropping the record",
+    `${MOVE}/index.js`,
+    '            return "unresolved";\n        clearIntent(playlistId, standing);',
+    '            return "unresolved";',
+    { scenario: "forgetKilled", mode: "whole", kill: "after_intent" },
   ],
   [
     "a move goes on and commits whatever the disk shows",
