@@ -1,5 +1,5 @@
 import "../scratch-state.fixtures.js";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -191,7 +191,22 @@ test("checked rules ask the LLM per match and replace only a confirmed one", asy
   assert.ok(usageKinds.includes("check"));
 });
 
-test("an offline first connection hands the check to the next one instead of failing the job", async () => {
+/** Moves the mocked clock 100 ms at a time, letting pending work run between steps, until `work` settles. */
+async function onMockedClock<T>(t: TestContext, work: Promise<T>): Promise<T> {
+  let settled = false;
+  const done = work.finally(() => {
+    settled = true;
+  });
+  while (!settled) {
+    t.mock.timers.tick(100);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return done;
+}
+
+test("an offline first connection hands the check to the next one instead of failing the job", async (t) => {
+  // The offline connection is asked five times, 5 s apart, before the check moves on.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "subsmelt-corrections-fallback-"));
   const srtPath = path.join(dir, "Talk.en.srt");
   const outputPath = path.join(dir, "Talk.chi.srt");
@@ -223,25 +238,28 @@ test("an offline first connection hands the check to the next one instead of fai
     return chatCompletion(JSON.stringify(lines.map((l) => `T ${l}`)));
   }) as typeof fetch);
   try {
-    await translateFile({
-      srtPath,
-      outputPath,
-      connections: [
-        { id: "down", label: "down", apiKey: "", apiHost: "http://127.0.0.1:9/v1", model: "test-model" },
-        { id: "up", label: "up", apiKey: "", apiHost: "http://127.0.0.2:9/v1", model: "test-model" },
-      ],
-      llmMode: "fallback",
-      prompt: "Translate.",
-      lang: "Chinese",
-      additional: "",
-      temperature: 0.3,
-      chunkSize: 5,
-      contextSize: 0,
-      parallelChunks: 1,
-      requestTimeoutMs: 5_000,
-      disableToolCalls: true,
-      sourceCorrections: source,
-    });
+    await onMockedClock(
+      t,
+      translateFile({
+        srtPath,
+        outputPath,
+        connections: [
+          { id: "down", label: "down", apiKey: "", apiHost: "http://127.0.0.1:9/v1", model: "test-model" },
+          { id: "up", label: "up", apiKey: "", apiHost: "http://127.0.0.2:9/v1", model: "test-model" },
+        ],
+        llmMode: "fallback",
+        prompt: "Translate.",
+        lang: "Chinese",
+        additional: "",
+        temperature: 0.3,
+        chunkSize: 5,
+        contextSize: 0,
+        parallelChunks: 1,
+        requestTimeoutMs: 5_000,
+        disableToolCalls: true,
+        sourceCorrections: source,
+      }),
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
