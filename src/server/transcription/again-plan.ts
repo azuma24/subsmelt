@@ -241,6 +241,8 @@ export function transcribeAgainInput(body: Record<string, unknown>, transcribing
       postAction: "transcribe_only",
       language: target.language,
       outputFormat: transcriptFormat(target.transcript),
+      // The backend would otherwise answer the same request from its saved recognition: the transcript being replaced.
+      forceRecognition: true,
       replace,
     },
   };
