@@ -20,6 +20,7 @@ import { listsForFolder } from "../corrections/model";
 import { isScanned, skippingAncestor } from "../settings/media-sources/model";
 import { pickableTasks, RestoredTasksNote } from "../tasks/RestoredTasksNote";
 import { LANGUAGE_OPTIONS } from "../tasks/translation-defaults";
+import { FIELDSET, HELP, LEGEND, LINK, SELECT } from "./drawer-styles";
 import {
   automationLabel,
   formatSince,
@@ -28,13 +29,10 @@ import {
   sourceLanguageName,
   useFolderSettings,
 } from "./folder-model";
+import { QualityFieldset } from "./QualityFieldset";
 
-const LEGEND = "mb-2 p-0 text-base font-semibold text-text";
-const HELP = "text-xs leading-5 text-muted";
-const FIELDSET = "m-0 flex min-w-0 flex-col gap-2 border-0 p-0";
 const OPTION =
   "flex min-h-touch cursor-pointer items-start gap-3 rounded-sm border border-border p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
-const SELECT = "min-h-touch w-full max-w-sm rounded-sm border border-border bg-surface-raised px-3 text-sm text-text";
 const SOURCE_INHERIT = "inherit";
 const SOURCE_ANY = "any";
 
@@ -322,7 +320,7 @@ function FolderSettingsForm({
             {t("folderSettings.languages.global", {
               languages: enabledTasks.map((task) => task.target_lang).join(", ") || t("folderSettings.tag.noLanguage"),
             })}{" "}
-            <Link to="/settings/languages" className="text-accent underline-offset-2 hover:underline">
+            <Link to="/settings/languages" className={LINK}>
               {t("folderSettings.languages.changeGlobally")}
             </Link>
           </p>
@@ -391,6 +389,14 @@ function FolderSettingsForm({
           </div>
         </fieldset>
 
+        <QualityFieldset
+          draft={draft}
+          inherited={inherited}
+          defaults={view.defaults}
+          inheritLabel={(value, origin) => inheritText(value, (label) => label, origin)}
+          onChange={update}
+        />
+
         <section aria-labelledby={`${titleId}-corrections`} className="flex flex-col gap-1">
           <h2 id={`${titleId}-corrections`} className={LEGEND}>
             {t("folderSettings.corrections.legend")}
@@ -399,7 +405,7 @@ function FolderSettingsForm({
             {lists.length === 0
               ? t("folderSettings.corrections.none")
               : lists.map((row) => row.list.name || t("settings.corrections.untitled")).join(", ")}{" "}
-            <Link to="/settings?section=corrections" className="text-accent underline-offset-2 hover:underline">
+            <Link to="/settings?section=corrections" className={LINK}>
               {t("folderSettings.corrections.edit")}
             </Link>
           </p>

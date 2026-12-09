@@ -599,7 +599,10 @@
       "moreFolders_other": "{{count}} more",
       "tags": {
         "alsoInto": "Also into: {{languages}}",
-        "withoutVideo": "Without a video: {{value}}"
+        "withoutVideo": "Without a video: {{value}}",
+        "transcriptCleanup": "Transcript cleanup: {{value}}",
+        "qualityChecks": "Quality checks: {{value}}",
+        "reviewPass": "Review: {{value}}"
       },
       "cards": {
         "title": "Media folders",
@@ -2200,6 +2203,12 @@
       "legend": "Subtitles without a video",
       "on": "Translate",
       "off": "Skip"
+    },
+    "quality": {
+      "legend": "Translation quality",
+      "hint": "A translation uses these as they are when it starts.",
+      "on": "On",
+      "off": "Off"
     },
     "corrections": {
       "legend": "Corrections",

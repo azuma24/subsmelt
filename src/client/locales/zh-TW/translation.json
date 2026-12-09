@@ -441,7 +441,10 @@
       "moreFolders_other": "另外 {{count}} 個",
       "tags": {
         "alsoInto": "另譯為：{{languages}}",
-        "withoutVideo": "無影片：{{value}}"
+        "withoutVideo": "無影片：{{value}}",
+        "transcriptCleanup": "轉錄校正：{{value}}",
+        "qualityChecks": "品質檢查：{{value}}",
+        "reviewPass": "審校：{{value}}"
       },
       "cards": {
         "title": "媒體資料夾",
@@ -2168,6 +2171,12 @@
       "legend": "沒有影片的字幕",
       "on": "翻譯",
       "off": "略過"
+    },
+    "quality": {
+      "legend": "翻譯品質",
+      "hint": "翻譯開始時使用當時的這些設定。",
+      "on": "開啟",
+      "off": "關閉"
     },
     "corrections": {
       "legend": "字幕校正",

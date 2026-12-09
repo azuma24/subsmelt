@@ -441,7 +441,10 @@
       "moreFolders_other": "외 {{count}}개",
       "tags": {
         "alsoInto": "추가 번역: {{languages}}",
-        "withoutVideo": "동영상 없음: {{value}}"
+        "withoutVideo": "동영상 없음: {{value}}",
+        "transcriptCleanup": "전사 자막 교정: {{value}}",
+        "qualityChecks": "품질 검사: {{value}}",
+        "reviewPass": "검토: {{value}}"
       },
       "cards": {
         "title": "미디어 폴더",
@@ -2168,6 +2171,12 @@
       "legend": "동영상 없는 자막",
       "on": "번역",
       "off": "건너뛰기"
+    },
+    "quality": {
+      "legend": "번역 품질",
+      "hint": "번역은 시작할 때의 이 설정을 사용합니다.",
+      "on": "켜기",
+      "off": "끄기"
     },
     "corrections": {
       "legend": "교정",

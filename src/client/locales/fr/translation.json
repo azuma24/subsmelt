@@ -454,7 +454,10 @@
       "moreFolders_other": "{{count}} de plus",
       "tags": {
         "alsoInto": "Aussi vers : {{languages}}",
-        "withoutVideo": "Sans vidéo : {{value}}"
+        "withoutVideo": "Sans vidéo : {{value}}",
+        "transcriptCleanup": "Nettoyage des transcriptions : {{value}}",
+        "qualityChecks": "Contrôles de qualité : {{value}}",
+        "reviewPass": "Relecture : {{value}}"
       },
       "cards": {
         "title": "Dossiers multimédias",
@@ -2275,6 +2278,12 @@
       "legend": "Sous-titres sans vidéo",
       "on": "Traduire",
       "off": "Ignorer"
+    },
+    "quality": {
+      "legend": "Qualité de la traduction",
+      "hint": "Une traduction utilise ces réglages tels qu'ils sont à son lancement.",
+      "on": "Activé",
+      "off": "Désactivé"
     },
     "corrections": {
       "legend": "Corrections",

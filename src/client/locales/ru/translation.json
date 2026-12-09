@@ -462,7 +462,10 @@
       "moreFolders_other": "ещё {{count}}",
       "tags": {
         "alsoInto": "Также на: {{languages}}",
-        "withoutVideo": "Без видео: {{value}}"
+        "withoutVideo": "Без видео: {{value}}",
+        "transcriptCleanup": "Очистка расшифровок: {{value}}",
+        "qualityChecks": "Проверка качества: {{value}}",
+        "reviewPass": "Проверка перевода: {{value}}"
       },
       "cards": {
         "title": "Медиапапки",
@@ -2350,6 +2353,12 @@
       "legend": "Субтитры без видео",
       "on": "Переводить",
       "off": "Пропускать"
+    },
+    "quality": {
+      "legend": "Качество перевода",
+      "hint": "Перевод использует эти настройки в том виде, в каком они были при его запуске.",
+      "on": "Вкл.",
+      "off": "Выкл."
     },
     "corrections": {
       "legend": "Исправления",

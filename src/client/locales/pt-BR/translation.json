@@ -454,7 +454,10 @@
       "moreFolders_other": "mais {{count}}",
       "tags": {
         "alsoInto": "Também para: {{languages}}",
-        "withoutVideo": "Sem vídeo: {{value}}"
+        "withoutVideo": "Sem vídeo: {{value}}",
+        "transcriptCleanup": "Limpeza de transcrição: {{value}}",
+        "qualityChecks": "Verificações de qualidade: {{value}}",
+        "reviewPass": "Revisão: {{value}}"
       },
       "cards": {
         "title": "Pastas de mídia",
@@ -2275,6 +2278,12 @@
       "legend": "Legendas sem vídeo",
       "on": "Traduzir",
       "off": "Ignorar"
+    },
+    "quality": {
+      "legend": "Qualidade da tradução",
+      "hint": "Cada tradução usa estes ajustes como estiverem quando ela começa.",
+      "on": "Ativado",
+      "off": "Desativado"
     },
     "corrections": {
       "legend": "Correções",

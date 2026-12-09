@@ -441,7 +441,10 @@
       "moreFolders_other": "ほか {{count}} 件",
       "tags": {
         "alsoInto": "追加の翻訳先：{{languages}}",
-        "withoutVideo": "動画なし：{{value}}"
+        "withoutVideo": "動画なし：{{value}}",
+        "transcriptCleanup": "文字起こしの補正：{{value}}",
+        "qualityChecks": "品質チェック：{{value}}",
+        "reviewPass": "レビュー：{{value}}"
       },
       "cards": {
         "title": "メディアフォルダ",
@@ -2168,6 +2171,12 @@
       "legend": "動画のない字幕",
       "on": "翻訳する",
       "off": "スキップ"
+    },
+    "quality": {
+      "legend": "翻訳の品質",
+      "hint": "翻訳は開始時点のこれらの設定を使います。",
+      "on": "オン",
+      "off": "オフ"
     },
     "corrections": {
       "legend": "修正ルール",

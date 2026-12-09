@@ -454,7 +454,10 @@
       "moreFolders_other": "{{count}} más",
       "tags": {
         "alsoInto": "También a: {{languages}}",
-        "withoutVideo": "Sin vídeo: {{value}}"
+        "withoutVideo": "Sin vídeo: {{value}}",
+        "transcriptCleanup": "Limpieza de transcripción: {{value}}",
+        "qualityChecks": "Comprobaciones de calidad: {{value}}",
+        "reviewPass": "Revisión: {{value}}"
       },
       "cards": {
         "title": "Carpetas multimedia",
@@ -2275,6 +2278,12 @@
       "legend": "Subtítulos sin vídeo",
       "on": "Traducir",
       "off": "Omitir"
+    },
+    "quality": {
+      "legend": "Calidad de la traducción",
+      "hint": "Cada traducción usa estos ajustes tal como estén cuando empieza.",
+      "on": "Activado",
+      "off": "Desactivado"
     },
     "corrections": {
       "legend": "Correcciones",

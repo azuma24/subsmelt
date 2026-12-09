@@ -5,9 +5,11 @@ import {
   type FolderDefaults,
   type FolderSettingsEntry,
   type NoSubtitleBehavior,
+  type QualityOptions,
   type ResolvedFolderSettings,
   type ResolvedSource,
 } from "../../../shared/folder-settings";
+import { REVIEW_MODES, type ReviewMode } from "../../../shared/review";
 import { useFolderSettingsQuery, useSettingsQuery, useTasksQuery } from "../../hooks";
 import type { TFunction } from "../../i18n";
 import { languageName } from "../../lib/language-name";
@@ -57,6 +59,46 @@ export function sourceLabel(source: ResolvedSource, t: TFunction, locale: string
 
 export function noSubtitleLabel(choice: NoSubtitleBehavior, t: TFunction): string {
   return t(`folderSettings.noSubtitle.${choice}`);
+}
+
+type QualityKey = keyof QualityOptions;
+type QualityChoice = "on" | "off" | ReviewMode;
+
+/** The translation extras a folder can set, in the order the drawer and the folder summaries show them. */
+export const QUALITY_OPTIONS: readonly {
+  key: QualityKey;
+  label: string;
+  tag: string;
+  choices: readonly QualityChoice[];
+}[] = [
+  {
+    key: "transcriptCleanup",
+    label: "settings.translationEngine.transcriptCleanup",
+    tag: "settings.sources.tags.transcriptCleanup",
+    choices: ["on", "off"],
+  },
+  {
+    key: "qualityChecks",
+    label: "settings.translationEngine.qualityChecks",
+    tag: "settings.sources.tags.qualityChecks",
+    choices: ["on", "off"],
+  },
+  {
+    key: "reviewPass",
+    label: "settings.translationEngine.reviewPass",
+    tag: "settings.sources.tags.reviewPass",
+    choices: REVIEW_MODES,
+  },
+];
+
+/** The choice an option's value stands for: on or off, or the review's mode. */
+export const qualityChoiceOf = (value: boolean | ReviewMode): QualityChoice =>
+  typeof value === "boolean" ? (value ? "on" : "off") : value;
+
+export function qualityChoiceLabel(key: QualityKey, choice: QualityChoice, t: TFunction): string {
+  return key === "reviewPass"
+    ? t(`settings.translationEngine.reviewPassModes.${choice}`)
+    : t(`folderSettings.quality.${choice}`);
 }
 
 export function targetLanguages(resolved: ResolvedFolderSettings, tasks: Task[]): string[] {

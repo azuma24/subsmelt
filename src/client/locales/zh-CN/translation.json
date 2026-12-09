@@ -441,7 +441,10 @@
       "moreFolders_other": "另外 {{count}} 个",
       "tags": {
         "alsoInto": "另译为：{{languages}}",
-        "withoutVideo": "无视频：{{value}}"
+        "withoutVideo": "无视频：{{value}}",
+        "transcriptCleanup": "转录校正：{{value}}",
+        "qualityChecks": "质量检查：{{value}}",
+        "reviewPass": "审校：{{value}}"
       },
       "cards": {
         "title": "媒体文件夹",
@@ -2168,6 +2171,12 @@
       "legend": "没有视频的字幕",
       "on": "翻译",
       "off": "跳过"
+    },
+    "quality": {
+      "legend": "翻译质量",
+      "hint": "翻译开始时使用当时的这些设置。",
+      "on": "开启",
+      "off": "关闭"
     },
     "corrections": {
       "legend": "字幕校正",

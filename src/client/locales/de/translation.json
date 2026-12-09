@@ -446,7 +446,10 @@
       "moreFolders_other": "{{count}} weitere",
       "tags": {
         "alsoInto": "Zusätzlich in: {{languages}}",
-        "withoutVideo": "Ohne Video: {{value}}"
+        "withoutVideo": "Ohne Video: {{value}}",
+        "transcriptCleanup": "Transkript-Bereinigung: {{value}}",
+        "qualityChecks": "Qualitätsprüfung: {{value}}",
+        "reviewPass": "Prüfung: {{value}}"
       },
       "cards": {
         "title": "Medienordner",
@@ -2200,6 +2203,12 @@
       "legend": "Untertitel ohne Video",
       "on": "Übersetzen",
       "off": "Überspringen"
+    },
+    "quality": {
+      "legend": "Übersetzungsqualität",
+      "hint": "Eine Übersetzung verwendet diese Einstellungen so, wie sie beim Start sind.",
+      "on": "An",
+      "off": "Aus"
     },
     "corrections": {
       "legend": "Korrekturen",
