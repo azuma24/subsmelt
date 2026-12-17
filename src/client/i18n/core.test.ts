@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Bundle, createI18n, interpolate } from "./core";
+
+const locale = (code: string): Bundle =>
+  JSON.parse(readFileSync(join(process.cwd(), "src", "client", "locales", code, "translation.json"), "utf8"));
+
+test("keys are dotted paths, placeholders interpolate, and a missing key comes back as the key", () => {
+  const i18n = createI18n({ language: "en", fallback: "en", bundles: { en: locale("en") } });
+  assert.equal(i18n.t("nav.library"), "Library");
+  assert.equal(i18n.t("nav.nope"), "nav.nope");
+  assert.equal(i18n.t("nav.nope", { defaultValue: "Hello {{name}}", name: "Ann" }), "Hello Ann");
+  assert.equal(interpolate("{{a}} and {{ b }} and {{c}}", { a: 1, b: "two" }), "1 and two and {{c}}");
+  // The two shorthands components use: a default string, and a list of keys to try in order.
+  assert.equal(i18n.t("nav.nope", "Fallback text"), "Fallback text");
+  assert.equal(i18n.t(["nav.nope", "nav.library"]), "Library");
+  assert.equal(i18n.t(["nav.nope", "nav.nope2"]), "nav.nope2");
+});
+
+test("plural forms follow each language's own categories, with _zero for a count of zero", () => {
+  const en = createI18n({ language: "en", fallback: "en", bundles: { en: locale("en") } });
+  const key = "library.folders.files";
+  assert.equal(en.t(key, { count: 1 }), "1 file");
+  assert.equal(en.t(key, { count: 3 }), "3 files");
+  assert.equal(en.t(key, { count: 0 }), "0 files");
+
+  const ru = createI18n({ language: "ru", fallback: "en", bundles: { en: locale("en"), ru: locale("ru") } });
+  assert.equal(ru.t(key, { count: 1 }), "1 файл");
+  assert.equal(ru.t(key, { count: 3 }), "3 файла");
+  assert.equal(ru.t(key, { count: 5 }), "5 файлов");
+  assert.equal(ru.t(key, { count: 21 }), "21 файл");
+
+  // A language with a zero category (Arabic's CLDR rules) picks its _zero form; the bundle here is
+  // synthetic because no shipped locale uses one.
+  const zero = createI18n({
+    language: "ar",
+    fallback: "en",
+    bundles: { en: locale("en"), ar: { n: { files_zero: "none", files_one: "one", files_other: "{{count}}" } } },
+  });
+  assert.equal(zero.t("n.files", { count: 0 }), "none");
+  assert.equal(zero.t("n.files", { count: 1 }), "one");
+});
+
+test("a key missing from the language falls back to its base language and then to English", () => {
+  const i18n = createI18n({
+    language: "pt-BR",
+    fallback: "en",
+    bundles: { en: { greeting: "Hello", only: "English" }, pt: { greeting: "Olá" }, "pt-BR": { bye: "Tchau" } },
+  });
+  assert.equal(i18n.t("bye"), "Tchau");
+  assert.equal(i18n.t("greeting"), "Olá");
+  assert.equal(i18n.t("only"), "English");
+});
+
+test("changing the language loads its bundle first and tells listeners", async () => {
+  const loaded: string[] = [];
+  const i18n = createI18n({
+    language: "en",
+    fallback: "en",
+    bundles: { en: { hello: "Hello" } },
+    load: async (language) => {
+      loaded.push(language);
+      return language === "de" ? { hello: "Hallo" } : null;
+    },
+  });
+  const events: string[] = [];
+  i18n.on("languageChanged", () => events.push(`changed:${i18n.language}`));
+  i18n.on("loaded", () => events.push("loaded"));
+  await i18n.changeLanguage("de");
+  assert.equal(i18n.t("hello"), "Hallo");
+  await i18n.changeLanguage("xx");
+  assert.equal(i18n.t("hello"), "Hello", "a language with no bundle reads English");
+  assert.deepEqual(loaded, ["de", "xx"]);
+  assert.deepEqual(events, ["loaded", "changed:de", "changed:xx"]);
+});

@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to SubSmelt. The app ships as `v<version>`. When the
+Whisper backend changes, its Windows installer and macOS app ship together
+under `whisper-v<version>` with the same version number.
+
+## [Unreleased]
+
+## [1.0.6] — 2026-12-17
+
+This app release uses the existing [Whisper backend 1.0.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.0).
+
+### Library
+
+- **Preview a translation while it runs.** Select the eye on a file's row or choose **Preview** in the file panel. The header shows the translated title as soon as it's saved. A thin progress bar, line count and percentage track the subtitles through analysis, translation, review and finalization. An estimate appears after at least 10 seconds of translation and three new lines.
+
+- **See which lines just arrived.** New translations briefly highlight as they appear. Select **Translated only** to hide pending lines, even when chunks finish out of order. On phones, tap the magnifying glass to search. You can search and copy while you wait. Editing, downloads and **Show only changed** become available when translation finishes. Re-translating keeps the previous file on disk but hides its lines in Preview.
+
+- **Titles are translated automatically.** SubSmelt requests the title when translation starts and saves it in the output folder's `.subsmelt_titles.json`. If the folder doesn't exist yet, the title waits until the subtitles are ready. If the first request fails, SubSmelt retries once on the connection that finished the subtitles. The **Translated Title Sidecar** switch has been removed.
+
+- Library scans keep translated titles when you use custom output folders or filenames. **Stop** also cancels title repairs for skipped jobs.
+
+### Upgrading from 1.0.4 or earlier
+
+[Back up the application state](docs/backup-restore.md) and your media
+before starting the new container. SubSmelt renames older YouTube downloads
+such as `Episode [video ID].mp4` to `Episode.mp4` and updates the related
+subtitles, translations, and database records. Duplicate titles get a number,
+such as `Episode (2).mp4`.
+
+The first start can take longer on large libraries. If a transcription is
+queued or running, or a playlist folder move is incomplete, SubSmelt waits
+until a later startup to rename those downloads.
