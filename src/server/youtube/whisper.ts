@@ -4,6 +4,7 @@ import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureWhisperAnswers } from "../tr
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import type { TranscribeRequest, TranscribeResult } from "./subtitles.js";
 
+export const BACKEND_MISSING_REASON = "Transcription waits for a backend";
 export const BACKEND_UNREACHABLE_REASON = "Transcription waits for the backend, which cannot be reached";
 const BACKEND_LOST_REASON = "Transcription waits for the backend, which went away during the run";
 /** The reasons a video keeps while it waits for the Whisper backend. */
@@ -69,7 +70,7 @@ export async function transcribeWithWhisper(
   onProgress: (pct: number) => void,
 ): Promise<TranscribeResult> {
   const settings = getAllSettings();
-  if (!transcriptionReady(settings)) throw new NotYetError("Transcription waits for a backend");
+  if (!transcriptionReady(settings)) throw new NotYetError(BACKEND_MISSING_REASON);
   // Asked first, so a backend that is off costs no packed audio and no failed row in the transcription history.
   await ensureWhisperAnswers(getTranscriptionBackendUrl(settings), settings.transcription_backend_token).catch(
     (error: unknown) => {

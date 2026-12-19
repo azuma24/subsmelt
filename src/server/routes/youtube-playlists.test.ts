@@ -667,3 +667,30 @@ test("a Shorts and live change whose save fails leaves the channel free for the 
     200,
   );
 });
+
+test("a follow validates all language choices before it creates tasks and reuses a saved target", async () => {
+  const url = "PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+  const path = "/api/youtube/playlists";
+  const before = (await call("GET", "/api/tasks")).body;
+  const swahili = { targetLang: "Swahili", langCode: "sw" };
+  const invalid = await call("POST", path, {
+    url,
+    title: "Multilingual",
+    subtitleLanguages: [swahili, { targetLang: "Unsafe", langCode: "../bad" }],
+  });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual((await call("GET", "/api/tasks")).body, before);
+  const followed = await call("POST", path, {
+    url,
+    title: "Multilingual",
+    subtitleLanguages: [swahili, swahili],
+  });
+  assert.equal(followed.status, 201);
+  assert.equal(followed.body.subtitleTaskIds.length, 1);
+  const [id] = followed.body.subtitleTaskIds;
+  const edited = await call("PUT", `${path}/${url}`, { subtitleTaskIds: [id], subtitleLanguages: [swahili] });
+  assert.equal(edited.status, 200);
+  assert.deepEqual(edited.body.subtitleTaskIds, [id]);
+  assert.equal((await call("GET", "/api/tasks")).body.length, before.length + 1);
+  await call("DELETE", `${path}/${url}`);
+});

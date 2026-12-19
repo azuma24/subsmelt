@@ -177,8 +177,7 @@ type NoteTask = NonNullable<ReturnType<typeof getTask>>;
  * step planned, so a playlist edit or unfollow mid-run changes nothing. Only a
  * video with no plan falls back to the playlist's current tasks.
  */
-function noteTasks(video: VideoRow, playlist: YoutubePlaylist | undefined): NoteTask[] {
-  const plan = video.subtitle_plan ? (JSON.parse(video.subtitle_plan) as SubtitlePlan) : null;
+function noteTasks(plan: SubtitlePlan | null, playlist: YoutubePlaylist | undefined): NoteTask[] {
   const ids = plan ? plan.routes.map((route) => route.taskId) : (playlist?.subtitleTaskIds ?? []);
   return ids.map(getTask).filter((task) => task !== undefined);
 }
@@ -260,7 +259,8 @@ export async function exportNoteForVideo(
   } catch {
     throw new NoteExportError("no_media", `The folder of ${video.media_path} is missing`);
   }
-  const tasks = noteTasks(video, playlist);
+  const plan = video.subtitle_plan ? (JSON.parse(video.subtitle_plan) as SubtitlePlan) : null;
+  const tasks = noteTasks(plan, playlist);
   const taskOutputs = new Set(tasks.flatMap((task) => taskOutputPaths(dir, base, task)));
   const transcript = findTranscript(video, besides, str(info.language), taskOutputs);
   if (!transcript) throw new NoteExportError("no_transcript", `No subtitle found beside ${video.media_path}`);
@@ -275,7 +275,7 @@ export async function exportNoteForVideo(
   }
 
   const cues = readCues(transcript.file);
-  const language = str(info.language) ?? transcript.suffix;
+  const language = plan?.spoken ?? str(info.language) ?? transcript.suffix;
   const translations = translationsFor(tasks, dir, base, transcript, cues);
   const title = str(info.title) ?? video.title;
   const channel = str(info.channel) ?? str(info.uploader) ?? video.channel;

@@ -653,9 +653,18 @@ export class YoutubeStore {
       .all(afterVideoId ?? "", limit) as VideoRow[];
   }
 
-  /** How many videos, across every playlist, sit in each status. */
-  statusTotals(): Partial<Record<VideoStatus, number>> {
-    const rows = this.db.prepare("SELECT status, COUNT(*) AS n FROM youtube_videos GROUP BY status").all() as {
+  /** Caption downloads in backoff do not need the GPU. Keep Whisper's own retries in its batch. */
+  whisperStatusTotals(now: string): Partial<Record<VideoStatus, number>> {
+    const rows = this.db
+      .prepare(
+        `SELECT status, COUNT(*) AS n FROM youtube_videos
+         WHERE status IN ('queued', 'downloading')
+            OR (status = 'transcribing' AND (
+              retry_after IS NULL OR retry_after <= ? OR COALESCE(failure_cause, '') NOT GLOB 'download_*'
+            ))
+         GROUP BY status`,
+      )
+      .all(now) as {
       status: VideoStatus;
       n: number;
     }[];

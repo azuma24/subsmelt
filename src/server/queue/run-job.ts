@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { addJobUsage, getJob, updateJob, type JobRow } from "../db.js";
-import { defaultSetting, getAllSettings, getTask } from "../config.js";
+import { AUTO_SOURCE_LANGUAGE, defaultSetting, getAllSettings, getTask } from "../config.js";
 import { readSettings, type TypedSettings } from "../settings-schema.js";
 import type { TranslationTask } from "../../shared/tasks.js";
 import {
@@ -19,6 +19,8 @@ import { broadcast } from "../sse.js";
 import { tryAcquireConnectionLock } from "../connection-lock.js";
 import { llmBusyWithTranscription } from "../gpu-gate.js";
 import { MEDIA_DIR } from "../scanner.js";
+import { mediaRelativeDir, normalizeMediaSubfolder } from "../media-paths.js";
+import { folderWithin } from "../../shared/youtube-folders.js";
 import { folderPolicy } from "../folder-settings.js";
 import type { QualityOptions } from "../../shared/folder-settings.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
@@ -200,7 +202,13 @@ function beginJob(
   splitFile: boolean,
 ): JobContext {
   const srtName = job.srt_path.split("/").pop() || job.srt_path;
+  const settings = getAllSettings();
   const task = getTask(job.task_id);
+  if (task && job.video_path && task.source_lang !== AUTO_SOURCE_LANGUAGE) {
+    const root = normalizeMediaSubfolder(settings.youtube_download_dir);
+    const folder = mediaRelativeDir(job.video_path, MEDIA_DIR);
+    if (root && folder && folderWithin(folder, root)) task.source_lang = AUTO_SOURCE_LANGUAGE;
+  }
   const langCode = task?.lang_code || "?";
   const targetLang = task?.target_lang || "";
 
@@ -225,7 +233,7 @@ function beginJob(
     llmMode,
     reservedConnectionIds,
     splitFile,
-    settings: getAllSettings(),
+    settings,
     typed: readSettings(),
     quality: folderPolicy(MEDIA_DIR).qualityOptions(job.srt_path),
     startTime: Date.now(),

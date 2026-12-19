@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  creatorCaptionCandidates,
   languageFileCode,
   languageKey,
   planSubtitles,
@@ -112,4 +113,11 @@ test("the spoken-language caption is found under any spelling", () => {
   assert.equal(spokenCaption("en", ["live_chat", "de", "en-US"]), "en-US");
   assert.equal(spokenCaption("en", ["de"]), null);
   assert.equal(spokenCaption(null, ["en"]), null);
+});
+
+test("creator tracks prefer the original region, then the language, then other manual captions", () => {
+  assert.deepEqual(creatorCaptionCandidates("en-GB", ["fr", "en-US", "en-GB"]), ["en-GB", "en-US", "fr"]);
+  assert.deepEqual(creatorCaptionCandidates("pt-PT", ["en", "pt-BR", "pt"]), ["pt", "pt-BR", "en"]);
+  assert.deepEqual(creatorCaptionCandidates("zh", ["en", "zh-Hant"]), ["zh-Hant", "en"]);
+  assert.deepEqual(creatorCaptionCandidates(null, ["live_chat", "../../en", "ja", "fr"]), ["ja", "fr"]);
 });

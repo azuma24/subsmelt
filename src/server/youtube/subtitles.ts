@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isBlankCueText } from "../translator/cues.js";
 import { parseSrtVtt } from "../translator/srt-vtt.js";
 import { forgetCleanup } from "../cleanup-records.js";
 import { getTask, preferredChinese, type TranslationTask } from "../config.js";
@@ -51,7 +52,7 @@ export interface SubtitleInput {
   videoId: string;
   mediaPath: string;
   /** The transcript a previous run already wrote, if any. */
-  knownTranscript: string | null;
+  knownTranscript: { path: string; language: string | null } | null;
   playlist: Pick<YoutubePlaylist, "captions" | "subtitleTaskIds"> | undefined;
 }
 
@@ -59,7 +60,7 @@ export interface SubtitleResult {
   transcriptPath: string;
   /** "youtube_captions" or "whisper:<model>"; null for a transcript an earlier run left on disk. */
   transcriptSource: string | null;
-  /** The spoken language's key, when known. */
+  /** Language of the subtitle file used for translation. */
   spoken: string | null;
   /** The route each picked language took; a caption YouTube did not have became a translation. */
   routes: SubtitleRoute[];
@@ -104,30 +105,22 @@ async function moveInto(from: string, to: string): Promise<void> {
   shareFile(to);
 }
 
-/**
- * Makes the transcript in the spoken language and every picked subtitle
- * language for one downloaded video. Each output is checked on disk first,
- * so a second run after a crash only does what the first left undone.
- */
 export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps): Promise<SubtitleResult> {
   const stem = input.mediaPath.slice(0, -path.extname(input.mediaPath).length);
   const info = readInfo(stem);
   const creatorSource = input.playlist?.captions === "creator_source";
   const captionLangs = input.playlist?.captions === "whisper_only" ? [] : info.captions;
-  let spoken = info.language ? languageKey(info.language) : null;
+  const audioLanguage = info.language ? languageKey(info.language) : null;
+  const previousLanguage = input.knownTranscript?.language;
+  let spoken = previousLanguage ?? audioLanguage;
   const transcriptFor = (key: string | null) =>
     key ? `${stem}.${languageFileCode(key, preferredChinese())}.srt` : `${stem}.srt`;
 
   let transcriptPath: string | null = null;
   let transcriptSource: string | null = null;
-  if (input.knownTranscript && exists(input.knownTranscript)) {
-    transcriptPath = input.knownTranscript;
-    if (creatorSource) {
-      const previousCaption = creatorCaptionCandidates(info.language, captionLangs).find(
-        (caption) => transcriptFor(languageKey(caption)).toLowerCase() === transcriptPath!.toLowerCase(),
-      );
-      spoken = previousCaption ? languageKey(previousCaption) : (suffixLanguage(transcriptPath, stem) ?? spoken);
-    } else spoken ??= suffixLanguage(transcriptPath, stem);
+  if (input.knownTranscript && exists(input.knownTranscript.path)) {
+    transcriptPath = input.knownTranscript.path;
+    spoken ??= suffixLanguage(transcriptPath, stem);
   } else if (spoken) {
     // A transcript left by an earlier run counts in any spelling of its language ("Talk.en.srt" for "eng").
     const spokenCodes = fileLangCodes(
@@ -138,20 +131,17 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
   }
 
   const candidates = creatorSource
-    ? creatorCaptionCandidates(info.language, captionLangs)
+    ? creatorCaptionCandidates(previousLanguage ?? info.language, captionLangs)
     : [spokenCaption(info.language, captionLangs)].filter((lang): lang is string => lang !== null);
   for (const caption of candidates) {
     if (transcriptPath) break;
-    const sourceLanguage = creatorSource ? languageKey(caption) : spoken;
+    const sourceLanguage = languageKey(caption);
     const dest = transcriptFor(sourceLanguage);
-    if (creatorSource && findAnyCase(dest)) {
-      transcriptPath = findAnyCase(dest);
+    const existing = findAnyCase(dest);
+    if (existing) {
+      transcriptPath = existing;
       spoken = sourceLanguage;
-    } else if (
-      creatorSource
-        ? await deps.fetchCaption(input.videoId, caption, dest)
-        : await fetchOrReport(deps, input.videoId, caption, dest)
-    ) {
+    } else if (await fetchOrReport(deps, input.videoId, caption, dest)) {
       transcriptPath = dest;
       spoken = sourceLanguage;
       transcriptSource = "youtube_captions";
@@ -161,9 +151,10 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
   if (!transcriptPath) {
     const result = await deps.transcribe({
       mediaPath: input.mediaPath,
-      language: (spoken && whisperLanguage(spoken)) || "auto",
+      language: creatorSource ? "auto" : (audioLanguage && whisperLanguage(audioLanguage)) || "auto",
     });
-    spoken ??= result.language ? languageKey(result.language) : null;
+    const detected = result.language ? languageKey(result.language) : null;
+    spoken = creatorSource ? (detected ?? audioLanguage) : (audioLanguage ?? detected);
     transcriptPath = transcriptFor(spoken);
     await moveInto(result.outputPath, transcriptPath);
     transcriptSource = `whisper:${result.model ?? "unknown"}`;
@@ -328,7 +319,7 @@ export async function fetchCaptionWithYtdlp(
     const content = fs.readFileSync(path.join(outDir, file), "utf8");
     if (
       !parseSrtVtt(content).some(
-        (node) => node.type === "cue" && node.data.end > node.data.start && node.data.text.trim(),
+        (node) => node.type === "cue" && node.data.end > node.data.start && !isBlankCueText(node.data.text, "srt"),
       )
     )
       return false;

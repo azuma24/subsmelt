@@ -219,9 +219,10 @@ export function creatorCaptionCandidates(spokenLang: string | null, captions: st
   const base = spoken.split("-")[0];
   const rank = (key: string) => {
     const language = languageKey(key);
-    if (language === spoken) return 0;
-    if (language.split("-")[0] === base && (language === base || spoken === base)) return 1;
-    return 2;
+    if (key.toLowerCase() === spokenLang.toLowerCase()) return 0;
+    if (language === spoken) return 1;
+    if (language.split("-")[0] !== base) return 4;
+    return language === base || spoken === base ? 2 : 3;
   };
   return safe.sort((a, b) => rank(a) - rank(b));
 }

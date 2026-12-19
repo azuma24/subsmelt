@@ -59,7 +59,8 @@ export const VIDEO_CODECS = ["h264", "vp9", "av1", "any"] as const;
 export const VIDEO_CONTAINERS = ["mp4", "mkv"] as const;
 export const AUDIO_FORMATS = ["m4a", "opus"] as const;
 export const PLAYLIST_MODES = ["auto", "manual"] as const;
-export const CAPTION_SOURCES = ["creator_source", "prefer_youtube", "whisper_only"] as const;
+export const DEFAULT_CAPTION_SOURCE = "creator_source";
+export const CAPTION_SOURCES = [DEFAULT_CAPTION_SOURCE, "prefer_youtube", "whisper_only"] as const;
 
 export type VideoHeight = (typeof VIDEO_HEIGHTS)[number];
 export type VideoCodec = (typeof VIDEO_CODECS)[number];
@@ -105,6 +106,10 @@ export interface YoutubePlaylist {
 }
 
 export type PlaylistFields = Omit<YoutubePlaylist, "id" | "title" | "youtubeTitle">;
+
+export type PlaylistInput = PlaylistFields & {
+  subtitleLanguages?: { langCode: string; targetLang: string }[];
+};
 
 export interface PlaylistSyncState {
   lastCheckedAt: string | null;
@@ -185,7 +190,7 @@ export interface YoutubeSecondBrain {
 
 /** How a video's picked languages were made, kept for the row's summary. */
 export interface SubtitlePlan {
-  /** The spoken language's key, when known. */
+  /** Language of the source transcript, which may differ from the audio. */
   spoken: string | null;
   routes: SubtitlePlanRoute[];
 }

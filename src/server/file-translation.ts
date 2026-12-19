@@ -85,7 +85,7 @@ export function saveTask(resolved: ResolvedTask): TranslationTask {
   const { lastInsertRowid } = createTask({ ...draft, source_lang: AUTO_SOURCE_LANGUAGE, enabled: 0 });
   logger.info(
     "system",
-    `Created disabled translation task for one-off translations: ${draft.target_lang} (${draft.lang_code})`,
+    `Created translation task with library-wide translation off: ${draft.target_lang} (${draft.lang_code})`,
   );
   return getTask(lastInsertRowid)!;
 }

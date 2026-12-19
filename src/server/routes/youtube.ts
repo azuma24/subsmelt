@@ -1,5 +1,7 @@
 import type { Express, Response } from "express";
-import { countPendingJobs } from "../db.js";
+import { resolveTask, saveTask, type ResolvedTask, type Rejected } from "../file-translation.js";
+import { sanitizeLanguageName } from "../language-codes.js";
+import db, { countPendingJobs } from "../db.js";
 import { runQueueSafely } from "../queue.js";
 import { currentTranslationGate, gpuShared, translationHoldsGpu } from "../gpu-gate.js";
 import { logger } from "../logger.js";
@@ -68,7 +70,7 @@ import {
 } from "../youtube/folder-move/answers.js";
 import { pendingMove } from "../youtube/folder-move/intent.js";
 import { inContainerFilesystem, readMountinfo } from "../youtube/mounts.js";
-import { transcriptionReady } from "../youtube/whisper.js";
+import { BACKEND_MISSING_REASON, BACKEND_WAIT_REASONS, transcriptionReady } from "../youtube/whisper.js";
 import { ffmpegVersion, resolveYtdlpBin, updateYtdlp, ytdlpVersion } from "../youtube/ytdlp.js";
 import { errorMessage } from "../errors.js";
 import { folderKey, folderTakenBy } from "../../shared/youtube-folders.js";
@@ -130,10 +132,46 @@ export function pipelineStatus(store: YoutubeStore, worker: YoutubeWorker): Yout
     transcription: {
       ready,
       unreachable: !ready && transcriptionReady(),
-      waiting: ready ? 0 : (store.statusTotals().transcribing ?? 0),
+      waiting: ready
+        ? 0
+        : store
+            .videosInStatus("transcribing")
+            .filter(
+              (video) =>
+                video.reason === BACKEND_MISSING_REASON ||
+                (video.reason && BACKEND_WAIT_REASONS.includes(video.reason)),
+            ).length,
     },
   };
 }
+
+function playlistLanguages(raw: unknown): ResolvedTask[] | Rejected {
+  if (raw === undefined) return [];
+  const invalid = {
+    kind: "rejected",
+    status: 400,
+    error: "Each subtitle language needs a language name and code.",
+  } as const;
+  if (!Array.isArray(raw)) return invalid;
+  const targets = new Map<string, ResolvedTask>();
+  for (const entry of raw) {
+    if (typeof entry?.targetLang !== "string" || typeof entry.langCode !== "string") return invalid;
+    const targetLang = sanitizeLanguageName(entry.targetLang);
+    const langCode = entry.langCode.trim();
+    if (!targetLang || !/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(langCode) || langCode.length > 35) return invalid;
+    const result = resolveTask({ targetLang, langCode });
+    if (result.kind === "rejected") return result;
+    const task = result.kind === "existing" ? result.task : result.draft;
+    targets.set(task.lang_code.toLowerCase(), result);
+  }
+  return [...targets.values()];
+}
+
+const saveWithLanguages = db.transaction((playlist: YoutubePlaylist, languages: ResolvedTask[]) => {
+  const ids = new Set(playlist.subtitleTaskIds);
+  for (const language of languages) ids.add(saveTask(language).id);
+  return savePlaylist({ ...playlist, subtitleTaskIds: [...ids] });
+});
 
 function playlistSummary(
   store: YoutubeStore,
@@ -387,8 +425,10 @@ export function registerYoutubeRoutes(
     if (reserved)
       return res.status(409).json({ error: reservedAnswer(reserved), code: "folder_reserved", playlist: reserved });
 
+    const languages = playlistLanguages(body.subtitleLanguages);
+    if (!Array.isArray(languages)) return res.status(languages.status).json({ error: languages.error });
+    const playlist = saveWithLanguages({ id, title: youtubeTitle, youtubeTitle, ...fields.value }, languages);
     store.deleteSyncState(id);
-    const playlist = savePlaylist({ id, title: youtubeTitle, youtubeTitle, ...fields.value });
     // The owner chose this folder, so the follow is never moved on its own.
     learnChannel(id, seen);
     markPlaced(id, new Date().toISOString());
@@ -406,17 +446,19 @@ export function registerYoutubeRoutes(
     const fields = parsePlaylistFields(body, current, today());
     if (!fields.ok) return res.status(400).json({ error: fields.error });
     if (fields.value.folder !== playlist.folder) return res.status(400).json({ error: FOLDER_NOT_EDITABLE });
+    const languages = playlistLanguages(body.subtitleLanguages);
+    if (!Array.isArray(languages)) return res.status(languages.status).json({ error: languages.error });
     const updated: YoutubePlaylist = { ...playlist, ...fields.value };
     const includeChanged =
       isChannelUploads(playlist.id) && JSON.stringify(updated.include) !== JSON.stringify(playlist.include);
     if (!includeChanged) {
-      savePlaylist(updated);
+      saveWithLanguages(updated, languages);
     } else {
       if (!worker.startFilterChange(playlist.id)) return res.status(409).json({ error: FILTER_BUSY });
       try {
         // Saved before the rows change, so a check finishing meanwhile applies the new choice;
         // rows it stored under the old one are already listed when the change skips them.
-        savePlaylist(updated);
+        saveWithLanguages(updated, languages);
         const change = await changeChannelContent(store, updated, updated.include, worker.syncDeps());
         logger.info(
           "youtube",

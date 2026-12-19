@@ -8,6 +8,7 @@ import { isPlaylistId } from "./urls.js";
 import {
   AUDIO_FORMATS,
   CAPTION_SOURCES,
+  DEFAULT_CAPTION_SOURCE,
   PLAYLIST_MODES as MODES,
   VIDEO_CODECS,
   VIDEO_CONTAINERS,
@@ -173,7 +174,7 @@ export function defaultPlaylistFields(folder: string): PlaylistFields {
     mode: "auto",
     backfill: { kind: "none" },
     media: { type: "audio", format: "m4a" },
-    captions: "creator_source",
+    captions: DEFAULT_CAPTION_SOURCE,
     subtitleTaskIds: [],
     checkEveryMinutes: DEFAULT_CHECK_MINUTES,
     include: { shorts: false, live: false },

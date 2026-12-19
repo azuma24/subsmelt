@@ -501,7 +501,7 @@ export class YoutubeWorker {
 
   /** Videos that will still need Whisper. Queued ones wait out a cooldown and do not count during it. */
   whisperBacklog(): number {
-    const totals = this.store.statusTotals();
+    const totals = this.store.whisperStatusTotals(this.now().toISOString());
     const queued = this.activeCooldown() ? 0 : (totals.queued ?? 0);
     const transcribing = this.whisperReady() ? (totals.transcribing ?? 0) : 0;
     return queued + (totals.downloading ?? 0) + transcribing;
@@ -560,13 +560,19 @@ export class YoutubeWorker {
     const mediaPath = path.join(MEDIA_DIR, video.media_path!);
     const report = this.progressReporter(video, "transcribing");
     let askedYoutube = false;
+    let captionFailure: FailureCause | undefined;
     this.subtitling = video.video_id;
     try {
       const result = await produceSubtitles(
         {
           videoId: video.video_id,
           mediaPath,
-          knownTranscript: video.subtitle_path ? path.join(MEDIA_DIR, video.subtitle_path) : null,
+          knownTranscript: video.subtitle_path
+            ? {
+                path: path.join(MEDIA_DIR, video.subtitle_path),
+                language: video.subtitle_plan ? (JSON.parse(video.subtitle_plan) as SubtitlePlan).spoken : null,
+              }
+            : null,
           playlist,
         },
         {
@@ -574,16 +580,16 @@ export class YoutubeWorker {
             askedYoutube = true;
             return this.videoCall(() =>
               fetchCaptionWithYtdlp(videoId, lang, dest, path.join(youtubeTmpRoot(), `${videoId}-captions`)),
-            ).catch((error) => {
-              if (playlist?.captions === "creator_source" && (error as NodeJS.ErrnoException).code !== "EEXIST")
-                throw new NotYetError(`Creator captions ${lang} could not be fetched: ${message(error)}`);
-              throw error;
-            });
+            );
           },
           onCaptionError: (lang, error) => {
             // YouTube pushed back, now or on an earlier call: the captions are still worth waiting for.
             const cooldown = this.activeCooldown();
             if (cooldown) throw new NotYetError(new CooldownError(cooldown).message);
+            if (playlist?.captions === "creator_source") {
+              captionFailure = downloadFailureCause(message(error));
+              throw error;
+            }
             logger.warn("youtube", `Captions ${lang} of ${video.video_id} could not be fetched: ${message(error)}`);
           },
           transcribe: (req) => {
@@ -635,7 +641,7 @@ export class YoutubeWorker {
             failure: "backend_lost",
             attempts: video.attempts + 1,
           });
-        else this.retryOrFail(video, "transcribing", reason, subtitleFailureCause(error, mediaPath));
+        else this.retryOrFail(video, "transcribing", reason, captionFailure ?? subtitleFailureCause(error, mediaPath));
       }
       return true;
     } finally {
