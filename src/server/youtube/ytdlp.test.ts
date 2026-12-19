@@ -333,6 +333,7 @@ test("caption args fetch one creator caption as SRT, anchored so en never also m
       "--no-playlist",
       "--skip-download",
       "--write-subs",
+      "--no-write-auto-subs",
       "--sub-langs",
       "^pt\\.BR$",
       "--convert-subs",

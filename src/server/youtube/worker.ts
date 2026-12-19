@@ -574,7 +574,11 @@ export class YoutubeWorker {
             askedYoutube = true;
             return this.videoCall(() =>
               fetchCaptionWithYtdlp(videoId, lang, dest, path.join(youtubeTmpRoot(), `${videoId}-captions`)),
-            );
+            ).catch((error) => {
+              if (playlist?.captions === "creator_source" && (error as NodeJS.ErrnoException).code !== "EEXIST")
+                throw new NotYetError(`Creator captions ${lang} could not be fetched: ${message(error)}`);
+              throw error;
+            });
           },
           onCaptionError: (lang, error) => {
             // YouTube pushed back, now or on an earlier call: the captions are still worth waiting for.

@@ -38,7 +38,13 @@ const T0 = "2026-10-01T10:00:00.000Z";
 const DEST = path.join(root, "media", "YouTube", "AI");
 const STEM = path.join(DEST, `Short talk [${VID}]`);
 const ARGV = path.join(root, "argv.jsonl");
-const FAKE_KEYS = ["FAKE_YTDLP_NO_SUBS", "FAKE_YTDLP_STDERR", "FAKE_YTDLP_EXIT", "FAKE_YTDLP_FAIL_WHEN_ARG"];
+const FAKE_KEYS = [
+  "FAKE_YTDLP_NO_SUBS",
+  "FAKE_YTDLP_STDERR",
+  "FAKE_YTDLP_EXIT",
+  "FAKE_YTDLP_FAIL_WHEN_ARG",
+  "FAKE_YTDLP_SUB_CONTENT",
+];
 const CUE = (text: string) => `1\n00:00:01,000 --> 00:00:02,000\n${text}\n`;
 
 for (const task of [...config.getTasks()]) config.deleteTask(task.id);
@@ -70,7 +76,7 @@ function rig(
   opts: {
     taskIds: number[];
     info: Record<string, unknown>;
-    captions?: "prefer_youtube" | "whisper_only";
+    captions?: "creator_source" | "prefer_youtube" | "whisper_only";
     fake?: Record<string, string>;
     detected?: string | null;
     whisperFails?: string;
@@ -1407,4 +1413,114 @@ test("an auto-detected language never moves a new transcript over an existing su
   await worker.drainSubtitles();
   assert.equal(fs.readFileSync(`${STEM}.eng.srt`, "utf8"), CUE("manual"));
   assert.equal(fs.readFileSync(`${STEM}.srt`, "utf8"), CUE("whisper"));
+});
+
+test("creator source uses one original regional track for every task and reuses it on rerun", async (t) => {
+  const { store, worker, whisper } = rig(t, {
+    taskIds: [ENG, CHT, JPN],
+    captions: "creator_source",
+    info: { language: "en", subtitles: { "zh-Hant": [{}], "en-US": [{}], ja: [{}] } },
+  });
+  await worker.drainSubtitles();
+  assert.deepEqual(captionRuns(), ["^en-US$"]);
+  assert.deepEqual(whisper, []);
+  assert.deepEqual(
+    jobs()
+      .map(([task, source]) => [task, source])
+      .sort((a, b) => Number(a[0]) - Number(b[0])),
+    [
+      [CHT, "Short talk [iSn77jvjojA].eng.srt"],
+      [JPN, "Short talk [iSn77jvjojA].eng.srt"],
+    ],
+  );
+  for (const job of db.getJobs()) db.updateJob(job.id, { status: "done" });
+  await worker.finishTranslated();
+  store.applyUserAction(VID, "rerun", T0);
+  await worker.drainSubtitles();
+  assert.deepEqual(captionRuns(), ["^en-US$"]);
+  assert.equal(jobs().length, 2);
+});
+
+for (const language of [null, "de"]) {
+  test(`creator source keeps the actual caption language when spoken is ${language}`, async (t) => {
+    const { store, worker, whisper } = rig(t, {
+      taskIds: [ENG],
+      captions: "creator_source",
+      info: {
+        language,
+        subtitles: { live_chat: [{}], "../en": [{}], "a.en": [{}], fr: [{}] },
+        automatic_captions: { de: [{}] },
+      },
+    });
+    await worker.drainSubtitles();
+    assert.deepEqual(captionRuns(), ["^fr$"]);
+    assert.deepEqual(whisper, []);
+    assert.equal(plan(store).spoken, "fr");
+  });
+}
+
+test("creator source tries another manual track when the first is unavailable", async (t) => {
+  const { store, worker, whisper } = rig(t, {
+    taskIds: [ENG],
+    captions: "creator_source",
+    info: { language: "en", subtitles: { en: [{}], fr: [{}] } },
+    fake: { FAKE_YTDLP_NO_SUBS: "en" },
+  });
+  await worker.drainSubtitles();
+  assert.deepEqual(captionRuns(), ["^en$", "^fr$"]);
+  assert.deepEqual(whisper, []);
+  assert.equal(plan(store).spoken, "fr");
+  assert.match(store.getVideo(VID)!.subtitle_path!, /\.fra\.srt$/);
+  for (const job of db.getJobs()) db.updateJob(job.id, { status: "done" });
+  await worker.finishTranslated();
+  store.applyUserAction(VID, "rerun", T0);
+  await worker.drainSubtitles();
+  assert.deepEqual(captionRuns(), ["^en$", "^fr$"]);
+  assert.equal(plan(store).spoken, "fr");
+});
+
+test("creator source waits for an advertised track after a transient failure", async (t) => {
+  const { store, worker, whisper } = rig(t, {
+    taskIds: [ENG],
+    captions: "creator_source",
+    info: { language: "en", subtitles: { en: [{}] } },
+    fake: {
+      FAKE_YTDLP_EXIT: "1",
+      FAKE_YTDLP_STDERR: "ERROR: HTTP Error 503: unavailable",
+      FAKE_YTDLP_FAIL_WHEN_ARG: "--skip-download",
+    },
+  });
+  await worker.drainSubtitles();
+  assert.deepEqual(whisper, []);
+  assert.equal(row(store).status, "transcribing");
+  assert.equal(row(store).attempts, 0);
+  assert.ok(row(store).retry_after);
+});
+
+for (const content of ["", "<html>Access denied</html>", "1\n00:00:02,000 --> 00:00:01,000\ninvalid\n"]) {
+  test(`unusable creator subtitle ${JSON.stringify(content)} permits Whisper fallback`, async (t) => {
+    const { worker, whisper } = rig(t, {
+      taskIds: [ENG],
+      captions: "creator_source",
+      info: { language: "en", subtitles: { en: [{}] } },
+      fake: { FAKE_YTDLP_SUB_CONTENT: content },
+      detected: "en",
+    });
+    await worker.drainSubtitles();
+    assert.deepEqual(captionRuns(), ["^en$"]);
+    assert.equal(whisper.length, 1);
+    assert.equal(fs.readFileSync(`${STEM}.eng.srt`, "utf8"), CUE("whisper"));
+  });
+}
+
+test("only automatic, live chat, empty and unsafe tracks permit Whisper without a caption request", async (t) => {
+  const { worker, whisper } = rig(t, {
+    taskIds: [ENG],
+    captions: "creator_source",
+    detected: "en",
+    info: { language: "en", subtitles: { live_chat: [{}], "../en": [{}], en: [] }, automatic_captions: { en: [{}] } },
+  });
+  await worker.drainSubtitles();
+  assert.deepEqual(captionRuns(), []);
+  assert.equal(whisper.length, 1);
 });

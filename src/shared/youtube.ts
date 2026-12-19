@@ -59,7 +59,7 @@ export const VIDEO_CODECS = ["h264", "vp9", "av1", "any"] as const;
 export const VIDEO_CONTAINERS = ["mp4", "mkv"] as const;
 export const AUDIO_FORMATS = ["m4a", "opus"] as const;
 export const PLAYLIST_MODES = ["auto", "manual"] as const;
-export const CAPTION_SOURCES = ["prefer_youtube", "whisper_only"] as const;
+export const CAPTION_SOURCES = ["creator_source", "prefer_youtube", "whisper_only"] as const;
 
 export type VideoHeight = (typeof VIDEO_HEIGHTS)[number];
 export type VideoCodec = (typeof VIDEO_CODECS)[number];

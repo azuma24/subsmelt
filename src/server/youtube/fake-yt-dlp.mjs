@@ -68,7 +68,7 @@ setTimeout(() => {
       fs.mkdirSync(home, { recursive: true });
       fs.writeFileSync(
         path.join(home, `${videoId}.${lang}.srt`),
-        `1\n00:00:01,000 --> 00:00:02,000\ncaption ${lang}\n`,
+        env.FAKE_YTDLP_SUB_CONTENT ?? `1\n00:00:01,000 --> 00:00:02,000\ncaption ${lang}\n`,
       );
     }
   } else if (home && exit === 0) {

@@ -43,7 +43,7 @@ test("parsePlaylistFields fills defaults and accepts a full video profile", () =
       mode: "manual",
       backfill: { kind: "posted_since", date: "2026-08-01" },
       media: { type: "video", maxHeight: 720, codec: "h264", container: "mp4" },
-      captions: "prefer_youtube",
+      captions: "creator_source",
       subtitleTaskIds: [2, 1],
       checkEveryMinutes: 60,
       include: { shorts: false, live: false },
@@ -204,4 +204,13 @@ test("a folder name is one trimmed path segment that every filesystem accepts", 
     null,
   ];
   for (const raw of refused) assert.equal(parseFolderName(raw).ok, false, `refused ${JSON.stringify(raw)}`);
+});
+
+test("saved follows retain their caption strategy and legacy missing strategy stays prefer_youtube", () => {
+  for (const captions of [undefined, "prefer_youtube", "whisper_only", "creator_source"]) {
+    const saved = parseStoredPlaylists(
+      JSON.stringify([{ id: PL, title: "AI", ...defaultPlaylistFields("AI"), captions }]),
+    );
+    assert.equal(saved[0]?.captions, captions ?? "prefer_youtube");
+  }
 });

@@ -117,7 +117,7 @@ export function parsePlaylistFields(body: unknown, base: PlaylistFields, today: 
   }
   if (body.captions !== undefined) {
     if (!oneOf(CAPTION_SOURCES, body.captions))
-      return { ok: false, error: "captions must be prefer_youtube or whisper_only" };
+      return { ok: false, error: "captions must be creator_source, prefer_youtube or whisper_only" };
     out.captions = body.captions;
   }
   if (body.backfill !== undefined) {
@@ -173,7 +173,7 @@ export function defaultPlaylistFields(folder: string): PlaylistFields {
     mode: "auto",
     backfill: { kind: "none" },
     media: { type: "audio", format: "m4a" },
-    captions: "prefer_youtube",
+    captions: "creator_source",
     subtitleTaskIds: [],
     checkEveryMinutes: DEFAULT_CHECK_MINUTES,
     include: { shorts: false, live: false },
@@ -277,7 +277,7 @@ function readPlaylist(id: string, youtubeTitle: string, follow: Obj, subtitleTas
     ? { ...current, backfill: { kind: "posted_since", date: current.backfill.date } }
     : current;
   const fields = parsePlaylistFields(
-    { ...stored, subtitleTaskIds },
+    { captions: "prefer_youtube", ...stored, subtitleTaskIds },
     defaultPlaylistFields(folderFromTitle(youtubeTitle, id)),
     "9999-12-31",
   );

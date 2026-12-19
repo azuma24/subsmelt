@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parseSrtVtt } from "../translator/srt-vtt.js";
 import { forgetCleanup } from "../cleanup-records.js";
 import { getTask, preferredChinese, type TranslationTask } from "../config.js";
 import { createJob, findJobForTask, getJobBySrtAndTask, resetJob } from "../db.js";
@@ -13,6 +14,7 @@ import {
   languageKey,
   planSubtitles,
   spokenCaption,
+  creatorCaptionCandidates,
   taskLanguageKey,
   whisperLanguage,
   type SubtitleRoute,
@@ -72,7 +74,12 @@ interface InfoLanguages {
 function readInfo(stem: string): InfoLanguages {
   try {
     const info = JSON.parse(fs.readFileSync(`${stem}.info.json`, "utf8")) as Record<string, unknown>;
-    const subtitles = info.subtitles && typeof info.subtitles === "object" ? Object.keys(info.subtitles) : [];
+    const subtitles =
+      info.subtitles && typeof info.subtitles === "object"
+        ? Object.entries(info.subtitles)
+            .filter(([, tracks]) => Array.isArray(tracks) && tracks.length > 0)
+            .map(([key]) => key)
+        : [];
     return { language: typeof info.language === "string" && info.language ? info.language : null, captions: subtitles };
   } catch {
     return { language: null, captions: [] };
@@ -105,6 +112,7 @@ async function moveInto(from: string, to: string): Promise<void> {
 export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps): Promise<SubtitleResult> {
   const stem = input.mediaPath.slice(0, -path.extname(input.mediaPath).length);
   const info = readInfo(stem);
+  const creatorSource = input.playlist?.captions === "creator_source";
   const captionLangs = input.playlist?.captions === "whisper_only" ? [] : info.captions;
   let spoken = info.language ? languageKey(info.language) : null;
   const transcriptFor = (key: string | null) =>
@@ -114,7 +122,12 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
   let transcriptSource: string | null = null;
   if (input.knownTranscript && exists(input.knownTranscript)) {
     transcriptPath = input.knownTranscript;
-    spoken ??= suffixLanguage(transcriptPath, stem);
+    if (creatorSource) {
+      const previousCaption = creatorCaptionCandidates(info.language, captionLangs).find(
+        (caption) => transcriptFor(languageKey(caption)).toLowerCase() === transcriptPath!.toLowerCase(),
+      );
+      spoken = previousCaption ? languageKey(previousCaption) : (suffixLanguage(transcriptPath, stem) ?? spoken);
+    } else spoken ??= suffixLanguage(transcriptPath, stem);
   } else if (spoken) {
     // A transcript left by an earlier run counts in any spelling of its language ("Talk.en.srt" for "eng").
     const spokenCodes = fileLangCodes(
@@ -124,11 +137,23 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
     transcriptPath = spokenCodes.map((code) => findAnyCase(`${stem}.${code}.srt`)).find(Boolean) ?? null;
   }
 
-  const caption = spokenCaption(info.language, captionLangs);
-  if (!transcriptPath && caption) {
-    const dest = transcriptFor(spoken);
-    if (await fetchOrReport(deps, input.videoId, caption, dest)) {
+  const candidates = creatorSource
+    ? creatorCaptionCandidates(info.language, captionLangs)
+    : [spokenCaption(info.language, captionLangs)].filter((lang): lang is string => lang !== null);
+  for (const caption of candidates) {
+    if (transcriptPath) break;
+    const sourceLanguage = creatorSource ? languageKey(caption) : spoken;
+    const dest = transcriptFor(sourceLanguage);
+    if (creatorSource && findAnyCase(dest)) {
+      transcriptPath = findAnyCase(dest);
+      spoken = sourceLanguage;
+    } else if (
+      creatorSource
+        ? await deps.fetchCaption(input.videoId, caption, dest)
+        : await fetchOrReport(deps, input.videoId, caption, dest)
+    ) {
       transcriptPath = dest;
+      spoken = sourceLanguage;
       transcriptSource = "youtube_captions";
     }
   }
@@ -148,7 +173,7 @@ export async function produceSubtitles(input: SubtitleInput, deps: SubtitleDeps)
   const planned = planSubtitles(
     spoken,
     tasks.map((task) => ({ taskId: task.id, lang: taskLanguageKey(task) })),
-    captionLangs,
+    creatorSource ? [] : captionLangs,
   );
   const routes: SubtitleRoute[] = [];
   let jobsCreated = 0;
@@ -300,6 +325,13 @@ export async function fetchCaptionWithYtdlp(
     if (result.code !== 0) throw new Error(errorSummary(result.stderr, result.code));
     const file = fs.readdirSync(outDir).find((name) => name.endsWith(".srt"));
     if (!file) return false;
+    const content = fs.readFileSync(path.join(outDir, file), "utf8");
+    if (
+      !parseSrtVtt(content).some(
+        (node) => node.type === "cue" && node.data.end > node.data.start && node.data.text.trim(),
+      )
+    )
+      return false;
     fs.copyFileSync(path.join(outDir, file), dest, fs.constants.COPYFILE_EXCL);
     shareFile(dest);
     return true;

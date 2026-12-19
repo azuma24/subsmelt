@@ -296,6 +296,7 @@ export function captionArgs(req: CaptionRequest): string[] {
     "--no-playlist",
     "--skip-download",
     "--write-subs",
+    "--no-write-auto-subs",
     "--sub-langs",
     pattern,
     "--convert-subs",

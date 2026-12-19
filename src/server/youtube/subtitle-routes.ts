@@ -210,3 +210,18 @@ export function spokenCaption(spokenLang: string | null, creatorCaptionLangs: st
   const spoken = languageKey(spokenLang);
   return creatorCaptionLangs.find((caption) => caption !== "live_chat" && languageKey(caption) === spoken) ?? null;
 }
+
+/** Safe manual track keys, ranked by agreement with the video's language. */
+export function creatorCaptionCandidates(spokenLang: string | null, captions: string[]): string[] {
+  const safe = captions.filter((key) => /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(key));
+  if (!spokenLang) return safe;
+  const spoken = languageKey(spokenLang);
+  const base = spoken.split("-")[0];
+  const rank = (key: string) => {
+    const language = languageKey(key);
+    if (language === spoken) return 0;
+    if (language.split("-")[0] === base && (language === base || spoken === base)) return 1;
+    return 2;
+  };
+  return safe.sort((a, b) => rank(a) - rank(b));
+}
