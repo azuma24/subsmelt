@@ -6,10 +6,16 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [1.0.7] — 2026-12-19
+
+This app release uses the existing [Whisper backend 1.0.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.0).
+
 ### YouTube
 
-- New playlist and channel follows save a creator SRT beside the download and translate it into the languages you choose. Whisper runs only when no usable creator subtitles are available. If a download fails, SubSmelt retries it.
-- Choose one or more translation languages when following a playlist or in **Folder settings**. You can add a language by name and code without enabling it for library scans. SubSmelt detects the source language for each video. Existing follows keep their previous choices.
+- New playlist and channel follows save the creator’s subtitles beside the download, such as `Video.jpn.srt` for `Video.mp4`. SubSmelt translates from that file and detects the source language for each video.
+- Choose one or more languages under **Translate to**. Use **Other language…** to enter a name and code. Adding a language here leaves it off for library scans.
+- SubSmelt skips automatic YouTube captions and retries failed caption downloads. Whisper runs only when no usable creator subtitles are available.
+- Existing follows keep their saved settings. Choose **Translate from creator subtitles** in **Folder settings** to switch. Use **Run again** on a finished video to add missing translations from its saved source.
 
 ## [1.0.6] — 2026-12-17
 
