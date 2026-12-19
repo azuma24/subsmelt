@@ -6,14 +6,7 @@ import * as api from "../../api";
 import { useYoutubePlaylistsQuery, useYoutubeVideosQuery } from "../../hooks";
 import { ModalShell } from "../../ui/ModalShell";
 import { getErrorMessage } from "../../lib";
-import type {
-  Task,
-  YoutubeBackfill,
-  YoutubeMedia,
-  YoutubePlaylist,
-  YoutubePlaylistFields,
-  YoutubePreview,
-} from "../../types";
+import type { Task, YoutubeBackfill, YoutubeMedia, YoutubePlaylist, YoutubePreview } from "../../types";
 import { FORM_CONTROL_CLS, FORM_LABEL_CLS } from "../../ui/form-classes";
 import { ActionButton, IconButton, Select } from "../../ui/primitives";
 import { Segmented } from "./parts";
@@ -29,9 +22,12 @@ import {
 } from "./estimate";
 import { MonthPicker, monthKey, type YearMonth } from "./MonthPicker";
 import { Icon } from "../../ui/Icon";
+import { DEFAULT_CAPTION_SOURCE, type PlaylistInput } from "../../../shared/youtube";
 import { folderTakenBy } from "../../../shared/youtube-folders";
 import { FolderMoveBanner } from "./FolderMoveBanner";
 import { FolderMoveStep, useFolderMove } from "./FolderMoveStep";
+import { pickableTasks } from "../tasks/RestoredTasksNote";
+import { PlaylistSubtitleFields, type PlaylistSubtitles } from "./PlaylistSubtitleFields";
 import { PlaylistNameFields } from "./PlaylistNameFields";
 import { KnowledgeBaseGuideButton } from "./KnowledgeBaseGuide";
 
@@ -120,19 +116,16 @@ export function FollowPlaylistDialog({
     existing: useId(),
     confirm: useId(),
     include: useId(),
-    langs: useId(),
     fmt: useId(),
     height: useId(),
     codec: useId(),
     file: useId(),
     mode: useId(),
-    subs: useId(),
     every: useId(),
     secondBrain: useId(),
   };
   const editing = Boolean(playlist);
   const today = currentMonth();
-  const enabledTasks = tasks.filter((task) => task.enabled === 1);
 
   const [url, setUrl] = useState(playlist ? followUrl(playlist.id) : "");
   const [preview, setPreview] = useState<YoutubePreview | null>(null);
@@ -147,9 +140,8 @@ export function FollowPlaylistDialog({
   const [since, setSince] = useState<YearMonth>(
     "date" in initialBackfill ? monthFromDate(initialBackfill.date) : previousMonth(today),
   );
-  const [taskIds, setTaskIds] = useState<number[]>(playlist?.subtitleTaskIds ?? enabledTasks.map((task) => task.id));
+  const [subtitles, setSubtitles] = useState<Partial<PlaylistSubtitles>>({});
   const [mode, setMode] = useState(playlist?.mode ?? "auto");
-  const [captions, setCaptions] = useState(playlist?.captions ?? "prefer_youtube");
   const [every, setEvery] = useState(playlist?.checkEveryMinutes ?? 60);
   const [folder, setFolder] = useState(playlist ? lastSegment(playlist.folder) : "");
   // The folder a lookup filled in, so a new lookup can replace it without overwriting one the user typed.
@@ -226,18 +218,22 @@ export function FollowPlaylistDialog({
     setMedia(type === "audio" ? { type: "audio", format: "m4a" } : lastVideo);
   };
   const setVideo = (patch: Partial<VideoMedia>) => media.type === "video" && setMedia({ ...media, ...patch });
-  const toggleTask = (id: number) =>
-    setTaskIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const fields: YoutubePlaylistFields = {
+  const fields: PlaylistInput = {
     name: name.trim() || null,
     folder: playlist ? playlist.folder : folder.trim() || preview?.folder || "",
     enabled: playlist?.enabled ?? true,
     mode,
     backfill,
     media,
-    captions,
-    subtitleTaskIds: taskIds,
+    subtitleLanguages: subtitles.subtitleLanguages,
+    captions: subtitles.captions ?? playlist?.captions ?? DEFAULT_CAPTION_SOURCE,
+    subtitleTaskIds:
+      subtitles.subtitleTaskIds ??
+      playlist?.subtitleTaskIds ??
+      pickableTasks(tasks)
+        .filter((task) => task.enabled)
+        .map((task) => task.id),
     checkEveryMinutes: every,
     include,
     secondBrainExport: secondBrain,
@@ -508,6 +504,12 @@ export function FollowPlaylistDialog({
           )}
         </div>
 
+        <PlaylistSubtitleFields
+          tasks={tasks}
+          value={fields}
+          onChange={(change) => setSubtitles((prev) => ({ ...prev, ...change }))}
+        />
+
         {isChannel && (
           <div className="space-y-2">
             <span id={ids.include} className={FORM_LABEL_CLS}>
@@ -581,52 +583,6 @@ export function FollowPlaylistDialog({
           <p className={hintCls}>{say("laterKept")}</p>
         </div>
 
-        <div className="space-y-3">
-          <span id={ids.langs} className={FORM_LABEL_CLS}>
-            {t("youtube.dialog.subtitlesIn")}
-          </span>
-          {enabledTasks.length === 0 ? (
-            <p className={hintCls}>{t("youtube.dialog.noLanguages")}</p>
-          ) : (
-            <div role="group" aria-labelledby={ids.langs} className="flex flex-wrap gap-2">
-              {enabledTasks.map((task) => (
-                <label
-                  key={task.id}
-                  className="flex min-h-touch cursor-pointer items-center gap-2 rounded-sm border border-border bg-surface-raised px-3 text-sm text-text has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
-                >
-                  <input
-                    type="checkbox"
-                    checked={taskIds.includes(task.id)}
-                    onChange={() => toggleTask(task.id)}
-                    className="accent-accent"
-                  />
-                  {task.target_lang}
-                </label>
-              ))}
-            </div>
-          )}
-          <ul
-            aria-label={t("youtube.dialog.routesLabel")}
-            className="space-y-1 rounded-sm border border-border px-3 py-2"
-          >
-            {(
-              [
-                ["=", "routeSame"],
-                ["cc", "routeCaptions"],
-                ["→", "routeTranslate"],
-              ] as const
-            ).map(([glyph, key]) => (
-              <li key={key} className="flex gap-3 text-xs leading-5 text-muted">
-                <span aria-hidden="true" className="w-5 shrink-0 text-center font-mono text-faint">
-                  {glyph}
-                </span>
-                {t(`youtube.dialog.${key}`)}
-              </li>
-            ))}
-          </ul>
-          <p className={hintCls}>{t("youtube.dialog.languagesHint")}</p>
-        </div>
-
         <div className="space-y-2">
           <label
             htmlFor={ids.secondBrain}
@@ -660,16 +616,6 @@ export function FollowPlaylistDialog({
               <Select id={ids.mode} value={mode} onChange={(value) => setMode(value as "auto" | "manual")}>
                 <option value="auto">{t("youtube.dialog.modeAuto")}</option>
                 <option value="manual">{t("youtube.dialog.modeManual")}</option>
-              </Select>
-            </Field>
-            <Field label={t("youtube.dialog.captionsLabel")} htmlFor={ids.subs}>
-              <Select
-                id={ids.subs}
-                value={captions}
-                onChange={(value) => setCaptions(value as "prefer_youtube" | "whisper_only")}
-              >
-                <option value="prefer_youtube">{t("youtube.dialog.captionsPrefer")}</option>
-                <option value="whisper_only">{t("youtube.dialog.captionsWhisper")}</option>
               </Select>
             </Field>
             <Field label={t("youtube.dialog.everyLabel")} htmlFor={ids.every}>

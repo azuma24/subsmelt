@@ -192,3 +192,98 @@ test("videos whose upload date could not be checked wait under Skipped with the 
   await page.getByRole("button", { name: "Download 1", exact: true }).click();
   await expect.poll(async () => (await summaryOf(app.url))?.counts.byStatus.skipped).toBe(2);
 });
+
+test("a video follow and its folder share the creator source and exact translation choices", async ({ page, app }) => {
+  app.youtubeListing({ id: PL, title: "AI", availability: "unlisted", playlist_count: 0, entries: [] });
+  const tasks = `${app.url}/api/tasks`;
+  const { id } = await api(tasks, "POST", { target_lang: "Japanese", lang_code: "ja" });
+  await api(`${tasks}/${id}`, "PUT", { enabled: 0 });
+  await page.goto(`${app.url}/youtube`);
+  await page.getByRole("button", { name: "Add a playlist" }).click();
+  const followDialog = page.getByRole("dialog", { name: "Follow a playlist" });
+  await followDialog.getByLabel("Playlist link").fill(`https://www.youtube.com/playlist?list=${PL}`);
+  await followDialog.getByRole("button", { name: "Look up" }).click();
+  await expect(followDialog.getByLabel("Folder", { exact: true })).toHaveValue("AI");
+  await followDialog.getByRole("button", { name: /^Video / }).click();
+  await expect(followDialog.getByLabel("Subtitle source")).toHaveValue("creator_source");
+  await expect(followDialog.getByLabel("French")).toBeChecked();
+  await expect(followDialog.getByLabel("Japanese")).not.toBeChecked();
+  await followDialog.getByLabel("Japanese").check();
+  await followDialog.getByRole("button", { name: "Follow playlist", exact: true }).click();
+  await expect(followDialog).toBeHidden();
+  expect(await summaryOf(app.url)).toMatchObject({
+    media: { type: "video" },
+    captions: "creator_source",
+    subtitleTaskIds: [1, id],
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Folder settings" }).click();
+  const folder = page.getByRole("dialog", { name: "AI" });
+  await expect(folder.getByLabel("Subtitle source")).toHaveValue("creator_source");
+  await expect(folder.getByLabel("Japanese")).toBeChecked();
+  await folder.getByLabel("French").uncheck();
+  const update = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith(`/api/youtube/playlists/${PL}`));
+  await folder.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await update).postDataJSON()).toEqual({ subtitleTaskIds: [id] });
+  await expect(folder).toBeHidden();
+  expect(await api(`${app.url}/api/folder-settings`)).toEqual({ folders: [] });
+  const edit = await openEdit(page, app.url);
+  await expect(edit.getByLabel("French")).not.toBeChecked();
+  await expect(edit.getByLabel("Japanese")).toBeChecked();
+  await edit.getByLabel("Subtitle source").selectOption("whisper_only");
+  await edit.getByLabel("Japanese").uncheck();
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit).toBeHidden();
+  await page.getByRole("button", { name: "Folder settings" }).click();
+  await expect(folder.getByLabel("Subtitle source")).toHaveValue("whisper_only");
+  await expect(folder.getByLabel("Japanese")).not.toBeChecked();
+  await folder.getByLabel("Subtitle source").selectOption("creator_source");
+  await folder.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(folder).toBeHidden();
+  expect(await summaryOf(app.url)).toMatchObject({
+    media: { type: "video" },
+    captions: "creator_source",
+    subtitleTaskIds: [],
+  });
+});
+
+test("a playlist can add any target without enabling it for the library", async ({ page, app }) => {
+  app.youtubeListing({ id: PL, title: "AI", availability: "unlisted", playlist_count: 0, entries: [] });
+  await page.goto(`${app.url}/youtube`);
+  await page.getByRole("button", { name: "Add a playlist" }).click();
+  const dialog = page.getByRole("dialog", { name: "Follow a playlist" });
+  await dialog.getByLabel("Playlist link").fill(`https://www.youtube.com/playlist?list=${PL}`);
+  await dialog.getByRole("button", { name: "Look up" }).click();
+  await dialog.getByLabel("French").uncheck();
+  const picker = dialog.getByLabel("Add a language");
+  await picker.selectOption("sw");
+  await picker.selectOption("zh-TW");
+  await expect(dialog.getByLabel("Swahili")).toBeChecked();
+  await expect(dialog.getByLabel("Traditional Chinese")).toBeChecked();
+  expect(await api(`${app.url}/api/tasks`)).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Follow playlist", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const [french, swahili, chinese] = await api(`${app.url}/api/tasks`);
+  expect(french).toMatchObject({ enabled: 1 });
+  expect(swahili).toMatchObject({ target_lang: "Swahili", source_lang: "Automatic", enabled: 0 });
+  expect(chinese).toMatchObject({ target_lang: "Traditional Chinese (Taiwan)", source_lang: "Automatic", enabled: 0 });
+  expect(await summaryOf(app.url)).toMatchObject({ subtitleTaskIds: [swahili.id, chinese.id] });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Folder settings" }).click();
+  const folder = page.getByRole("dialog", { name: "AI" });
+  await folder.getByLabel("Add a language").selectOption("other");
+  await folder.getByLabel("Language name").fill("Cantonese");
+  await folder.getByLabel("Language code").fill("yue");
+  await folder.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(folder).toBeHidden();
+  const edit = await openEdit(page, app.url);
+  await expect(edit.getByLabel("Cantonese")).toBeChecked();
+  await expect(edit.getByLabel("Swahili")).toBeChecked();
+  await expect(edit.getByLabel("French")).not.toBeChecked();
+  await expect(edit.getByLabel("Traditional Chinese")).toBeChecked();
+  const saved = await api(`${app.url}/api/tasks`);
+  expect(saved).toHaveLength(4);
+  expect(saved[3]).toMatchObject({ lang_code: "yue", source_lang: "Automatic", enabled: 0 });
+});

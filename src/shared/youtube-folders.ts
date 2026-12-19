@@ -1,3 +1,6 @@
+/** A media subfolder as the server names it: no empty, leading or trailing parts. */
+export const folderPath = (folder: string) => folder.split("/").filter(Boolean).join("/");
+
 /** Compared the way a case-insensitive filesystem (macOS, Windows) would, so "AI" and "ai" are one folder. */
 export const folderKey = (folder: string): string => folder.normalize("NFC").toLowerCase();
 

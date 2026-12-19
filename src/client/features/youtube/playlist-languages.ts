@@ -1,0 +1,35 @@
+import { findLanguage, LANGUAGES } from "../convert/language-table";
+import type { Task } from "../../types";
+
+// ISO 639-1, with the converter's script and regional choices for Chinese and Portuguese.
+const codes = `aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy
+da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id
+ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg
+mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt-BR pt-PT qu rm
+rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tn to tr ts tt tw ty
+ug uk ur uz ve vi vo wa wo xh yi yo za zh-CN zh-TW zu fil`.split(/\s+/);
+
+const english = new Intl.DisplayNames(["en"], { type: "language" });
+
+export function playlistLanguages(locale: string) {
+  const names = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
+  return codes
+    .map((langCode) => {
+      // Some browsers name both "ak" and "tw" Akan, including in the translation prompt.
+      if (langCode === "tw") return { langCode, targetLang: "Twi", label: "Twi" };
+      const entry = findLanguage(langCode);
+      const targetLang = entry?.promptName ?? english.of(langCode) ?? langCode;
+      const label =
+        names.of(langCode === "zh-TW" ? "zh-Hant" : langCode === "zh-CN" ? "zh-Hans" : langCode) ?? targetLang;
+      return { langCode, targetLang, label };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+}
+
+export function taskCode(task: Task) {
+  const match =
+    LANGUAGES.find((language) =>
+      [language.promptName, language.nativeName, language.englishName].includes(task.target_lang),
+    ) ?? LANGUAGES.find((language) => language.aliases.includes(task.lang_code.toLowerCase()));
+  return (match?.code ?? task.lang_code).toLowerCase();
+}

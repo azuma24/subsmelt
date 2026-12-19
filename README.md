@@ -110,6 +110,33 @@ the same window.
 See [live Preview and translated titles](docs/processing-workflows.md#watch-a-translation)
 for the progress estimate, mobile controls, and file locations.
 
+### Translate a YouTube playlist
+
+In **YouTube → Add a playlist**, paste the playlist link and choose **Look up**.
+Under **Keep**, choose **Video** to download the video with yt-dlp. **Audio**
+also supports subtitles.
+
+New playlists use **Translate from creator subtitles**. SubSmelt saves the
+creator's subtitles as an SRT file beside the download. It prefers the spoken
+language, then tries other creator uploads. It ignores automatic captions and
+live chat. Whisper transcribes the audio only when no usable creator track is
+available.
+
+Under **Translate to**, choose **Add a language…** for each language you want.
+For a language outside the list, choose **Other language…** and enter its name
+and code, such as Cantonese (`yue`). Saving a new language here leaves it off
+for library scans. Clear all selections to keep just the source.
+
+SubSmelt detects the source language separately for each video, even when
+a translation has a fixed source in Settings. All selected languages use
+the same source file. Translation quality depends on your model's support
+for the language pair.
+
+Existing playlists keep their saved choices. Open **Folder settings** beside
+the playlist's folder path to change them. For a finished video, choose
+**Run again** to add missing translations. SubSmelt reuses the saved source
+and keeps existing translations.
+
 ### More tools
 
 Use **Find embedded tracks** in a Library video's panel to import a text

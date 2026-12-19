@@ -13,6 +13,7 @@ import {
   useYoutubeStatusQuery,
   useIsMobile,
 } from "../../hooks";
+import { folderPath } from "../../../shared/youtube-folders";
 import { str } from "../../lib/settings-value";
 import type { YoutubeCooldown, YoutubePipeline, YoutubePlaylist } from "../../types";
 import { ActionButton, PageHeader } from "../../ui/primitives";
@@ -29,9 +30,6 @@ import type { PlaylistTab } from "./video-status";
 import { Icon } from "../../ui/Icon";
 
 type DialogState = { kind: "follow"; follow: FollowKind } | { kind: "edit"; playlist: YoutubePlaylist } | null;
-
-/** A media subfolder as the server names it: no empty, leading or trailing parts. */
-const folderPath = (folder: string) => folder.split("/").filter(Boolean).join("/");
 
 export function YoutubePage() {
   const isMobile = useIsMobile();
@@ -73,6 +71,7 @@ export function YoutubePage() {
 
   const onSaved = (playlistId: string, title: string, created: boolean) => {
     setDialog(null);
+    void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     addToast(created ? t("youtube.toast.followed", { title }) : t("youtube.toast.saved"), "success");
     void queryClient.invalidateQueries({ queryKey: ["youtube"] });
     if (created) setParams({ playlist: playlistId });

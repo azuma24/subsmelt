@@ -1,4 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
   emptyFolderSettings,
@@ -9,8 +10,11 @@ import {
   type TriState,
 } from "../../../shared/folder-settings";
 import { parseCorrectionRuleSets } from "../../../shared/corrections";
+import { folderKey, folderPath } from "../../../shared/youtube-folders";
 import * as api from "../../api";
-import { useMutationWithInvalidation, useSettingsQuery } from "../../hooks";
+import { str } from "../../lib/settings-value";
+import { PlaylistSubtitleFields, type PlaylistSubtitles } from "../youtube/PlaylistSubtitleFields";
+import { useMutationWithInvalidation, useSettingsQuery, useTasksQuery, useYoutubePlaylistsQuery } from "../../hooks";
 import { useTranslation } from "../../i18n";
 import { getErrorMessage } from "../../lib";
 import { IconButton } from "../../ui/Button";
@@ -41,6 +45,7 @@ const SOURCE_ANY = "any";
 export interface FolderSettingsTarget {
   folder: string;
   videoCount?: number;
+  playlistId?: string;
 }
 
 /** The library scan's skip list, for a drawer that can turn a folder's scanning on or off. */
@@ -115,8 +120,24 @@ function FolderSettingsForm({
   const { t, i18n } = useTranslation();
   useSwitchPolyfill();
   const view = useFolderSettings();
-  const settings = useSettingsQuery().data as Record<string, unknown> | undefined;
+  const settingsQuery = useSettingsQuery();
+  const settings = settingsQuery.data;
   const { folder } = target;
+  const root = folderKey(folderPath(str(settings?.youtube_download_dir, "YouTube")));
+  const key = folderKey(folder);
+  const youtube = root !== "" && key.startsWith(`${root}/`);
+  const playlists = useYoutubePlaylistsQuery(youtube);
+  const matches = youtube
+    ? playlists.data?.playlists.filter((p) => folderKey(p.folder) === key.slice(root.length + 1))
+    : undefined;
+  const playlist = target.playlistId
+    ? matches?.find((p) => p.id === target.playlistId)
+    : matches?.length === 1
+      ? matches[0]
+      : undefined;
+  const tasks = useTasksQuery();
+  const queryClient = useQueryClient();
+  const [edit, setEdit] = useState<{ id: string; changes: Partial<PlaylistSubtitles> } | null>(null);
   const own = view.own(folder);
   const [initial, setInitial] = useState<FolderSettingsInput>(() => (own ? toInput(own) : emptyFolderSettings(folder)));
   const [draft, setDraft] = useState(initial);
@@ -126,7 +147,26 @@ function FolderSettingsForm({
     setInitial(toInput(own));
     setDraft(toInput(own));
   }
-  const save = useMutationWithInvalidation(() => api.saveFolderSettings(draft));
+  const folderDirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const playlistDirty =
+    edit !== null &&
+    (edit.id !== playlist?.id ||
+      Boolean(edit.changes.subtitleLanguages?.length) ||
+      (edit.changes.captions !== undefined && edit.changes.captions !== playlist.captions) ||
+      (edit.changes.subtitleTaskIds !== undefined &&
+        JSON.stringify(edit.changes.subtitleTaskIds) !== JSON.stringify(playlist.subtitleTaskIds)));
+  const save = useMutationWithInvalidation(async () => {
+    if (edit && playlistDirty) {
+      if (edit.id !== playlist?.id) throw new Error(t("youtube.notFollowed"));
+      await api.updateYoutubePlaylist(edit.id, edit.changes);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["youtube"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      ]);
+      setEdit(null);
+    }
+    if (folderDirty || !playlist) await api.saveFolderSettings(draft);
+  });
   const remove = useMutationWithInvalidation(() => api.removeFolderSettings(folder));
   const [error, setError] = useState<string | null>(null);
   const parent = folder.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : folder === "" ? null : "";
@@ -148,7 +188,7 @@ function FolderSettingsForm({
     }
   };
   const busy = save.isPending || remove.isPending;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const dirty = folderDirty || playlistDirty;
   useAskBeforeLeaving(dirty);
   const { confirm } = useConfirm();
   const navigate = useNavigate();
@@ -170,21 +210,15 @@ function FolderSettingsForm({
   };
   const close = () => void dismiss();
   useImperativeHandle(requestClose, () => close);
-  const enabledTasks = view.tasks.filter((task) => task.enabled);
-  const optionalTasks = pickableTasks(view.tasks).filter((task) => !task.enabled);
-  const inheritedExtra = new Set(
-    (inherited?.extraTasks ?? []).map((entry) => entry.taskId).filter((id) => !draft.extraTaskIds.includes(id)),
-  );
   const lists = listsForFolder(parseCorrectionRuleSets(String(settings?.correction_rule_sets ?? "[]")), folder).filter(
     (row) => row.list.enabled && (row.direct || row.inheritedFrom !== null),
   );
-  const backlog = own?.automation === "new_only" ? own.baselineVideos : target.videoCount;
   const inheritText = <T,>(value: T, label: (value: T) => string, origin: Origin) =>
     t("folderSettings.inheritValue", { value: label(value), from: from(origin) });
 
-  if (view.isLoading) {
+  if (view.isLoading || settingsQuery.isLoading || (youtube && (playlists.isLoading || tasks.isLoading))) {
     return (
-      <Shell titleId={titleId} name={folderName ?? ""} path={`${mediaDir}/${folder}`} onClose={onDone}>
+      <Shell titleId={titleId} name={folderName ?? ""} path={`${mediaDir}/${folder}`} onClose={close}>
         <div className="space-y-3 p-6" aria-busy="true">
           {[0, 1, 2].map((row) => (
             <div key={row} className="h-16 rounded-sm bg-surface-raised" />
@@ -193,85 +227,77 @@ function FolderSettingsForm({
       </Shell>
     );
   }
-  if (view.error) {
+  const loadError = view.error ?? settingsQuery.error ?? (youtube && (playlists.error ?? tasks.error));
+  const expectedId = edit?.id ?? target.playlistId;
+  const lostPlaylist = expectedId !== undefined && expectedId !== playlist?.id;
+  if (loadError || lostPlaylist) {
     return (
-      <Shell titleId={titleId} name={folderName ?? ""} path={`${mediaDir}/${folder}`} onClose={onDone}>
+      <Shell titleId={titleId} name={folderName ?? ""} path={`${mediaDir}/${folder}`} onClose={close}>
         <p role="alert" className="p-6 text-sm text-danger">
-          {t("folderSettings.loadFailed", { message: getErrorMessage(view.error) })}
+          {loadError
+            ? t("folderSettings.loadFailed", { message: getErrorMessage(loadError) })
+            : t("youtube.notFollowed")}
         </p>
       </Shell>
     );
   }
 
-  const automationOptions: { value: AutomationMode; title: string; detail: string }[] = [
-    {
-      value: "inherit",
-      title:
-        parent === null || parent === ""
-          ? t("folderSettings.automation.follow")
-          : t("folderSettings.automation.followParent"),
-      detail:
-        inherited && inherited.automation.origin.from === "folder"
-          ? inheritText(
-              inherited.automation.value,
-              () => automationLabel(inherited, t, i18n.language),
-              inherited.automation.origin,
-            )
-          : t("folderSettings.automation.followDetail", {
-              translate: t("folderSettings.on"),
-              missing: noSubtitleLabel(view.defaults.noSubtitle, t),
-            }),
-    },
-    {
-      value: "new_only",
-      title: t("folderSettings.automation.newOnly"),
-      detail:
-        own?.automation === "new_only" && own.newOnlySince
-          ? t("folderSettings.automation.newOnlySaved", {
-              date: formatSince(own.newOnlySince, i18n.language),
-              count: own.baselineVideos,
-              n: own.baselineVideos.toLocaleString(i18n.language),
-            })
-          : backlog !== undefined
-            ? t("folderSettings.automation.newOnlyDetail", { count: backlog, n: backlog.toLocaleString(i18n.language) })
-            : t("folderSettings.automation.newOnlyDetailNoCount"),
-    },
-    {
-      value: "manual",
-      title: t("folderSettings.automation.manual"),
-      detail: t("folderSettings.automation.manualDetail"),
-    },
-  ];
-  const sourceValue = draft.source.kind === "language" ? draft.source.language : draft.source.kind;
-  const resolvedSource = inherited?.source;
-  const noSubtitleChoices: NoSubtitleChoice[] = ["inherit", "ask", "transcribe", "transcribe_and_translate"];
-  const withoutVideoChoices: TriState[] = ["inherit", "on", "off"];
+  function renderLibraryOptions() {
+    const enabledTasks = view.tasks.filter((task) => task.enabled);
+    const optionalTasks = pickableTasks(view.tasks).filter((task) => !task.enabled);
+    const inheritedExtra = new Set(
+      (inherited?.extraTasks ?? []).map((entry) => entry.taskId).filter((id) => !draft.extraTaskIds.includes(id)),
+    );
+    const backlog = own?.automation === "new_only" ? own.baselineVideos : target.videoCount;
+    const automationOptions: { value: AutomationMode; title: string; detail: string }[] = [
+      {
+        value: "inherit",
+        title:
+          parent === null || parent === ""
+            ? t("folderSettings.automation.follow")
+            : t("folderSettings.automation.followParent"),
+        detail:
+          inherited && inherited.automation.origin.from === "folder"
+            ? inheritText(
+                inherited.automation.value,
+                () => automationLabel(inherited, t, i18n.language),
+                inherited.automation.origin,
+              )
+            : t("folderSettings.automation.followDetail", {
+                translate: t("folderSettings.on"),
+                missing: noSubtitleLabel(view.defaults.noSubtitle, t),
+              }),
+      },
+      {
+        value: "new_only",
+        title: t("folderSettings.automation.newOnly"),
+        detail:
+          own?.automation === "new_only" && own.newOnlySince
+            ? t("folderSettings.automation.newOnlySaved", {
+                date: formatSince(own.newOnlySince, i18n.language),
+                count: own.baselineVideos,
+                n: own.baselineVideos.toLocaleString(i18n.language),
+              })
+            : backlog !== undefined
+              ? t("folderSettings.automation.newOnlyDetail", {
+                  count: backlog,
+                  n: backlog.toLocaleString(i18n.language),
+                })
+              : t("folderSettings.automation.newOnlyDetailNoCount"),
+      },
+      {
+        value: "manual",
+        title: t("folderSettings.automation.manual"),
+        detail: t("folderSettings.automation.manualDetail"),
+      },
+    ];
+    const sourceValue = draft.source.kind === "language" ? draft.source.language : draft.source.kind;
+    const resolvedSource = inherited?.source;
+    const noSubtitleChoices: NoSubtitleChoice[] = ["inherit", "ask", "transcribe", "transcribe_and_translate"];
+    const withoutVideoChoices: TriState[] = ["inherit", "on", "off"];
 
-  return (
-    <Shell titleId={titleId} name={folderName ?? ""} path={`${mediaDir}${folder ? `/${folder}` : ""}`} onClose={close}>
-      <form
-        id={`${titleId}-form`}
-        className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-6 py-6"
-        onClickCapture={(event) => {
-          if (
-            (!dirty && !busy) ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          const link = event.target instanceof Element && event.target.closest("a");
-          if (!link || link.target || link.origin !== location.origin) return;
-          event.preventDefault();
-          void dismiss(link.pathname + link.search + link.hash);
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => save.mutateAsync());
-        }}
-      >
+    return (
+      <>
         {scan && folder !== "" && <ScanSwitch folder={folder} scan={scan} />}
 
         <fieldset className={FIELDSET}>
@@ -440,6 +466,50 @@ function FolderSettingsForm({
             ))}
           </div>
         </fieldset>
+      </>
+    );
+  }
+
+  return (
+    <Shell
+      titleId={titleId}
+      name={playlist?.title ?? folderName ?? ""}
+      path={`${mediaDir}${folder ? `/${folder}` : ""}`}
+      showInheritance={!playlist}
+      onClose={close}
+    >
+      <form
+        id={`${titleId}-form`}
+        className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-6 py-6"
+        onClickCapture={(event) => {
+          if (
+            (!dirty && !busy) ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          const link = event.target instanceof Element && event.target.closest("a");
+          if (!link || link.target || link.origin !== location.origin) return;
+          event.preventDefault();
+          void dismiss(link.pathname + link.search + link.hash);
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => save.mutateAsync());
+        }}
+      >
+        {playlist ? (
+          <PlaylistSubtitleFields
+            tasks={view.tasks}
+            value={{ ...playlist, ...edit?.changes }}
+            onChange={(change) => setEdit({ id: playlist.id, changes: { ...edit?.changes, ...change } })}
+          />
+        ) : (
+          renderLibraryOptions()
+        )}
 
         <QualityFieldset
           draft={draft}
@@ -466,7 +536,12 @@ function FolderSettingsForm({
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-border px-6 py-4">
         {own && (
-          <ActionButton variant="danger" size="sm" disabled={busy} onClick={() => void run(() => remove.mutateAsync())}>
+          <ActionButton
+            variant="danger"
+            size="sm"
+            disabled={busy || playlistDirty}
+            onClick={() => void run(() => remove.mutateAsync())}
+          >
             {t("folderSettings.remove")}
           </ActionButton>
         )}
@@ -493,12 +568,14 @@ function Shell({
   titleId,
   name,
   path,
+  showInheritance = false,
   onClose,
   children,
 }: {
   titleId: string;
   name: string;
   path: string;
+  showInheritance?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -512,7 +589,7 @@ function Shell({
             {name}
           </h1>
           <p className={`mt-1 ${HELP}`}>
-            {t("folderSettings.appliesTo")} <bdi className="font-mono">{path}</bdi>
+            {showInheritance && t("folderSettings.appliesTo")} <bdi className="font-mono">{path}</bdi>
           </p>
         </div>
         <IconButton icon="close" label={t("common.close")} onClick={onClose} />

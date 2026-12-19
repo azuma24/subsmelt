@@ -1,3 +1,4 @@
+import type { PlaylistInput } from "../shared/youtube";
 import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
 import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-settings";
@@ -40,7 +41,6 @@ import type {
   YoutubeChannelSummary,
   YoutubePlacementReport,
   YoutubePlaylist,
-  YoutubePlaylistFields,
   YoutubePreview,
   YoutubePipeline,
   YoutubeRetryAllResult,
@@ -666,7 +666,7 @@ export const getYoutubeVideos = (playlistId: string, opts?: FetchOpts) =>
 export const previewYoutubePlaylist = (url: string, kind: "playlist" | "channel") =>
   fetchJSON<YoutubePreview>("/youtube/playlists/preview", { method: "POST", body: JSON.stringify({ url, kind }) });
 export const followYoutubePlaylist = (
-  payload: YoutubePlaylistFields & { url: string; title: string; channel?: string | null; channelId?: string | null },
+  payload: PlaylistInput & { url: string; title: string; channel?: string | null; channelId?: string | null },
 ) => fetchJSON<YoutubePlaylist>("/youtube/playlists", { method: "POST", body: JSON.stringify(payload) });
 export const previewYoutubeFolderMove = (playlistId: string, folder: string) =>
   fetchJSON<YoutubeFolderMovePlan>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/preview`, {
@@ -719,7 +719,7 @@ export const forgetYoutubeFolderMove = (playlistId: string) =>
   endYoutubeFolderMove(playlistId, "folder/move", { method: "DELETE" });
 export const getYoutubeFolderMove = (playlistId: string, opts?: FetchOpts) =>
   fetchJSON<YoutubeFolderMoveReport>(`/youtube/playlists/${encodeURIComponent(playlistId)}/folder/move`, opts);
-export const updateYoutubePlaylist = (playlistId: string, payload: Partial<YoutubePlaylistFields>) =>
+export const updateYoutubePlaylist = (playlistId: string, payload: Partial<PlaylistInput>) =>
   fetchJSON<YoutubePlaylist>(`/youtube/playlists/${encodeURIComponent(playlistId)}`, {
     method: "PUT",
     body: JSON.stringify(payload),

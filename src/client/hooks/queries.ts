@@ -250,8 +250,9 @@ export function useTranscriptCleanupQuery(jobId: number) {
   });
 }
 
-export function useYoutubePlaylistsQuery() {
+export function useYoutubePlaylistsQuery(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["youtube", "playlists"],
     queryFn: ({ signal }) => api.getYoutubePlaylists({ signal }),
     // SSE youtube:playlist refreshes this; the timer keeps "checked 6 min ago" honest.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyFolderSettings } from "../../../shared/folder-settings";
 import { renderPage } from "../../test-render";
-import { makeTask } from "../../test-fixtures";
+import { makeTask, makeYoutubePlaylist } from "../../test-fixtures";
 import { FolderSettingsDrawer } from "./FolderSettingsDrawer";
 
 test("a folder's extra languages leave out a restored task with no language and say where to give it one", () => {
@@ -55,4 +55,38 @@ test("a subfolder offers each translation extra as its parent folder or the glob
     "Flag and fix",
   ]);
   assert.match(page.html, /href="\/settings\?section=engine"/);
+});
+
+test("only the exact YouTube download folder offers the playlist's own source and target languages", () => {
+  const playlist = makeYoutubePlaylist({
+    id: "PL1",
+    title: "Talks",
+    folder: "Café/Talks",
+    captions: "creator_source",
+    subtitleTaskIds: [2],
+  });
+  const open = (folder: string) =>
+    renderPage(<FolderSettingsDrawer target={{ folder }} onClose={() => {}} />, [
+      [["settings"], { youtube_download_dir: "/My//Videos/" }],
+      [["folder-settings"], { folders: [] }],
+      [["youtube", "playlists"], { playlists: [playlist] }],
+      [
+        ["tasks"],
+        [
+          makeTask({ id: 1, target_lang: "French", lang_code: "fra" }),
+          makeTask({ id: 2, target_lang: "Dutch", lang_code: "nld", enabled: 0 }),
+        ],
+      ],
+    ]);
+  const page = open("My/Videos/Cafe\u0301/Talks");
+  assert.match(page.html, /value="creator_source" selected=""/);
+  assert.doesNotMatch(page.text, /Applies to this folder and its subfolders/);
+  assert.match(page.html, /checked=""\/>Dutch/);
+  assert.doesNotMatch(page.html, /checked=""\/>French|name="automation"/);
+  assert.match(page.text, /Subtitle quality checks/);
+  for (const folder of ["My/Videos/Café", "My/Videos/Café/Talks/Extra", "My/Videos2/Café/Talks"]) {
+    const other = open(folder);
+    assert.match(other.html, /name="automation"/);
+    assert.doesNotMatch(other.text, /Translate from creator subtitles/);
+  }
 });

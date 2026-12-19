@@ -11,6 +11,8 @@ import { ActionButton, RowActionsMenu, StatusBadge, Tabs } from "../../ui/primit
 import { InlineError } from "../../ui/QueryState";
 import { FORM_CONTROL_CLS } from "../../ui/form-classes";
 import { Icon } from "../../ui/Icon";
+import { folderPath } from "../../../shared/youtube-folders";
+import { FolderSettingsDrawer, type FolderSettingsTarget } from "../folders/FolderSettingsDrawer";
 import { Banner, Tag } from "./parts";
 import { UndoFilterBanner } from "./UndoFilterBanner";
 import { FolderMoveBanner } from "./FolderMoveBanner";
@@ -73,6 +75,8 @@ export function PlaylistDetail({
 }) {
   const { t, i18n } = useTranslation();
   const videosQuery = useYoutubeVideosQuery(playlist.id);
+  const [folderSettings, setFolderSettings] = useState<FolderSettingsTarget | null>(null);
+  const folder = folderPath(`${downloadDir}/${playlist.folder}`);
   const pipelineQuery = useYoutubePipelineQuery();
   const [blockedOffset, setBlockedOffset] = useState(0);
   const [query, setQuery] = useState("");
@@ -193,13 +197,23 @@ export function PlaylistDetail({
           <p className="text-xs leading-5 text-faint">
             {t("youtube.summary.inPlaylist", { count: listed })} · {keepLabel(playlist.backfill, t, i18n.language)}
           </p>
-          <p className="flex gap-2 text-xs leading-5 text-faint">
-            <Icon name="folder" label={t("youtube.dialog.folder")} className="mt-0.5" />
+          <div className="flex items-center gap-2 text-xs leading-5 text-faint">
+            <Icon name="folder" label={t("youtube.dialog.folder")} />
             <span className="min-w-0 [overflow-wrap:anywhere]">
-              {downloadDir}/{playlist.folder}
+              {folder}
               {unmounted && <span className="text-danger"> · {t("youtube.summary.unmounted")}</span>}
             </span>
-          </p>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="inline-flex min-h-touch shrink-0 items-center justify-center gap-2 rounded-sm px-3 font-medium text-accent hover:bg-surface-highlight"
+              onClick={() => setFolderSettings({ folder, playlistId: playlist.id })}
+            >
+              <Icon name="settings" size={16} />
+              <span className="sr-only md:not-sr-only">{t("folderSettings.button")}</span>
+            </button>
+          </div>
+          <FolderSettingsDrawer target={folderSettings} onClose={() => setFolderSettings(null)} />
           {counts.all > 0 && (
             <div className="flex h-2 overflow-hidden rounded-full bg-surface-highlight" aria-hidden="true">
               {BAR_SEGMENTS.map(({ filter: f, color }) => (

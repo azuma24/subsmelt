@@ -57,3 +57,18 @@ test("the playlist list tags only shared playlists, with the same words as its f
   assert.equal((list(true).match(/Shared with knowledge base/g) ?? []).length, 2);
   assert.equal((list(false).match(/Shared with knowledge base/g) ?? []).length, 1);
 });
+
+test("new follows offer creator subtitles above More and edits keep the saved source strategy", () => {
+  const { html, text } = dialog();
+  assert.match(html, /value="creator_source" selected=""/);
+  assert.ok(html.indexOf("Subtitle source") < html.indexOf("<details"));
+  assert.match(text, /Whisper runs only if no usable creator subtitles/);
+  assert.match(text, /detects the source language for each video/);
+  assert.match(text, /Add a language/);
+  assert.match(html, /<option value="sw">Swahili<\/option>/);
+  assert.match(html, /<option value="tw">Twi<\/option>/);
+  assert.match(html, /<option value="other">Other language/);
+  for (const captions of ["prefer_youtube", "whisper_only", "creator_source"] as const) {
+    assert.match(dialog({ ...playlist(true), captions }).html, new RegExp(`value="${captions}" selected=""`));
+  }
+});

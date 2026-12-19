@@ -712,9 +712,22 @@ The YouTube flow runs like this:
    for the operator.
 3. The video lane downloads the media into `youtube_download_dir`, a folder
    inside `MEDIA_DIR` (`download.ts`).
-4. The subtitle step (`subtitles.ts`) fetches YouTube captions or asks Whisper
-   (`whisper.ts`), as the playlist's `captions` setting says. It then creates
-   translation jobs for the playlist's tasks.
+4. The subtitle step (`subtitles.ts`) reuses the saved source if present.
+   New follows default to `creator_source`. SubSmelt tries creator tracks in
+   the spoken language first, then other uploads. It skips automatic captions
+   and live chat. It saves the first usable SRT beside the media. A failed
+   fetch goes through the normal retry policy. Whisper runs only if no track
+   produces usable text. Each translation in `subtitleTaskIds` uses that one
+   source. The subtitle plan records its language in `spoken`. Whisper detects
+   the audio language per video in this mode. The translation queue detects
+   the source from the cues for jobs under the YouTube download folder,
+   leaving any fixed source on the library task unchanged.
+   Existing follows retain their strategy. `prefer_youtube` can download
+   creator tracks separately for each target. `whisper_only` skips YouTube
+   captions. The follow dialog and the playlist's folder settings both edit
+   the same playlist fields. Both can submit new targets in `subtitleLanguages`.
+   The server reuses matching tasks and saves new ones with library scans
+   disabled in the same transaction as the playlist.
 5. `onSubtitlesComplete` is the only way out of `translating`. It writes the
    note into the notes folder, `/notes` (`NOTES_ROOT` in `store.ts`, `note-export.ts`). The video then moves to
    `done`, or to `failed` when one of its translations failed.
@@ -722,7 +735,7 @@ The YouTube flow runs like this:
 An ordinary failure retries after 10 minutes, 1 hour, and 6 hours, and the
 fourth failure sets `failed`. A video whose subtitles cannot be made yet, for
 example because the backend is away, looks again after 2 minutes. If that pass
-asked YouTube for captions and failed, it looks again after 1 hour
+asked YouTube for captions before waiting for the backend, it looks again after 1 hour
 (`NOT_YET_AFTER_YOUTUBE_MS`). An active cooldown replaces both waits. A date
 lookup that finds nothing asks again after 1 hour, doubling up to 7 days. A
 check, a filter change and the Shorts and live switch each ask for at most 20
