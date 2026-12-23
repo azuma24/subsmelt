@@ -37,6 +37,26 @@ There are two places to work with lists:
 - **Settings → Corrections** shows every list, the folders each one is on, and
   its rules. Use it for an overview or for bulk editing.
 
+## Move corrections to another installation
+
+1. Open **Settings → Corrections** on the original installation. Once your
+   edits have saved, choose **Export JSON**. Copy `subsmelt-corrections.json`
+   to the computer you use to open the new installation.
+2. On the new installation, open **Settings → Corrections → Import JSON**
+   and select that file.
+3. Check the list names and folders, then confirm **Import JSON**. Wait for
+   **Saved** before closing the page.
+
+The export includes all saved lists in order, including disabled lists, rule
+options, language filters and file exceptions. It contains no connection
+settings, API keys or subtitle files. Folder and file names are relative to
+the media directory. If your new library has a different layout, adjust
+the folders before running any jobs. **Whole library** still applies everywhere.
+
+Import appends new lists. Importing the same file twice skips identical lists.
+If the same ID has different settings or the rules conflict, the entire import
+stops and your existing lists stay intact. Importing alone rewrites no subtitles.
+
 ## Fixing a word you spot ("Fix everywhere")
 
 [Live Preview](processing-workflows.md#watch-a-translation) is read-only.
@@ -169,10 +189,15 @@ You can type the three pairs one by one, or paste them in one go.
 
 ## Storage
 
-Lists are stored in `config.json` under `correction_rule_sets`, as a JSON
-array of `{ id, name, enabled, paths, rules: [{ id, find, replace, stage, match,
-caseSensitive, languages, enabled }] }` (`stage`: `source`, `output` or
-`both`; `match`: `word`, `phrase` or `regex`). The matching code is
+SubSmelt stores the lists as a JSON string in `settings.correction_rule_sets`
+in `CONFIG_DIR/config.json` (`/app/config/config.json` in Docker). The exported
+file contains the decoded JSON array. Keep the full configuration private
+because it can contain credentials.
+
+Each list has `id`, `name`, `enabled`, `paths` and `rules`. Each rule has `id`,
+`find`, `replace`, `stage` (`source`, `output` or `both`), `match` (`word`,
+`phrase` or `regex`), `caseSensitive`, `languages` and `enabled`. A rule can
+also have `confirm` and `except`. The matching code is
 `src/shared/corrections.ts`, and the file rewriting is `src/server/corrections.ts`.
 The UI lives in `src/client/features/corrections/` (the list editor, the
 Library panel block, and the draft and save logic).

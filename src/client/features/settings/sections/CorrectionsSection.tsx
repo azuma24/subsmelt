@@ -9,6 +9,7 @@ import { useToast } from "../../../ui/Toast";
 import { useConfirm } from "../../../ui/ConfirmModal";
 import { flattenFolderTree } from "../media-sources/model";
 import { issueText } from "../../corrections/issues";
+import { CorrectionFiles } from "../../corrections/CorrectionFiles";
 import { ListEditor } from "../../corrections/ListEditor";
 import { newList } from "../../corrections/model";
 import {
@@ -113,6 +114,11 @@ export function CorrectionsSection({ settings, updateAndSave, keepMine, held }: 
   return (
     <div data-testid="primary-content" className="space-y-4">
       <p className="text-xs leading-6 text-faint">{t("settings.corrections.hint")}</p>
+      <CorrectionFiles
+        lists={draft.lists}
+        disabled={draft.dirty || held || draft.errors.length > 0}
+        onImport={(additions) => changeLists((lists) => [...lists, ...additions])}
+      />
       {draft.lists.length === 0 && <p className="text-xs text-faint">{t("settings.corrections.noLists")}</p>}
       {draft.lists.map((list) => (
         <ListEditor

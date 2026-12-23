@@ -6,6 +6,8 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+- Move correction lists between installations with **Export JSON** and **Import JSON** under **Settings → Corrections**. The file includes folder assignments, language filters and exceptions. Existing lists stay intact.
+
 ## [1.0.7] — 2026-12-19
 
 This app release uses the existing [Whisper backend 1.0.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.0).

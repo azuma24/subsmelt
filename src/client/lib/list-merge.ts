@@ -38,7 +38,9 @@ const CONNECTION_IDENTITY = ["provider", "endpoint", "apiKey"];
 /** Value lists where empty means every value, so empty and some values do not join as sets. */
 const EMPTY_MEANS_ALL = new Set(["languages"]);
 
-function same(a: Json | undefined, b: Json | undefined): boolean {
+export { same as sameJson };
+
+function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => same(item, b[i]));
   if (isRecord(a) && isRecord(b)) {
