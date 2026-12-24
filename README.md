@@ -6,7 +6,7 @@ Translate subtitles into multiple languages with a local model or a cloud
 provider. Open [live Preview](docs/processing-workflows.md#watch-a-translation)
 to read translated lines as they arrive.
 
-Current release [**1.0.7**](https://github.com/azuma24/subsmelt/releases/tag/v1.0.7) ·
+Current release [**1.0.8**](https://github.com/azuma24/subsmelt/releases/tag/v1.0.8) ·
 [Docker image](https://github.com/users/azuma24/packages/container/package/subsmelt) ·
 [Changelog](CHANGELOG.md) · [Update an existing installation](#update-an-existing-installation)
 
@@ -21,7 +21,7 @@ media folder and create the `notes` directory beside `compose.yaml`.
 ```yaml
 services:
   subsmelt:
-    image: ghcr.io/azuma24/subsmelt:1.0.7
+    image: ghcr.io/azuma24/subsmelt:1.0.8
     container_name: subsmelt
     init: true
     ports:

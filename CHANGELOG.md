@@ -6,7 +6,14 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
-- Move correction lists between installations with **Export JSON** and **Import JSON** under **Settings → Corrections**. The file includes folder assignments, language filters and exceptions. Existing lists stay intact.
+## [1.0.8] — 2026-12-24
+
+This app release uses the existing [Whisper backend 1.0.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.0).
+
+### Corrections
+
+- Move correction lists between installations from **Settings → Corrections**. **Export JSON** saves `subsmelt-corrections.json` with rule order, folder assignments, language filters, exceptions and enabled states. Connection settings and API keys stay on the original installation.
+- **Import JSON** shows which folders each list will apply to before you confirm. It adds new lists, skips identical lists and stops if rules conflict. Existing lists stay intact.
 
 ## [1.0.7] — 2026-12-19
 
