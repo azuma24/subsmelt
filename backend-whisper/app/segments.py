@@ -1,12 +1,32 @@
 from __future__ import annotations
 
 import math
+import os
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
 
-from .word_timing import CLAUSE_END, MIN_CUE_S, SENTENCE_END, Word, word_runs
+from .word_timing import CLAUSE_END, MAX_GAP_S, MIN_CUE_S, SENTENCE_END, Word, word_runs
+
+
+def _load_segmenter():
+    mode = os.environ.get("SUBSMELT_NATIVE")
+    if mode == "off":
+        return None
+    try:
+        from . import _segmenter as native
+
+        if not callable(getattr(native, "align_words", None)) or not callable(getattr(native, "split_words", None)):
+            raise ImportError("Missing native segmenter function")
+        return native
+    except ImportError:
+        if mode == "required":
+            raise
+        return None
+
+
+_segmenter = _load_segmenter()
 
 
 @dataclass(frozen=True)
@@ -48,10 +68,21 @@ def _attaches(previous: str, text: str) -> bool:
 
 def _aligned_words(item: object, text: str, start: float, end: float) -> tuple[Word, ...]:
     """Keep the source spacing and punctuation. An incomplete alignment falls back as a whole cue."""
+    words = getattr(item, "words", None) or ()
+    if not words:
+        return ()
+    if _segmenter and isinstance(words, (list, tuple)) and math.isfinite(start) and math.isfinite(end):
+        try:
+            raw = [(getattr(w, "word", getattr(w, "text", "")), w.start, w.end) for w in words]
+            return tuple(Word(*word) for word in _segmenter.align_words(text, start, end, raw, _attaches))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            # Nonstandard tokens (e.g. a timestamp as text) need Python's coercion rules.
+            pass
+
     aligned: list[Word] = []
     cursor = 0
     last_start = -math.inf
-    for word in getattr(item, "words", None) or ():
+    for word in words:
         raw_text = getattr(word, "word", getattr(word, "text", ""))
         if not isinstance(raw_text, str):
             return ()
@@ -162,6 +193,19 @@ def clamp_to_duration(
     return clamped
 
 
+def _timed_cues(words: Sequence[Word], max_duration: float) -> Iterable[Segment]:
+    if _segmenter:
+        try:
+            raw = [(word.text, word.start, word.end) for word in words]
+            cues = _segmenter.split_words(raw, max_duration, MAX_GAP_S, SENTENCE_END, CLAUSE_END)
+            return (Segment(start, end, text) for text, start, end in cues)
+        except (TypeError, ValueError, OverflowError):
+            # Python strings can contain lone surrogates that cannot enter Rust.
+            pass
+    runs = word_runs(words, lambda run: run[-1].end - run[0].start > max_duration)
+    return (Segment(run[0].start, run[-1].end, "".join(word.text for word in run).strip()) for run in runs)
+
+
 def split_long_segments(
     segments: Sequence[Segment], max_duration: float | None, *, audio_duration: float | None = None
 ) -> list[Segment]:
@@ -180,8 +224,7 @@ def split_long_segments(
             result.append(segment)
             continue
         if segment.words:
-            for run in word_runs(segment.words, lambda run: run[-1].end - run[0].start > max_duration):
-                cue = Segment(run[0].start, run[-1].end, "".join(word.text for word in run).strip())
+            for cue in _timed_cues(segment.words, max_duration):
                 if cue.duration < min_duration:
                     short_cues.append((len(result), segment.end))
                 result.append(cue)

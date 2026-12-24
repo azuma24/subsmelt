@@ -23,11 +23,8 @@ function translates(index: LibraryIndex, srtPath: string): (task: TranslationTas
   const preferred = preferredChinese();
   const suffix = langSuffixOf(stem);
   const language = suffix ? resolvedLanguage(suffix, preferred) : null;
-  return (task: TranslationTask) => {
-    const alreadyInTargetLanguage = taskTargetLanguage(task, preferred) === language;
-    const outputShownAsDone = index.existingOutput(srtPath, task) !== null;
-    return !alreadyInTargetLanguage || outputShownAsDone;
-  };
+  return (task: TranslationTask) =>
+    taskTargetLanguage(task, preferred) !== language || index.existingOutput(srtPath, task) !== null;
 }
 
 /**

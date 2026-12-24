@@ -3,6 +3,7 @@
  * from Netflix's Timed Text Style Guides at partnerhelp.netflixstudios.com
  * (the article ids below), checked 2026-12-08.
  */
+import { native } from "../native.js";
 import { decodeNumericReferences, visibleCueText } from "./cues.js";
 
 export const SRT_OR_VTT = "srt";
@@ -100,7 +101,7 @@ export function visibleText(text: string): string {
   return decodeNumericReferences(unmarked).replace(NAMED_REFERENCE, (_, name: string) => NAMED_REFERENCES[name]);
 }
 
-function textWidth(text: string, limits: ScriptLimits): number {
+export function textWidth(text: string, limits: ScriptLimits): number {
   let width = 0;
   for (const char of text) {
     if (limits.uncounted?.test(char)) continue;
@@ -113,6 +114,37 @@ export function lineWidth(line: string, limits: ScriptLimits): number {
   return textWidth(visibleText(line).trim(), limits);
 }
 
-export function lineWidths(text: string, limits: ScriptLimits): number[] {
-  return text.split("\n").map((line) => lineWidth(line, limits));
+export interface Widths {
+  total: number;
+  widest: number;
+  /** Undefined when a long line needs the full word and markup-aware wrapper. */
+  wrapped?: string;
+}
+
+export function measureText(text: string, limits: ScriptLimits): Widths {
+  let total = 0;
+  let widest = 0;
+  for (const line of text.split("\n")) {
+    const width = lineWidth(line, limits);
+    total += width;
+    widest = Math.max(widest, width);
+  }
+  return { total, widest };
+}
+
+export function measureTexts(texts: string[], limits: ScriptLimits, wrap: boolean): Widths[] {
+  const batch = native?.measureCues(texts, limits.halfWidth, limits === THAI, wrap ? limits.lineWidth : 0);
+  return texts.map((text, index) => {
+    // Four numbers per cue. Negative widths require the subtitle decoder, negative
+    // offsets require full word segmentation. Zero offsets mean keep the original.
+    const offset = index * 4;
+    if (!batch || batch[offset] < 0) return measureText(text, limits);
+    const widths: Widths = { total: batch[offset], widest: batch[offset + 1] };
+    const start = batch[offset + 2];
+    if (wrap && start >= 0 && widths.widest > limits.lineWidth) {
+      const line = text.trim();
+      widths.wrapped = start ? `${line.slice(0, start)}\n${line.slice(batch[offset + 3])}` : text;
+    }
+    return widths;
+  });
 }

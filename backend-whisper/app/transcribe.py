@@ -227,11 +227,11 @@ def run_transcription_streaming(
                 yield _timing(timings, checkpoint_hit)
             else:
                 segments, info = checkpoint.output()
+            active, started = "render", time.monotonic()
             segments = _segments_for_request(segments, info, request, engine)
             _raise_if_cancelled(is_cancelled)
             if revision is not None and _input_revision(input_path) != revision:
                 raise RuntimeError("Media file changed during transcription")
-            active, started = "render", time.monotonic()
             result = _finalize(segments, info, request)
             timings[active] = elapsed_ms(started)
     except Exception:

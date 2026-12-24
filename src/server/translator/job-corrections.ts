@@ -1,10 +1,10 @@
 import {
   type CompiledCorrection,
   type CorrectionCounts,
-  correctCueText,
   splitChecked,
   totalCorrections,
 } from "../../shared/corrections.js";
+import { correctCueText } from "../correction-matcher.js";
 import { isAbort } from "./chunk-translator.js";
 import { askConnection, checkCorrections } from "./correction-check.js";
 import type { TranslationJob } from "./translation-job.js";

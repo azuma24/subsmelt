@@ -81,3 +81,9 @@ backend-whisper/packaging/windows/vendor/
 
 # Local transcription test fixtures (not committed)
 test data/
+
+# Rust build output
+/native/target/
+/native/subsmelt.node*
+/backend-whisper/native/target/
+/backend-whisper/app/_segmenter.so

@@ -74,6 +74,11 @@ export interface CompiledCorrection {
   pattern: RegExp;
 }
 
+/** An optional lookup for skipping rules that cannot match the current plain text. */
+export interface CorrectionMatcher {
+  nextIndex(text: string, start: number): number;
+}
+
 /** Replacements made, by rule id. A rule with no replacements is absent. */
 export type CorrectionCounts = Record<string, number>;
 
@@ -202,6 +207,7 @@ function mapPlain(
 }
 
 function applyToPlain(text: string, item: CompiledCorrection, counts: CorrectionCounts): string {
+  if (item.rule.caseSensitive && item.rule.match !== "regex" && !text.includes(item.rule.find)) return text;
   let replaced = 0;
   const out = mapPlain(text, item, (_match, replacement) => {
     replaced++;
@@ -250,11 +256,17 @@ export function correctCueText(
   text: string,
   rules: readonly CompiledCorrection[],
   counts: CorrectionCounts = {},
+  matcher?: CorrectionMatcher,
 ): { text: string; counts: CorrectionCounts } {
   if (!rules.length || !text) return { text, counts };
   const out = eachPlain(text, (plain) => {
     let next = plain;
-    for (const item of rules) next = applyToPlain(next, item, counts);
+    for (let i = 0; i < rules.length; i++) {
+      // A replacement may introduce another rule's search term.
+      if (matcher) i = matcher.nextIndex(next, i);
+      if (i >= rules.length) break;
+      next = applyToPlain(next, rules[i], counts);
+    }
     return next;
   });
   return { text: out, counts };

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { type CompiledCorrection, correctCueText } from "../../shared/corrections.js";
+import type { CompiledCorrection } from "../../shared/corrections.js";
+import { correctCueText } from "../correction-matcher.js";
 import {
   type ActiveReviewMode,
   isReviewIssue,

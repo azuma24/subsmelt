@@ -101,6 +101,9 @@ try {
     & (Join-Path $WinDir "fetch-vendor.ps1") @vendorArgs
 
     # --- 4. pyinstaller ---
+    Info "building the native subtitle segmenter"
+    & $VenvPy native/build.py
+    if ($LASTEXITCODE -ne 0) { Die "Native segmenter build failed" }
     Info "building onedir bundle with PyInstaller"
     & $VenvPy -m PyInstaller $SpecPath --clean --noconfirm
     if ($LASTEXITCODE -ne 0) { Die "PyInstaller build failed" }

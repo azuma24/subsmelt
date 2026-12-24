@@ -44,11 +44,12 @@ export class LibraryIndex {
 
   /** The output a task already wrote for a subtitle, under any name the task writes. */
   existingOutput(srtPath: string, task: TranslationTask): string | null {
-    return (
-      taskOutputNames(srtPath, task)
-        .map((name) => this.scannedPath(path.join(path.dirname(srtPath), name)))
-        .find(Boolean) ?? null
-    );
+    const dir = path.dirname(srtPath);
+    for (const name of taskOutputNames(srtPath, task)) {
+      const file = this.scannedPath(path.join(dir, name));
+      if (file) return file;
+    }
+    return null;
   }
 
   /** A subtitle the intake extracted from its video during this walk. */

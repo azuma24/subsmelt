@@ -64,6 +64,12 @@ fi
 exec "$root/$flavor/bin/nemo-speech" "$@"
 EOF
 
+FROM rust:1.93.1-slim-bookworm AS segmenter
+WORKDIR /build
+COPY native/Cargo.toml native/Cargo.lock native/build.rs ./
+COPY native/src ./src
+RUN PYO3_NO_PYTHON=1 cargo build --release --locked
+
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -79,6 +85,8 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY --from=segmenter /build/target/release/libsubsmelt_segmenter.so ./app/_segmenter.so
+RUN python -c "from app._segmenter import align_words, split_words"
 
 ENV HF_HOME=/models
 ENV XDG_CACHE_HOME=/models

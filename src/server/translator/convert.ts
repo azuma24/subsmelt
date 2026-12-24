@@ -1,5 +1,6 @@
 import { parseAss, stringifyAss, type AssLine, type AssSection, type AssValue } from "./ass.js";
 import { parseSrtVtt, stringifySubtitle, type SubtitleNode } from "./srt-vtt.js";
+import { native } from "../native.js";
 import { errorMessage } from "../errors.js";
 
 /** The parsed shape of a single subtitle cue shared across the translator. */
@@ -238,6 +239,16 @@ export function convertSubtitle(content: string, fromExt: string, toExt: string)
   }
   if (typeof content !== "string" || content.trim() === "") {
     throw new Error("Subtitle content is empty");
+  }
+
+  if (
+    native &&
+    (from === "srt" || from === "vtt") &&
+    (to === "srt" || to === "vtt") &&
+    !/[\uD800-\uDFFF]/u.test(content)
+  ) {
+    const converted = native.convertSubtitles(content, from === "vtt", to === "vtt");
+    if (converted !== null) return converted;
   }
 
   let parsed: ParsedSubtitle;

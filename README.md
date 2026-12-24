@@ -218,12 +218,26 @@ translation, it saves the note before cleanup.
 
 ```bash
 npm ci
+npm run build:native  # optional for source installs, requires Rust 1.93 or newer
 npm run dev        # API and Vite dev server
 npm run lint       # Biome and TypeScript checks
 npm test
 npx playwright install chromium
 npm run test:browser
 ```
+
+The Docker images build the Rust modules automatically. For local development,
+rebuild after changing Rust code. Run `npm run build:native` at the repository
+root and `python native/build.py` in `backend-whisper/` using the backend's
+Python environment. Both apps work without the modules. Set
+`SUBSMELT_NATIVE=off` to compare the fallback paths or `SUBSMELT_NATIVE=required`
+to fail at startup if a module cannot load.
+
+The server uses Rust for standard library filename matching, large literal
+correction lists, cue measurements, line wrapping and common SRT/WebVTT
+parsing and conversion. Custom filename patterns, JavaScript regular expressions,
+complex subtitle blocks and ASS/SSA keep their existing handlers. The Whisper
+module aligns timed words and splits long segments after transcription.
 
 Browser tests start isolated app instances with temporary state and a local model
 stub. They cover saving settings, failed saves, stop/cancel, and reconnect.

@@ -6,6 +6,8 @@
  * file with nothing usable parses to no cues at all.
  */
 
+import { native } from "../native.js";
+
 export interface SubtitleCueNode {
   type: "cue";
   data: {
@@ -75,6 +77,19 @@ export function parseSrtVtt(
   onInvalidTiming?: (line: number) => void,
 ): SubtitleNode[] {
   const nodes: SubtitleNode[] = [];
+  // A lone surrogate would be replaced when converting to UTF-8.
+  if (native && !/[\uD800-\uDFFF]/u.test(content)) {
+    const parsed = native.parseSubtitles(content, format === "WebVTT");
+    if (parsed) {
+      if (parsed.header) nodes.push({ type: "header", data: parsed.header });
+      for (const [i, text] of parsed.texts.entries()) {
+        const data: SubtitleCueNode["data"] = { start: parsed.starts[i], end: parsed.ends[i], text };
+        if (parsed.settings[i]) data.settings = parsed.settings[i];
+        nodes.push({ type: "cue", data });
+      }
+      return nodes;
+    }
+  }
   const lines = content.replace(/^﻿/, "").split(/\r?\n/);
   const vtt = format === "WebVTT" || /^\s*WEBVTT(?:\s|$)/.test(content);
   let state: State = "header";
@@ -84,8 +99,9 @@ export function parseSrtVtt(
   const flushCue = () => {
     if (!cue) return;
     while (buffer.length > 0 && buffer[buffer.length - 1] === "") buffer.pop();
-    while (buffer.length > 0 && buffer[0] === "") buffer.shift();
-    nodes.push({ type: "cue", data: { ...cue, text: buffer.join("\n") } });
+    const first = buffer.findIndex((line) => line !== "");
+    const text = (first > 0 ? buffer.slice(first) : buffer).join("\n");
+    nodes.push({ type: "cue", data: { ...cue, text } });
     cue = null;
     buffer = [];
   };

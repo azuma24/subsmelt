@@ -1,4 +1,4 @@
-import { lineWidth, visibleText, type ScriptLimits } from "./quality-profile.js";
+import { lineWidth, textWidth, visibleText, type ScriptLimits } from "./quality-profile.js";
 
 interface Unit {
   text: string;
@@ -19,13 +19,14 @@ const TOKEN = /<[^>\n]*>|\{[^}\n]*\}|\s+|[\s\S]/gu;
  * Breaks a cue with a line too wide into at most `maxLines` lines. A cue that
  * fits in no such split keeps its text exactly, and stays flagged.
  */
-export function rewrapLongLines(text: string, limits: ScriptLimits): string {
-  const fits = (line: string) => lineWidth(line, limits) <= limits.lineWidth;
+export function rewrapLongLines(text: string, limits: ScriptLimits, widest?: number): string {
+  if (widest !== undefined && widest <= limits.lineWidth) return text;
   const lines = text.split("\n");
   // Each speaker's line starts a line of its own, so a cue with two speakers has no line to spare.
-  if (lines.every(fits) || speakers(lines) > 1) return text;
-  const split = twoLineSplit(breakUnits(joinLines(lines, limits.cjk), limits), limits);
-  return split && split.length <= limits.maxLines ? split.join("\n") : text;
+  if (limits.maxLines < 2 || speakers(lines) > 1) return text;
+  if (widest === undefined && lines.every((line) => lineWidth(line, limits) <= limits.lineWidth)) return text;
+  const joined = joinLines(lines, limits.cjk);
+  return twoLineSplit(joined, limits) ?? text;
 }
 
 const speakers = (lines: string[]) =>
@@ -88,18 +89,47 @@ function keepTogether(units: Unit[]): Unit[] {
   return kept;
 }
 
-const joinUnits = (units: Unit[]) =>
-  units.map((unit, i) => unit.text + (i < units.length - 1 ? unit.separator : "")).join("");
+interface Split {
+  start: number;
+  end: number;
+  top: number;
+  imbalance: number;
+  punctuated: boolean;
+}
 
-function twoLineSplit(units: Unit[], limits: ScriptLimits): string[] | null {
-  const splits = [];
-  for (let at = 1; at < units.length; at++) {
-    const lines = [joinUnits(units.slice(0, at)), joinUnits(units.slice(at))];
-    const [top, bottom] = lines.map((line) => lineWidth(line, limits));
-    if (top > limits.lineWidth || bottom > limits.lineWidth) continue;
-    splits.push({ lines, top, imbalance: Math.abs(top - bottom), punctuated: BREAK_AFTER.test(lastChar(lines[0])) });
+function preferred(candidate: Split, best: Split): boolean {
+  if (candidate.punctuated !== best.punctuated) return candidate.punctuated;
+  if (candidate.imbalance !== best.imbalance) return candidate.imbalance < best.imbalance;
+  return candidate.top < best.top;
+}
+
+function twoLineSplit(text: string, limits: ScriptLimits): string | null {
+  // Plain text widths are additive. A break can remove only one separator,
+  // so reject an impossible cue before invoking the CJK word segmenter.
+  const plain = !/[<{&]/.test(text);
+  const total = plain ? textWidth(text, limits) : 0;
+  const excess = total - 2 * limits.lineWidth;
+  if (excess > 0 && !text.match(/\s+/gu)?.some((gap) => textWidth(gap, limits) >= excess)) return null;
+
+  const units = breakUnits(text, limits);
+  let best: Split | undefined;
+  let cursor = 0;
+  let prefix = 0;
+  for (let i = 0; i < units.length - 1; i++) {
+    const unit = units[i];
+    const start = cursor + unit.text.length;
+    const end = start + unit.separator.length;
+    cursor = end;
+    // Markup and character references can hide spaces at a line edge. Measure
+    // those halves with the full subtitle decoder, preserving its trim rules.
+    const top = plain ? prefix + textWidth(unit.text, limits) : lineWidth(text.slice(0, start), limits);
+    if (plain) prefix = top + textWidth(unit.separator, limits);
+    if (top > limits.lineWidth) continue;
+    const bottom = plain ? total - prefix : lineWidth(text.slice(end), limits);
+    if (bottom > limits.lineWidth) continue;
+    const punctuated = BREAK_AFTER.test(plain ? unit.text : lastChar(text.slice(0, start)));
+    const split = { start, end, top, imbalance: Math.abs(top - bottom), punctuated };
+    if (!best || preferred(split, best)) best = split;
   }
-  const punctuated = splits.filter((split) => split.punctuated);
-  const pool = punctuated.length > 0 ? punctuated : splits;
-  return pool.sort((a, b) => a.imbalance - b.imbalance || a.top - b.top)[0]?.lines ?? null;
+  return best ? `${text.slice(0, best.start)}\n${text.slice(best.end)}` : null;
 }

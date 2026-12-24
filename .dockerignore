@@ -30,3 +30,9 @@ backend-whisper/.pytest_cache
 *.tar
 *.tar.gz
 *.tgz
+
+native/target
+native/subsmelt.node*
+backend-whisper/native/target
+backend-whisper/app/_segmenter.so
+backend-whisper/app/_segmenter.pyd

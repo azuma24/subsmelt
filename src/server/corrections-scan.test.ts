@@ -117,6 +117,22 @@ test("a folder scan finds the sources a source rule changes, with counts, sample
   assert.match(fs.readFileSync(talk, "utf8"), /Serenity/);
 });
 
+test("a shared correction index keeps folder exceptions and stages separate", () => {
+  const rules = [
+    ...Array.from({ length: 40 }, (_, i) => rule(`unused${i}`, "other")),
+    rule("Serenity", "Sereniti", { except: ["AnKor/Talk.en.srt"] }),
+    rule("賽瑞尼", "Sereniti", { stage: "output", languages: ["chi"], match: "phrase" }),
+  ];
+  const report = scanForCorrections(library(), rules, { folders: [""] });
+  assert.deepEqual(
+    report.matches.map((match) => [match.relative, match.count]),
+    [
+      ["AnKor/Talk.chi.srt", 2],
+      ["Movies/Film.en.srt", 1],
+    ],
+  );
+});
+
 test("output rules look only at translations, filtered by language", () => {
   const out = rule("賽瑞尼", "Sereniti", { stage: "output", match: "phrase" });
   assert.deepEqual(

@@ -57,7 +57,7 @@ jobs:
       - name: Check bundled runtimes
         run: |
           app="$RUNNER_TEMP/build/dist/whisper-server"
-          for f in whisper-server nemo-speech/bin/nemo-speech ffmpeg/ffmpeg ffmpeg/ffprobe \
+          for f in whisper-server nemo-speech/bin/nemo-speech ffmpeg/ffmpeg ffmpeg/ffprobe _internal/app/_segmenter.so \
                    _internal/opencc/config/s2twp.json _internal/opencc/config/t2s.json _internal/opencc/dictionary/TWPhrases.txt; do
             [[ -e "$app/$f" ]] || { echo "::error::build did not bundle $f"; exit 1; }
           done
@@ -76,6 +76,8 @@ jobs:
       # answer and find the bundled nemo-speech; a tiny Whisper transcription
       # through the bundled ffmpeg loads the OpenCC dictionaries too.
       - name: Smoke test frozen server
+        env:
+          SUBSMELT_NATIVE: required
         run: |
           app="$RUNNER_TEMP/build/dist/whisper-server/whisper-server"
           export SUBSMELT_DATA_DIR="$RUNNER_TEMP/data" SUBSMELT_WHISPER_MODEL_DIR="$RUNNER_TEMP/models"

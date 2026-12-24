@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   compileCorrectionsFor,
-  correctCueText,
   correctionRuleError,
   totalCorrections,
   type CompiledCorrection,
   type CorrectionRule,
 } from "../shared/corrections.js";
+import { correctCueText } from "./correction-matcher.js";
 import type { ScanResult } from "../shared/scan.js";
 import type { ApplyReport, ScanMatch, ScanReport } from "../shared/corrections.js";
 import { correctSubtitleContent, correctSubtitleFile, mediaRelativePath } from "./corrections.js";
@@ -107,11 +107,22 @@ function clip(text: string, at: number): string {
   return `${start > 0 ? "…" : ""}${flat.slice(start, start + SAMPLE_CHARS)}${start + SAMPLE_CHARS < flat.length ? "…" : ""}`;
 }
 
-function rulesFor(target: CorrectionTarget, rules: readonly CorrectionRule[]): CompiledCorrection[] {
-  // A rule set to leave this file alone (an exception from an earlier fix) skips it here too.
-  const relative = mediaRelativePath(target.path);
-  const apply = rules.filter((rule) => !(relative !== null && rule.except?.includes(relative)));
-  return target.kind === "source" ? compile(apply, "source") : compile(apply, "output", target.langCodes);
+/** Share compiled patterns across a scan, but apply path exceptions separately for every file. */
+function rulesForScan(rules: readonly CorrectionRule[]) {
+  const cache = new Map<string, CompiledCorrection[]>();
+  const hasExceptions = rules.some((rule) => rule.except?.length);
+  return (target: CorrectionTarget): CompiledCorrection[] => {
+    const key = JSON.stringify([target.kind, target.langCodes]);
+    let compiled = cache.get(key);
+    if (!compiled) {
+      compiled = compile(rules, target.kind, target.langCodes);
+      cache.set(key, compiled);
+    }
+    if (!hasExceptions) return compiled;
+    const relative = mediaRelativePath(target.path);
+    if (relative === null || !compiled.some(({ rule }) => rule.except?.includes(relative))) return compiled;
+    return compiled.filter(({ rule }) => !rule.except?.includes(relative));
+  };
 }
 
 /** What the rules would change in one file, without writing it. */
@@ -161,6 +172,7 @@ export function scanForCorrections(
 ): ScanReport {
   requireCompleteScan(library);
   checkRules(rules);
+  const rulesFor = rulesForScan(rules);
   const wanted = scope.files ? new Set(scope.files.map((f) => path.resolve(f))) : null;
   const inScope = correctionTargets(library).filter((target) => {
     const relative = mediaRelativePath(target.path);
@@ -170,7 +182,7 @@ export function scanForCorrections(
   });
   const matches: ScanMatch[] = [];
   for (const target of inScope.slice(0, MAX_FILES)) {
-    const compiled = rulesFor(target, rules);
+    const compiled = rulesFor(target);
     if (!compiled.length) continue;
     try {
       const match = scanFile(target, compiled);
@@ -205,6 +217,7 @@ export function applyCorrections(
 ): AppliedCorrections {
   requireCompleteScan(library);
   checkRules(rules);
+  const rulesFor = rulesForScan(rules);
   const targets = new Map(correctionTargets(library).map((target) => [path.resolve(target.path), target]));
   const results: ApplyReport["results"] = [];
   const requeue: number[] = [];
@@ -214,7 +227,7 @@ export function applyCorrections(
       results.push({ path: file, total: 0, error: "not a subtitle in the library" });
       continue;
     }
-    const result = correctSubtitleFile(target.path, rulesFor(target, rules));
+    const result = correctSubtitleFile(target.path, rulesFor(target));
     results.push({ path: target.path, total: result.total, ...(result.error ? { error: result.error } : {}) });
     if (target.kind === "output" && result.total > 0) recountOutputOwner(target.path);
     if (retranslate && target.kind === "source" && result.total > 0) requeue.push(...target.jobs.map((job) => job.id));

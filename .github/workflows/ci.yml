@@ -35,11 +35,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Exercise the source-only fallback on the oldest supported Node.
+      - name: Build Rust subtitle engine
+        if: matrix.node == '26'
+        run: |
+          cargo fmt --check --manifest-path native/Cargo.toml
+          cargo clippy --locked --manifest-path native/Cargo.toml -- -D warnings
+          npm run build:native
+
       # Biome (lint + format check) and both TypeScript projects.
       - name: Lint and typecheck
         run: npm run lint
 
       - name: Test
+        env:
+          SUBSMELT_NATIVE: ${{ matrix.node == '26' && 'required' || 'off' }}
         run: npm test
 
       - name: Build
@@ -104,8 +114,15 @@ jobs:
           ruff check .
           ruff format --check .
 
-      - name: Test
-        run: python -m pytest tests -q
+      - name: Build and test the Rust segmenter
+        run: |
+          cargo fmt --check --manifest-path native/Cargo.toml
+          cargo clippy --locked --manifest-path native/Cargo.toml -- -D warnings
+          python native/build.py
+          SUBSMELT_NATIVE=required python -m pytest tests -q
+
+      - name: Check Python segmentation fallback
+        run: SUBSMELT_NATIVE=off python -m pytest tests/test_segments.py tests/test_transcript_checkpoint.py -q
 
   # Builds the image natively on each architecture and runs it. Building only
   # on amd64 let a wrong YTDLP_SHA256_ARM64 (or an arm64-only breakage) slip

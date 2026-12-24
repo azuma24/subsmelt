@@ -1,0 +1,7 @@
+native/target
+app/_segmenter.*
+**/__pycache__
+**/.venv*
+build
+dist
+packaging/windows/vendor

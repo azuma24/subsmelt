@@ -1,0 +1,14 @@
+[package]
+name = "subsmelt-segmenter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.26", features = ["abi3-py310", "extension-module"] }
+
+[build-dependencies]
+pyo3-build-config = "0.26"

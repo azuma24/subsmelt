@@ -3,12 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   compileCorrectionsFor,
-  correctCueText,
   parseCorrectionRuleSets,
   totalCorrections,
   type CompiledCorrection,
   type CorrectionCounts,
 } from "../shared/corrections.js";
+import { correctCueText } from "./correction-matcher.js";
 import { getSetting, setSetting } from "./config.js";
 import { MEDIA_DIR } from "./scanner.js";
 import { cuesOf, normalizeTimeToMs, parseSubtitle, type SubtitleCue } from "./translator/convert.js";

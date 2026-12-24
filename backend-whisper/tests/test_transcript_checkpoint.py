@@ -65,6 +65,24 @@ def test_render_failure_leaves_raw_words_for_a_format_change(pipeline):
     assert len(calls) == 1
 
 
+def test_render_timing_includes_segment_processing_on_replay(pipeline, monkeypatch):
+    request, media, *_ = pipeline
+    transcribe.run_transcription(request, media)
+    clock = 0.0
+    process = transcribe._segments_for_request
+
+    def measured(*args):
+        nonlocal clock
+        clock += 0.125
+        return process(*args)
+
+    monkeypatch.setattr(transcribe, "time", SimpleNamespace(monotonic=lambda: clock))
+    monkeypatch.setattr(transcribe, "_segments_for_request", measured)
+    result = transcribe.run_transcription(request, media)
+    assert result["checkpoint_hit"] is True
+    assert result["timings_ms"]["render"] == 125
+
+
 def test_changed_media_model_and_decode_options_invalidate_the_checkpoint(pipeline):
     request, media, weights, _, calls = pipeline
 

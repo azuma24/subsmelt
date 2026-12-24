@@ -74,10 +74,16 @@ jobs:
       - name: Fetch vendored binaries
         run: pwsh packaging/windows/fetch-vendor.ps1
 
+      - name: Build native subtitle segmenter
+        run: python native/build.py
+
       # Freeze run_server.py -> dist\whisper-server\ (onedir). Run from
       # backend-whisper/ so the spec's relative paths resolve.
       - name: Build PyInstaller bundle
-        run: pyinstaller packaging/windows/whisper-server.spec --clean --noconfirm
+        run: |
+          pyinstaller packaging/windows/whisper-server.spec --clean --noconfirm
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
+          if (-not (Test-Path "dist/whisper-server/_internal/app/_segmenter.pyd")) { throw "Native segmenter missing" }
 
       # The spec only prints a NOTE when vendor/nemo-speech/bin is absent, so
       # gate the bundle here. The CUDA exe is not run: the runner has no GPU.
@@ -111,6 +117,8 @@ jobs:
       # app.main is imported, so an import-time crash in the frozen bundle (exit
       # code 1, nothing in the log) only shows up here.
       - name: Smoke test frozen server (/health)
+        env:
+          SUBSMELT_NATIVE: required
         run: |
           $exe = "dist/whisper-server/run_server.exe"
           $env:SUBSMELT_WHISPER_HOST = "127.0.0.1"

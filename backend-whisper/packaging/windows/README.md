@@ -30,7 +30,7 @@ system-tray controller.
 
 ## Prerequisites (Windows build host)
 
-1. **Python 3.11 x64** (match the backend; 3.11-slim is the Docker base).
+1. **Python 3.11 x64** and a Rust toolchain with the MSVC build tools.
 2. Install the backend + build deps into a clean venv:
 
    ```bat
@@ -179,6 +179,7 @@ The manual steps below are the same thing broken out, for when you want control.
 cd backend-whisper
 
 :: 1) Build the onedir bundle. Output: dist\whisper-server\run_server.exe
+python native\build.py
 pyinstaller packaging\windows\whisper-server.spec --clean --noconfirm
 
 :: 2) Smoke-test the frozen launcher (no GPU needed; CPU mode is fine):

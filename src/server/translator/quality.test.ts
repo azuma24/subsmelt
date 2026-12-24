@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { QUALITY_KINDS, type QualityKind } from "../../shared/quality.js";
-import { checkCues, fixCues, type TimedCue } from "./quality.js";
+import { native } from "../native.js";
+import { assessCues, checkCues, fixCues, type TimedCue } from "./quality.js";
+import { limitsFor, measureText, measureTexts } from "./quality-profile.js";
+import { rewrapLongLines } from "./quality-wrap.js";
 
 const cue = (start: number, end: number, text: string): TimedCue => ({ start, end, text });
 const kindsOf = (cues: TimedCue[], language = "en") => checkCues(cues, language).map((flag) => flag.kind);
@@ -343,4 +346,47 @@ test("the fix leaves the input cues untouched", () => {
   const cues = FIXTURES.latin.map((item) => ({ ...item }));
   fixCues(cues, ALL_KINDS, "en");
   assert.deepEqual(cues, FIXTURES.latin);
+});
+
+test("batch measurements and native breaks agree with the subtitle decoder and wrapper", () => {
+  const texts = [
+    " \uFEFF🌍 Well,\t   I think we should leave before the storm   ",
+    `${chars(42)}${chars(150, " ")}${chars(42)}`,
+    `${chars(20)} \u00a0${chars(20)}\t\t${chars(20)}`,
+    `\u0085${chars(35, "กี่")}\u0085`,
+    "🗺️\r\n  한글  漢字  A-Z\n  ",
+    "\u200F",
+    "<i></i>",
+    "&nbsp;",
+    "",
+    " ",
+    "&#x41;",
+    ...Object.values(FIXTURES)
+      .flat()
+      .map(({ text }) => text),
+  ];
+  for (const language of ["en", "ja", "zh", "ko", "th"]) {
+    const limits = limitsFor(language);
+    const batch = measureTexts(texts, limits, true);
+    if (native && language === "en") assert.ok(batch[0].wrapped?.includes("\n"));
+    texts.forEach((text, index) => {
+      const { wrapped, ...widths } = batch[index];
+      assert.deepEqual(widths, measureText(text, limits), `${language} ${text}`);
+      if (wrapped !== undefined) assert.equal(wrapped, rewrapLongLines(text, limits), text);
+    });
+  }
+});
+
+test("assessment counts match a separate fix and recheck, including new widths and tied starts", () => {
+  for (const language of ["en", "ja", "zh", "th"]) {
+    const cues = Object.values(FIXTURES).flat();
+    const flags = checkCues(cues, language);
+    const after = checkCues(fixCues(cues, ALL_KINDS, language), language);
+    const counts = ALL_KINDS.flatMap((kind) => {
+      const found = flags.filter((flag) => flag.kind === kind);
+      const fixable = found.filter(({ index }) => !after.some((f) => f.index === index && f.kind === kind)).length;
+      return found.length ? [{ kind, count: found.length, fixable }] : [];
+    });
+    assert.deepEqual(assessCues(cues, language), { flags, counts });
+  }
 });

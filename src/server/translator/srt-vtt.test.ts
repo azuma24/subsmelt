@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { native } from "../native.js";
+import { convertSubtitle } from "./convert.js";
 import { formatTimestamp, parseSrtVtt, parseTimestamp, stringifySubtitle } from "./srt-vtt.js";
 
 const SRT =
@@ -113,4 +115,54 @@ test("stringify takes cue-like objects with string times, as the translator buil
     "SRT",
   );
   assert.equal(out, "1\n00:00:01,000 --> 00:00:02,000\nx\n");
+});
+
+test("native and source-only parsing preserve blank cues, Unicode and settings through conversion", () => {
+  const input = [
+    "\uFEFFWEBVTT - 字幕",
+    "Language: ja",
+    "",
+    "name",
+    "00:00.0 --> 00:01.25 align:start",
+    "",
+    "2",
+    "1:02:03,4 --> 100:01:59.999 position:10%",
+    "<i>🐈</i>",
+    "",
+    "次の行",
+    "",
+  ].join("\r\n");
+  const cues = [
+    { type: "cue", data: { start: 0, end: 1250, settings: "align:start", text: "" } },
+    { type: "cue", data: { start: 3723400, end: 360119999, settings: "position:10%", text: "<i>🐈</i>\n\n次の行" } },
+  ];
+  assert.deepEqual(parseSrtVtt(input), [{ type: "header", data: "WEBVTT - 字幕\nLanguage: ja" }, ...cues]);
+  for (const [to, format] of [
+    ["srt", "SRT"],
+    ["vtt", "WebVTT"],
+  ] as const) {
+    const expected = stringifySubtitle(cues, format);
+    assert.equal(convertSubtitle(input, "vtt", to), expected);
+    if (native) assert.equal(native.convertSubtitles(input, true, to === "vtt"), expected);
+  }
+  if (native)
+    assert.deepEqual(
+      native.parseSubtitles(input, true)?.texts,
+      cues.map((cue) => cue.data.text),
+    );
+});
+
+test("a late malformed timing reports the original line only once and retains earlier cues", () => {
+  const input = SRT + "\n3\n00:61:00,000 --> 00:61:02,000\nthird\n\n4\nnope --> 03:00.000\n";
+  const invalid: number[] = [];
+  const parsed = parseSrtVtt(input, "SRT", (line) => invalid.push(line));
+  assert.deepEqual(invalid, [11, 15]);
+  assert.equal(parsed.length, 3);
+  if (native) assert.equal(native.parseSubtitles(input, false), null);
+});
+
+test("unpaired surrogates survive an in-memory parse and conversion", () => {
+  const input = SRT.replace("Hello", "\ud800");
+  assert.equal(stringifySubtitle(parseSrtVtt(input), "SRT"), input);
+  assert.equal(convertSubtitle(input, "srt", "srt"), input);
 });

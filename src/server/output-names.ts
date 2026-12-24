@@ -147,8 +147,11 @@ export function taskOutputNames(
   srtPath: string,
   task: Pick<TranslationTask, "output_pattern" | "lang_code" | "target_lang" | "former_lang_codes">,
 ): string[] {
+  const { name, ext } = path.parse(srtPath);
+  const stem = stripLangSuffix(name);
+  const extension = ext.slice(1).toLowerCase();
   const names = fileLangCodes(task, preferredChinese()).map((code) =>
-    taskOutputName(srtPath, { ...task, lang_code: code }),
+    applyPattern(task.output_pattern, stem, code, extension),
   );
   return [...new Set(names)];
 }

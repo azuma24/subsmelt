@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "build:native": "node scripts/build-native.mjs",
     "build": "npm run typecheck && vite build && tsc -p tsconfig.server.build.json",
     "start": "node dist/server/index.js",
     "test": "tsx --test --test-global-setup=scripts/test-state-guard.mjs \"src/**/*.test.ts\" \"src/**/*.test.tsx\"",

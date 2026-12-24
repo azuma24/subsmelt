@@ -15,6 +15,13 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
+# ---- Rust subtitle engine (built for the target CPU) ----
+FROM rust:1.93.1-slim-bookworm AS native
+WORKDIR /build
+COPY native/Cargo.toml native/Cargo.lock native/build.rs ./
+COPY native/src ./src
+RUN cargo build --release --locked
+
 # ---- ffmpeg Stage ----
 # Built from source with only what yt-dlp needs to merge, remux, extract audio
 # and convert captions: 7 MB for ffmpeg and ffprobe together, against 390 MB
@@ -83,6 +90,8 @@ RUN npm prune --omit=dev
 # Copy built artifacts
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/scripts ./scripts
+COPY --from=native /build/target/release/libsubsmelt.so ./native/subsmelt.node
+RUN SUBSMELT_NATIVE=required node dist/server/native.js
 
 # YouTube runtime. SubSmelt runs yt-dlp as a separate program (never linked),
 # and prefers a newer copy under ${DATA_DIR}/bin when "Update yt-dlp" made one.

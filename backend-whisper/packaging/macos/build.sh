@@ -9,7 +9,7 @@
 #
 # Usage: build.sh [out dir]     (default: backend-whisper/build/macos)
 #
-# Needs uv, curl and the Xcode command line tools (ffmpeg is compiled from
+# Needs Rust, uv, curl and the Xcode command line tools (ffmpeg is compiled from
 # source). Set SUBSMELT_VENDOR_CACHE to reuse downloaded archives.
 set -euo pipefail
 
@@ -46,6 +46,7 @@ VIRTUAL_ENV="$VENV" uv pip install \
 
 (
   cd "$BACKEND_ROOT"
+  "$VENV/bin/python" native/build.py
   SUBSMELT_MACOS_VENDOR="$VENDOR" "$VENV/bin/pyinstaller" "$SCRIPT_DIR/whisper-server.spec" \
     --clean --noconfirm --distpath "$DIST" --workpath "$OUT_DIR/pyinstaller"
 )

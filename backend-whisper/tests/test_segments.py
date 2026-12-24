@@ -1,6 +1,8 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from app import segments
 from app.segments import (
     Segment,
     clamp_to_duration,
@@ -8,6 +10,7 @@ from app.segments import (
     snap_start_to_words,
     split_long_segments,
 )
+from app.word_timing import Word
 
 
 def seg(start, end, text):
@@ -174,6 +177,50 @@ class PostprocessPipelineTests(unittest.TestCase):
             postprocess_segments([raw], max_subtitle_duration=3.0),
             [seg(0.0, 3.0, "first and"), seg(3.0, 6.0, "second")],
         )
+
+
+@unittest.skipUnless(segments._segmenter, "Run python native/build.py to compare both segmenters")
+class NativeSegmentTests(unittest.TestCase):
+    def test_a_timed_cue_calls_both_native_functions(self):
+        words = [Word("first", 0.0, 1.0), Word("second", 1.0, 2.0)]
+        raw = SimpleNamespace(start=0, end=2, text="first second", words=words)
+        with patch.object(segments, "_segmenter", wraps=segments._segmenter) as native:
+            result = postprocess_segments([raw], max_subtitle_duration=1.0)
+        self.assertEqual(result, [seg(0, 1, "first"), seg(1, 2, "second")])
+        native.align_words.assert_called_once()
+        native.split_words.assert_called_once()
+
+    def test_measured_cues_preserve_timestamps_text_and_alignment(self):
+        parts = [" «", "Hello", "»", " 3.", "14", "，", "\u3000真的", " API", "!", " Next", " sentence."]
+        words = [Word(text, i * 0.3, i * 0.3 + 0.35) for i, text in enumerate(parts)]
+        words.extend([Word("  ", 4.0, 4.0), Word(" after", 5.0, 5.7), Word(" gap", 5.7, 5.75)])
+        raw = SimpleNamespace(start=0.0, end=6.0, text="".join(parts) + " after gap", words=words)
+        for limit in (None, 0.4, 1.2, 2.8):
+            with self.subTest(limit=limit):
+                with patch.object(segments, "_segmenter", None):
+                    expected = postprocess_segments([raw], max_subtitle_duration=limit)
+                self.assertEqual(postprocess_segments([raw], max_subtitle_duration=limit), expected)
+
+    def test_invalid_alignment_falls_back_as_a_whole_cue(self):
+        for second in (
+            Word("wrong", 1, 2),
+            Word("two", 1, float("nan")),
+            Word("two", -1, 2),
+            Word("two", 2, 1),
+            SimpleNamespace(text="two"),
+        ):
+            raw = SimpleNamespace(start=0, end=3, text="one two", words=[Word("one", 0, 1), second])
+            self.assertEqual(postprocess_segments([raw]), [seg(0, 3, "one two")])
+
+    def test_clause_cuts_and_pause_boundaries_match_the_python_reference(self):
+        parts = ["one", " two", " three,", " four", " five", " six.", "七", "，", "八", " ", "九"]
+        words = tuple(Word(part, i * 0.25, (i + 1) * 0.25) for i, part in enumerate(parts))
+        source = Segment(0, 5, "".join(parts), words)
+        for limit in (0.2, 0.5, 1.0, 1.5):
+            with self.subTest(limit=limit):
+                with patch.object(segments, "_segmenter", None):
+                    expected = split_long_segments([source], limit)
+                self.assertEqual(split_long_segments([source], limit), expected)
 
 
 class ClampToDurationTests(unittest.TestCase):

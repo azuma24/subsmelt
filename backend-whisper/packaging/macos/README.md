@@ -62,7 +62,7 @@ Run the backend natively, not in Docker. Docker on macOS has no access to the GP
 
 ## Build
 
-The build needs an Apple Silicon Mac, [uv](https://docs.astral.sh/uv/), curl and the Xcode command line tools.
+The build needs an Apple Silicon Mac, Rust, [uv](https://docs.astral.sh/uv/), curl and the Xcode command line tools.
 
 ```bash
 backend-whisper/packaging/macos/build.sh [out dir]

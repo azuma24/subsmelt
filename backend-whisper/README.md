@@ -13,6 +13,10 @@ Install a released build:
 
 Both installers print the backend URL and a token. Enter them in SubSmelt under **Settings → Speech to Text**.
 
+The Docker image and desktop builds include a Rust extension for aligning measured words and splitting long cues. Source installations use the Python implementation when the extension is missing. To enable it from source, install Rust and run `python native/build.py` from this directory before starting the backend.
+
+Set `SUBSMELT_NATIVE=off` to force Python or `SUBSMELT_NATIVE=required` to fail at startup if the extension cannot load.
+
 To run from source, install `requirements.txt` into a Python 3.13 environment and start the server from this directory:
 
 ```bash
