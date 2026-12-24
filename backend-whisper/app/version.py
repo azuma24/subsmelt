@@ -6,7 +6,7 @@ import os
 # installer / run_server launcher can stamp the shipped version without a code
 # change; falls back to this default for source/dev runs. Keep this default in
 # step with the SubSmelt app version when cutting a coordinated release.
-_DEFAULT_VERSION = "1.0.0"
+_DEFAULT_VERSION = "1.0.9"
 
 # The client uploads media and the backend returns subtitle content.
 TRANSPORT_MODES = ["upload"]

@@ -6,6 +6,20 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [1.0.9] — 2026-12-24
+
+### Subtitle processing
+
+- Library scans match existing translations faster, especially when a folder has many target languages. Custom file names and older language codes still work.
+- Large correction lists skip rules that cannot match. Rules still run in order, including when one replacement creates a match for the next rule.
+- Quality checks reuse line measurements and timing information. SubSmelt also speeds up line wrapping and common SRT and WebVTT conversions while preserving empty cues and formatting.
+- The Docker image includes the Rust engine. Source installations can still run without it.
+
+### Whisper
+
+- [Whisper backend 1.0.9](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.9) aligns words and splits long subtitles faster when word timestamps are available. Reported render time now includes this work.
+- Update the backend separately to get these changes. The speech recognition models are unchanged.
+
 ## [1.0.8] — 2026-12-24
 
 This app release uses the existing [Whisper backend 1.0.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.0).
