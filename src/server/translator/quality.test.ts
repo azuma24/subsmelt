@@ -360,6 +360,8 @@ test("batch measurements and native breaks agree with the subtitle decoder and w
     "&nbsp;",
     "",
     " ",
+    "\n \t\r\n\uFEFF",
+    "\u0E31\n",
     "&#x41;",
     ...Object.values(FIXTURES)
       .flat()

@@ -59,11 +59,11 @@ pub fn measure_cues(texts: Vec<String>, half_width: f64, thai: bool, wrap_width:
         let mut total = 0.0;
         let mut widest: f64 = 0.0;
         for line in text.split('\n') {
-            let columns = line
-                .trim_matches(space)
-                .chars()
-                .map(|ch| width(ch, half_width, thai))
-                .sum();
+            // An empty f64 sum can be -0.0, which JS distinguishes from 0.
+            let mut columns = 0.0;
+            for ch in line.trim_matches(space).chars() {
+                columns += width(ch, half_width, thai);
+            }
             total += columns;
             widest = widest.max(columns);
         }
