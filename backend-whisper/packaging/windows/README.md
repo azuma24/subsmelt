@@ -295,6 +295,10 @@ those three keys. The control window writes only `settings.json`. Without
 `ffmpeg` or `nemo_speech` keys the backend uses the copies beside
 `run_server.exe`. Both files belong to the user, as does the backend.
 
+A file that is not valid JSON stops the start: the backend names the file on
+the console and in its log, exits with code 2 and changes nothing. Fix the
+typo, or delete the file to start from the defaults.
+
 A `log_file` in `config.json` is honoured only inside the data dir's `logs`
 folder; anything else is logged as a warning and the default is used.
 

@@ -64,6 +64,7 @@ import json
 import multiprocessing
 import os
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -192,26 +193,34 @@ class ServerConfig:
         }
 
 
-def _load_config_file(path: str | None) -> dict:
-    """Load a JSON config file if one is configured and present.
+class ConfigFileError(ValueError):
+    """config.json or settings.json is there but does not read as settings.
 
-    Returns an empty dict when no file is configured or it is missing/invalid —
-    env vars are authoritative, the file is only a convenience for the installer.
+    Taking it for an empty file lost the host and the token: the backend then
+    listened on every interface without a key, and the next write replaced the
+    file. The control window makes the same choice (gui_config.ConfigUnreadable).
     """
-    if not path:
-        return {}
+
+    def __init__(self, path: Path, reason: object) -> None:
+        super().__init__(f"Cannot read {path}: {reason}. Fix the file, or delete it to start from the defaults.")
+
+
+def _load_config_file(path: str) -> dict:
+    """The JSON object in ``path``, or {} when there is no such file.
+
+    Raises ConfigFileError for a file that is there but does not read.
+    ``utf-8-sig`` because Notepad and PowerShell can save a byte order mark.
+    """
     file_path = Path(path)
-    if not file_path.is_file():
-        return {}
     try:
-        with file_path.open("r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError) as exc:
-        # Fail loud-but-soft: warn and fall back to env/defaults rather than
-        # refusing to start because of a malformed optional file.
-        print(f"[run_server] WARNING: could not read config file {path}: {exc}", file=sys.stderr)
+        data = json.loads(file_path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        raise ConfigFileError(file_path, exc) from exc
+    if not isinstance(data, dict):
+        raise ConfigFileError(file_path, "not a JSON object")
+    return data
 
 
 def resolve_config_path() -> str:
@@ -230,18 +239,11 @@ def write_config_token(path: str, token: str) -> None:
     config.json is shared with the installed service and is hand-editable, so a
     token write must never become a config rewrite. Written via a temp file and
     an atomic replace: a half-written config would take the backend down on its
-    next start, and this runs while the service may be live.
+    next start, and this runs while the service may be live. A file that does
+    not read raises ConfigFileError and stays as it is.
     """
     target = Path(path)
-    existing: dict = {}
-    try:
-        loaded = json.loads(target.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            existing = loaded
-    except (OSError, json.JSONDecodeError):
-        existing = {}
-
-    merged = {**existing, "token": token}
+    merged = {**_load_config_file(path), "token": token}
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".json.tmp")
     # Owner-only from the first byte: the file holds the token, and the replace
@@ -266,6 +268,16 @@ def load_user_settings(config_path: str) -> dict:
     return {key: raw[key] for key in USER_SETTINGS_KEYS if isinstance(raw.get(key), (str, int))}
 
 
+def _load_legacy_file(path: Path) -> dict:
+    """An old install's settings file. It is only copied from, so one that does
+    not read is skipped rather than stopping the new backend."""
+    try:
+        return _load_config_file(str(path))
+    except ConfigFileError as exc:
+        print(f"[run_server] WARNING: old settings not carried over. {exc}", file=sys.stderr)
+        return {}
+
+
 def prepare_user_data(data_dir: Path, legacy_dir: Path) -> None:
     """First start of the per-user Windows backend: give it settings.
 
@@ -274,15 +286,16 @@ def prepare_user_data(data_dir: Path, legacy_dir: Path) -> None:
     read them); nothing else does, since config.json there named the service's
     own program paths. Without any key, one is minted, so the backend never
     starts open to the network by default. Existing user settings are never
-    replaced, and a key set to "" on purpose stays off.
+    replaced (ConfigFileError when they do not read), and a key set to "" on
+    purpose stays off.
     """
     settings_path = data_dir / USER_SETTINGS_FILE_NAME
     settings = _load_config_file(str(settings_path))
     changed = False
     if not settings_path.exists():
         legacy = {
-            **_load_config_file(str(legacy_dir / DEFAULT_CONFIG_FILE_NAME)),
-            **_load_config_file(str(legacy_dir / USER_SETTINGS_FILE_NAME)),
+            **_load_legacy_file(legacy_dir / DEFAULT_CONFIG_FILE_NAME),
+            **_load_legacy_file(legacy_dir / USER_SETTINGS_FILE_NAME),
         }
         settings = {key: legacy[key] for key in USER_SETTINGS_KEYS if isinstance(legacy.get(key), (str, int))}
         changed = True
@@ -311,7 +324,8 @@ def token_file(config_path: str) -> str:
 
 def load_config() -> ServerConfig:
     """Resolve configuration from env vars, then settings.json (host, port and
-    token only), then config.json."""
+    token only), then config.json. Raises ConfigFileError when either file is
+    there but does not read."""
     config_path = resolve_config_path()
     file_cfg = {**_load_config_file(config_path), **load_user_settings(config_path)}
 
@@ -570,10 +584,13 @@ def generate_token_command(save: bool, force: bool) -> int:
             file=sys.stderr,
         )
         return 2
-    if save and not force:
-        saved = {**_load_config_file(resolve_config_path()), **load_user_settings(resolve_config_path())}
-        existing = str(saved.get("token") or "").strip()
-        if existing:
+    if save:
+        try:
+            saved = {**_load_config_file(resolve_config_path()), **load_user_settings(resolve_config_path())}
+        except ConfigFileError as exc:
+            print(f"[run_server] ERROR: {exc} Nothing was changed.", file=sys.stderr)
+            return 1
+        if str(saved.get("token") or "").strip() and not force:
             print(
                 f"[run_server] ERROR: {config_path} already stores a token. "
                 "Replacing it will make every client using the old one fail "
@@ -669,6 +686,21 @@ def configure_file_logging(config: ServerConfig) -> bool:
         return False
 
 
+def report_refused_start(reason: ValueError) -> None:
+    """Say why the backend does not start, on the console and in the log file:
+    the tray and the control window start it without a console."""
+    print(f"[run_server] ERROR: {reason}", file=sys.stderr)
+    log_file = os.environ.get("SUBSMELT_WHISPER_LOG_FILE") or default_log_file()
+    if not log_file:
+        return
+    try:
+        Path(log_file).parent.mkdir(parents=True, exist_ok=True)
+        with open(log_file, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} ERROR run_server: not started. {reason}\n")
+    except OSError as exc:
+        print(f"[run_server] WARNING: could not write {log_file}: {exc}", file=sys.stderr)
+
+
 def ensure_std_streams() -> None:
     """Give a console-less process somewhere to write.
 
@@ -751,12 +783,12 @@ def main(argv: list[str] | None = None) -> int:
 
         return winservice.run_as_service()
 
-    if windows_user_data_needs_preparing():
-        prepare_user_data(default_data_dir(), Path(LEGACY_WINDOWS_DATA_DIR))
     try:
+        if windows_user_data_needs_preparing():
+            prepare_user_data(default_data_dir(), Path(LEGACY_WINDOWS_DATA_DIR))
         config = load_config()
-    except SecretFileError as exc:
-        print(f"[run_server] ERROR: {exc}", file=sys.stderr)
+    except (ConfigFileError, SecretFileError) as exc:
+        report_refused_start(exc)
         return 2
 
     if args.print_config:

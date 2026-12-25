@@ -164,6 +164,20 @@ class GenerateTokenCliTests(unittest.TestCase):
         self.assertNotIn("token", json.loads(self.config.read_text(encoding="utf-8")))
         self.assertIn("settings.json", output)
 
+    def test_save_leaves_a_config_with_a_typo_alone(self):
+        broken = '{"host": "127.0.0.1", "model_dir": "D:/models",}'
+        for name in ("config.json", "settings.json"):
+            for flags in (["--save"], ["--save", "--force"]):
+                with self.subTest(name=name, flags=flags):
+                    file = self.config.with_name(name)
+                    file.write_text(broken, encoding="utf-8")
+                    code, output = self._run("--generate-token", *flags)
+                    self.assertEqual(code, 1)
+                    self.assertIn(name, output)
+                    self.assertNotIn("Backend API key", output)
+                    self.assertEqual(file.read_text(encoding="utf-8"), broken)
+                    file.unlink()
+
     def test_force_without_save_is_rejected(self):
         code, output = self._run("--generate-token", "--force")
         self.assertEqual(code, 2)

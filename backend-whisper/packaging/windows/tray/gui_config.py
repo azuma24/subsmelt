@@ -145,10 +145,10 @@ def default_config() -> dict[str, str]:
 def _read_saved(path: Path) -> dict:
     """The saved JSON object; {} when there is no file. Raises ConfigUnreadable."""
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        text = Path(path).read_text(encoding="utf-8-sig")  # Notepad can save a byte order mark
     except FileNotFoundError:
         return {}
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ConfigUnreadable(path, exc) from exc
     try:
         raw = json.loads(text)
@@ -224,7 +224,7 @@ def unreadable_config_note(error: ConfigUnreadable) -> str:
             "reinstall the backend to make it readable."
         )
     else:
-        reason = f"{error}."
+        reason = f"{error}. The server does not start until that file is fixed or deleted."
     return (
         f"{reason}\n\nThe fields show defaults, not the saved settings, and the "
         "API key field is blank because the saved key could not be read. Start "

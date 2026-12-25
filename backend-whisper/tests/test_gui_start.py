@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import run_server
+
 _MODULE_PATH = Path(__file__).resolve().parents[1] / "packaging" / "windows" / "tray" / "whisper_gui.py"
 _spec = importlib.util.spec_from_file_location("whisper_gui", _MODULE_PATH)
 whisper_gui = importlib.util.module_from_spec(_spec)
@@ -84,6 +86,19 @@ class StartFailureTests(unittest.TestCase):
                 controller.start("0.0.0.0", "8001", "")
             self.assertEqual(witness.read_text(), str(log_file))
             self.assertEqual(controller.log_file, log_file)
+
+
+class BrokenSettingsTests(unittest.TestCase):
+    def test_the_window_still_opens_to_say_which_file_is_broken(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            settings.write_text('{"token": "mine",}', encoding="utf-8")
+            with (
+                mock.patch.object(run_server, "windows_user_data_needs_preparing", return_value=True),
+                mock.patch.object(run_server, "default_data_dir", return_value=Path(tmp)),
+            ):
+                whisper_gui.prepare_windows_user_data()
+            self.assertEqual(settings.read_text(encoding="utf-8"), '{"token": "mine",}')
 
 
 if __name__ == "__main__":

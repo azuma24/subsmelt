@@ -89,6 +89,14 @@ setting_value() {
   config_value "$1"
 }
 
+# Checked before anything changes: writing over a file with a typo loses its token.
+for file in "$CONFIG" "$SETTINGS"; do
+  if [[ -f "$file" ]] && ! plutil -convert json -o /dev/null "$file" >/dev/null 2>&1; then
+    echo "$file is not valid JSON. Fix it, or delete it to start from the defaults, then run this again." >&2
+    exit 1
+  fi
+done
+
 umask 077
 
 if [[ "$SKIP_LAUNCHD" -eq 0 ]]; then
@@ -129,12 +137,8 @@ mkdir -p "$DATA_DIR" "$LOG_DIR" "$MODEL_DIR" "$(dirname "$PLIST")"
 
 echo "Writing $CONFIG..."
 staged_config="$CONFIG.tmp"
-seed_config() { printf '{"port": %s}\n' "$PORT" >"$staged_config"; }
-if [[ -f "$CONFIG" ]]; then cp "$CONFIG" "$staged_config"; else seed_config; fi
-if ! plutil -replace port -integer "$PORT" "$staged_config" 2>/dev/null; then
-  echo "WARNING: could not parse $CONFIG. Starting from an empty config." >&2
-  seed_config
-fi
+if [[ -f "$CONFIG" ]]; then cp "$CONFIG" "$staged_config"; else printf '{"port": %s}\n' "$PORT" >"$staged_config"; fi
+plutil -replace port -integer "$PORT" "$staged_config"
 plutil -replace model_dir -string "$MODEL_DIR" "$staged_config"
 # The app finds its bundled ffmpeg and nemo-speech itself; a path left by an
 # older install would override them. media_root belonged to removed routes.

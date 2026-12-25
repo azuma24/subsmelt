@@ -71,6 +71,28 @@ class PrepareUserDataTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(self.settings()["token"], "")
 
+    def test_a_settings_file_with_a_typo_is_never_replaced(self):
+        # A stray comma used to read as "no settings": the file was written over
+        # with a new key, and the host, port and old key were gone.
+        self.user.mkdir(parents=True)
+        for name in ("settings.json", "config.json"):
+            with self.subTest(name):
+                broken = '{"host": "127.0.0.1", "port": 9100, "token": "mine",}'
+                (self.user / name).write_text(broken, encoding="utf-8")
+                with self.assertRaises(run_server.ConfigFileError) as raised:
+                    self.prepare()
+                self.assertIn(name, str(raised.exception))
+                self.assertEqual((self.user / name).read_text(encoding="utf-8"), broken)
+                (self.user / name).unlink()
+                self.assertEqual(list(self.user.iterdir()), [])
+
+    def test_settings_saved_by_notepad_with_a_byte_order_mark_are_read(self):
+        self.user.mkdir(parents=True)
+        (self.user / "settings.json").write_text(json.dumps({"port": 9100, "token": "mine"}), encoding="utf-8-sig")
+        before = (self.user / "settings.json").read_bytes()
+        self.prepare()
+        self.assertEqual((self.user / "settings.json").read_bytes(), before)
+
     def test_an_unreadable_old_install_is_skipped_and_a_key_minted(self):
         (self.legacy / "config.json").write_text("{not json", encoding="utf-8")
         self.prepare()

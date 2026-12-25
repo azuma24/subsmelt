@@ -163,6 +163,24 @@ class LaunchdInstallTests(unittest.TestCase):
             },
         )
 
+    def test_a_settings_file_with_a_typo_stops_the_install_and_keeps_its_token(self):
+        self._install()
+        before = self.config.read_text(encoding="utf-8")
+        broken = '{"port": 8001, "token": "mine'
+        for file in (self.config, self.data_dir / "settings.json"):
+            with self.subTest(file.name):
+                file.write_text(broken, encoding="utf-8")
+                result = subprocess.run(
+                    ["/bin/bash", str(SCRIPTS / "install-launchd.sh"), str(self.unzipped), "--skip-launchd"],
+                    env={"HOME": str(self.home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(file.name, result.stderr)
+                self.assertEqual(file.read_text(encoding="utf-8"), broken)
+                self.config.write_text(before, encoding="utf-8")
+
     def test_uninstall_removes_the_app_and_settings_but_keeps_models(self):
         self._install()
         weights = self.data_dir / "models" / "hub" / "weights.gguf"

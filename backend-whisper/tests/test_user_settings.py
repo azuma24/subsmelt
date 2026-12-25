@@ -10,6 +10,8 @@ keys from settings.json, so editing it cannot redirect what SYSTEM executes.
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +66,40 @@ class ServerReadsUserSettingsTests(_Dir):
         self.assertIsNone(config.nemo_speech)
         self.assertIsNone(config.model_dir)
 
+    def test_a_byte_order_mark_is_not_a_typo(self):
+        self.config.write_text(json.dumps({"host": "127.0.0.1"}), encoding="utf-8-sig")
+        self.settings.write_text(json.dumps({"port": 9100, "token": "kept"}), encoding="utf-8-sig")
+        config = self.load()
+        self.assertEqual((config.host, config.port, config.token), ("127.0.0.1", 9100, "kept"))
+
+    def test_a_file_that_does_not_read_stops_the_start_instead_of_opening_the_backend(self):
+        # Falling back to the defaults meant listening on every interface with no token.
+        for path in (self.config, self.settings):
+            for text in ('{"host": "127.0.0.1", "token": "t",}', "[]", ""):
+                with self.subTest(file=path.name, text=text):
+                    path.write_text(text, encoding="utf-8")
+                    with self.assertRaises(run_server.ConfigFileError) as raised:
+                        self.load()
+                    self.assertIn(str(path), str(raised.exception))
+            path.write_bytes(json.dumps({"token": "t"}).encode("utf-16"))
+            with self.assertRaises(run_server.ConfigFileError):
+                self.load()
+            path.unlink()
+
+    def test_a_refused_start_says_why_in_the_log_file(self):
+        # The tray and the window start the backend without a console.
+        self.config.write_text('{"token": "secret-token",}', encoding="utf-8")
+        log = self.dir / "logs" / "server.log"
+        env = {k: v for k, v in os.environ.items() if k not in _ENV_KEYS}
+        env.update(SUBSMELT_WHISPER_CONFIG=str(self.config), SUBSMELT_WHISPER_LOG_FILE=str(log))
+        result = subprocess.run(
+            [sys.executable, str(Path(run_server.__file__))], env=env, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        for output in (result.stderr, log.read_text(encoding="utf-8")):
+            self.assertIn("config.json", output)
+            self.assertNotIn("secret-token", output)
+
     def test_without_settings_json_config_json_still_applies(self):
         self.write(self.config, {"port": 8123, "token": "kept"})
         config = self.load()
@@ -86,6 +122,19 @@ class WindowSavesToSettingsTests(_Dir):
         self.write(self.settings, {"port": "9100", "token": "new"})
         values = gui_config.load_config(self.config)
         self.assertEqual((values["port"], values["token"]), ("9100", "new"))
+
+    def test_a_byte_order_mark_does_not_lock_the_window_out(self):
+        self.settings.write_text(json.dumps({"port": "9100", "token": "k"}), encoding="utf-8-sig")
+        self.assertEqual(gui_config.load_config(self.config)["token"], "k")
+        gui_config.save_config(self.config, "0.0.0.0", "8001", "new")
+        self.assertEqual(json.loads(self.settings.read_text(encoding="utf-8"))["token"], "new")
+
+    def test_a_settings_file_in_another_encoding_is_reported_not_replaced(self):
+        self.settings.write_bytes(json.dumps({"token": "k"}).encode("utf-16"))
+        before = self.settings.read_bytes()
+        with self.assertRaises(gui_config.ConfigUnreadable):
+            gui_config.save_config(self.config, "0.0.0.0", "8001", "new")
+        self.assertEqual(self.settings.read_bytes(), before)
 
     def test_a_cleared_key_stays_cleared_on_reload(self):
         self.write(self.config, {"token": "old"})

@@ -170,7 +170,7 @@ def resolve_log_file() -> Path:
     try:
         import json
 
-        raw = json.loads(Path(config_path()).read_text(encoding="utf-8"))
+        raw = json.loads(Path(config_path()).read_text(encoding="utf-8-sig"))
         value = str((raw or {}).get("log_file") or "").strip() if isinstance(raw, dict) else ""
         if value:
             return Path(value)
@@ -447,7 +447,10 @@ def prepare_windows_user_data() -> None:
         sys.path.insert(0, str(root))
         import run_server  # type: ignore
     if run_server.windows_user_data_needs_preparing():
-        run_server.prepare_user_data(run_server.default_data_dir(), Path(run_server.LEGACY_WINDOWS_DATA_DIR))
+        try:
+            run_server.prepare_user_data(run_server.default_data_dir(), Path(run_server.LEGACY_WINDOWS_DATA_DIR))
+        except run_server.ConfigFileError:
+            pass  # the window reads the same files next and shows which one is broken
 
 
 def make_controller():
@@ -722,7 +725,7 @@ class WhisperGuiApp:
             save_config(self.config_file, host, port, token)
         except ConfigUnreadable as exc:
             # Nothing was written: the existing file (token included) is intact.
-            return False, f"\n\nNot saved: {exc}. This run uses the fields above."
+            return False, f"\n\nNot saved: {exc}. The server does not start until that file is fixed or deleted."
         except PermissionError:
             return False, f"\n\n{read_only_config_note(self.config_file)}"
         except OSError as exc:

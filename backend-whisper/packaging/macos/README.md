@@ -31,6 +31,8 @@ To change a setting later, edit `config.json` and restart the agent:
 launchctl kickstart -k gui/$(id -u)/com.subsmelt.whisper
 ```
 
+The backend does not start while `config.json` or `settings.json` is not valid JSON. `stderr.log` and `whisper-server.log` name the file. launchd tries again every few seconds, so the backend comes back once the file is fixed.
+
 To run the backend by hand instead of under launchd, start `whisper-server/whisper-server` from the unzipped folder. If macOS says the app is damaged or from an unidentified developer, clear the quarantine flag first:
 
 ```bash
