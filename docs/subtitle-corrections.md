@@ -168,6 +168,7 @@ translation.
   says why. A source that is not UTF-8 is never rewritten; the translation is
   still corrected in memory.
 - Saving refuses two lists that undo each other where both apply (`Anchor → AnKor` on one folder, `AnKor → Anchor` on the whole library), and a regular expression that matches empty text (a lookahead on its own).
+- A regular expression that takes more than five seconds on one file, such as `(a+)+$`, is stopped and skipped until it changes or SubSmelt restarts. The other rules still apply, the log names the expression, and **Fix everywhere** reports it.
 - A rewrite keeps the file's permissions, its owner where the server is allowed to set it, and goes through a symlink to the real file.
 - Saving refuses a rule that would never settle, for example `AnKor` →
   `AnKor Network` (the replacement contains the term again), or `A → B` followed
