@@ -1000,9 +1000,10 @@ stops the move with the cause `link`, and no file passes through it.
    and the paths in `transcription-no-speech.json` and
    `transcription-unfinished.json` (a rename keeps the modification time a
    video in them is told apart by). Each can be saved again to the same end.
-   The intent is deleted only when all were saved. When one cannot be saved, the move answers `move_failed` with
-   the cause `unsaved`, the intent stays at `committed`, its files stay held,
-   and Finish move (or the next start) repeats them all.
+   The intent is deleted only when all were saved. When one cannot be saved,
+   the move answers `move_failed` with the cause `unsaved`, the intent stays at
+   `committed`, its files stay held, and Finish move (or the next start)
+   repeats them all.
 
 A rename or commit that fails puts every moved file back. The intent is then
 deleted only on a `BackProof`; otherwise it stays. A committed intent only
