@@ -85,7 +85,7 @@ By default, one transcription runs at a time. A request that arrives while all s
 {"detail":{"code":"backend_busy","message":"Whisper backend is busy; retry after the current transcription finishes"}}
 ```
 
-The backend has no queue. Health, logs, and model management stay available while a transcription runs. An upload holds its slot from its first byte until its temporary files are deleted, also when the client disconnects.
+The backend has no queue. Health, logs, and model management stay available while a transcription runs. An upload holds its slot from its first byte until its temporary files are deleted, also when the client disconnects. An upload that sends nothing for two minutes is stopped with 400, so a client that lost its network cannot hold the slot.
 
 | Environment variable | Default | Meaning |
 | --- | --- | --- |

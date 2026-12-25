@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -389,6 +390,53 @@ class RequestLimitsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(opened)
                 self.assertTrue(all(file.closed for file in opened))
                 self.assertEqual(response(await request("/transcribe/upload", [b"{}"]))[0], 422)
+
+    async def test_upload_that_stops_sending_releases_its_slot_and_spool(self):
+        import starlette.formparsers as forms
+
+        original = forms.SpooledTemporaryFile
+        opened = []
+
+        def spool(*args, **kwargs):
+            file = original(*args, **kwargs)
+            opened.append(file)
+            return file
+
+        for route in TRANSCRIBE_ROUTES:
+            with self.subTest(route=route):
+                chunks = iter([multipart().split(b"fake audio")[0] + b"a" * 1000])
+
+                async def receive(chunks=chunks):
+                    for chunk in chunks:
+                        return {"type": "http.request", "body": chunk, "more_body": True}
+                    # A computer that lost power or its network never closes the connection.
+                    await asyncio.Event().wait()
+
+                with (
+                    mock.patch.object(forms, "SpooledTemporaryFile", spool),
+                    mock.patch.object(main, "UPLOAD_IDLE_SECONDS", 0.05),
+                ):
+                    messages = await asyncio.wait_for(request(route, receive=receive, headers=MULTIPART), 3)
+                status, _, body = response(messages)
+                self.assertEqual(status, 400)
+                self.assertIn("No upload data", body["detail"])
+                self.assertTrue(opened)
+                self.assertTrue(all(file.closed for file in opened))
+                self.assertEqual(response(await request(route, [b"{}"]))[0], 422)
+
+    async def test_running_transcription_is_not_an_idle_upload(self):
+        def slow(_parsed, _path, **kwargs):
+            time.sleep(0.2)
+            return {"ok": True, "content": "subtitle", "segments": 1, "language": "en"}
+
+        with (
+            mock.patch.object(main, "USE_FAKE_TRANSCRIBE", False),
+            mock.patch.object(main, "validate_upload_request"),
+            mock.patch.object(main, "run_transcription", slow),
+            mock.patch.object(main, "UPLOAD_IDLE_SECONDS", 0.05),
+        ):
+            messages = await request("/transcribe/upload", [multipart()], headers=MULTIPART)
+        self.assertEqual(response(messages)[0], 200)
 
     async def test_multipart_cancellation_waits_for_writes_and_closes_every_spool(self):
         for route in TRANSCRIBE_ROUTES:

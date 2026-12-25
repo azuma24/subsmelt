@@ -94,6 +94,9 @@ USE_FAKE_TRANSCRIBE = os.environ.get("SUBSMELT_WHISPER_FAKE", "0") == "1"
 #: Matches the Node client's upload cap (src/server/transcription/http-upload.ts).
 DEFAULT_MAX_UPLOAD_MB = 5120
 UPLOAD_ROUTES = ("/transcribe/upload", "/transcribe/upload/stream")
+#: A sender that lost power or its network never closes the connection, and its
+#: upload would hold the transcription slot until a restart.
+UPLOAD_IDLE_SECONDS = 120
 
 
 @asynccontextmanager
@@ -240,7 +243,13 @@ class _RequestGate:
 
         async def capped_receive() -> Message:
             nonlocal received, exceeded, body_complete
-            message = await receive()
+            if upload and not body_complete:
+                try:
+                    message = await asyncio.wait_for(receive(), UPLOAD_IDLE_SECONDS)
+                except asyncio.TimeoutError:
+                    raise MultiPartException(f"No upload data for {UPLOAD_IDLE_SECONDS} seconds") from None
+            else:
+                message = await receive()
             if upload and not body_complete and message["type"] == "http.disconnect":
                 # Starlette closes partial multipart spools only on this exception.
                 raise MultiPartException("Upload disconnected")
