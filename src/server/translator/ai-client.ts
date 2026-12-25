@@ -5,12 +5,11 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import {
-  coerceSingleTranslation,
   coerceTranslatedArray,
-  extractFinalAnswerFromReasoning,
   extractJsonFromText,
   extractNumberedTranslations,
   extractReasoningText,
+  singleTranslationFrom,
 } from "./utils.js";
 import { ContextOverflowError, toContextOverflow } from "./context-overflow.js";
 import { fetchWithoutNodeTimeouts } from "../fetch-without-node-timeouts.js";
@@ -199,7 +198,7 @@ export const REQUEST_TIMEOUT_MS = Math.max(
  * when `text` is absent, so every downstream parser sees one consistent field.
  *
  * The original `reasoning` field is preserved so callers that want the raw
- * trace (e.g. extractFinalAnswerFromReasoning) can still access it.
+ * trace can still access it.
  */
 export function normalizeResult<T extends { text?: string; reasoning?: unknown }>(result: T): T {
   if (!result.text?.trim() && result.reasoning) {
@@ -713,6 +712,11 @@ export async function translateChunk(
   throw new InvalidChunkTranslationError(subtitles.length, translated?.length, textResult.finishReason);
 }
 
+/** The translation in a single-line reply. A reply without text of its own answered in its reasoning. */
+function singleLineAnswer(reply: { text?: string; reasoning?: unknown }): string | null {
+  return singleTranslationFrom(normalizeResult(reply).text ?? "", !reply.text?.trim());
+}
+
 export async function translateSingle(
   subtitle: string,
   opts: {
@@ -755,37 +759,29 @@ export async function translateSingle(
     } as const;
 
     try {
-      const result = normalizeResult(
-        await streamReply(
-          {
-            model: ai(opts.model),
-            temperature: opts.temperature,
-            maxOutputTokens,
-            cutOffRetry: cutOffRetryFor(opts),
-            tools,
-            toolChoice: "required",
-            system: opts.systemPrompt + "\nReturn ONLY using the tool, do not include any extra text.",
-            prompt:
-              "Translate the following subtitle. Return the result via the tool as plain text only.\n\n" +
-              JSON.stringify(subtitle),
-          },
-          timeoutMs,
-          opts.abortSignal,
-          opts.progress,
-        ),
+      const result = await streamReply(
+        {
+          model: ai(opts.model),
+          temperature: opts.temperature,
+          maxOutputTokens,
+          cutOffRetry: cutOffRetryFor(opts),
+          tools,
+          toolChoice: "required",
+          system: opts.systemPrompt + "\nReturn ONLY using the tool, do not include any extra text.",
+          prompt:
+            "Translate the following subtitle. Return the result via the tool as plain text only.\n\n" +
+            JSON.stringify(subtitle),
+        },
+        timeoutMs,
+        opts.abortSignal,
+        opts.progress,
       );
       reportUsage(result, opts.onUsage);
 
       if (typeof toolResult === "string") return toolResult;
 
-      // normalizeResult promoted reasoning→text; extract best answer
-      const text = cutOff(result) ? "" : result.text || "";
-      if (text) {
-        const final = extractFinalAnswerFromReasoning(text);
-        if (final) return final;
-        const single = coerceSingleTranslation(extractJsonFromText(text), text);
-        if (single) return single;
-      }
+      const answer = cutOff(result) ? null : singleLineAnswer(result);
+      if (answer) return answer;
     } catch (e) {
       if (
         errorMessage(e) === "STOP_REQUESTED" ||
@@ -799,32 +795,27 @@ export async function translateSingle(
     }
   }
 
-  const textResult = normalizeResult(
-    await streamReply(
-      {
-        model: ai(opts.model),
-        temperature: opts.temperature,
-        maxOutputTokens,
-        cutOffRetry: cutOffRetryFor(opts),
-        system: opts.systemPrompt + "\nReturn plain translated text only. No explanations, no markdown.",
-        prompt:
-          "Translate the following subtitle line and return only the translated text.\n\n" + JSON.stringify(subtitle),
-      },
-      timeoutMs,
-      opts.abortSignal,
-      opts.progress,
-    ),
+  const textResult = await streamReply(
+    {
+      model: ai(opts.model),
+      temperature: opts.temperature,
+      maxOutputTokens,
+      cutOffRetry: cutOffRetryFor(opts),
+      system: opts.systemPrompt + "\nReturn plain translated text only. No explanations, no markdown.",
+      prompt:
+        "Translate the following subtitle line and return only the translated text.\n\n" + JSON.stringify(subtitle),
+    },
+    timeoutMs,
+    opts.abortSignal,
+    opts.progress,
   );
   reportUsage(textResult, opts.onUsage);
 
   if (cutOff(textResult)) {
     throw new Error("Model returned empty single-line translation text: the reply was cut off at the output limit");
   }
-  const rawText = textResult.text || "";
-  const final = extractFinalAnswerFromReasoning(rawText);
-  if (final) return final;
-  const single = coerceSingleTranslation(extractJsonFromText(rawText), rawText);
-  if (single) return single;
+  const answer = singleLineAnswer(textResult);
+  if (answer) return answer;
 
   if (!MODEL_FINISH_REASONS.includes(textResult.finishReason)) {
     throw new Error(

@@ -93,7 +93,7 @@ export function coerceTranslatedArray(parsed: unknown): string[] | null {
   return null;
 }
 
-export function coerceSingleTranslation(parsed: unknown, rawText: string): string | null {
+function coerceSingleTranslation(parsed: unknown, rawText: string): string | null {
   if (typeof parsed === "string" && parsed.trim()) return parsed.trim();
   if (parsed && typeof parsed === "object") {
     const obj = parsed as Record<string, unknown>;
@@ -125,7 +125,7 @@ export function coerceSingleTranslation(parsed: unknown, rawText: string): strin
  * all: that is a plain reply, and its quotes and line breaks belong to the
  * translation (caller falls through to text fallback).
  */
-export function extractFinalAnswerFromReasoning(reasoning: string): string | null {
+function extractFinalAnswerFromReasoning(reasoning: string): string | null {
   if (!reasoning || reasoning.length < 2) return null;
 
   const lines = reasoning
@@ -158,8 +158,32 @@ export function extractFinalAnswerFromReasoning(reasoning: string): string | nul
 function isReasoningMetaLine(line: string): boolean {
   return (
     /^[*\-#>]/.test(line) ||
-    /^(let'?s|wait|note:|option \d|actually|final|refin|translat|source|input|context|glossary|target)/i.test(line)
+    /^(let'?s|wait\b|note:|option \d|actually|final\b|refin|translat|source|input|context|glossary|target)/i.test(line)
   );
+}
+
+const THINK_CLOSE = /<\/think(?:ing)?>/i;
+const THINK_OPEN = /<think(?:ing)?>/i;
+/** A heading some models put above the translation: "Translation:", "**Final answer:**". */
+const ANSWER_HEADING = /^[\s*#]*(?:final\s+)?(?:translation|translated (?:text|line|subtitle)|answer)\s*[::][\s*]*\n/i;
+
+/**
+ * The translation in a single-line reply, or null when it holds none. Only a
+ * model's own notes are searched for a final answer: text from its reasoning,
+ * an unclosed think block, or a reply too long to be a subtitle line. In any
+ * other reply a line that opens with "Wait", ">>" or "#" is part of the
+ * translation, so the reply is kept whole.
+ */
+export function singleTranslationFrom(text: string, fromReasoning: boolean): string | null {
+  // A closed think block ends the notes; the reply is what follows it.
+  const afterThinking = text.split(THINK_CLOSE);
+  const reply = afterThinking[afterThinking.length - 1];
+  const isNotes = (fromReasoning && afterThinking.length === 1) || THINK_OPEN.test(reply);
+  if (isNotes) {
+    return extractFinalAnswerFromReasoning(reply) ?? coerceSingleTranslation(extractJsonFromText(reply), reply);
+  }
+  const line = reply.replace(ANSWER_HEADING, "");
+  return coerceSingleTranslation(extractJsonFromText(line), line) ?? extractFinalAnswerFromReasoning(line);
 }
 
 /**

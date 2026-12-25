@@ -32,7 +32,6 @@ export {
   extractJsonFromText,
   stripMarkdownFences,
   coerceTranslatedArray,
-  coerceSingleTranslation,
-  extractFinalAnswerFromReasoning,
   extractNumberedTranslations,
+  singleTranslationFrom,
 } from "./text-coercion.js";

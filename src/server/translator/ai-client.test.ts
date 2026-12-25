@@ -226,10 +226,10 @@ test("refineChunk keeps its null fallback for an invalid mixed-batch response", 
   });
 });
 
-async function translateSingleReply(message: ChatMessage): Promise<string> {
+async function translateSingleReply(message: ChatMessage, disableToolCalls = true): Promise<string> {
   let out = "";
   await withChatServer(message, async (apiHost) => {
-    out = await translateSingle("source line", { ...modelOpts(apiHost), disableToolCalls: true });
+    out = await translateSingle("source line", { ...modelOpts(apiHost), disableToolCalls });
   });
   return out;
 }
@@ -250,6 +250,40 @@ test("translateSingle: keeps both lines of a two-line reply", async () => {
 
 test("translateSingle: keeps a dialogue-dash reply that contains quotes whole", async () => {
   assert.equal(await translateSingleReply({ content: "- 他說「好」\n- 走吧" }), "- 他說「好」\n- 走吧");
+});
+
+// Lines that open like a model's working notes but are the translation itself.
+for (const reply of [
+  "Wait for me,\nI am coming.",
+  "Finally home.\nI missed this place.",
+  'Actually, he called it "home".',
+  ">> 你好。\n我是約翰。",
+  "# 你是我的陽光 #\n我唯一的陽光",
+]) {
+  for (const disableToolCalls of [true, false]) {
+    test(`translateSingle: keeps ${JSON.stringify(reply)} whole (${disableToolCalls ? "plain text" : "tools"})`, async () => {
+      assert.equal(await translateSingleReply({ content: reply }, disableToolCalls), reply);
+    });
+  }
+}
+
+test("translateSingle: a reply after a closed think block is the translation, whole", async () => {
+  const content = "<think>\nLet me keep it short.\n</think>\n\nWait for me,\nI am coming.";
+  assert.equal(await translateSingleReply({ content }), "Wait for me,\nI am coming.");
+});
+
+test("translateSingle: extracts the final answer from an unclosed think block", async () => {
+  const content = "<think>\nLet me keep it short.\nFinal: 「我要走了」";
+  assert.equal(await translateSingleReply({ content }), "我要走了");
+});
+
+test("translateSingle: extracts the final answer from working notes too long to be a line", async () => {
+  const content = `${"Let me weigh the tone of this line once more.\n".repeat(12)}Final: 「我要走了」`;
+  assert.equal(await translateSingleReply({ content }), "我要走了");
+});
+
+test("translateSingle: drops a heading above the translation", async () => {
+  assert.equal(await translateSingleReply({ content: "**Translation:**\n等等我，\n我來了。" }), "等等我，\n我來了。");
 });
 
 test("translateSingle: extracts the final answer from a reasoning-only reply", async () => {
