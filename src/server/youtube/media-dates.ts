@@ -4,7 +4,7 @@ import { errorMessage } from "../errors.js";
 import { changingFiles, folderMoveHolding } from "../folder-move-lock.js";
 import { logger } from "../logger.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { noSpeechVideos } from "../transcription-history.js";
+import { videoMarkLists } from "../transcription-history.js";
 import type { YoutubeStore } from "./store.js";
 
 // Some file systems keep modification times to the second or two.
@@ -33,13 +33,13 @@ export function uploadedAt(info: Record<string, unknown>): Date | null {
  * Sets a downloaded media file's access and modification times to its upload
  * time. Only the media file: the scanner orders subtitle pairs by their own
  * times. A file that cannot be dated keeps its date, and the download stands.
- * A file marked as holding no speech keeps the mark, which is tied to its time.
+ * A file scans skip keeps its mark, which is tied to its time.
  */
 export async function dateMediaFile(file: string, date: Date): Promise<boolean> {
   try {
-    const silent = noSpeechVideos.has(file);
+    const marked = videoMarkLists.filter((marks) => marks.has(file));
     await fs.promises.utimes(file, date, date);
-    if (silent) noSpeechVideos.mark(file);
+    for (const marks of marked) marks.mark(file);
     return true;
   } catch (error) {
     logger.warn("youtube", `Could not date ${path.basename(file)} with its upload time: ${errorMessage(error)}`);

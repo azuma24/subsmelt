@@ -8,6 +8,7 @@ import { earlierWork, planHolds, recordHolds, scanWork } from "./scan-hold.js";
 import { folderMoveCount, folderMoveRunning, untilNoFolderMove } from "./folder-move-lock.js";
 import { readSettings } from "./settings-schema.js";
 import { broadcast } from "./sse.js";
+import { unfinishedVideos } from "./transcription-history.js";
 import {
   enqueueTranscripts,
   intakeTranscripts,
@@ -51,7 +52,7 @@ export async function scanAndEnqueue(
   }
 }
 
-async function planWithSettledFolderSettings(signal?: AbortSignal) {
+async function planWithSettledFolderSettings(trigger: ScanTrigger, signal?: AbortSignal) {
   for (;;) {
     // A folder move during the walk leaves it naming paths the files have left, so the plan is made again.
     if (folderMoveRunning()) await untilNoFolderMove();
@@ -70,7 +71,8 @@ async function planWithSettledFolderSettings(signal?: AbortSignal) {
         ? unclaimedTranscripts([
             ...(await missingTranscripts(automatic, noSubtitleFor, { signal })),
             ...(await intakeTranscripts(automatic, signal)),
-          ])
+            // Only the Scan button tries a failed or cancelled run again; polls would repeat it without end.
+          ]).filter(({ input }) => trigger === "full" || !unfinishedVideos.has(input))
         : [];
     if (revision === folderSettingsRevision() && moves === folderMoveCount() && !folderMoveRunning())
       return { walk, draft, automatic, transcripts, policy };
@@ -78,7 +80,7 @@ async function planWithSettledFolderSettings(signal?: AbortSignal) {
 }
 
 async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: AbortSignal): Promise<ScanResult> {
-  const { walk, draft, automatic, transcripts, policy } = await planWithSettledFolderSettings(signal);
+  const { walk, draft, automatic, transcripts, policy } = await planWithSettledFolderSettings(trigger, signal);
   const { scan_hold_limit: limit } = readSettings();
   const earlier = earlierWork((file) => !policy.leftAlone(file));
   const planned = planHolds(scanWork(automatic, transcripts), {

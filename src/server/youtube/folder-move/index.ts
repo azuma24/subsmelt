@@ -8,7 +8,7 @@ import {
   type FolderMoveHold,
 } from "../../folder-move-lock.js";
 import { logger } from "../../logger.js";
-import { noSpeechVideos, transcriptionHistory } from "../../transcription-history.js";
+import { transcriptionHistory, videoMarkLists } from "../../transcription-history.js";
 import type {
   FolderMoveCause,
   FolderMoveFailure,
@@ -118,7 +118,7 @@ function unproven(move: StoredMove, standing: Standing): StepFailure {
 
 /**
  * What follows the folders outside the database: the folders the correction rules name, the transcription
- * history, the list of silent videos and the records of what the transcript cleanup changed. Each can be
+ * history, the lists of videos scans skip and the records of what the transcript cleanup changed. Each can be
  * saved again to the same end, so a move that cannot save one keeps its record, with its stored paths
  * already rewritten, and Finish move repeats them all.
  */
@@ -133,7 +133,7 @@ async function finish(
   try {
     retargetCorrectionFolders(move.media.from, move.media.to, move.split.media);
     await transcriptionHistory.movePaths(moved);
-    noSpeechVideos.movePaths(moved);
+    for (const marks of videoMarkLists) marks.movePaths(moved);
     moveCleanupRecords(moved);
   } catch (error) {
     return { path: move.media.to, cause: { code: "unsaved", system: errorMessage(error) } };

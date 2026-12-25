@@ -16,7 +16,7 @@ import {
   probeVideo,
   VIDEO_SETTLE_MS,
 } from "./embedded-subtitles.js";
-import { errorMessage } from "./errors.js";
+import { errorMessage, ScanOutdatedError } from "./errors.js";
 import { bestFallbackSource, type FallbackCandidate } from "./fallback-source.js";
 import { resolvedLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
@@ -343,7 +343,7 @@ async function decideSubtitleIntake(
 /** Recheck before enqueue and again before ASR: a new sibling invalidates confirmed absence. */
 export async function assertSubtitleIntakeStillMissing(file: string, revision: string): Promise<void> {
   const { revision: current } = await embeddedVideoIdentity(file);
-  if (current !== revision) throw new Error("The video changed after subtitle intake.");
+  if (current !== revision) throw new ScanOutdatedError("The video changed after subtitle intake.");
   const dir = path.dirname(file);
   const entries = await readdir(dir, { withFileTypes: true });
   const formats = new Set([...SUBTITLE_EXTENSIONS, ".sub", ".idx", ".sup"]);
@@ -353,6 +353,6 @@ export async function assertSubtitleIntakeStillMissing(file: string, revision: s
       return !entry.isDirectory() && formats.has(ext) && isIntakeCompanion(file, entry.name);
     })
   ) {
-    throw new Error("A subtitle appeared after subtitle intake.");
+    throw new ScanOutdatedError("A subtitle appeared after subtitle intake.");
   }
 }

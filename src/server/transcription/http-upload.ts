@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { ScanOutdatedError } from "../errors.js";
 import type {
   BackendTranscriptionRequest,
   BackendTranscriptionResponse,
@@ -151,7 +152,7 @@ export async function transcribeFileWithBackendUpload(
           file.mtimeNs !== current.mtimeNs ||
           file.ctimeNs !== current.ctimeNs
         ) {
-          throw new Error("Media file changed while preparing audio upload");
+          throw new ScanOutdatedError("Media file changed while preparing audio upload");
         }
         const packedSize = (await stat(packed)).size;
         if (

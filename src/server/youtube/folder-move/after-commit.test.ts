@@ -17,7 +17,9 @@ import {
 } from "./folder-move.fixtures.js";
 
 const { findPlaylist } = await import("../playlists.js");
-const { NoSpeechRegistry, noSpeechVideos, transcriptionHistory } = await import("../../transcription-history.js");
+const { VideoMarks, noSpeechVideos, transcriptionHistory, unfinishedVideos } = await import(
+  "../../transcription-history.js"
+);
 const { folderMoveHolding } = await import("../../folder-move-lock.js");
 const { provesMoved } = await import("./classify.js");
 const { finishFolderMove, forgetFolderMove, moveFolder, resumeFolderMoves, stoppedMove } = await import("./index.js");
@@ -116,12 +118,13 @@ test("a move whose correction rules' folders cannot be saved is not called moved
   assert.deepEqual([scopes(), stoppedMove(SERENITY)], [["YouTube/Serenity"], null]);
 });
 
-test("the transcription history and the list of silent videos follow a moved folder, and no other entry changes", async () => {
+test("the transcription history and the lists of videos scans skip follow a moved folder, and no other entry changes", async () => {
   const [video] = follow(SERENITY, "Latest", ["serenity001"]);
   const [other] = follow(ANCHOR, "Latest", ["anchor00001"]);
   const [own, others] = [transcribed(video!), transcribed(other!)];
   noSpeechVideos.mark(video!.media);
   noSpeechVideos.mark(other!.media);
+  unfinishedVideos.mark(video!.media);
 
   assert.equal((await moveFolder(deps, SERENITY, "Serenity")).kind, "moved");
 
@@ -137,6 +140,7 @@ test("the transcription history and the list of silent videos follow a moved fol
     [true, false, true],
     "the moved video is still known as silent, by the time it kept",
   );
+  assert.deepEqual([unfinishedVideos.has(moved(video!.media)), unfinishedVideos.has(video!.media)], [true, false]);
   assert.deepEqual(savedSilent().sort(), [other!.media, moved(video!.media)].sort());
 });
 
@@ -164,9 +168,9 @@ test("a move whose history cannot be saved is not called moved, and Finish move 
 test("a list of silent videos that could not be read is not carried as an empty one", () => {
   const unreadable = path.join(tmp, "a-folder-where-the-list-should-be");
   fs.mkdirSync(unreadable, { recursive: true });
-  assert.throws(() => new NoSpeechRegistry(unreadable).movePaths(() => null), /EISDIR/);
+  assert.throws(() => new VideoMarks(unreadable).movePaths(() => null), /EISDIR/);
   assert.equal(
-    new NoSpeechRegistry(path.join(tmp, "no-list-yet.json")).movePaths(() => null),
+    new VideoMarks(path.join(tmp, "no-list-yet.json")).movePaths(() => null),
     0,
   );
 });

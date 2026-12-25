@@ -19,6 +19,7 @@ const DATA_DIR = process.env.DATA_DIR || "./data";
 const HISTORY_FILE = path.join(DATA_DIR, "transcription-history.json");
 const HISTORY_LIMIT = 100;
 const NO_SPEECH_FILE = path.join(DATA_DIR, "transcription-no-speech.json");
+const UNFINISHED_FILE = path.join(DATA_DIR, "transcription-unfinished.json");
 
 /** The errorSummary of a run that found nothing to transcribe. */
 export const NO_SPEECH_SUMMARY = "No speech found";
@@ -281,20 +282,27 @@ export class TranscriptionHistoryStore {
 
 export const transcriptionHistory = new TranscriptionHistoryStore(HISTORY_FILE);
 
+/** A video's modification time, or null when it cannot be read. */
+export function videoMtime(videoPath: string): number | null {
+  try {
+    return fs.statSync(videoPath).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Videos whose last run found no speech (silence, music, or VAD removed it
- * all), with the modification time the video had then. Scans skip them, so a
- * silent video is not re-transcribed on every scan; a video replaced on disk
- * (new mtime) or a run that does find speech brings it back.
+ * Videos scans skip because of how their last run ended, with the
+ * modification time each had then. A video replaced on disk (new mtime) is no
+ * longer marked, and a run that ends well clears its mark.
  */
-export class NoSpeechRegistry {
+export class VideoMarks {
   private entries: Record<string, number> | null = null;
 
   constructor(private readonly filePath: string) {}
 
-  /** Records the video as silent; a video that cannot be read is not recorded. */
-  mark(videoPath: string): void {
-    const mtimeMs = this.mtime(videoPath);
+  /** Marks the video as it was at `mtimeMs`; a video that cannot be read is not marked. */
+  mark(videoPath: string, mtimeMs = videoMtime(videoPath)): void {
     if (mtimeMs === null) return;
     this.read()[videoPath] = mtimeMs;
     this.save();
@@ -307,14 +315,14 @@ export class NoSpeechRegistry {
     this.save();
   }
 
-  /** True while the video is unchanged since a run found no speech in it. */
+  /** True while the video is unchanged since it was marked. */
   has(videoPath: string): boolean {
     const recorded = this.read()[videoPath];
-    return recorded !== undefined && recorded === this.mtime(videoPath);
+    return recorded !== undefined && recorded === videoMtime(videoPath);
   }
 
   /**
-   * Lists every silent video a folder move took under its new path; a rename keeps the time it is told
+   * Lists every marked video a folder move took under its new path; a rename keeps the time it is told
    * apart by. Throws when the list cannot be saved; calling it again saves it.
    */
   movePaths(moved: (file: string) => string | null): number {
@@ -338,14 +346,6 @@ export class NoSpeechRegistry {
 
   private behind = false;
   private unread: Error | null = null;
-
-  private mtime(videoPath: string): number | null {
-    try {
-      return fs.statSync(videoPath).mtimeMs;
-    } catch {
-      return null;
-    }
-  }
 
   private read(): Record<string, number> {
     if (this.entries === null) {
@@ -371,9 +371,16 @@ export class NoSpeechRegistry {
     try {
       this.persist();
     } catch (error) {
-      logger.error("system", `Saving the no-speech list failed: ${errorMessage(error) || error}`);
+      logger.error("system", `Saving ${path.basename(this.filePath)} failed: ${errorMessage(error) || error}`);
     }
   }
 }
 
-export const noSpeechVideos = new NoSpeechRegistry(NO_SPEECH_FILE);
+/** Videos whose last run found no speech: silence, music, or VAD removed it all. No scan transcribes them again. */
+export const noSpeechVideos = new VideoMarks(NO_SPEECH_FILE);
+
+/** Videos whose last queued run failed or was cancelled. Automatic scans skip them; the Scan button tries them again. */
+export const unfinishedVideos = new VideoMarks(UNFINISHED_FILE);
+
+/** Every list of marked videos, for whatever changes a video's path or modification time. */
+export const videoMarkLists: readonly VideoMarks[] = [noSpeechVideos, unfinishedVideos];

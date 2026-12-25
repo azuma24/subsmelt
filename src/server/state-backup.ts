@@ -332,6 +332,7 @@ function remapState(stage: string, source: StateDirectories, target: StateDirect
     "config/config.json",
     "data/transcription-history.json",
     "data/transcription-no-speech.json",
+    "data/transcription-unfinished.json",
     "data/transcription-work.json",
   ]) {
     const file = safeFile(stage, relative);

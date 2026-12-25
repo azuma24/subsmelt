@@ -69,7 +69,7 @@ class ScanPlan {
       );
     }
     // Never prune a preview or a scan that could not read every directory in its scope.
-    if (this.createJobs && !scope.translateVideo && errors.length === 0) {
+    if (this.createJobs && !scope.handoff && errors.length === 0) {
       this.titles.prune(signal);
     }
     return {
@@ -127,7 +127,6 @@ class ScanPlan {
     const source = sources.get(srtPath);
     if (!source) return;
     const { videoPath } = source;
-    if (scope.translateVideo && (!videoPath || path.resolve(videoPath) !== scope.translateVideo)) return;
     const shownTasks = this.jobs.shownTasks(srtPath, source.effectiveTasks);
     const row = this.rowFor(srtPath, videoPath);
     const startsOnItsOwn = !row.leftAlone && !this.held.has(topFolderOf(scope.mediaRoot, srtPath));

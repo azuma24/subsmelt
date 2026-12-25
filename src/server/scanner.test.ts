@@ -930,11 +930,19 @@ test("pruning rechecks files after a concurrent title write", async (t) => {
   assert.equal(loadTitleSidecar(dir).titles.New?.zh, "new title");
 });
 
-test("the transcription handoff queues only subtitles for the completed video", async () => {
+test("the transcription handoff queues only the transcript it names", async () => {
   useTasks("zh");
-  const dir = library("scoped-translation", ["Finished.mkv", "Finished.eng.srt", "New.mkv", "New.srt"]);
+  const dir = library("scoped-translation", [
+    "Finished.mkv",
+    "Finished.eng.srt",
+    "Finished.dut.srt",
+    "New.mkv",
+    "New.srt",
+  ]);
 
-  const result = await scanFolder(true, { translateVideo: path.join(dir, "Finished.mkv") });
+  const result = await scanFolder(true, {
+    translate: { video: path.join(dir, "Finished.mkv"), transcript: path.join(dir, "Finished.eng.srt") },
+  });
   assert.equal(result.newJobs, 1);
   assert.deepEqual(jobsIn(dir), [["Finished.eng.srt", "Finished.zh.srt"]]);
 });

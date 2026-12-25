@@ -123,10 +123,10 @@ function removedOrKeptOnError(name: string, remove: () => boolean): boolean {
   }
 }
 
-async function queueTranslations(video: string): Promise<number> {
+async function queueTranslations(video: string, transcript: string): Promise<number> {
   if (folderPolicy(MEDIA_DIR).leftAlone(video)) return 0;
   try {
-    const { newJobs } = await scanFolder(true, { translateVideo: video });
+    const { newJobs } = await scanFolder(true, { translate: { video, transcript } });
     if (newJobs > 0 && scanStartsQueue.enabled) setTimeout(() => runQueueSafely(), 100);
     return newJobs;
   } catch (error) {
@@ -155,7 +155,13 @@ export async function finishReplacement(
   ) {
     kept.push(from);
   }
-  const outcome = { from, to: path.basename(written), removed: gone, kept, queued: await queueTranslations(video) };
+  const outcome = {
+    from,
+    to: path.basename(written),
+    removed: gone,
+    kept,
+    queued: await queueTranslations(video, written),
+  };
   logger.info(
     "system",
     `Transcribed ${path.basename(video)} again: ${outcome.from} → ${outcome.to}; removed ${gone.length ? gone.join(", ") : "no translation"}${kept.length ? `; kept ${kept.join(", ")}` : ""}`,

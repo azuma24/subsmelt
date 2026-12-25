@@ -6,7 +6,7 @@ import { addIntakeSources, byNameLength, decideIntake } from "./scanner/intake.j
 import { unwalkedJobRows } from "./scanner/job-rows.js";
 import { LibraryIndex } from "./scanner/library-index.js";
 import { planScan } from "./scanner/plan.js";
-import { ScanScope } from "./scanner/scope.js";
+import { ScanScope, type TranscriptHandoff } from "./scanner/scope.js";
 import { planSources } from "./scanner/source-plans.js";
 import { findTaskOutputs } from "./scanner/task-outputs.js";
 import { statMtimes, topFolderOf, walkMedia } from "./scanner/walk.js";
@@ -26,7 +26,8 @@ interface ScanOptions {
   policy?: FolderPolicy;
   transcriptionAvailable?: boolean;
   signal?: AbortSignal;
-  translateVideo?: string;
+  /** Limits the scan to one video and the transcript just written for it. */
+  translate?: TranscriptHandoff;
 }
 
 export interface LibraryWalk {
@@ -48,13 +49,14 @@ export async function scanFolder(createJobs = true, options?: ScanOptions): Prom
 
 export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const signal = options?.signal;
-  const translateVideo = options?.translateVideo ? path.resolve(options.translateVideo) : undefined;
   signal?.throwIfAborted();
-  const scope = new ScanScope(MEDIA_DIR, options?.policy ?? folderPolicy(MEDIA_DIR), translateVideo);
+  const scope = new ScanScope(MEDIA_DIR, options?.policy ?? folderPolicy(MEDIA_DIR), options?.translate);
   const walked = await walkMedia(MEDIA_DIR, signal);
   const index = new LibraryIndex(walked.files);
   const taskOutputs = findTaskOutputs(index.srtFiles, scope.outputDetectTasks);
-  const sources = index.srtFiles.filter((srtPath) => !taskOutputs.has(caseKey(srtPath))).sort(byNameLength);
+  const sources = index.srtFiles
+    .filter((srtPath) => scope.plans(srtPath) && !taskOutputs.has(caseKey(srtPath)))
+    .sort(byNameLength);
   const intake = options?.intake
     ? await decideIntake(scope, index, taskOutputs, {
         mode: options.intake,

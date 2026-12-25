@@ -12,7 +12,7 @@ process.env.MEDIA_DIR = path.join(root, "media");
 
 const { dateDownloadedMedia, dateDownloadedMediaAtBoot, dateMediaFile, uploadedAt } = await import("./media-dates.js");
 const { YoutubeStore } = await import("./store.js");
-const { noSpeechVideos } = await import("../transcription-history.js");
+const { noSpeechVideos, unfinishedVideos } = await import("../transcription-history.js");
 const { logger } = await import("../logger.js");
 
 const PL = "PL-Smx9IA029hG4XKsjwo6psQhtDfsosa8";
@@ -107,7 +107,7 @@ function downloaded(store: InstanceType<typeof YoutubeStore>, videoId: string, n
   store.setStatus(videoId, "transcribing", { now, mediaPath: `YouTube/AI/${name}` });
 }
 
-test("a silent download keeps its no-speech mark when the startup pass dates it", async () => {
+test("a download scans skip keeps its marks when the startup pass dates it", async () => {
   const store = new YoutubeStore(new Database(":memory:"));
   fs.mkdirSync(DIR, { recursive: true });
   const file = path.join(DIR, "Music only [eeeeeeeeeee].m4a");
@@ -115,10 +115,11 @@ test("a silent download keeps its no-speech mark when the startup pass dates it"
   fs.writeFileSync(path.join(DIR, "Music only [eeeeeeeeeee].info.json"), JSON.stringify({ timestamp: 1697380207 }));
   downloaded(store, "eeeeeeeeeee", "Music only [eeeeeeeeeee].m4a");
   noSpeechVideos.mark(file);
+  unfinishedVideos.mark(file);
 
   assert.equal((await dateDownloadedMedia(store)).dated, 1);
   assert.equal(fs.statSync(file).mtime.toISOString(), "2023-10-15T14:30:07.000Z");
-  assert.equal(noSpeechVideos.has(file), true);
+  assert.deepEqual([noSpeechVideos.has(file), unfinishedVideos.has(file)], [true, true]);
 });
 
 test("the startup pass leaves a symlink at a media path and the file it points to alone", async () => {

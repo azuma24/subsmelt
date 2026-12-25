@@ -92,6 +92,7 @@ state.
 | Queued transcription work | `DATA_DIR/transcription-work.json` (`transcription/work.ts`) |
 | Transcription history | `DATA_DIR/transcription-history.json` (`transcription-history.ts`) |
 | Files with no speech found | `DATA_DIR/transcription-no-speech.json` (`transcription-history.ts`) |
+| Files whose last queued transcription failed or was cancelled | `DATA_DIR/transcription-unfinished.json` (`transcription-history.ts`) |
 | YouTube cookies | `DATA_DIR/youtube/cookies.txt` (`youtube/cookies.ts`) |
 | `yt-dlp` scratch space, emptied at boot | `DATA_DIR/youtube/tmp` (`youtube/ytdlp.ts`) |
 | Downloaded `yt-dlp` | `DATA_DIR/bin/yt-dlp` (`youtube/ytdlp.ts`) |
@@ -605,7 +606,8 @@ lets the running items finish and starts fewer. A raised one starts more at a
 run's next progress report, a scan, or a run's end. A file queued again
 while its cancelled run still winds down waits for that run to end, since
 `in-flight.ts` would refuse it. An item set to `transcribe_and_translate` scans
-that video afterwards so its translation jobs start. When a note is also
+that video afterwards so the translation jobs of its new transcript start; the
+video's other subtitles are left to the next library scan. When a note is also
 requested, the worker persists it before handing off to translation. It can
 recognize the published transcript by path and hash after a restart.
 
@@ -624,7 +626,9 @@ at once. One scan does this:
    (`folder-settings.ts`, the `folder_settings` table). A folder can follow the
    global settings, take new files only, or stay manual.
 3. Videos with no usable subtitle become transcription work when the folder's
-   rule allows it and a backend is set.
+   rule allows it and a backend is set. A video whose last queued run failed or
+   was cancelled is skipped until the file changes. Only a manual scan tries it
+   again, so a poll cannot repeat a failure without end.
 4. The scan hold (`scan-hold.ts`) holds a top-level folder whose new work would
    pass `scan_hold_limit`. The Library lists held folders with **Start**.
 5. `walk.commit` writes the new jobs and starts the queue.
@@ -993,12 +997,12 @@ stops the move with the cause `link`, and no file passes through it.
    manifest never listed it keeps naming the old folder.
 6. What is kept outside the database follows: the folders the correction
    rules name in `config.json`, the paths in `transcription-history.json`,
-   and the paths in `transcription-no-speech.json` (a rename keeps the
-   modification time a silent video is told apart by). Each of the three can
-   be saved again to the same end. The intent is deleted only when all three
-   were saved. When one cannot be saved, the move answers `move_failed` with
+   and the paths in `transcription-no-speech.json` and
+   `transcription-unfinished.json` (a rename keeps the modification time a
+   video in them is told apart by). Each can be saved again to the same end.
+   The intent is deleted only when all were saved. When one cannot be saved, the move answers `move_failed` with
    the cause `unsaved`, the intent stays at `committed`, its files stay held,
-   and Finish move (or the next start) repeats the three.
+   and Finish move (or the next start) repeats them all.
 
 A rename or commit that fails puts every moved file back. The intent is then
 deleted only on a `BackProof`; otherwise it stays. A committed intent only

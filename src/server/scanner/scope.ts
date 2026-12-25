@@ -4,7 +4,13 @@ import type { FolderPolicy } from "../folder-settings.js";
 import type { LeftAlone } from "../../shared/scan.js";
 import { mediaRelativePath } from "./walk.js";
 
-/** The tasks and folder settings one walk plans with, and the one video a walk may be limited to. */
+/** A finished transcription handing its transcript on: only that subtitle is translated. */
+export interface TranscriptHandoff {
+  video: string;
+  transcript: string;
+}
+
+/** The tasks and folder settings one walk plans with, and the one transcript a walk may be limited to. */
 export class ScanScope {
   readonly mediaRoot: string;
   readonly tasksById: Map<number, TranslationTask>;
@@ -19,7 +25,7 @@ export class ScanScope {
   constructor(
     mediaDir: string,
     readonly policy: FolderPolicy,
-    readonly translateVideo?: string,
+    readonly handoff?: TranscriptHandoff,
   ) {
     const tasks = getTasks();
     this.mediaRoot = path.resolve(mediaDir);
@@ -46,8 +52,14 @@ export class ScanScope {
     return tasks;
   }
 
-  /** Why automation skips this file, or undefined; the one video a walk is limited to is never skipped. */
+  /** Why automation skips this file, or undefined; the video a handoff names is never skipped. */
   leftAlone(item: string): LeftAlone | undefined {
-    return this.translateVideo && path.resolve(item) === this.translateVideo ? undefined : this.policy.leftAlone(item);
+    const handedOff = this.handoff && path.resolve(item) === path.resolve(this.handoff.video);
+    return handedOff ? undefined : this.policy.leftAlone(item);
+  }
+
+  /** Whether the walk plans this subtitle: every one, or only the transcript handed off. */
+  plans(srtPath: string): boolean {
+    return !this.handoff || path.resolve(srtPath) === path.resolve(this.handoff.transcript);
   }
 }

@@ -5,6 +5,9 @@
  * every site.
  */
 
+/** What a scan saw of a video no longer holds, so its run stops and the next scan decides again. */
+export class ScanOutdatedError extends Error {}
+
 type ErrorLike = {
   message?: unknown;
   name?: unknown;
@@ -45,6 +48,11 @@ export function errorStatus(error: unknown): number | undefined {
     if (typeof value === "number") return value;
   }
   return undefined;
+}
+
+/** Whether the error, or one it was caused by, says the scan behind a run is out of date. */
+export function isScanOutdated(error: unknown): boolean {
+  return error instanceof ScanOutdatedError || (error instanceof Error && isScanOutdated(error.cause));
 }
 
 /** The message of an Error's cause, when it has one with a message. */

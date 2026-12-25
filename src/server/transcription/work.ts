@@ -17,8 +17,9 @@ import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureWhisperAnswers, whisperWait 
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import type { DependencyWait, Waiter } from "../dependency-wait.js";
 import { broadcast } from "../sse.js";
-import { errorMessage } from "../errors.js";
+import { errorMessage, isScanOutdated, ScanOutdatedError } from "../errors.js";
 import { logger } from "../logger.js";
+import { unfinishedVideos, videoMtime } from "../transcription-history.js";
 import { createWorkPlan, workOverrides, type WorkPlan } from "./work-plan.js";
 import { readWorkArtifact, transcriptNote } from "./work-artifacts.js";
 import { embeddedVideoIdentity } from "../embedded-subtitles.js";
@@ -368,6 +369,8 @@ export class WorkRunner {
   }
   private async run(item: WorkItem, entry: Run): Promise<void> {
     const { controller } = entry;
+    // Read before the run: a video replaced while it runs is not the one that failed.
+    const videoTime = videoMtime(item.input);
     const onProgress = (pct: number) => {
       this.store.update(item.id, { progress: pct });
       // Settings changes have no hook, so a changed limit takes effect at the next progress report.
@@ -383,13 +386,18 @@ export class WorkRunner {
           ? { status: "cancelled" }
           : { ...result, status: result.status ?? "succeeded", progress: 100, backendLosses: 0 },
       );
-      if (!cancelled) this.serial = false;
+      if (!cancelled) {
+        this.serial = false;
+        unfinishedVideos.clear(item.input);
+      }
       // The backend just finished a run, so work it turned away as busy need not sit out the backoff.
       if (this.backendWait.isWaiting("transcription")) void this.backendWait.askNow();
     } catch (error) {
       const failure = this.waitForBackend(item, error, entry);
-      if (failure !== "waits")
-        this.store.update(item.id, { status: controller.signal.aborted ? "cancelled" : "failed", error: failure });
+      if (failure === "waits") return;
+      const cancelled = controller.signal.aborted;
+      if (!cancelled && !isScanOutdated(error)) unfinishedVideos.mark(item.input, videoTime);
+      this.store.update(item.id, { status: cancelled ? "cancelled" : "failed", error: failure });
     }
   }
 
@@ -421,6 +429,7 @@ export class WorkRunner {
     if (replacementWritten(item)) return false;
     if (item.status === "running") this.cancelled.add(id);
     this.store.update(id, { status: "cancelled" });
+    unfinishedVideos.mark(item.input);
     this.running.get(id)?.controller.abort();
     if (!this.waiter.hasWork()) this.backendWait.leave("transcription");
     return true;
@@ -459,7 +468,7 @@ async function executeWork(
     typeof request.videoRevision === "string" &&
     (await embeddedVideoIdentity(item.input)).revision !== request.videoRevision
   ) {
-    throw new Error("The video changed after the automatic scan.");
+    throw new ScanOutdatedError("The video changed after the automatic scan.");
   }
   if (typeof request.subtitleIntakeRevision === "string") {
     await assertSubtitleIntakeStillMissing(item.input, request.subtitleIntakeRevision);
@@ -510,7 +519,7 @@ async function finishFileWork(item: WorkItem, signal: AbortSignal): Promise<Work
   if (replacement) return { replaced: await finishReplacement(item.input, outputPath, replacement) };
   if (translate) {
     // The scanner reuses existing jobs if we restarted after its commit.
-    const result = await scanFolder(true, { translateVideo: item.input, signal });
+    const result = await scanFolder(true, { translate: { video: item.input, transcript: outputPath }, signal });
     if (result.newJobs > 0 && scanStartsQueue.enabled) setTimeout(() => runQueueSafely(), 100);
   }
   return {};

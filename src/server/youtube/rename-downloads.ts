@@ -8,7 +8,7 @@ import { folderMoveOfPlaylist } from "../folder-move-lock.js";
 import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { noSpeechVideos, transcriptionHistory } from "../transcription-history.js";
+import { transcriptionHistory, videoMarkLists } from "../transcription-history.js";
 import { renameTitleBase } from "../translator/title-sidecar.js";
 import { belongsToStem, cleanTitle, freeStem, hasLegacyId, stemOf, videoStemIn } from "./file-names.js";
 import type { YoutubeStore } from "./store.js";
@@ -260,7 +260,7 @@ export async function renameLegacyDownloads(store: YoutubeStore, options: Rename
   const moved: Renamed = (file) => renamers.reduce<string | null>((found, next) => found ?? next(file), null);
   try {
     await transcriptionHistory.movePaths(moved);
-    noSpeechVideos.movePaths(moved);
+    for (const marks of videoMarkLists) marks.movePaths(moved);
   } catch (error) {
     // The renames stay written down, so the next start carries the history along.
     logger.warn("youtube", `Renamed downloads, but the transcription history could not follow: ${errorMessage(error)}`);
