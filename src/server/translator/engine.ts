@@ -41,6 +41,8 @@ export {
 export interface TranslateFileOptions {
   srtPath: string;
   outputPath: string;
+  /** Fail, and keep the finished chunks, when a file took the output name while the translation ran. */
+  keepExistingOutput?: boolean;
   mediaDir?: string;
   prompt: string;
   lang: string;

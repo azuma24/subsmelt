@@ -349,6 +349,8 @@ async function translateJob(ctx: JobContext, plan: JobPlan): Promise<Translation
       ctx.sourceDigest = digest;
     },
     outputPath: job.output_path,
+    // The queue skips a job whose output is there already, so without a forced re-translate the name was free.
+    keepExistingOutput: !job.force,
     mediaDir: MEDIA_DIR,
     ...plan.translation.options,
     llmMode: ctx.llmMode,

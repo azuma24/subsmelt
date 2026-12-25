@@ -63,7 +63,7 @@ export interface TranslationReport {
 
 type OutputOptions = Pick<
   TranslateFileOptions,
-  "srtPath" | "outputPath" | "mediaDir" | "resumeKey" | "onProgress" | "onResumed"
+  "srtPath" | "outputPath" | "keepExistingOutput" | "mediaDir" | "resumeKey" | "onProgress" | "onResumed"
 >;
 
 /** The output path, checked against the media folder on every write. */
@@ -341,6 +341,11 @@ export class SubtitleTranslation {
   publish(signal: AbortSignal): void {
     if (signal.aborted) throw controlledAbortError(signal);
     const outputPath = this.outputPath();
+    if (this.opts.keepExistingOutput && fs.existsSync(outputPath)) {
+      throw new Error(
+        `${path.basename(outputPath)} appeared while this job ran, so it was kept and the translation was not saved. To save it, remove that file and press Retry.`,
+      );
+    }
     saveTranslated(outputPath, this.parsed, this.outputExt, this.cues, this.sourceExt);
     try {
       removePartialOutput(outputPath);

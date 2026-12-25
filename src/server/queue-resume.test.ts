@@ -21,10 +21,16 @@ function useResumableJob(t: Parameters<typeof useSplitFetch>[0]) {
     { id: "a", label: "A", provider: "local", model: "m", endpoint: "http://a.test/v1", order: 0 },
   ]);
   CHUNK.size = 1;
-  const state = { tag: "OLD", stallOn: "cue 3" as string | null, sent: [] as string[] };
+  const state = {
+    tag: "OLD",
+    stallOn: "cue 3" as string | null,
+    sent: [] as string[],
+    onAsked: (_line: string): void => {},
+  };
   useSplitFetch(t, (info, init) => {
     if (info.kind === "analysis") return chatCompletion("Summary.");
     state.sent.push(...info.lines);
+    info.lines.forEach(state.onAsked);
     if (state.stallOn && info.lines.includes(state.stallOn)) {
       return new Promise<Response>((_, reject) => {
         init?.signal?.addEventListener(
@@ -131,4 +137,36 @@ test("a job skipped because its output appeared leaves no progress behind", asyn
   await queue.processQueue();
   assert.equal(db.getJob(job)?.status, "skipped");
   assert.equal(fs.existsSync(cueProgressPath(output)), false);
+});
+
+test("a subtitle that takes the output name while the job runs is kept, and Retry saves the translation once it is gone", async (t) => {
+  const { job, state } = useResumableJob(t);
+  const output = db.getJob(job)!.output_path;
+  state.stallOn = null;
+  state.onAsked = (line) => {
+    if (line === "cue 4") fs.writeFileSync(output, "the user's own subtitle", "utf8");
+  };
+  await queue.processQueue();
+
+  assert.equal(fs.readFileSync(output, "utf8"), "the user's own subtitle");
+  assert.equal(db.getJob(job)?.status, "error");
+  assert.match(db.getJob(job)?.error ?? "", /appeared while this job ran[\s\S]*Finished chunks are kept/);
+
+  fs.rmSync(output);
+  state.sent.length = 0;
+  state.onAsked = () => {};
+  db.resetJob(job);
+  await queue.processQueue();
+  assert.deepEqual(state.sent, [], "no line is translated twice");
+  assert.deepEqual(texts(job), ["OLD-cue 1", "OLD-cue 2", "OLD-cue 3", "OLD-cue 4"]);
+});
+
+test("a forced re-translate replaces the file under its output name", async (t) => {
+  const { job, state } = useResumableJob(t);
+  state.stallOn = null;
+  fs.writeFileSync(db.getJob(job)!.output_path, "an earlier subtitle", "utf8");
+  assert.equal(queue.forceJobFromScratch(job), 1);
+  await queue.processQueue();
+  assert.equal(db.getJob(job)?.status, "done");
+  assert.deepEqual(texts(job), ["OLD-cue 1", "OLD-cue 2", "OLD-cue 3", "OLD-cue 4"]);
 });
