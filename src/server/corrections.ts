@@ -8,6 +8,7 @@ import {
   type CompiledCorrection,
   type CorrectionCounts,
 } from "../shared/corrections.js";
+import { withCorrectionLimit, withoutSlowRules } from "./correction-limit.js";
 import { correctCueText } from "./correction-matcher.js";
 import { getSetting, setSetting } from "./config.js";
 import { MEDIA_DIR } from "./scanner.js";
@@ -137,7 +138,8 @@ export interface ContentCorrection {
  * Correct a subtitle document's cue text. Throws when the result fails
  * validation: the corrected file must parse to the same cues with the same
  * timings, each cue's text must be exactly what the rules make of the
- * original's, and a second pass must change nothing.
+ * original's, and a second pass must change nothing. Throws
+ * SlowCorrectionError when a regular expression takes too long.
  */
 export function correctSubtitleContent(
   content: string,
@@ -146,6 +148,10 @@ export function correctSubtitleContent(
 ): ContentCorrection {
   const format = formatOf(ext);
   if (!rules.length) return { content, counts: {}, total: 0 };
+  return withCorrectionLimit(rules, () => correctedContent(content, format, rules));
+}
+
+function correctedContent(content: string, format: string, rules: readonly CompiledCorrection[]): ContentCorrection {
   const counts: CorrectionCounts = {};
   const output = mapCueLines(content, format, (text) => correctCueText(text, rules, counts).text);
   const total = totalCorrections(counts);
@@ -242,12 +248,15 @@ function keepOriginal(filePath: string, bytes: Buffer, stat: fs.Stats): void {
   }
 }
 
-/** Correct a subtitle file in place with `rules`, as rewriteSubtitleFile writes. Never throws. */
+/**
+ * Correct a subtitle file in place with `rules`, as rewriteSubtitleFile writes,
+ * leaving out a rule that takes too long. Never throws.
+ */
 export function correctSubtitleFile(linkPath: string, rules: readonly CompiledCorrection[]): FileCorrectionResult {
   if (!rules.length) return { counts: {}, total: 0 };
   let correction: ContentCorrection = { content: "", counts: {}, total: 0 };
   const result = rewriteSubtitleFile(linkPath, (content, ext) => {
-    correction = correctSubtitleContent(content, ext, rules);
+    correction = withoutSlowRules(rules, (usable) => correctSubtitleContent(content, ext, usable));
     return correction.content;
   });
   if (result.error) return { counts: {}, total: 0, error: result.error };

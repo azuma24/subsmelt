@@ -37,9 +37,19 @@ import { normalizeMediaSubfolder } from "../media-paths.js";
 import { getWatcherStatus, syncWatcher } from "../watcher.js";
 import { parseTaskUpdate, settingError, validateOutputPattern } from "./validation.js";
 import { correctionRuleSetsErrors } from "../../shared/corrections.js";
+import { withinCorrectionLimit } from "../correction-limit.js";
+import { errorMessage } from "../errors.js";
 import { SECRET_SETTING_KEYS, SETTINGS } from "../settings-schema.js";
 import { pendingMoves } from "../youtube/folder-move/intent.js";
 import { placementRunning } from "../youtube/placement/run.js";
+
+function correctionRuleSetsError(raw: string): string | null {
+  try {
+    return withinCorrectionLimit(() => correctionRuleSetsErrors(raw)).join("; ") || null;
+  } catch (error) {
+    return errorMessage(error);
+  }
+}
 
 const DOWNLOAD_DIR_HELD =
   "The YouTube download folder cannot change while a folder move of a playlist is unfinished. Finish the move on the YouTube page first.";
@@ -213,8 +223,7 @@ export function registerSettingsTasksRoutes(app: Express): void {
       // Only changed values are checked, so a bad value already on disk never
       // blocks saving something else.
       const valueError =
-        settingError(key, resolved) ??
-        (key === "correction_rule_sets" ? correctionRuleSetsErrors(resolved).join("; ") || null : null);
+        settingError(key, resolved) ?? (key === "correction_rule_sets" ? correctionRuleSetsError(resolved) : null);
       if (valueError) {
         invalid[key] = valueError;
         continue;

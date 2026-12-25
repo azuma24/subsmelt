@@ -11,6 +11,7 @@ import {
 } from "./ai-client.js";
 import { extractJsonFromText } from "./text-coercion.js";
 import { ContextOverflowError } from "./context-overflow.js";
+import { correctionStarts, withCorrectionLimit, withoutSlowRules } from "../correction-limit.js";
 
 /**
  * "Check with the translator" for correction rules whose term is also an
@@ -55,13 +56,22 @@ function marked(text: string, item: CompiledCorrection, n: number): string {
   return mapCueMatches(text, item, (match, _replacement, i) => (i === n ? `«${match}»` : match));
 }
 
-function occurrences(text: string, item: CompiledCorrection): number {
-  let count = 0;
-  mapCueMatches(text, item, (match) => {
-    count++;
-    return match;
-  });
-  return count;
+/** How often the rule would change each text; never for a rule that takes too long. */
+function occurrences(texts: readonly string[], item: CompiledCorrection): number[] {
+  return withoutSlowRules([item], (usable) =>
+    withCorrectionLimit(usable, () =>
+      texts.map((text) => {
+        if (!usable.length) return 0;
+        let count = 0;
+        correctionStarts(item);
+        mapCueMatches(text, item, (match) => {
+          count++;
+          return match;
+        });
+        return count;
+      }),
+    ),
+  );
 }
 
 function oneLine(text: string | undefined): string {
@@ -120,8 +130,7 @@ export async function checkCorrections(
   for (const item of rules) {
     // One question per occurrence, so "the unify app to unify the dashboards" can get yes and no.
     const questions: Question[] = [];
-    out.forEach((text, cue) => {
-      const count = occurrences(text, item);
+    occurrences(out, item).forEach((count, cue) => {
       for (let n = 0; n < count; n++) questions.push({ id: questions.length, cue, n, item });
     });
     const yes = new Map<number, Set<number>>();

@@ -23,7 +23,7 @@ import { isBlankCueText } from "../translator/cues.js";
 import { type AskLlm, createJsonAsk } from "../translator/json-ask.js";
 import { CLEANUP_REQUEST, proposeCleanup } from "../translator/transcript-cleanup.js";
 import type { CompiledCorrection } from "../../shared/corrections.js";
-import { correctCueText } from "../correction-matcher.js";
+import { correctTexts } from "../correction-matcher.js";
 import type { TranscriptCleanup, TranscriptCleanupSkip } from "../../shared/transcript-cleanup.js";
 
 export interface CleanupStep {
@@ -103,14 +103,12 @@ function reapplyPlainRules(
   texts: readonly string[],
   rules: readonly CompiledCorrection[],
 ): CueEdit[] {
+  const corrected = correctTexts(
+    edits.map(({ text }) => text),
+    rules,
+  ).texts;
   return edits
-    .map(({ index, text }) => ({
-      index,
-      text: text
-        .split("\n")
-        .map((line) => correctCueText(line, rules).text)
-        .join("\n"),
-    }))
+    .map(({ index }, i) => ({ index, text: corrected[i] }))
     .filter(({ index, text }) => text !== texts[index - 1]);
 }
 

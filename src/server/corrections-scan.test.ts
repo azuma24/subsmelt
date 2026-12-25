@@ -14,6 +14,7 @@ fs.writeFileSync(path.join(process.env.CONFIG_DIR, "config.json"), JSON.stringif
 const db = await import("./db.js");
 const config = await import("./config.js");
 const { scanForCorrections, applyCorrections } = await import("./corrections-scan.js");
+const { CORRECTION_LIMIT } = await import("./correction-limit.js");
 const { shownTally } = await import("./quality-tally.js");
 const { assessDocument, jobQualityLanguage } = await import("./translator/quality-file.js");
 import type { ScanResult } from "../shared/scan.js";
@@ -202,4 +203,18 @@ test("preview and apply refuse incomplete library scans before touching files", 
   assert.throws(() => scanForCorrections(partial, [rule("Serenity", "changed")], { folders: [""] }), expected);
   assert.throws(() => applyCorrections(partial, [rule("Serenity", "changed")], [talk], true), expected);
   assert.equal(fs.readFileSync(talk, "utf8"), before);
+});
+
+test("a regular expression that never ends stops the search and is named", (t) => {
+  const limit = CORRECTION_LIMIT.ms;
+  CORRECTION_LIMIT.ms = 200;
+  const file = write("Slow/Slow.en.srt", srt(`${"a".repeat(40)}!`));
+  t.after(() => {
+    CORRECTION_LIMIT.ms = limit;
+    fs.rmSync(path.dirname(file), { recursive: true });
+  });
+  const slow = rule("(a+)+$", "b", { match: "regex" });
+  const found = library();
+  found.files[0].subtitles = [{ srtPath: file, srtName: path.basename(file), tasks: [] }];
+  assert.throws(() => scanForCorrections(found, [slow], { folders: ["Slow"] }), /"\(a\+\)\+\$" takes too long/);
 });

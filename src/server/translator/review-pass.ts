@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CompiledCorrection } from "../../shared/corrections.js";
-import { correctCueText } from "../correction-matcher.js";
+import { correctTexts } from "../correction-matcher.js";
 import {
   type ActiveReviewMode,
   isReviewIssue,
@@ -392,7 +392,7 @@ export function settleSuggestions(
     if (flag.suggestion === undefined) return flag;
     const { suggestion: _, ...note } = flag;
     const line = lines[flag.index - 1];
-    const suggestion = correctCueText(flag.suggestion, guard.outputRules).text;
+    const [suggestion] = correctTexts([flag.suggestion], guard.outputRules).texts;
     const usable =
       suggestion.trim() !== line.translation.trim() &&
       !isBlankCueText(suggestion, guard.ext) &&

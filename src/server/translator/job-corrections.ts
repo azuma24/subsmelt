@@ -1,10 +1,5 @@
-import {
-  type CompiledCorrection,
-  type CorrectionCounts,
-  splitChecked,
-  totalCorrections,
-} from "../../shared/corrections.js";
-import { correctCueText } from "../correction-matcher.js";
+import { type CompiledCorrection, splitChecked, totalCorrections } from "../../shared/corrections.js";
+import { correctTexts } from "../correction-matcher.js";
 import { isAbort } from "./chunk-translator.js";
 import { askConnection, checkCorrections } from "./correction-check.js";
 import type { TranslationJob } from "./translation-job.js";
@@ -25,8 +20,8 @@ export async function correctCues(job: TranslationJob, stage: Stage): Promise<vo
   const rules = splitChecked((stage === "source" ? opts.sourceCorrections : opts.outputCorrections) ?? []);
   const field = stage === "source" ? "text" : "translatedText";
   if (rules.plain.length) {
-    const counts: CorrectionCounts = {};
-    subtitle.rewrite(field, (text) => correctCueText(text, rules.plain, counts).text);
+    const { texts, counts } = correctTexts(subtitle.texts(field), rules.plain);
+    subtitle.rewrite(field, (_, i) => texts[i]);
     if (totalCorrections(counts) > 0) opts.onCorrections?.(stage, counts);
   }
   if (rules.checked.length) {
@@ -44,14 +39,15 @@ async function checkWithTranslator(
   texts: string[],
 ): Promise<string[]> {
   // Nothing to ask about: no connection is touched, so an offline one cannot fail the job.
-  if (!texts.some((text) => totalCorrections(correctCueText(text, checked).counts) > 0)) return texts;
+  const found = correctTexts(texts, checked);
+  if (totalCorrections(found.counts) === 0) return texts;
   for (const conn of job.connections) {
     if (job.health.isUnavailable(conn.id)) continue;
     try {
       const result = await job.health.withConnection(conn, () =>
         checkCorrections(
           texts,
-          checked,
+          found.rules,
           askConnection(conn, {
             abortSignal: job.signal,
             requestTimeoutMs: job.opts.requestTimeoutMs,

@@ -4,6 +4,7 @@ import {
   type CorrectionMatcher,
   correctCueText as applyRules,
 } from "../shared/corrections.js";
+import { correctionStarts, withCorrectionLimit, withoutSlowRules } from "./correction-limit.js";
 import { native } from "./native.js";
 
 // A compiled rule list is shared across cues and validation passes. Release
@@ -29,6 +30,31 @@ function matcherFor(rules: readonly CompiledCorrection[]): CorrectionMatcher | u
   return matcher ?? undefined;
 }
 
+/** Corrects one cue. Callers run it inside withCorrectionLimit, or use correctTexts, which does. */
 export function correctCueText(text: string, rules: readonly CompiledCorrection[], counts?: CorrectionCounts) {
-  return applyRules(text, rules, counts, matcherFor(rules));
+  const matcher = matcherFor(rules);
+  return applyRules(text, rules, counts, {
+    nextIndex(plain, start) {
+      const next = matcher ? matcher.nextIndex(plain, start) : start;
+      correctionStarts(rules[next]);
+      return next;
+    },
+  });
+}
+
+export interface CorrectedTexts {
+  texts: string[];
+  counts: CorrectionCounts;
+  /** The rules that ran: all of them but the ones that take too long. */
+  rules: readonly CompiledCorrection[];
+}
+
+/** Corrects each text, leaving out a rule that takes too long. */
+export function correctTexts(texts: readonly string[], rules: readonly CompiledCorrection[]): CorrectedTexts {
+  return withoutSlowRules(rules, (usable) =>
+    withCorrectionLimit(usable, () => {
+      const counts: CorrectionCounts = {};
+      return { texts: texts.map((text) => correctCueText(text, usable, counts).text), counts, rules: usable };
+    }),
+  );
 }

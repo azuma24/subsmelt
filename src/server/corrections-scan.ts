@@ -7,6 +7,12 @@ import {
   type CompiledCorrection,
   type CorrectionRule,
 } from "../shared/corrections.js";
+import {
+  knownSlowCorrection,
+  SlowCorrectionError,
+  withCorrectionLimit,
+  withinCorrectionLimit,
+} from "./correction-limit.js";
 import { correctCueText } from "./correction-matcher.js";
 import type { ScanResult } from "../shared/scan.js";
 import type { ApplyReport, ScanMatch, ScanReport } from "../shared/corrections.js";
@@ -44,10 +50,12 @@ export interface CorrectionTarget {
 /** Validate rules from a request; throws a readable error for the first bad one. */
 export function checkRules(rules: readonly CorrectionRule[]): void {
   if (!rules.length) throw new Error("No rules given");
-  for (const rule of rules) {
-    const error = correctionRuleError(rule);
-    if (error) throw new Error(`"${rule.find}": ${error}`);
-  }
+  withinCorrectionLimit(() => {
+    for (const rule of rules) {
+      const error = correctionRuleError(rule);
+      if (error) throw new Error(`"${rule.find}": ${error}`);
+    }
+  });
 }
 
 function compile(rules: readonly CorrectionRule[], stage: "source" | "output", langCodes: string[] = []) {
@@ -125,7 +133,7 @@ function rulesForScan(rules: readonly CorrectionRule[]) {
   };
 }
 
-/** What the rules would change in one file, without writing it. */
+/** What the rules would change in one file, without writing it. Throws SlowCorrectionError for a rule that takes too long. */
 function scanFile(target: CorrectionTarget, compiled: CompiledCorrection[]): Omit<ScanMatch, "relative"> | null {
   const ext = path.extname(target.path).slice(1).toLowerCase();
   const bytes = fs.readFileSync(target.path);
@@ -139,22 +147,27 @@ function scanFile(target: CorrectionTarget, compiled: CompiledCorrection[]): Omi
   }
   const samples: ScanMatch["samples"] = [];
   let count = 0;
-  for (const cue of cuesOf(parseSubtitle(content, ext))) {
-    const text = String(cue.data?.text ?? "");
-    const result = correctCueText(text, compiled);
-    const n = totalCorrections(result.counts);
-    if (!n) continue;
-    count += n;
-    if (samples.length < SAMPLES_PER_FILE) {
-      const at = text.search(compiled[0]?.pattern ?? /$/);
-      samples.push({ before: clip(text, at), after: clip(result.text, at) });
+  const cues = cuesOf(parseSubtitle(content, ext));
+  withCorrectionLimit(compiled, () => {
+    samples.length = count = 0;
+    for (const cue of cues) {
+      const text = String(cue.data?.text ?? "");
+      const result = correctCueText(text, compiled);
+      const n = totalCorrections(result.counts);
+      if (!n) continue;
+      count += n;
+      if (samples.length < SAMPLES_PER_FILE) {
+        const at = text.search(compiled[0]?.pattern ?? /$/);
+        samples.push({ before: clip(text, at), after: clip(result.text, at) });
+      }
     }
-  }
+  });
   if (!count) return null;
   if (!error) {
     try {
       correctSubtitleContent(content, ext, compiled);
     } catch (e) {
+      if (e instanceof SlowCorrectionError) throw e;
       error = errorMessage(e) || String(e);
     }
   }
@@ -187,7 +200,9 @@ export function scanForCorrections(
     try {
       const match = scanFile(target, compiled);
       if (match) matches.push({ ...match, relative: mediaRelativePath(target.path) ?? target.path });
-    } catch {
+    } catch (error) {
+      // The person asked about these rules, so one that takes too long is an answer; the next file would wait again.
+      if (error instanceof SlowCorrectionError) throw error;
       // Unreadable or unparseable: nothing to fix there.
     }
   }
@@ -227,8 +242,10 @@ export function applyCorrections(
       results.push({ path: file, total: 0, error: "not a subtitle in the library" });
       continue;
     }
-    const result = correctSubtitleFile(target.path, rulesFor(target));
-    results.push({ path: target.path, total: result.total, ...(result.error ? { error: result.error } : {}) });
+    const compiled = rulesFor(target);
+    const result = correctSubtitleFile(target.path, compiled);
+    const error = result.error ?? knownSlowCorrection(compiled)?.message;
+    results.push({ path: target.path, total: result.total, ...(error ? { error } : {}) });
     if (target.kind === "output" && result.total > 0) recountOutputOwner(target.path);
     if (retranslate && target.kind === "source" && result.total > 0) requeue.push(...target.jobs.map((job) => job.id));
   }
