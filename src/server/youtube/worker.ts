@@ -499,12 +499,26 @@ export class YoutubeWorker {
     }
   }
 
-  /** Videos that will still need Whisper. Queued ones wait out a cooldown and do not count during it. */
+  /** The followed playlists whose folder no move holds: the only ones the download lane takes videos from. */
+  private downloadablePlaylists(): YoutubePlaylist[] {
+    return readPlaylists().filter((p) => !folderMoveOfPlaylist(p.id));
+  }
+
+  /**
+   * Videos that will still need Whisper. Queued ones wait out a cooldown and do
+   * not count during it. A video neither lane will take does not count, or
+   * translation on a shared GPU would wait for it without end.
+   */
   whisperBacklog(): number {
-    const totals = this.store.whisperStatusTotals(this.now().toISOString());
-    const queued = this.activeCooldown() ? 0 : (totals.queued ?? 0);
-    const transcribing = this.whisperReady() ? (totals.transcribing ?? 0) : 0;
-    return queued + (totals.downloading ?? 0) + transcribing;
+    const downloadable = new Set(this.activeCooldown() ? [] : this.downloadablePlaylists().map((p) => p.id));
+    const whisperReady = this.whisperReady();
+    let backlog = 0;
+    for (const { status, playlist_id, n } of this.store.whisperTotals(this.now().toISOString())) {
+      if (status === "queued" && !downloadable.has(playlist_id)) continue;
+      if (status === "transcribing" && (!whisperReady || folderMoveOfPlaylist(playlist_id))) continue;
+      backlog += n;
+    }
+    return backlog;
   }
 
   /** Whisper is set up and no work waits for its backend. */
@@ -786,7 +800,7 @@ export class YoutubeWorker {
     for (const video of this.store.dueWaiting(nowIso)) this.move(video, "queued", { now: nowIso });
     if (this.activeCooldown()) return false;
 
-    const playlists = readPlaylists().filter((p) => !folderMoveOfPlaylist(p.id));
+    const playlists = this.downloadablePlaylists();
     const video = this.store.nextQueued(
       playlists.map((p) => p.id),
       nowIso,

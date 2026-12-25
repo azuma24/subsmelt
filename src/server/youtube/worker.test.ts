@@ -187,8 +187,7 @@ test("a queued video downloads into the playlist folder with progress, a cookie 
   ]);
 });
 
-test("a playlist whose folder move did not finish downloads nothing until the move is done", async (t) => {
-  const { store, worker } = rig(t);
+const stoppedMove = () =>
   writeIntent({
     playlistId: PL,
     mode: "whole",
@@ -199,7 +198,29 @@ test("a playlist whose folder move did not finish downloads nothing until the mo
     videoIds: [VID],
     entries: [],
   });
-  const forgetMove = () => db.default.prepare("DELETE FROM youtube_folder_moves").run();
+const forgetMove = () => db.default.prepare("DELETE FROM youtube_folder_moves").run();
+
+test("only queued videos the download lane can take hold translation on a shared GPU", (t) => {
+  t.after(forgetMove);
+  const { store, worker } = rig(t);
+  assert.equal(worker.whisperBacklog(), 1, "a followed playlist's video counts");
+
+  stoppedMove();
+  assert.equal(worker.whisperBacklog(), 0, "a playlist held by a stopped folder move does not");
+  forgetMove();
+
+  store.applyListing(PL, [], { complete: true, now: T0 });
+  assert.equal(worker.whisperBacklog(), 0, "a video removed from the playlist does not");
+  store.applyUserAction(VID, "download", T0);
+  assert.equal(worker.whisperBacklog(), 1, "unless the user asked for it");
+
+  removePlaylist(PL);
+  assert.equal(worker.whisperBacklog(), 0, "an unfollowed playlist's video does not");
+});
+
+test("a playlist whose folder move did not finish downloads nothing until the move is done", async (t) => {
+  const { store, worker } = rig(t);
+  stoppedMove();
   t.after(forgetMove);
 
   await worker.drain();

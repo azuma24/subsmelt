@@ -282,6 +282,10 @@ function listedState(
   return rank !== undefined && rank > SELECTION_RANK[existing.status]! ? listed : keep;
 }
 
+/** A queued video (`v`) the download lane takes: still in its playlist (`i`), unless the user asked for it. */
+const QUEUED_FOR_DOWNLOAD =
+  "v.status = 'queued' AND i.video_id IS NOT NULL AND (i.removed_at IS NULL OR v.user_queued_at IS NOT NULL)";
+
 export class YoutubeStore {
   /** The append-only journal of note changes behind GET /api/youtube/notes/changes. */
   readonly journal: NoteJournal;
@@ -653,22 +657,23 @@ export class YoutubeStore {
       .all(afterVideoId ?? "", limit) as VideoRow[];
   }
 
-  /** Caption downloads in backoff do not need the GPU. Keep Whisper's own retries in its batch. */
-  whisperStatusTotals(now: string): Partial<Record<VideoStatus, number>> {
-    const rows = this.db
+  /**
+   * Videos that may still need Whisper, counted by status and playlist.
+   * Caption downloads in backoff do not need the GPU. Keep Whisper's own retries in its batch.
+   */
+  whisperTotals(now: string): { status: VideoStatus; playlist_id: string; n: number }[] {
+    return this.db
       .prepare(
-        `SELECT status, COUNT(*) AS n FROM youtube_videos
-         WHERE status IN ('queued', 'downloading')
-            OR (status = 'transcribing' AND (
-              retry_after IS NULL OR retry_after <= ? OR COALESCE(failure_cause, '') NOT GLOB 'download_*'
+        `SELECT v.status, v.playlist_id, COUNT(*) AS n FROM youtube_videos v
+         LEFT JOIN youtube_playlist_items i ON i.playlist_id = v.playlist_id AND i.video_id = v.video_id
+         WHERE (${QUEUED_FOR_DOWNLOAD})
+            OR v.status = 'downloading'
+            OR (v.status = 'transcribing' AND (
+              v.retry_after IS NULL OR v.retry_after <= ? OR COALESCE(v.failure_cause, '') NOT GLOB 'download_*'
             ))
-         GROUP BY status`,
+         GROUP BY v.status, v.playlist_id`,
       )
-      .all(now) as {
-      status: VideoStatus;
-      n: number;
-    }[];
-    return Object.fromEntries(rows.map((r) => [r.status, r.n]));
+      .all(now) as { status: VideoStatus; playlist_id: string; n: number }[];
   }
 
   /** Says why a video waits without moving it, as when its note cannot be written yet. */
@@ -693,10 +698,9 @@ export class YoutubeStore {
       .prepare(`
         SELECT v.* FROM youtube_videos v
         JOIN youtube_playlist_items i ON i.playlist_id = v.playlist_id AND i.video_id = v.video_id
-        WHERE v.status = 'queued'
+        WHERE ${QUEUED_FOR_DOWNLOAD}
           AND v.playlist_id IN (SELECT value FROM json_each(@playlistIds))
           AND (v.retry_after IS NULL OR v.retry_after <= @now)
-          AND (i.removed_at IS NULL OR v.user_queued_at IS NOT NULL)
         ORDER BY v.user_queued_at IS NULL, v.user_queued_at, i.first_seen_at DESC, i.position
         LIMIT 1
       `)
