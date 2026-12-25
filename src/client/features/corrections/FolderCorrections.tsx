@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
 import * as api from "../../api";
 import { useSettingsQuery, useTasksQuery } from "../../hooks";
+import { useConfirm } from "../../ui/ConfirmModal";
 import { useToast } from "../../ui/Toast";
 import { Drawer } from "../../ui/primitives";
 import { getErrorMessage } from "../../lib/errors";
@@ -172,9 +173,27 @@ function EditDrawer({
   const [typedRows, setTypedRows] = useState<Record<string, boolean>>({});
   const list = draft.lists.find((l) => l.id === initial.id) ?? initial;
   const langCodes = Array.from(new Set((tasksQuery.data ?? []).map((task) => task.lang_code))).sort();
+  const rowTyped = Object.values(typedRows).some(Boolean);
+  // A new list is in the draft from the start; it is worth asking about once it holds more than its name.
+  const edited = rowTyped || (isNew ? JSON.stringify(list) !== JSON.stringify(initial) : draft.dirty);
+  const { confirm } = useConfirm();
+  const close = async () => {
+    if (
+      edited &&
+      !(await confirm({
+        title: t("dashboard.preview.discardTitle"),
+        message: t("settings.unsavedBanner"),
+        confirmLabel: t("dashboard.preview.discardConfirm"),
+        cancelLabel: t("dashboard.preview.keepEditing"),
+        danger: true,
+      }))
+    )
+      return;
+    onClose();
+  };
 
   return (
-    <Drawer open onClose={onClose} title={list.name || t("settings.corrections.untitled")} width="max-w-2xl">
+    <Drawer open onClose={() => void close()} title={list.name || t("settings.corrections.untitled")} width="max-w-2xl">
       <div className="space-y-4">
         <ListEditor
           list={list}
@@ -191,7 +210,7 @@ function EditDrawer({
                 }
           }
         />
-        <SaveBar draft={draft} rowTyped={Object.values(typedRows).some(Boolean)} />
+        <SaveBar draft={draft} rowTyped={rowTyped} />
       </div>
     </Drawer>
   );

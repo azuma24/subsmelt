@@ -72,7 +72,12 @@ export function useCommittedInput(value: string, commit: (value: string) => void
     },
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key === "Enter" && !event.nativeEvent.isComposing) commitPending();
-      if (event.key === "Escape") restore(onEscape?.() ?? value);
+      if (event.key === "Escape") {
+        const saved = onEscape?.();
+        // A drawer around the field closes on Escape, so one that undoes typing stops here.
+        if (pending.current || saved !== undefined) event.preventDefault();
+        restore(saved ?? value);
+      }
     },
   };
 }

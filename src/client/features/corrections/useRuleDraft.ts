@@ -60,7 +60,11 @@ export function useRuleDraft(rule: CorrectionRule, onChange: (patch: Partial<Rul
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === "Enter" && !event.nativeEvent.isComposing) commit(true);
-      if (event.key === "Escape") setDraft(null);
+      if (event.key === "Escape") {
+        // The drawer around the row closes on Escape, so one that undoes typing stops here.
+        if (edited(draftRef.current)) event.preventDefault();
+        setDraft(null);
+      }
     },
     /** Focus left the row. A draft that waits for Enter stays on screen. */
     leave: () => {

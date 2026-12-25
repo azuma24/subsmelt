@@ -1,6 +1,6 @@
 import {
-  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -53,7 +53,8 @@ interface ListEditorProps {
 function useTypingReport(typing: boolean, report: (typing: boolean) => void) {
   const latest = useRef(report);
   latest.current = report;
-  useEffect(() => {
+  // A layout effect lands with the keystroke, so an Escape right after it finds the row typed in.
+  useLayoutEffect(() => {
     if (!typing) return;
     latest.current(true);
     return () => latest.current(false);
