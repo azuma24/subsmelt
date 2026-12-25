@@ -92,8 +92,8 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
   const [showOnlyFlagged, setShowOnlyFlagged] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  // Pending edits keyed by stable cue index → new translated text. Cleared on
-  // successful save (baseline is then refetched so highlights reflect saves).
+  // Pending edits keyed by stable cue index → new translated text. A save drops
+  // the ones it wrote; text typed while it ran stays pending.
   const [edits, setEdits] = useState<Map<number, string>>(new Map());
   // A word selected in the cue list, offered to "Fix everywhere"; the dialog when open.
   const [selection, setSelection] = useState<CueSelection | null>(null);
@@ -315,10 +315,14 @@ export function PreviewOverlay({ jobId, previewSearch, setPreviewSearch, onClose
     try {
       const res = await saveJobCues(jobId, payload);
       addToast(t("dashboard.preview.saved", { count: res.updated }), "success");
-      // Clear the edit buffer and refetch so the baseline reflects the saved
-      // state — "changed" highlighting then turns off for the saved lines.
-      setEdits(new Map());
+      // Read the saved lines back first: dropping an edit before that shows its old text.
       await previewQuery.refetch();
+      setEdits((prev) => {
+        const next = new Map(prev);
+        // A line typed in again during the save is not the one that was sent.
+        for (const { index, text } of payload) if (next.get(index) === text) next.delete(index);
+        return next;
+      });
     } catch (error) {
       addToast(saveErrorMessage(t, error), "error");
     } finally {

@@ -11,12 +11,16 @@ async function post(app: AppFixture, route: string, body: object): Promise<void>
   expect(response.ok, `${route} answered ${response.status}`).toBe(true);
 }
 
-async function finishedJob(app: AppFixture, name: string): Promise<number> {
+async function finishedJob(
+  app: AppFixture,
+  name: string,
+  outputText = "1\n00:00:00,000 --> 00:00:02,000\nUne salutation fictive.\n",
+): Promise<number> {
   const id = await app.enqueue(name);
   expect((await fetch(`${app.url}/api/queue/stop`, { method: "POST" })).ok).toBe(true);
   await expect.poll(async () => (await app.jobs()).find((job) => job.id === id)?.status).toBe("pending");
   const output = (await app.jobs()).find((job) => job.id === id)?.output_path as string;
-  fs.writeFileSync(output, "1\n00:00:00,000 --> 00:00:02,000\nUne salutation fictive.\n");
+  fs.writeFileSync(output, outputText);
   await app.stop();
   app.completeWhileStopped(id);
   await app.start();
@@ -52,6 +56,57 @@ test("closing the preview with an unsaved edit asks first, and Cancel keeps the 
     .getByRole("button", { name: "Discard edits" })
     .click();
   await expect(editor).toBeHidden();
+});
+
+test("text typed in the preview while a save is under way stays, and the next save writes it", async ({
+  page,
+  app,
+}) => {
+  const cues = (texts: string[]) =>
+    texts.map((text, i) => `${i + 1}\n00:00:0${i * 2},000 --> 00:00:0${i * 2 + 2},000\n${text}\n`).join("\n");
+  const source = path.join(app.directories.media, "Typing example.srt");
+  const id = await finishedJob(app, "Typing example.srt", cues(["Un.", "Deux.", "Trois."]));
+  fs.writeFileSync(source, cues(["One.", "Two.", "Three."]));
+  const output = (await app.jobs()).find((job) => job.id === id)?.output_path as string;
+  const saved = () => fs.readFileSync(output, "utf8").match(/^\D+\.$/gm);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  await page.route(/\/api\/jobs\/\d+\/cues$/, async (route) => {
+    const response = await route.fetch();
+    writes += 1;
+    if (writes === 1) await held;
+    await route.fulfill({ response });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.url}/?status=all`);
+  await page
+    .getByRole("button", { name: /Typing example\.srt/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  const editor = (line: number) => page.locator(`#preview-line-${line}`).getByRole("textbox");
+  const save = page.getByRole("dialog").getByRole("button", { name: /^Save/ });
+  await editor(1).fill("Un, corrigé.");
+  await editor(2).fill("Deux, corrigé.");
+  await save.click();
+  await expect.poll(saved).toEqual(["Un, corrigé.", "Deux, corrigé.", "Trois."]);
+  await editor(1).fill("Un, encore corrigé.");
+  await editor(3).fill("Trois, corrigé.");
+  release();
+
+  await expect(page.getByText(/^Saved/)).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(editor(1)).toHaveValue("Un, encore corrigé.");
+  await expect(editor(2)).toHaveValue("Deux, corrigé.");
+  await expect(editor(3)).toHaveValue("Trois, corrigé.");
+  await save.click();
+  await expect.poll(saved).toEqual(["Un, encore corrigé.", "Deux, corrigé.", "Trois, corrigé."]);
+  await expect(save).toBeDisabled();
 });
 
 test("a subtitle without a video in a folder that skips such subtitles says so, and opens the folder's settings", async ({
