@@ -365,3 +365,39 @@ test("an unfollowed playlist's video still exports into its folder with the plan
   assert.deepEqual(result.translations, ["chi"]);
   assert.match(fs.readFileSync(NOTE_FILE, "utf8"), /## Transcript \(繁體中文\)/);
 });
+
+test("an unfollowed channel's note stays in the channel's folder when it is written again", async (t) => {
+  const channelFolder = path.join(path.dirname(MEDIA_FOLDER), "Ada", "Videos");
+  fs.mkdirSync(path.dirname(channelFolder), { recursive: true });
+  fs.renameSync(MEDIA_FOLDER, channelFolder);
+  t.after(() => fs.rmSync(path.dirname(channelFolder), { recursive: true, force: true }));
+  const channelStore = new YoutubeStore(new Database(":memory:"), { notesRoot: NOTES });
+  const now = "2026-10-01T00:00:00.000Z";
+  channelStore.applyListing(
+    "PLunfollowedchannel",
+    [
+      {
+        videoId: VIDEO,
+        title: "Short talk",
+        channel: "Ada",
+        durationS: 45,
+        publishedAt: null,
+        position: 1,
+        initial: { status: "queued" },
+      },
+    ],
+    { complete: false, now },
+  );
+  channelStore.setStatus(VIDEO, "downloading", { now });
+  channelStore.setStatus(VIDEO, "transcribing", { now, mediaPath: `YouTube/Ada/Videos/${BASE}.m4a` });
+  const note = path.join(NOTES, "Ada", "Videos", `Short talk (${VIDEO}).md`);
+  fs.mkdirSync(path.dirname(note), { recursive: true });
+  fs.writeFileSync(note, "the note from before the unfollow");
+  channelStore.setNotePath(VIDEO, note, now, NOTES);
+
+  const result = await exportNoteForVideo({ ...deps, store: channelStore }, VIDEO);
+
+  assert.equal(result.file, note);
+  assert.match(fs.readFileSync(note, "utf8"), /^title: "Short talk"$/m);
+  assert.deepEqual(fs.readdirSync(NOTES), ["Ada"]);
+});

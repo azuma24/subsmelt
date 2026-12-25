@@ -17,6 +17,7 @@ import {
   type NoteInfo,
   type NoteTranslation,
 } from "./note.js";
+import { playlistFolderAt } from "./playlist-folder.js";
 import { findPlaylist, type YoutubePlaylist } from "./playlists.js";
 import type { SubtitlePlan, VideoRow, YoutubeStore } from "./store.js";
 import { folderMoveOfPlaylist, heldMessage } from "../folder-move-lock.js";
@@ -293,7 +294,10 @@ export async function exportNoteForVideo(
     chapters: chaptersOf(info),
   };
 
-  const folder = noteFolderSegments(playlist?.folder ?? path.basename(dir));
+  // An unfollowed playlist's folder survives only in where its media sits; a channel's has two levels.
+  const folder = noteFolderSegments(
+    playlist?.folder ?? playlistFolderAt(path.posix.dirname(video.media_path)) ?? path.basename(dir),
+  );
   const noteDir = path.join(root, ...folder);
   mkdirShared(noteDir);
   const file = path.join(noteDir, noteFileName(title, videoId));
