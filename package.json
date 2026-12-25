@@ -1,6 +1,6 @@
 {
   "name": "subsmelt",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "type": "module",
   "description": "Self-hosted batch subtitle translator using LLM",
   "license": "MIT",

@@ -6,6 +6,42 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-25
+
+### Before you update
+
+- Scheduled scans and the watcher no longer retry a transcription that failed or was cancelled. After you fix the cause, such as a wrong backend token, press **Scan** to try those videos again.
+- Whisper backend 1.1.0 does not start when its settings file is damaged. It names the file and leaves it unchanged. Correct the file, or delete it to start with new settings.
+
+### Translation
+
+- Translated lines that start with words such as "Wait", or with `>>` or `#`, are kept whole. SubSmelt used to mistake some of them for the model's notes and drop or cut them.
+- A subtitle that appears while its translation is running is kept, and the job shows as failed. To use the translation instead, remove that file and press **Retry**. Finished lines are not translated again.
+- After a transcription, SubSmelt translates only the new transcript, not another subtitle of the same video.
+- Fonts and graphics embedded in ASS and SSA files stay intact.
+- In Preview, text you type while a save is running is kept.
+
+### Corrections
+
+- A regular expression that takes more than five seconds on one file is stopped and named in the log. Your other rules still apply. Before, such a rule could freeze the server.
+- Pressing Escape in a rule undoes only that rule. Closing the Library's corrections drawer with unsaved rules asks first.
+
+### YouTube
+
+- With a shared GPU, translation waits only for videos that will be downloaded. Videos from unfollowed playlists no longer hold it back.
+- Copying a finished download to another disk no longer freezes the server.
+- Notes for a channel you unfollowed stay in that channel's folder.
+
+### Settings
+
+- **Remove folder settings** asks first and says what will change.
+- The Whisper token field no longer holds placeholder text that could be saved as your token. Use **Remove token** to clear a saved token.
+
+### Whisper
+
+- [Whisper backend 1.1.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.0) frees its slot when an upload sends nothing for two minutes. Before, a cut-off upload could keep it busy until a restart.
+- Update the backend separately to get these changes. The speech recognition models are unchanged.
+
 ## [1.0.9] — 2026-12-24
 
 ### Subtitle processing

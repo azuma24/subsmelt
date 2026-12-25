@@ -6,7 +6,7 @@ Translate subtitles into multiple languages with a local model or a cloud
 provider. Open [live Preview](docs/processing-workflows.md#watch-a-translation)
 to read translated lines as they arrive.
 
-Current release [**1.0.9**](https://github.com/azuma24/subsmelt/releases/tag/v1.0.9) ·
+Current release [**1.1.0**](https://github.com/azuma24/subsmelt/releases/tag/v1.1.0) ·
 [Docker image](https://github.com/users/azuma24/packages/container/package/subsmelt) ·
 [Changelog](CHANGELOG.md) · [Update an existing installation](#update-an-existing-installation)
 
@@ -21,7 +21,7 @@ media folder and create the `notes` directory beside `compose.yaml`.
 ```yaml
 services:
   subsmelt:
-    image: ghcr.io/azuma24/subsmelt:1.0.9
+    image: ghcr.io/azuma24/subsmelt:1.1.0
     container_name: subsmelt
     init: true
     ports:
@@ -158,8 +158,9 @@ translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).
 
 ## Speech to text (optional)
 
-[Whisper backend 1.0.9][whisper] speeds up word alignment and splitting long
-subtitles. Update the backend separately to get these improvements.
+[Whisper backend 1.1.0][whisper] no longer stays busy when an upload is cut off
+and protects a damaged settings file. Update the backend separately to get these
+fixes.
 
 Videos with no subtitles can be transcribed by a Whisper backend: faster-whisper,
 NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
@@ -179,7 +180,7 @@ translation, it saves the note before cleanup.
 | Windows PC (NVIDIA GPU or CPU) | Download the [Windows installer][whisper]. It runs as you and starts at sign-in. [Windows setup](backend-whisper/packaging/windows/README.md) |
 | Mac (Apple Silicon) | Download the [macOS arm64 zip][whisper]. [Mac setup](backend-whisper/packaging/macos/README.md) |
 
-[whisper]: https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.0.9
+[whisper]: https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.0
 
 ## Security
 
