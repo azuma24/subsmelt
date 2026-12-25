@@ -535,6 +535,7 @@
       "backendUrlHelp": "Whisper 백엔드 주소입니다. Windows 또는 Mac 앱이라면 http://192.168.1.10:8001처럼 입력하세요.",
       "backendToken": "백엔드 토큰",
       "backendTokenHelp": "원격 백엔드용 선택적 공유 비밀 값입니다. localhost 백엔드는 비워 두세요. 설정하면 모든 전사 요청에 Authorization 헤더로 전송되며 백엔드의 SUBSMELT_WHISPER_TOKEN과 일치해야 합니다.",
+      "removeToken": "토큰 제거",
       "model": "Model",
       "modelBase": "Base — 빠름",
       "modelSmall": "Small — 권장",

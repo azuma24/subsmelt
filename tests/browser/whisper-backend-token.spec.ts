@@ -158,3 +158,33 @@ test("a token or a same-server URL edit saves at once, and Back while a new serv
     await old.close();
   }
 });
+
+test("the saved token never shows in its field, typing there replaces it, and Remove token clears it", async ({
+  page,
+  app,
+}) => {
+  const old = await trapServer();
+  try {
+    await savedBackend(app, old.url);
+    await page.goto(`${app.url}/settings?section=stt`);
+    const saves = recordSaves(page);
+    const token = page.getByLabel("Backend token", { exact: true });
+    await expect(token).toHaveAttribute("placeholder", "••••••••");
+    await expect(token).toHaveValue("");
+    await token.click();
+    await token.press("End");
+    await token.pressSequentially("token-renewed");
+    await token.press("Tab");
+    await expect.poll(() => saves).toEqual([{ transcription_backend_token: "token-renewed" }]);
+    await expect(saveStatus(page, "Saved")).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: "Remove token" }).click();
+    await expect.poll(() => saves.slice(1)).toEqual([{ transcription_backend_token: "" }]);
+    await expect(page.getByRole("button", { name: "Remove token" })).toBeHidden();
+    await expect.poll(async () => (await app.settings()).transcription_backend_token).toBe("");
+    await expect(token).toHaveAttribute("placeholder", "");
+  } finally {
+    await old.close();
+  }
+});

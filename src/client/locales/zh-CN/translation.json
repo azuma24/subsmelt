@@ -535,6 +535,7 @@
       "backendUrlHelp": "Whisper 后端的地址，例如 Windows 或 Mac 应用可填 http://192.168.1.10:8001。",
       "backendToken": "后端令牌",
       "backendTokenHelp": "远程后端的可选共享密钥。localhost 后端请留空。设置后，每个转录请求都会以 Authorization 标头发送，且必须与后端的 SUBSMELT_WHISPER_TOKEN 一致。",
+      "removeToken": "移除令牌",
       "model": "模型",
       "modelBase": "Base — 更快",
       "modelSmall": "Small — 推荐",

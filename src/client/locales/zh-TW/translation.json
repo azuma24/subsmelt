@@ -535,6 +535,7 @@
       "backendUrlHelp": "Whisper 後端的位址，例如 Windows 或 Mac 應用程式可填 http://192.168.1.10:8001。",
       "backendToken": "後端權杖",
       "backendTokenHelp": "遠端後端的選用共用密鑰。localhost 後端請留空。設定後，每個轉錄請求都會以 Authorization 標頭傳送，且必須與後端的 SUBSMELT_WHISPER_TOKEN 相符。",
+      "removeToken": "移除權杖",
       "model": "模型",
       "modelBase": "Base — 較快",
       "modelSmall": "Small — 建議",

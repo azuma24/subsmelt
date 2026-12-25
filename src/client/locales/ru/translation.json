@@ -568,6 +568,7 @@
       "backendUrlHelp": "Адрес бэкенда Whisper, например http://192.168.1.10:8001 для приложения для Windows или Mac.",
       "backendToken": "Токен бэкенда",
       "backendTokenHelp": "Необязательный общий секрет для удалённого бэкенда. Оставьте пустым для бэкенда на localhost. Если задан, отправляется в заголовке Authorization с каждым запросом транскрипции и должен совпадать с SUBSMELT_WHISPER_TOKEN бэкенда.",
+      "removeToken": "Удалить токен",
       "model": "Model",
       "modelBase": "Base — быстрее",
       "modelSmall": "Small — рекомендуется",

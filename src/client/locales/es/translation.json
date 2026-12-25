@@ -555,6 +555,7 @@
       "backendUrlHelp": "La dirección del backend de Whisper, por ejemplo http://192.168.1.10:8001 para la app de Windows o Mac.",
       "backendToken": "Token del backend",
       "backendTokenHelp": "Secreto compartido opcional para un backend remoto. Déjalo en blanco para un backend en localhost. Si se define, se envía como cabecera Authorization en cada solicitud de transcripción y debe coincidir con SUBSMELT_WHISPER_TOKEN del backend.",
+      "removeToken": "Quitar token",
       "model": "Model",
       "modelBase": "Base — más rápido",
       "modelSmall": "Small — recomendado",

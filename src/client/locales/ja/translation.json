@@ -535,6 +535,7 @@
       "backendUrlHelp": "Whisper バックエンドのアドレスです。Windows または Mac アプリなら http://192.168.1.10:8001 のように指定します。",
       "backendToken": "バックエンドトークン",
       "backendTokenHelp": "リモートバックエンド用の任意の共有シークレット。localhost のバックエンドでは空欄のままにします。設定すると、すべての文字起こしリクエストで Authorization ヘッダーとして送信され、バックエンドの SUBSMELT_WHISPER_TOKEN と一致する必要があります。",
+      "removeToken": "トークンを削除",
       "model": "モデル",
       "modelBase": "Base — 高速",
       "modelSmall": "Small — 推奨",

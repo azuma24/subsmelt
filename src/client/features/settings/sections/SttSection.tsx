@@ -4,6 +4,7 @@ import type { TranscriptionHealth } from "../../../types";
 import { ActionButton, Select } from "../../../ui/primitives";
 import { CommittedField } from "../committed-input";
 import { SecretForNewServer, useHeldMoves } from "../NewServerSecret";
+import { REDACTED_SECRET } from "../settings-model";
 import { movesToAnotherServer } from "../../../../shared/llm";
 import { useToast } from "../../../ui/Toast";
 import { str } from "../../../lib/settings-value";
@@ -58,10 +59,10 @@ export function SttSection({
     if (held.url !== undefined) addToast(t("settings.transcription.newUrlNotSaved"), "error");
   });
   const heldUrl = newUrl.get("url");
+  const savedToken = str(settings.transcription_backend_token);
   const commitUrl = (url: string) => {
     // Any token counts: one saved moments ago is still plain text here until the page refetches.
-    if (str(settings.transcription_backend_token) && movesToAnotherServer(savedUrl, url))
-      return newUrl.hold("url", url);
+    if (savedToken && movesToAnotherServer(savedUrl, url)) return newUrl.hold("url", url);
     newUrl.release("url");
     updateAndSave("transcription_backend_url", url);
   };
@@ -110,14 +111,25 @@ export function SttSection({
       </div>
       <div className="md:max-w-[340px]">
         {heldUrl === undefined ? (
-          <CommittedField
-            label={t("settings.transcription.backendToken")}
-            value={str(settings.transcription_backend_token)}
-            onCommit={(v) => updateAndSave("transcription_backend_token", v)}
-            type="password"
-            placeholder="••••••••"
-            help={t("settings.transcription.backendTokenHelp")}
-          />
+          <>
+            <CommittedField
+              label={t("settings.transcription.backendToken")}
+              value={savedToken === REDACTED_SECRET ? "" : savedToken}
+              onCommit={(v) => updateAndSave("transcription_backend_token", v)}
+              type="password"
+              placeholder={savedToken ? "••••••••" : ""}
+              help={t("settings.transcription.backendTokenHelp")}
+            />
+            {savedToken && (
+              <button
+                type="button"
+                onClick={() => updateAndSave("transcription_backend_token", "")}
+                className="mt-2 min-h-touch rounded-sm border border-border bg-surface px-3 text-xs text-muted hover:text-text"
+              >
+                {t("settings.transcription.removeToken")}
+              </button>
+            )}
+          </>
         ) : (
           <SecretForNewServer
             label={t("settings.transcription.newUrlToken")}
