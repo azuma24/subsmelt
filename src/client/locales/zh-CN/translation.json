@@ -2435,6 +2435,10 @@
     "loadFailed": "无法加载文件夹设置：{{message}}",
     "on": "开启",
     "remove": "移除文件夹设置",
+    "removeTitle": "移除此文件夹的设置？",
+    "removeMessage": "此文件夹将改为遵循上级文件夹或全局设置。",
+    "removeHeldBack": "之前被这些设置搁置的视频，之后可能会自动翻译。",
+    "removeUnsaved": "你在这里尚未保存的更改将会丢失。",
     "automation": {
       "legend": "自动运行的内容",
       "follow": "遵循全局设置",

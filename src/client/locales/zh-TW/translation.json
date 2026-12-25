@@ -2435,6 +2435,10 @@
     "loadFailed": "無法載入資料夾設定：{{message}}",
     "on": "開啟",
     "remove": "移除資料夾設定",
+    "removeTitle": "移除此資料夾的設定？",
+    "removeMessage": "此資料夾將改為依循上層資料夾或全域設定。",
+    "removeHeldBack": "先前被這些設定擱置的影片，之後可能會自動翻譯。",
+    "removeUnsaved": "你在這裡尚未儲存的變更將會遺失。",
     "automation": {
       "legend": "自動執行的內容",
       "follow": "依循全域設定",

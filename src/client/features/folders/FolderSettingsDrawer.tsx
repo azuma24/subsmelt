@@ -209,6 +209,20 @@ function FolderSettingsForm({
     if (destination) navigate(destination);
   };
   const close = () => void dismiss();
+  const askAndRemove = async () => {
+    const message = [
+      t("folderSettings.removeMessage"),
+      own && own.automation !== "inherit" && t("folderSettings.removeHeldBack"),
+      dirty && t("folderSettings.removeUnsaved"),
+    ];
+    const confirmed = await confirm({
+      title: t("folderSettings.removeTitle"),
+      message: message.filter(Boolean).join("\n\n"),
+      confirmLabel: t("folderSettings.remove"),
+      danger: true,
+    });
+    if (confirmed) await run(() => remove.mutateAsync());
+  };
   useImperativeHandle(requestClose, () => close);
   const lists = listsForFolder(parseCorrectionRuleSets(String(settings?.correction_rule_sets ?? "[]")), folder).filter(
     (row) => row.list.enabled && (row.direct || row.inheritedFrom !== null),
@@ -536,12 +550,7 @@ function FolderSettingsForm({
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-border px-6 py-4">
         {own && (
-          <ActionButton
-            variant="danger"
-            size="sm"
-            disabled={busy || playlistDirty}
-            onClick={() => void run(() => remove.mutateAsync())}
-          >
+          <ActionButton variant="danger" size="sm" disabled={busy || playlistDirty} onClick={() => void askAndRemove()}>
             {t("folderSettings.remove")}
           </ActionButton>
         )}

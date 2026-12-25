@@ -2616,6 +2616,10 @@
     "loadFailed": "No se pudo cargar la configuración de la carpeta: {{message}}",
     "on": "activado",
     "remove": "Quitar la configuración de la carpeta",
+    "removeTitle": "¿Quitar esta configuración de la carpeta?",
+    "removeMessage": "Esta carpeta seguirá la carpeta superior o la configuración global.",
+    "removeHeldBack": "Los vídeos que esta configuración retenía podrían traducirse solos a partir de entonces.",
+    "removeUnsaved": "Los cambios que no has guardado aquí se pierden.",
     "automation": {
       "legend": "Qué se ejecuta solo",
       "follow": "Seguir la configuración global",

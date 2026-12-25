@@ -2505,6 +2505,10 @@
     "loadFailed": "Die Ordnereinstellungen konnten nicht geladen werden: {{message}}",
     "on": "an",
     "remove": "Ordnereinstellungen entfernen",
+    "removeTitle": "Diese Ordnereinstellungen entfernen?",
+    "removeMessage": "Dieser Ordner folgt dann dem übergeordneten Ordner oder den globalen Einstellungen.",
+    "removeHeldBack": "Videos, die diese Einstellungen zurückgehalten haben, werden dann möglicherweise von selbst übersetzt.",
+    "removeUnsaved": "Die Änderungen, die du hier nicht gespeichert hast, gehen verloren.",
     "automation": {
       "legend": "Was von selbst läuft",
       "follow": "Globalen Einstellungen folgen",

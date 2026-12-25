@@ -2616,6 +2616,10 @@
     "loadFailed": "Impossible de charger les paramètres du dossier : {{message}}",
     "on": "activé",
     "remove": "Supprimer les paramètres du dossier",
+    "removeTitle": "Supprimer ces paramètres du dossier ?",
+    "removeMessage": "Ce dossier suivra alors le dossier parent ou les paramètres globaux.",
+    "removeHeldBack": "Les vidéos que ces paramètres retenaient pourront alors être traduites toutes seules.",
+    "removeUnsaved": "Les modifications que vous n’avez pas enregistrées ici seront perdues.",
     "automation": {
       "legend": "Ce qui s’exécute tout seul",
       "follow": "Suivre les paramètres globaux",

@@ -55,3 +55,26 @@ test("a folder sets its own review and quality checks, its subfolder inherits th
   await page.getByRole("link", { name: "Folder settings" }).first().click();
   await expect(page).toHaveURL(/section=sources/);
 });
+
+test("removing a folder's settings asks first and says what changes", async ({ page, app }) => {
+  await page.goto(`${app.url}/settings?section=sources`);
+  const movies = await openFromPicker(page, "Movies");
+  await movies.getByRole("radio", { name: /New files only/ }).check();
+  await movies.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => await ownSettings(app, "Movies")).toBeTruthy();
+  await expect(movies).toBeHidden();
+
+  await openFromPicker(page, "Movies");
+  await page.getByRole("button", { name: "Remove folder settings" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove these folder settings?" });
+  await expect(ask).toContainText("This folder will follow the folder above it, or the global settings, instead.");
+  await expect(ask).toContainText("Videos these settings held back may then be translated on their own.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toBeHidden();
+  expect(await ownSettings(app, "Movies")).toBeTruthy();
+
+  await page.getByRole("button", { name: "Remove folder settings" }).click();
+  await ask.getByRole("button", { name: "Remove folder settings" }).click();
+  await expect.poll(async () => await ownSettings(app, "Movies")).toBeUndefined();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});

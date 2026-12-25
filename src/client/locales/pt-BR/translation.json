@@ -2616,6 +2616,10 @@
     "loadFailed": "Não foi possível carregar as configurações da pasta: {{message}}",
     "on": "ativado",
     "remove": "Remover configurações da pasta",
+    "removeTitle": "Remover estas configurações da pasta?",
+    "removeMessage": "Esta pasta passará a seguir a pasta superior ou as configurações globais.",
+    "removeHeldBack": "Os vídeos que estas configurações retinham poderão então ser traduzidos sozinhos.",
+    "removeUnsaved": "As alterações que você não salvou aqui serão perdidas.",
     "automation": {
       "legend": "O que roda sozinho",
       "follow": "Seguir as configurações globais",
