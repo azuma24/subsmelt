@@ -128,14 +128,15 @@ export function tidyPlaylistFolder(dir: string, videoId: string): VideoMetadata 
   return info ? slimInfo(path.join(dir, info)).meta : {};
 }
 
-function moveFile(src: string, dest: string): void {
+async function moveFile(src: string, dest: string): Promise<void> {
   try {
     fs.renameSync(src, dest);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
     // Another filesystem: copy under a name the existence check ignores, then rename into place.
+    // Not copied synchronously: that would stop the whole server while a video is written.
     const staging = `${dest}${PARTIAL_SUFFIX}`;
-    fs.copyFileSync(src, staging);
+    await fs.promises.copyFile(src, staging);
     fs.renameSync(staging, dest);
     fs.rmSync(src, { force: true });
   }
@@ -159,7 +160,13 @@ function stemIn(destDir: string, videoId: string, title: string | null | undefin
  * last so a crash leaves no media file and the next run downloads again.
  * yt-dlp names each file "<id>.<rest>"; it becomes "<stem>.<rest>".
  */
-function moveFinished(srcDir: string, destDir: string, videoId: string, mediaFile: string, stem: string): string {
+async function moveFinished(
+  srcDir: string,
+  destDir: string,
+  videoId: string,
+  mediaFile: string,
+  stem: string,
+): Promise<string> {
   mkdirShared(destDir);
   const named = (name: string) => (name.startsWith(`${videoId}.`) ? `${stem}${name.slice(videoId.length)}` : name);
   const names = fs.readdirSync(srcDir).filter((name) => name !== mediaFile);
@@ -167,7 +174,7 @@ function moveFinished(srcDir: string, destDir: string, videoId: string, mediaFil
     ...names.filter((name) => name.endsWith(".info.json")),
     ...names.filter((name) => !name.endsWith(".info.json")),
   ];
-  for (const name of [...ordered, mediaFile]) moveFile(path.join(srcDir, name), path.join(destDir, named(name)));
+  for (const name of [...ordered, mediaFile]) await moveFile(path.join(srcDir, name), path.join(destDir, named(name)));
   return named(mediaFile);
 }
 
@@ -247,7 +254,7 @@ async function runOnce(
   const infoFile = fs.readdirSync(outDir).find((name) => name.endsWith(".info.json"));
   const info = infoFile ? slimInfo(path.join(outDir, infoFile)) : { meta: {}, uploadedAt: null };
   const stem = stemIn(req.destDir, req.videoId, info.meta.title);
-  const placed = moveFinished(outDir, req.destDir, req.videoId, mediaFile, stem);
+  const placed = await moveFinished(outDir, req.destDir, req.videoId, mediaFile, stem);
   // yt-dlp's own --mtime takes the HTTP Last-Modified header, not the upload time.
   if (info.uploadedAt) await dateMediaFile(path.join(req.destDir, placed), info.uploadedAt);
   return { ok: true, mediaFile: placed, meta: info.meta };

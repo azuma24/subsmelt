@@ -721,3 +721,27 @@ test("a download into a mounted folder logs no error", async (t) => {
 
   assert.deepEqual(errors(), []);
 });
+
+test("a video on another filesystem than the media folder is copied without blocking the server", async (t) => {
+  const { store, worker } = rig(t);
+  const { renameSync: rename, copyFileSync: copy } = fs;
+  t.mock.method(fs, "renameSync", (from: string, to: string) => {
+    if (from.startsWith(youtubeTmpRoot()))
+      throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
+    rename(from, to);
+  });
+  t.mock.method(fs, "copyFileSync", (from: string, to: string) => {
+    if (to.startsWith(DEST)) throw new Error("a synchronous copy stops every request until the video is written");
+    copy(from, to);
+  });
+
+  await worker.drain();
+
+  assert.equal(row(store).status, "transcribing");
+  assert.ok(fs.statSync(path.join(root, "media", row(store).media_path!)).size > 0);
+  assert.deepEqual(
+    fs.readdirSync(DEST).filter((name) => name.endsWith(".subsmelt-partial")),
+    [],
+  );
+  assert.deepEqual(leftovers(), []);
+});
