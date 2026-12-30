@@ -584,6 +584,7 @@
       "serverDefault": "По умолчанию на сервере",
       "invalidBeam": "Введите целое число от 1 до 100 или оставьте поле пустым.",
       "invalidTemperature": "Введите число от 0 до 1.",
+      "scribecrateSetupGuide": "Руководство по настройке ScribeCrate",
       "scribecrateUrlHelp": "Введите базовый URL ScribeCrate без /v1.",
       "scribecrateTokenHelp": "Введите ключ API ScribeCrate, если сервер его требует.",
       "backendUrl": "URL бэкенда",

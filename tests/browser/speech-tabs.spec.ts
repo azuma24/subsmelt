@@ -21,11 +21,16 @@ test("speech tabs test each saved server independently and activate only on requ
     const key = page.getByLabel("Backend token", { exact: true });
     const testServer = page.getByRole("button", { name: "Test speech-to-text" });
     const activate = page.getByRole("button", { name: "Use ScribeCrate" });
+    const guide = page.getByRole("link", { name: "ScribeCrate setup guide" });
+    await expect(guide).toHaveCount(0);
     await expect(url).toHaveValue(native.url);
     const saves = recordSaves(page);
     await nativeTab.press("ArrowRight");
     await expect(scribeTab).toBeFocused();
     await expect(page.getByRole("tabpanel", { name: "ScribeCrate" })).toBeVisible();
+    await expect(guide).toBeVisible();
+    await expect(guide).toHaveAttribute("href", "https://github.com/hwdsl2/scribecrate#quick-start");
+    await expect(guide).toHaveAttribute("target", "_blank");
     await expect(url).toHaveValue("");
     await expect(activate).toBeDisabled();
     expect(saves).toEqual([]);
@@ -61,6 +66,7 @@ test("speech tabs test each saved server independently and activate only on requ
     await expect(beam).toHaveValue("7");
     await expect(key).toHaveValue("");
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(guide).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Transcription service" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await nativeTab.click();

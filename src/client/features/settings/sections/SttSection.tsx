@@ -244,6 +244,17 @@ function ProviderPanel({
             {t("settings.transcription.useService", { service: name })}
           </ActionButton>
         )}
+        {scribecrate && (
+          <a
+            href="https://github.com/hwdsl2/scribecrate#quick-start"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
+          >
+            {t("settings.transcription.scribecrateSetupGuide")}
+            <span aria-hidden="true">↗</span>
+          </a>
+        )}
         {status ? (
           <span role="status" className={`text-sm wrap-anywhere ${status.ok ? "text-success" : "text-danger"}`}>
             <Icon name={status.ok ? "done" : "error"} /> {status.message}

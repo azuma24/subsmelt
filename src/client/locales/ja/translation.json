@@ -551,6 +551,7 @@
       "serverDefault": "サーバーの既定値",
       "invalidBeam": "1～100 の整数を入力するか、空欄にしてください。",
       "invalidTemperature": "0～1 の数値を入力してください。",
+      "scribecrateSetupGuide": "ScribeCrate のセットアップガイド",
       "scribecrateUrlHelp": "ScribeCrate のベース URL を /v1 なしで入力します。",
       "scribecrateTokenHelp": "サーバーで認証が必要な場合は、ScribeCrate の API キーを入力してください。",
       "backendUrl": "バックエンド URL",

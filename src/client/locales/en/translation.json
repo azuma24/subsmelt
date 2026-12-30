@@ -711,6 +711,7 @@
       "serverDefault": "Server default",
       "invalidBeam": "Enter a whole number from 1 to 100, or leave blank.",
       "invalidTemperature": "Enter a number from 0 to 1.",
+      "scribecrateSetupGuide": "ScribeCrate setup guide",
       "scribecrateUrlHelp": "Enter the ScribeCrate base URL without /v1.",
       "scribecrateTokenHelp": "Enter the ScribeCrate API key if your server requires one.",
       "backendUrl": "Backend URL",

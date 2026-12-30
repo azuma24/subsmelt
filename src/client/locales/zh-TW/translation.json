@@ -551,6 +551,7 @@
       "serverDefault": "伺服器預設值",
       "invalidBeam": "請輸入 1 到 100 之間的整數，或留空。",
       "invalidTemperature": "請輸入 0 到 1 之間的數值。",
+      "scribecrateSetupGuide": "ScribeCrate 安裝指南",
       "scribecrateUrlHelp": "輸入 ScribeCrate 的基礎網址，不含 /v1。",
       "scribecrateTokenHelp": "若伺服器需要驗證，請輸入 ScribeCrate API 金鑰。",
       "backendUrl": "後端 URL",

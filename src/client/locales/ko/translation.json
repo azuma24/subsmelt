@@ -551,6 +551,7 @@
       "serverDefault": "서버 기본값",
       "invalidBeam": "1~100 사이의 정수를 입력하거나 비워 두세요.",
       "invalidTemperature": "0~1 사이의 숫자를 입력하세요.",
+      "scribecrateSetupGuide": "ScribeCrate 설치 가이드",
       "scribecrateUrlHelp": "/v1을 제외한 ScribeCrate 기본 URL을 입력하세요.",
       "scribecrateTokenHelp": "서버에서 인증을 요구하는 경우 ScribeCrate API 키를 입력하세요.",
       "backendUrl": "백엔드 URL",

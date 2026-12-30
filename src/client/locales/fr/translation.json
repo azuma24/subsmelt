@@ -571,6 +571,7 @@
       "serverDefault": "Valeur par défaut du serveur",
       "invalidBeam": "Saisissez un entier de 1 à 100 ou laissez ce champ vide.",
       "invalidTemperature": "Saisissez un nombre compris entre 0 et 1.",
+      "scribecrateSetupGuide": "Guide d’installation de ScribeCrate",
       "scribecrateUrlHelp": "Saisissez l’URL de base de ScribeCrate sans /v1.",
       "scribecrateTokenHelp": "Saisissez la clé API ScribeCrate si votre serveur l’exige.",
       "backendUrl": "URL du backend",

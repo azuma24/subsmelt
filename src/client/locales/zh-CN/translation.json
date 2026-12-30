@@ -551,6 +551,7 @@
       "serverDefault": "服务器默认值",
       "invalidBeam": "请输入 1 到 100 之间的整数，或留空。",
       "invalidTemperature": "请输入 0 到 1 之间的数字。",
+      "scribecrateSetupGuide": "ScribeCrate 安装指南",
       "scribecrateUrlHelp": "输入 ScribeCrate 的基础网址，不含 /v1。",
       "scribecrateTokenHelp": "如果服务器需要验证，请输入 ScribeCrate API 密钥。",
       "backendUrl": "后端 URL",
