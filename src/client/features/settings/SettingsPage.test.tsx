@@ -86,11 +86,11 @@ test("Sources shows a polling-only watcher as active and offers to pause it", ()
   assert.ok(page.buttons.includes("Pause monitoring"));
 });
 
-test("Speech-to-text defaults to Whisper and offers ScribeCrate", () => {
+test("Speech-to-text defaults to Subsmelt and offers Scribecrate", () => {
   const page = renderPage(<SettingsPage />, freshInstall, { path: "/settings?section=stt" });
-  assert.match(page.text, /Transcription service/);
-  assert.match(page.html, /<option value="whisper" selected="">SubSmelt Whisper/);
-  assert.match(page.html, /<option value="scribecrate">ScribeCrate/);
+  assert.ok(page.headings.includes("Speech to Text Backend"));
+  assert.match(page.html, /role="tab"[^>]*aria-selected="true"[^>]*>Subsmelt<\/button>/);
+  assert.match(page.html, /role="tab"[^>]*aria-selected="false"[^>]*>Scribecrate<\/button>/);
   assert.match(page.text, /SUBSMELT_WHISPER_TOKEN/);
 });
 
@@ -105,12 +105,13 @@ test("ScribeCrate shows the server model and API key help without native backend
           transcription_enabled: "1",
           transcription_provider: "scribecrate",
           transcription_backend_url: "http://scribe:9000",
+          scribecrate_backend_url: "http://scribe:9000",
           transcription_model: "old-model",
           transcription_device: "cuda",
         },
       ],
       [
-        ["transcription-health"],
+        ["transcription-health", "scribecrate", "http://scribe:9000"],
         {
           ok: true,
           endpointReachable: true,
@@ -120,11 +121,11 @@ test("ScribeCrate shows the server model and API key help without native backend
     ],
     { path: "/settings?section=stt" },
   );
-  assert.match(page.html, /<option value="scribecrate" selected="">ScribeCrate/);
-  assert.match(page.text, /ScribeCrate base URL without \/v1/);
-  assert.match(page.text, /ScribeCrate API key/);
+  assert.match(page.html, /role="tab"[^>]*aria-selected="true"[^>]*>Scribecrate<\/button>/);
+  assert.match(page.text, /Scribecrate base URL without \/v1/);
+  assert.match(page.text, /Scribecrate API key/);
   assert.match(page.text, /If extraction fails, the job stops/);
-  assert.match(page.text, /Ready to transcribe/);
+  assert.match(page.text, /Speech-to-text backend is reachable/);
   assert.match(page.text, /Model large-v3/);
   assert.match(page.text, /Auto-detect/);
   assert.doesNotMatch(page.html, /SUBSMELT_WHISPER_TOKEN|old-model|cuda|Model cache|ffmpeg|CPU RAM/);

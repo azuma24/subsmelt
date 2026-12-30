@@ -31,14 +31,14 @@ test("ScribeCrate shows the server's active model, connection guidance and langu
       ],
     ],
   );
-  assert.match(page.html, /role="tablist" aria-label="Transcription service"/);
-  assert.match(page.html, /role="tab"[^>]*aria-selected="true"[^>]*>ScribeCrate/);
+  assert.match(page.html, /role="tablist" aria-label="Speech to Text Backend"/);
+  assert.match(page.html, /role="tab"[^>]*aria-selected="true"[^>]*>Scribecrate/);
   assert.match(page.html, /role="tabpanel"/);
-  assert.match(page.text, /Active service ScribeCrate/);
+  assert.match(page.text, /Active service Scribecrate/);
   assert.match(page.text, /Beam size.*Temperature.*Initial prompt.*Word timestamps/);
-  assert.doesNotMatch(page.text, /Use ScribeCrate/);
-  assert.match(page.text, /ScribeCrate base URL without \/v1/);
-  assert.match(page.text, /ScribeCrate API key/);
+  assert.doesNotMatch(page.text, /Use Scribecrate/);
+  assert.match(page.text, /Scribecrate base URL without \/v1/);
+  assert.match(page.text, /Scribecrate API key/);
   assert.match(page.text, /Language Auto-detect/);
   assert.match(page.text, /Speech-to-text backend is reachable/);
   assert.match(page.text, /Model large-v3/);

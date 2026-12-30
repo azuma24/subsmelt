@@ -15,19 +15,21 @@ test("speech tabs test each saved server independently and activate only on requ
       ).ok,
     ).toBe(true);
     await page.goto(`${app.url}/settings?section=stt`);
-    const nativeTab = page.getByRole("tab", { name: "SubSmelt backend" });
-    const scribeTab = page.getByRole("tab", { name: "ScribeCrate" });
+    const nativeTab = page.getByRole("tab", { name: "Subsmelt", exact: true });
+    const scribeTab = page.getByRole("tab", { name: "Scribecrate", exact: true });
     const url = page.getByLabel("Backend URL", { exact: true });
     const key = page.getByLabel("Backend token", { exact: true });
     const testServer = page.getByRole("button", { name: "Test speech-to-text" });
-    const activate = page.getByRole("button", { name: "Use ScribeCrate" });
-    const guide = page.getByRole("link", { name: "ScribeCrate setup guide" });
+    const activate = page.getByRole("button", { name: "Use Scribecrate" });
+    const guide = page.getByRole("link", { name: "Scribecrate setup guide" });
+    await expect(page.getByRole("heading", { name: "Speech to Text Backend" })).toBeVisible();
     await expect(guide).toHaveCount(0);
     await expect(url).toHaveValue(native.url);
     const saves = recordSaves(page);
     await nativeTab.press("ArrowRight");
     await expect(scribeTab).toBeFocused();
-    await expect(page.getByRole("tabpanel", { name: "ScribeCrate" })).toBeVisible();
+    expect(await nativeTab.evaluate((tab) => tab.clientWidth)).toBe(await scribeTab.evaluate((tab) => tab.clientWidth));
+    await expect(page.getByRole("tabpanel", { name: "Scribecrate", exact: true })).toBeVisible();
     await expect(guide).toBeVisible();
     await expect(guide).toHaveAttribute("href", "https://github.com/hwdsl2/scribecrate#quick-start");
     await expect(guide).toHaveAttribute("target", "_blank");
@@ -67,7 +69,7 @@ test("speech tabs test each saved server independently and activate only on requ
     await expect(key).toHaveValue("");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(guide).toBeVisible();
-    await expect(page.getByRole("tablist", { name: "Transcription service" })).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Speech to Text Backend" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await nativeTab.click();
     await expect(url).toHaveValue(native.url);
@@ -76,7 +78,7 @@ test("speech tabs test each saved server independently and activate only on requ
     await expect(page.getByText("Speech-to-text backend is reachable.").first()).toBeVisible();
     expect(native.hits).toEqual(["/health?model=small Bearer native-secret"]);
     expect((await app.settings()).transcription_backend_url).toBe(scribe.url);
-    await page.getByRole("button", { name: "Use SubSmelt backend" }).click();
+    await page.getByRole("button", { name: "Use Subsmelt" }).click();
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(native.url);
     await scribeTab.click();
     await expect(url).toHaveValue(scribe.url);
@@ -92,7 +94,7 @@ test("a stale tab cannot show another ScribeCrate server's model or replace its 
   try {
     expect((await post(app, { transcription_enabled: "0", scribecrate_backend_url: original })).ok).toBe(true);
     await page.goto(`${app.url}/settings?section=stt`);
-    await page.getByRole("tab", { name: "ScribeCrate" }).click();
+    await page.getByRole("tab", { name: "Scribecrate", exact: true }).click();
     const url = page.getByLabel("Backend URL", { exact: true });
     await expect(url).toHaveValue(original);
     expect((await post(app, { scribecrate_backend_url: next.url, scribecrate_backend_token: "new-secret" })).ok).toBe(
@@ -128,7 +130,7 @@ test("a token being typed stays bound to its server across a settings refetch", 
     const original = "http://original.test:9000";
     expect((await post(app, { transcription_enabled: "0", scribecrate_backend_url: original })).ok).toBe(true);
     await page.goto(`${app.url}/settings?section=stt`);
-    await page.getByRole("tab", { name: "ScribeCrate" }).click();
+    await page.getByRole("tab", { name: "Scribecrate", exact: true }).click();
     const key = page.getByLabel("Backend token", { exact: true });
     const url = page.getByLabel("Backend URL", { exact: true });
     await expect(url).toHaveValue(original);
@@ -153,18 +155,18 @@ test("a failed activation keeps the saved service visible until retry succeeds",
     true,
   );
   await page.goto(`${app.url}/settings?section=stt`);
-  await page.getByRole("tab", { name: "ScribeCrate" }).click();
+  await page.getByRole("tab", { name: "Scribecrate", exact: true }).click();
   let failed = false;
   await page.route("**/api/settings", async (route) => {
     if (route.request().method() !== "POST" || failed) return route.fallback();
     failed = true;
     await route.abort("connectionfailed");
   });
-  await page.getByRole("button", { name: "Use ScribeCrate" }).click();
+  await page.getByRole("button", { name: "Use Scribecrate" }).click();
   await expect(saveStatus(page, "Couldn't save")).toBeVisible();
-  await expect(page.getByText(/Active service.*SubSmelt backend/)).toContainText("SubSmelt backend");
+  await expect(page.getByText(/Active service.*Subsmelt/)).toContainText("Subsmelt");
   expect((await app.settings()).transcription_provider).toBe("whisper");
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(async () => (await app.settings()).transcription_provider).toBe("scribecrate");
-  await expect(page.getByRole("button", { name: "Use ScribeCrate" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use Scribecrate" })).toHaveCount(0);
 });

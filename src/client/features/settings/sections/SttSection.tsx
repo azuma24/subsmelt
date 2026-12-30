@@ -19,7 +19,8 @@ import { ToggleRow, labelCls, selectCls } from "./shared";
 import { useTranscriptionHealthQuery } from "../../../hooks";
 import { Icon } from "../../../ui/Icon";
 
-type Provider = "whisper" | "scribecrate";
+const providerNames = { whisper: "Subsmelt", scribecrate: "Scribecrate" };
+type Provider = keyof typeof providerNames;
 
 interface SttSectionProps {
   settings: Record<string, unknown>;
@@ -38,7 +39,7 @@ export function SttSection(props: SttSectionProps) {
   const active = settings.transcription_provider === "scribecrate" ? "scribecrate" : "whisper";
   const [tab, setTab] = useState<Provider>();
   const provider = tab ?? active;
-  const names = { whisper: t("settings.transcription.subsmeltBackend"), scribecrate: "ScribeCrate" };
+  const heading = t("settings.transcription.provider");
   const language = str(settings.transcription_language, "auto");
   const languages = COMMON_LANGS.includes(language) ? COMMON_LANGS : [...COMMON_LANGS, language];
   const scribecrate = active === "scribecrate";
@@ -51,21 +52,24 @@ export function SttSection(props: SttSectionProps) {
         checked={settings.transcription_enabled === "1"}
         onChange={(checked) => updateAndSave("transcription_enabled", checked ? "1" : "0")}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs
-          ariaLabel={t("settings.transcription.provider")}
-          panelId={panelId}
-          className="max-w-full"
-          tabs={[
-            { key: "whisper", label: names.whisper },
-            { key: "scribecrate", label: names.scribecrate },
-          ]}
-          activeKey={provider}
-          onSelect={(key) => setTab(key === "scribecrate" ? "scribecrate" : "whisper")}
-        />
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-          {t("settings.transcription.activeService")} <strong className="text-text">{names[active]}</strong>
-        </p>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold text-text">{heading}</h3>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Tabs
+            ariaLabel={heading}
+            panelId={panelId}
+            className="w-full max-w-full sm:w-56 [&>button]:flex-1"
+            tabs={[
+              { key: "whisper", label: providerNames.whisper },
+              { key: "scribecrate", label: providerNames.scribecrate },
+            ]}
+            activeKey={provider}
+            onSelect={(key) => setTab(key === "scribecrate" ? "scribecrate" : "whisper")}
+          />
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+            {t("settings.transcription.activeService")} <strong className="text-text">{providerNames[active]}</strong>
+          </p>
+        </div>
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${provider}`}>
         <ProviderPanel
@@ -73,7 +77,7 @@ export function SttSection(props: SttSectionProps) {
           {...props}
           provider={provider}
           active={provider === active}
-          name={names[provider]}
+          name={providerNames[provider]}
         />
       </div>
       <fieldset className="space-y-4 border-t border-border">
