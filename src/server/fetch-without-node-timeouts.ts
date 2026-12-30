@@ -10,5 +10,8 @@ import { Agent } from "undici";
 const dispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
 /** Resolves `globalThis.fetch` per call, so a test that replaces it is still served. */
-export const fetchWithoutNodeTimeouts: typeof fetch = (input, init) =>
-  globalThis.fetch(input, { ...init, dispatcher } as RequestInit);
+export const fetchWithoutNodeTimeouts: typeof fetch = async (input, init) => {
+  // Node 26.0.0 can enqueue multipart data after closing an already aborted stream.
+  init?.signal?.throwIfAborted();
+  return globalThis.fetch(input, { ...init, dispatcher } as RequestInit);
+};

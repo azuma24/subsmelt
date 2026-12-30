@@ -14,6 +14,7 @@ under `whisper-v<version>` with the same version number.
 - In **Settings → Speech-to-text**, save and test both connections. Each tab keeps its own server URL and token. Choose **Use Subsmelt** or **Use Scribecrate** to switch. Opening a tab leaves the active service unchanged.
 - Adjust beam size, temperature, the initial prompt and word timestamps for ScribeCrate. Choose the model and device on the ScribeCrate server.
 - Queued jobs and retries use the active service. A running transcription keeps its original connection. If a server rejects a token, saving the corrected token lets waiting work resume.
+- Cancelling a transcription before upload starts no longer risks a server crash on Node 26.0.0.
 - Existing SubSmelt installations can keep using [Whisper backend 1.1.0](https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.0).
 
 ## [1.1.0] — 2026-12-25

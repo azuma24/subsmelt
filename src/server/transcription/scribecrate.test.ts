@@ -624,7 +624,13 @@ test("server-specific beam limits are actionable without reflecting private diag
   }
 });
 
-test("malformed transcripts, redirects, timeouts and cancellation fail without a legacy retry", async () => {
+test("an already cancelled upload stops before fetch opens the multipart stream", async (t) => {
+  const send = t.mock.method(globalThis, "fetch");
+  await assert.rejects(upload("srt", AbortSignal.abort()), /cancelled/);
+  assert.equal(send.mock.callCount(), 0);
+});
+
+test("malformed transcripts, redirects and timeouts fail without a legacy retry", async () => {
   const count = uploads.length;
   for (reply of [
     { text: "missing segments" },
@@ -646,7 +652,6 @@ test("malformed transcripts, redirects, timeouts and cancellation fail without a
   await assert.rejects(upload("srt"), /fetch failed/);
   status = 0;
   await assert.rejects(upload("srt", undefined, 0.15), /timed out/);
-  await assert.rejects(upload("srt", AbortSignal.abort()), /cancelled/);
   assert.equal(uploads.length, count + 8);
   assert(!calls.some((call) => call.includes("untrusted") || call.includes("/transcribe/upload")));
 });
