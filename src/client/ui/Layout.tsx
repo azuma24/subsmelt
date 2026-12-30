@@ -159,24 +159,43 @@ interface TabItem {
 }
 
 interface TabsProps {
+  ariaLabel?: string;
+  panelId?: string;
   tabs: TabItem[];
   activeKey: string;
   onSelect: (key: string) => void;
   className?: string;
 }
 
-export function Tabs({ tabs, activeKey, onSelect, className = "" }: TabsProps) {
+export function Tabs({ tabs, activeKey, onSelect, ariaLabel, panelId, className = "" }: TabsProps) {
   return (
     <div
       role="tablist"
+      aria-label={ariaLabel}
       data-scroll-strip
       className={`inline-flex gap-px overflow-x-auto rounded-sm border border-border bg-surface-raised p-1 ${className}`}
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <button
           type="button"
           key={tab.key}
           role="tab"
+          id={panelId && `${panelId}-${tab.key}`}
+          aria-controls={panelId}
+          tabIndex={panelId && tab.key !== activeKey ? -1 : undefined}
+          onKeyDown={(event) => {
+            if (!panelId) return;
+            const next = {
+              ArrowRight: (index + 1) % tabs.length,
+              ArrowLeft: (index + tabs.length - 1) % tabs.length,
+              Home: 0,
+              End: tabs.length - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+            onSelect(tabs[next].key);
+          }}
           aria-selected={activeKey === tab.key}
           onClick={() => onSelect(tab.key)}
           className={`whitespace-nowrap rounded-sm px-3 py-1 min-h-touch text-xs leading-6 transition-colors ${activeKey === tab.key ? "bg-surface-highlight font-medium text-text" : "text-muted hover:text-text"}`}

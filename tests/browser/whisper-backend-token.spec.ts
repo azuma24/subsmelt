@@ -35,9 +35,9 @@ test("a new backend URL and its token that fail to save, then a reload, ask firs
     await page.reload();
     await expect(url).toHaveValue(old.url);
     expect(dialogs).toEqual(["beforeunload"]);
-    expect(
-      saves.filter((body) => "transcription_backend_token" in body && body.transcription_backend_url !== next.url),
-    ).toEqual([]);
+    expect(saves.filter((body) => "whisper_backend_token" in body && body.whisper_backend_url !== next.url)).toEqual(
+      [],
+    );
     expect((await app.settings()).transcription_backend_url).toBe(old.url);
     await fetch(`${app.url}/api/transcribe/health`);
     expect(old.hits.filter((hit) => !hit.endsWith("Bearer token-for-old"))).toEqual([]);
@@ -77,9 +77,7 @@ test("a backend URL on another server waits for its token while other settings s
     await prompt.fill("token-for-next");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(next.url);
-    expect(saves.slice(1)).toEqual([
-      { transcription_backend_url: next.url, transcription_backend_token: "token-for-next" },
-    ]);
+    expect(saves.slice(1)).toEqual([{ whisper_backend_url: next.url, whisper_backend_token: "token-for-next" }]);
     await fetch(`${app.url}/api/transcribe/health`);
     expect(next.hits.filter((hit) => !hit.endsWith("Bearer token-for-next"))).toEqual([]);
     expect(next.hits.length).toBeGreaterThan(0);
@@ -140,10 +138,7 @@ test("a token or a same-server URL edit saves at once, and Back while a new serv
     await url.fill(`${old.url}/`);
     await url.press("Tab");
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(`${old.url}/`);
-    expect(saves).toEqual([
-      { transcription_backend_token: "token-renewed" },
-      { transcription_backend_url: `${old.url}/` },
-    ]);
+    expect(saves).toEqual([{ whisper_backend_token: "token-renewed" }, { whisper_backend_url: `${old.url}/` }]);
     await url.fill("http://127.0.0.9:9");
     await url.press("Tab");
     await expect(page.getByLabel("Enter the token for the new backend")).toBeVisible();
@@ -175,12 +170,12 @@ test("the saved token never shows in its field, typing there replaces it, and Re
     await token.press("End");
     await token.pressSequentially("token-renewed");
     await token.press("Tab");
-    await expect.poll(() => saves).toEqual([{ transcription_backend_token: "token-renewed" }]);
+    await expect.poll(() => saves).toEqual([{ whisper_backend_token: "token-renewed" }]);
     await expect(saveStatus(page, "Saved")).toBeVisible();
 
     await page.reload();
     await page.getByRole("button", { name: "Remove token" }).click();
-    await expect.poll(() => saves.slice(1)).toEqual([{ transcription_backend_token: "" }]);
+    await expect.poll(() => saves.slice(1)).toEqual([{ whisper_backend_token: "" }]);
     await expect(page.getByRole("button", { name: "Remove token" })).toBeHidden();
     await expect.poll(async () => (await app.settings()).transcription_backend_token).toBe("");
     await expect(token).toHaveAttribute("placeholder", "");

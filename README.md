@@ -185,8 +185,12 @@ translation, it saves the note before cleanup.
 ### Connect to ScribeCrate
 
 1. Run [ScribeCrate](https://github.com/hwdsl2/scribecrate) on a host the SubSmelt server can reach. Set `WHISPER_MODEL` there and leave `WHISPER_LANGUAGE=auto` for automatic language detection.
-2. In **Settings → Speech-to-text**, select **ScribeCrate** under **Transcription service**. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
-3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
+2. In **Settings → Speech-to-text**, open the **ScribeCrate** tab. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
+3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Choose **Use ScribeCrate**, enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
+
+Opening a tab leaves the active service unchanged. Each tab remembers its own URL and token. **Test speech-to-text** checks the saved server and shows the model reported by ScribeCrate. The language, audio upload and GPU scheduling settings apply to both services.
+
+**Recognition settings** apply to new ScribeCrate requests. Leave **Beam size** blank for the server default (the usual request limit is 10). Use **Temperature** 0 for deterministic decoding, add names or vocabulary to **Initial prompt**, and enable **Word timestamps** to trim silence when word timings match the segment text. The prompt is sent with the audio and saved in local job history for retries. Model selection, hardware and speaker detection are configured on the ScribeCrate host.
 
 SubSmelt uses the same service for queued work and YouTube videos that need transcription. Creator captions still take priority when enabled. Translation and corrections stay in SubSmelt. Manage the model, device and logs on the ScribeCrate host.
 

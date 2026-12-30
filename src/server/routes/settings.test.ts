@@ -359,7 +359,11 @@ test("a local connection saved with a blank endpoint keeps its key on later save
 });
 
 test("a backend URL moved to another server does not take its saved secret along", async () => {
-  for (const [url, secret] of [["transcription_backend_url", "transcription_backend_token"]]) {
+  for (const [url, secret] of [
+    ["transcription_backend_url", "transcription_backend_token"],
+    ["whisper_backend_url", "whisper_backend_token"],
+    ["scribecrate_backend_url", "scribecrate_backend_token"],
+  ]) {
     try {
       setSetting(url, "http://192.168.1.40:9000");
       setSetting(secret, "fixture-secret");
@@ -390,6 +394,65 @@ test("a backend URL moved to another server does not take its saved secret along
       setSetting(secret, "");
     }
   }
+});
+
+test("speech tabs keep separate credentials across active switches and whole-form saves", async (t) => {
+  const whisper = "http://whisper.test:8001";
+  const scribe = "https://scribe.test";
+  const secret = "fixture-scribe-token";
+  t.after(() => {
+    setSetting("transcription_provider", "whisper");
+    for (const provider of ["whisper", "scribecrate"]) {
+      setSetting(provider + "_backend_url", "");
+      setSetting(provider + "_backend_token", "");
+    }
+  });
+  assert.equal(
+    (await saveSettings({ transcription_backend_url: whisper, transcription_backend_token: TOKEN })).status,
+    200,
+  );
+  assert.equal(
+    (await saveSettings({ scribecrate_backend_url: scribe, scribecrate_backend_token: secret })).status,
+    200,
+  );
+  const form = await getSettings();
+  assert.equal(form.transcription_backend_url, whisper);
+  assert.equal(form.whisper_backend_url, whisper);
+  assert.equal(form.scribecrate_backend_url, scribe);
+  for (const key of ["whisper_backend_token", "scribecrate_backend_token", "transcription_backend_token"]) {
+    assert.equal(form[key], "__SUBSMELT_SECRET_REDACTED__");
+  }
+  assert.doesNotMatch(JSON.stringify(form), /fixture-(whisper|scribe)-token/);
+
+  const switchForm = { ...form, transcription_provider: "scribecrate" };
+  assert.equal((await saveSettings(switchForm)).status, 200);
+  // A lost response may cause the same form to be sent a second time.
+  assert.equal((await saveSettings(switchForm)).status, 200);
+  assert.equal(getSetting("transcription_backend_url"), scribe);
+  assert.equal(getSetting("transcription_backend_token"), secret);
+  // A provider change via the previous UI echoes only the old active pair.
+  const legacy = {
+    transcription_provider: "whisper",
+    transcription_backend_url: scribe,
+    transcription_backend_token: form.transcription_backend_token,
+  };
+  assert.equal((await saveSettings(legacy)).status, 200);
+  assert.equal(getSetting("transcription_backend_url"), whisper);
+  assert.equal(getSetting("transcription_backend_token"), TOKEN);
+
+  // Origin validation must check the destination's saved token, even on a switch.
+  const attempt = await saveSettings({
+    transcription_provider: "scribecrate",
+    transcription_backend_url: "https://other.test",
+  });
+  assert.equal(attempt.status, 400);
+  assert.equal(getSetting("transcription_provider"), "whisper");
+  assert.equal(getSetting("scribecrate_backend_url"), scribe);
+  assert.equal(getSetting("scribecrate_backend_token"), secret);
+  const clear = await saveSettings({ scribecrate_backend_token: "" });
+  assert.equal(clear.status, 200);
+  assert.equal(getSetting("scribecrate_backend_token"), "");
+  assert.equal(getSetting("transcription_backend_token"), TOKEN);
 });
 
 test("a connection switched to another provider does not take its saved API key along", async () => {

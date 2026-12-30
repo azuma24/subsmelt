@@ -20,6 +20,8 @@ export interface WorkPlan {
 }
 
 const ADVANCED_KEYS = [
+  "provider",
+  "temperature",
   "beam_size",
   "patience",
   "condition_on_previous_text",
@@ -77,6 +79,12 @@ export function createWorkPlan(item: WorkInput, settings = getAllSettings()): Wo
   // ScribeCrate API alias into a local Whisper model choice.
   const baseline = effectiveRequest(item, { ...settings, transcription_provider: "whisper" }, false);
   const snapshot = {
+    ...(settings.transcription_provider === "scribecrate" && {
+      scribecrate_beam_size: settings.scribecrate_beam_size ?? "",
+      scribecrate_temperature: settings.scribecrate_temperature ?? "0",
+      scribecrate_initial_prompt: settings.scribecrate_initial_prompt ?? "",
+      scribecrate_word_timestamps: settings.scribecrate_word_timestamps ?? "0",
+    }),
     transcription_model: baseline.model,
     transcription_language: baseline.language,
     transcription_device: baseline.device,

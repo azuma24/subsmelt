@@ -90,8 +90,8 @@ function transcriptionRunOptions(
   // Per-run overrides (Whisper page) win over Settings. setting() ignores
   // empty/whitespace, so an unset override falls through to Settings.
   const ov = options.overrides ?? {};
-  const advanced = ov.advanced_options;
   const scribecrate = options.settings.transcription_provider === "scribecrate";
+  const { provider, temperature, ...advanced } = ov.advanced_options ?? {};
 
   if (options.outputFormat !== undefined && !isOutputFormat(options.outputFormat)) {
     throw new Error(`Unsupported transcription output format: ${options.outputFormat}`);
@@ -117,13 +117,22 @@ function transcriptionRunOptions(
   // ScribeCrate chooses its model and hardware on the server. Keep native
   // overrides out of the work preview and history as well as the upload.
   if (scribecrate) {
-    const { beam_size, initial_prompt } = advanced ?? {};
+    // A replay already carries the settings used by the attempt, including
+    // whether the server chose the beam size. Only fresh work needs defaults.
+    const defaults = provider === "scribecrate" ? {} : options.settings;
     return {
       ...common,
       model: "whisper-1",
       device: "auto",
       compute_type: "auto",
-      ...(advanced && { advanced_options: { beam_size, initial_prompt } }),
+      advanced_options: {
+        provider: "scribecrate",
+        beam_size:
+          advanced.beam_size ?? (defaults.scribecrate_beam_size ? Number(defaults.scribecrate_beam_size) : undefined),
+        temperature: temperature ?? Number(defaults.scribecrate_temperature ?? 0),
+        initial_prompt: advanced.initial_prompt ?? defaults.scribecrate_initial_prompt ?? "",
+        word_timestamps: advanced.word_timestamps ?? defaults.scribecrate_word_timestamps === "1",
+      },
     };
   }
   return {
@@ -133,7 +142,7 @@ function transcriptionRunOptions(
     compute_type: setting(ov.compute_type, TRANSCRIPTION_COMPUTE_TYPE),
     ...(ov.force_recognition === true ? { force_recognition: true } : {}),
     subtitle_quality: { ...SUBTITLE_QUALITY },
-    ...(advanced ? { advanced_options: advanced } : {}),
+    ...(!provider && Object.keys(advanced).length > 0 && { advanced_options: advanced }),
     chinese_script: "zh-TW",
   };
 }

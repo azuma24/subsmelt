@@ -67,7 +67,7 @@ export async function fetchScribeCrateHealth(
       audioStreamSelection: true,
       outputFormats: ["srt", "vtt", "ass", "txt"],
       vad: true,
-      advancedOptions: { beamSize: true, initialPrompt: true },
+      advancedOptions: { beamSize: true, initialPrompt: true, temperature: true, wordTimestamps: true },
     },
   };
 }
@@ -79,6 +79,7 @@ const seconds = z
 const transcript = z.object({
   language: z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i),
   duration: seconds.optional(),
+  words: z.unknown().optional(),
   segments: z.array(
     z.object({
       start: seconds,
@@ -92,6 +93,30 @@ const transcript = z.object({
   ),
 });
 
+const wordList = z.array(z.object({ word: z.string().trim().min(1), start: seconds, end: seconds }));
+
+// ScribeCrate puts trimmed words in one list across all segments. Use those
+// clocks only to trim silence around an exact match. Never rebuild the text.
+function wordAlignment(raw: unknown) {
+  const result = wordList.safeParse(raw);
+  if (!result.success) return;
+  const words = result.data;
+  if (words.some((word, i) => word.end <= word.start || word.start < (words[i - 1]?.end ?? 0))) return;
+  let next = 0;
+  return (start: number, end: number, text: string) => {
+    while (next < words.length && words[next].end <= start) next++;
+    const first = next;
+    while (next < words.length && words[next].start < end) next++;
+    if (first === next || words[first].start < start || words[next - 1].end > end) return;
+    const spoken = words
+      .slice(first, next)
+      .map(({ word }) => word)
+      .join("");
+    if (spoken.replace(/\s/g, "") !== text.replace(/\s/g, "")) return;
+    return { start: Math.round(words[first].start * 1000), end: Math.round(words[next - 1].end * 1000) };
+  };
+}
+
 function render(cues: SubtitleCueNode[], format: TranscriptionOutputFormat): string {
   if (!cues.length) return "";
   if (format === "txt") return cues.map(({ data }) => data.text).join("\n") + "\n";
@@ -99,21 +124,37 @@ function render(cues: SubtitleCueNode[], format: TranscriptionOutputFormat): str
   return stringifySubtitle(cues, format === "vtt" ? "WebVTT" : "SRT");
 }
 
-// Only timed segments may create speech. The aggregate text and word list
-// cannot supply reliable cue boundaries, particularly during silence.
-function decodeTranscript(body: unknown, format: TranscriptionOutputFormat): BackendTranscriptionResponse {
+// Only timed segments may create speech, even when the server returns words.
+function decodeTranscript(
+  body: unknown,
+  format: TranscriptionOutputFormat,
+  wordTiming: boolean,
+): BackendTranscriptionResponse {
   const result = transcript.safeParse(body);
   if (!result.success) throw new Error("Invalid ScribeCrate transcript. Expected verbose JSON with timed segments.");
+  const align = wordTiming ? wordAlignment(result.data.words) : undefined;
   const cues: SubtitleCueNode[] = [];
-  for (const segment of result.data.segments) {
+  const segments = result.data.segments;
+  for (const [i, segment] of segments.entries()) {
     const text = segment.text.trim().replace(/[\r\n]+/g, " ");
     if (isBlankCueText(text, "srt")) continue;
     const start = Math.round(segment.start * 1000);
     const end = Math.round(segment.end * 1000);
     if (end <= start || start < (cues.at(-1)?.data.start ?? 0)) throw new Error("Invalid ScribeCrate segment timing");
+    const timing = align?.(segment.start, segment.end, text);
+    // Overlapping segments and times collapsing at subtitle precision keep
+    // their original boundaries.
+    const useWords =
+      timing &&
+      timing.end - timing.start >= (format === "ass" ? 10 : 1) &&
+      (segments[i - 1]?.end ?? 0) <= segment.start &&
+      (segments[i + 1]?.start ?? Infinity) >= segment.end;
     cues.push({
       type: "cue",
-      data: { start, end, text: segment.speaker ? "[" + segment.speaker + "] " + text : text },
+      data: {
+        ...(useWords ? timing : { start, end }),
+        text: segment.speaker ? "[" + segment.speaker + "] " + text : text,
+      },
     });
   }
   return {
@@ -125,6 +166,13 @@ function decodeTranscript(body: unknown, format: TranscriptionOutputFormat): Bac
   };
 }
 
+const decodingOptions = z.object({
+  temperature: z.number().min(0).max(1).default(0),
+  beam_size: z.number().int().min(1).max(100).optional(),
+  initial_prompt: z.string().max(2000).optional(),
+  word_timestamps: z.boolean().default(false),
+});
+
 export async function transcribeWithScribeCrate(
   backendUrl: string,
   request: BackendTranscriptionRequest,
@@ -132,19 +180,18 @@ export async function transcribeWithScribeCrate(
   options: TranscribeBackendOptions,
 ): Promise<BackendTranscriptionResponse> {
   const { api, headers } = endpoint(backendUrl, options.token);
+  const decoding = decodingOptions.safeParse(request.advanced_options ?? {});
+  if (!decoding.success) throw new Error("Invalid ScribeCrate recognition settings");
+  const { initial_prompt, beam_size, temperature, word_timestamps } = decoding.data;
   // ScribeCrate's streaming responses contain text deltas without clocks.
   // Use the original language even when translation follows in the app.
   form.set("model", "whisper-1");
   form.set("response_format", "verbose_json");
-  form.set("temperature", "0");
+  form.set("temperature", String(temperature));
   if (request.language !== "auto") form.set("language", request.language.split("-")[0]);
-  const { initial_prompt, beam_size } = request.advanced_options ?? {};
-  if (typeof initial_prompt === "string" && initial_prompt.trim()) form.set("prompt", initial_prompt);
-  if (beam_size !== undefined) {
-    if (!Number.isSafeInteger(beam_size) || beam_size < 1)
-      throw new Error("ScribeCrate beam size must be a positive integer");
-    form.set("beam", String(beam_size));
-  }
+  if (initial_prompt?.trim()) form.set("prompt", initial_prompt);
+  if (beam_size !== undefined) form.set("beam", String(beam_size));
+  if (word_timestamps) form.set("timestamp_granularities[]", "word");
   const { response, body } = await fetchJsonWithTimeout(
     api + "/audio/transcriptions",
     { method: "POST", headers, body: form, signal: options.signal, redirect: "error" },
@@ -153,6 +200,17 @@ export async function transcribeWithScribeCrate(
   );
   if (!response.ok) {
     // Avoid reflecting a remote diagnostic containing a private prompt or token.
+    if (response.status === 400 && beam_size !== undefined) {
+      const detail = z.object({ detail: z.string() }).safeParse(body);
+      const limit = detail.success && /^beam must be less than or equal to (\d{1,3})\./.exec(detail.data.detail);
+      if (limit)
+        throwBackendError(
+          {
+            message: `ScribeCrate allows a beam size up to ${limit[1]}. Reduce Beam size or leave it blank in Speech-to-text settings.`,
+          },
+          400,
+        );
+    }
     if (response.status === 413)
       throwBackendError(
         { message: "ScribeCrate upload is too large. Check WHISPER_MAX_UPLOAD_MB and proxy limits." },
@@ -160,5 +218,5 @@ export async function transcribeWithScribeCrate(
       );
     throwBackendError({}, response.status);
   }
-  return decodeTranscript(body, request.output_format);
+  return decodeTranscript(body, request.output_format, word_timestamps);
 }

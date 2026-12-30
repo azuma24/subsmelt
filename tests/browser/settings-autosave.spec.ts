@@ -164,12 +164,12 @@ test("a Whisper URL typed with pauses is saved only when the field is left, and 
     await delay(1_000);
     await url.pressSequentially(String(port), { delay: 20 });
     await delay(2_000);
-    expect(saves.filter((body) => "transcription_backend_url" in body)).toEqual([]);
+    expect(saves.filter((body) => "whisper_backend_url" in body)).toEqual([]);
     expect((await app.settings()).transcription_backend_url).toBe("");
     await url.pressSequentially("1", { delay: 20 });
     await url.press("Tab");
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(`http://127.0.0.1:${port}1`);
-    expect(saves.map((body) => body.transcription_backend_url).filter(Boolean)).toEqual([`http://127.0.0.1:${port}1`]);
+    expect(saves.map((body) => body.whisper_backend_url).filter(Boolean)).toEqual([`http://127.0.0.1:${port}1`]);
     await delay(1_000);
     expect(hits).toEqual([]);
   } finally {
@@ -274,7 +274,7 @@ test("a typed Whisper URL is saved when the browser Back button leaves Settings"
   await page.goBack();
   await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe("http://10.0.0.9:8001");
   await delay(800);
-  expect(saves.filter((body) => "transcription_backend_url" in body)).toHaveLength(1);
+  expect(saves.filter((body) => "whisper_backend_url" in body)).toHaveLength(1);
 });
 
 test("leaving Settings by a link right after typing a URL sends it once", async ({ page, app }) => {
@@ -284,7 +284,7 @@ test("leaving Settings by a link right after typing a URL sends it once", async 
   await page.getByRole("link", { name: "Library" }).first().click();
   await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe("http://10.0.0.9:8001");
   await delay(800);
-  expect(saves.filter((body) => "transcription_backend_url" in body)).toHaveLength(1);
+  expect(saves.filter((body) => "whisper_backend_url" in body)).toHaveLength(1);
 });
 
 test("a correction rule's Find stores nothing at a typing pause, and is saved when focus leaves the rule", async ({

@@ -85,6 +85,14 @@ function StatusBadge({
   );
 }
 
+export function speechCheckMessage(result: TranscriptionHealth, t: TFunction) {
+  if (result.health?.tokenAccepted === false)
+    return { ok: false, message: t("settings.transcription.readiness.tokenRejectedSummary") };
+  if (!result.ok || !result.endpointReachable)
+    return { ok: false, message: result.message || t("settings.transcription.testNotReachable") };
+  return { ok: true, message: t("settings.transcription.testReachable") };
+}
+
 export function TranscriptionReadinessPanel({
   settings,
   healthQuery,
@@ -99,10 +107,8 @@ export function TranscriptionReadinessPanel({
   const enabled = str(settings.transcription_enabled, "0") === "1";
   const backendUrl = str(settings.transcription_backend_url);
   const configured = Boolean(backendUrl);
-  const scribeCrate = settings.transcription_provider === "scribecrate";
-  const health = healthQuery.data;
+  const health = dirty || !configured || healthQuery.isError ? undefined : healthQuery.data;
   const backendHealth = health?.health;
-  const serverModel = backendHealth?.service === "scribecrate" ? backendHealth.capabilities?.models?.[0] : undefined;
   // /health answers without a token, so reachable alone does not mean the gated calls will work.
   const tokenRejected = Boolean(health?.endpointReachable) && backendHealth?.tokenAccepted === false;
 
@@ -131,7 +137,7 @@ export function TranscriptionReadinessPanel({
         <ActionButton
           variant="ghost"
           onClick={() => healthQuery.refetch()}
-          disabled={!configured || healthQuery.isFetching}
+          disabled={!configured || dirty || healthQuery.isFetching}
         >
           {healthQuery.isFetching
             ? t("settings.transcription.readiness.refreshing")
@@ -167,27 +173,19 @@ export function TranscriptionReadinessPanel({
                     : t("settings.transcription.readiness.notReachable")
           }
         />
-        {scribeCrate ? (
-          <StatusBadge label={t("settings.transcription.model")} state="info" detail={serverModel || unknownLabel} />
-        ) : (
-          <StatusBadge
-            label={t("settings.transcription.readiness.ffmpeg")}
-            state={!health?.endpointReachable ? "info" : backendHealth?.ffmpeg ? "ok" : "fail"}
-            detail={
-              !health?.endpointReachable
-                ? unknownLabel
-                : backendHealth?.ffmpeg
-                  ? t("settings.transcription.readiness.available")
-                  : t("settings.transcription.readiness.missing")
-            }
-          />
-        )}
+        <StatusBadge
+          label={t("settings.transcription.readiness.ffmpeg")}
+          state={!health?.endpointReachable ? "info" : backendHealth?.ffmpeg ? "ok" : "fail"}
+          detail={
+            !health?.endpointReachable
+              ? unknownLabel
+              : backendHealth?.ffmpeg
+                ? t("settings.transcription.readiness.available")
+                : t("settings.transcription.readiness.missing")
+          }
+        />
       </div>
-      {scribeCrate ? (
-        health?.message && <p className="mt-3 text-xs text-warning">{health.message}</p>
-      ) : (
-        <WhisperDetails settings={settings} health={health} />
-      )}
+      <WhisperDetails settings={settings} health={health} />
     </div>
   );
 }

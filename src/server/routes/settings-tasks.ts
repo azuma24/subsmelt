@@ -31,6 +31,7 @@ import {
   readConnectionList,
   restoreRedactedApiKeys,
 } from "../connections.js";
+import { namedSpeechSettings, speechConnections } from "../speech-settings.js";
 import { movesToAnotherServer } from "../../shared/llm.js";
 import { logger } from "../logger.js";
 import { normalizeMediaSubfolder } from "../media-paths.js";
@@ -60,9 +61,7 @@ const DOWNLOAD_DIR_HELD =
 const SERVER_RECORDED_SETTING_KEYS = new Set(["media_scanned"]);
 // Each secret is sent to the server the setting beside it names. A request that
 // moves that setting from one server to another has to set the secret again.
-const SECRETS_BY_SERVER_SETTING = [
-  { server: "transcription_backend_url", secret: "transcription_backend_token", name: "Whisper backend token" },
-];
+const SECRETS_BY_SERVER_SETTING = Object.values(speechConnections);
 
 // A whole list stored as one JSON value. A save rewrites the whole list, so one
 // based on an older list would undo what was changed since; each carries the
@@ -132,10 +131,13 @@ export function registerSettingsTasksRoutes(app: Express): void {
         error: `${loadFailure.file} could not be read, so settings are not saved. Fix the file and restart, or replace it from Settings (a copy is at ${loadFailure.backup}).`,
       });
     }
-    const settings = req.body && typeof req.body === "object" ? { ...req.body } : {};
+    const shown = redactSettings(getAllSettings());
+    const input = req.body && typeof req.body === "object" ? { ...req.body } : {};
+    const provider =
+      typeof input.transcription_provider === "string" ? input.transcription_provider : shown.transcription_provider;
+    const settings = namedSpeechSettings(input, provider, shown);
     const baseRevisions = baseRevisionsOf(settings._base_revisions);
     const revisions = listRevisions();
-    const shown = redactSettings(getAllSettings());
     // Each list changed since the request's base, with what it holds now.
     const changedElsewhere: Record<string, { value: string; revision: string }> = {};
     // Each refused key with its reason. One refusal refuses the whole request, and

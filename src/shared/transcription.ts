@@ -13,6 +13,9 @@ export interface TranscriptionSubtitleQualityOptions {
 }
 
 export interface TranscriptionAdvancedOptions {
+  /** A saved ScribeCrate attempt must not replay its prompt on another provider. */
+  provider?: "scribecrate";
+  temperature?: number;
   beam_size?: number;
   patience?: number;
   condition_on_previous_text?: boolean;
@@ -201,6 +204,7 @@ export interface TranscriptionHealth {
       audioStreamSelection?: boolean;
       vad?: boolean;
       advancedOptions?: {
+        temperature?: boolean;
         beamSize?: boolean;
         patience?: boolean;
         conditionOnPreviousText?: boolean;

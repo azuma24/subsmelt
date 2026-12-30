@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { getAllSettings } from "../config.js";
+import { speechConnection } from "../speech-settings.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed, configuredHealth, fetchTranscriptionLogs } from "../transcription-client.js";
 import { logger } from "../logger.js";
@@ -118,8 +119,19 @@ export function registerTranscriptionRoutes(app: Express): void {
       return res.status(409).json({ error: errorMessage(error) });
     }
   });
-  app.get("/api/transcribe/health", async (_req, res) => {
+  app.get("/api/transcribe/health", async (req, res) => {
     const settings = getAllSettings();
+    // A tab can test a saved connection before making it active. Never
+    // accept a destination or a credential from the health request.
+    const provider = req.query.provider;
+    if (provider !== undefined) {
+      if (provider !== "whisper" && provider !== "scribecrate")
+        return res.status(400).json({ error: "Unknown speech provider" });
+      const { server, secret } = speechConnection(provider);
+      settings.transcription_provider = provider;
+      settings.transcription_backend_url = settings[server];
+      settings.transcription_backend_token = settings[secret];
+    }
     const backendUrl = getTranscriptionBackendUrl(settings);
     const selectedModel =
       typeof settings.transcription_model === "string" && settings.transcription_model.trim()

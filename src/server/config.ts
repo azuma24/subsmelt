@@ -4,6 +4,7 @@ import { connectionsFromSingleConnectionSettings, DEFAULT_CONNECTIONS } from "./
 import { standardizeTasks, standardTaskLangCode, taskTargetLanguage, type PreferredChinese } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { setLogSecretSource } from "./log-redaction.js";
+import { namedSpeechSettings, speechConnection, storedSpeechSettings } from "./speech-settings.js";
 import { SECRET_SETTING_KEYS } from "../shared/settings.js";
 import type { TranslationTask } from "../shared/tasks.js";
 import { errorMessage } from "./errors.js";
@@ -89,10 +90,16 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   scan_hold_limit: "0",
   transcription_enabled: "0",
   transcription_provider: "whisper",
+  whisper_backend_url: "",
+  whisper_backend_token: "",
+  scribecrate_backend_url: "",
+  scribecrate_backend_token: "",
+  scribecrate_beam_size: "",
+  scribecrate_temperature: "0",
+  scribecrate_initial_prompt: "",
+  scribecrate_word_timestamps: "0",
+  // The active connection, projected from the two named pairs for existing callers.
   transcription_backend_url: "",
-  // Optional shared-secret token (Phase 1 remote hardening). When non-empty it
-  // is sent as `Authorization: Bearer <token>` on every backend call. Empty =
-  // no auth header (localhost dev default; backend auth also disabled then).
   transcription_backend_token: "",
   transcription_model: "small",
   transcription_device: "cpu",
@@ -236,7 +243,8 @@ function loadConfig(): ConfigData {
     if (fs.existsSync(CONFIG_FILE)) {
       const raw = fs.readFileSync(CONFIG_FILE, "utf8");
       const data = JSON.parse(raw) as Partial<ConfigData>;
-      const saved = withSingleConnectionMigrated(data.settings ?? {});
+      const input = withSingleConnectionMigrated(data.settings ?? {});
+      const saved = namedSpeechSettings(input, input.transcription_provider);
       // Merge defaults for any missing settings
       const settings = knownSettings({ ...DEFAULT_SETTINGS, ...saved });
       const retired = Object.keys(saved).filter((key) => !(key in settings) && key !== LEGACY_PLAYLISTS_SETTING);
@@ -341,7 +349,7 @@ function pruneBackups(): void {
 
 function writeConfig(config: ConfigData): void {
   const tmpPath = `${CONFIG_FILE}.tmp`;
-  const json = JSON.stringify(config, null, 2);
+  const json = JSON.stringify({ settings: storedSpeechSettings(config.settings) }, null, 2);
   const previous = readSavedConfig();
   if (previous === json) return;
   writePrivateFile(tmpPath, json);
@@ -501,6 +509,8 @@ export function replaceBrokenConfig(): void {
 // --- Settings ---
 
 export function getSetting(key: string): string {
+  if (key === "transcription_backend_url") key = speechConnection(getSetting("transcription_provider")).server;
+  if (key === "transcription_backend_token") key = speechConnection(getSetting("transcription_provider")).secret;
   return _config.settings[key] ?? DEFAULT_SETTINGS[key] ?? "";
 }
 
@@ -522,7 +532,8 @@ export function setSetting(key: string, value: string): void {
 
 // Save the whole patch before exposing it to readers so a failed write is safe to retry.
 export function setSettings(patch: Record<string, string>): void {
-  const settings = { ..._config.settings, ...patch };
+  const provider = patch.transcription_provider || getSetting("transcription_provider");
+  const settings = { ..._config.settings, ...namedSpeechSettings(patch, provider) };
   saveConfig({ ..._config, settings });
   _config.settings = settings;
 }
@@ -539,6 +550,8 @@ export function isWritableSettingKey(key: string): boolean {
 
 export function getAllSettings(): Record<string, string> {
   const merged = { ...DEFAULT_SETTINGS, ..._config.settings };
+  merged.transcription_backend_url = getSetting("transcription_backend_url");
+  merged.transcription_backend_token = getSetting("transcription_backend_token");
   // A blank saved list still shows the client and the queue a connection to set up.
   if (typeof merged.llm_connections !== "string" || !merged.llm_connections.trim()) {
     merged.llm_connections = DEFAULT_SETTINGS.llm_connections;

@@ -145,6 +145,7 @@ interface TextAreaProps {
   value: string;
   onChange: (value: string) => void;
   rows?: number;
+  maxLength?: number;
   placeholder?: string;
   help?: string;
   /** Code, prompts and JSON read better in the monospace face. */
@@ -159,6 +160,7 @@ export function TextArea({
   value,
   onChange,
   rows = 4,
+  maxLength,
   placeholder,
   help,
   mono = false,
@@ -175,6 +177,7 @@ export function TextArea({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       rows={rows}
+      maxLength={maxLength}
       placeholder={placeholder}
       readOnly={readOnly}
       className={`${CONTROL_CLS} ${mono ? "font-mono text-xs leading-relaxed" : ""} ${readOnly ? "cursor-not-allowed text-muted" : ""} ${className}`}

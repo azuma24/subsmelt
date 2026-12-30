@@ -58,6 +58,14 @@ export interface ClientSettings {
   // ── Speech-to-text ──
   transcription_enabled?: StringBool;
   transcription_provider?: "whisper" | "scribecrate";
+  whisper_backend_url?: string;
+  whisper_backend_token?: string;
+  scribecrate_backend_url?: string;
+  scribecrate_backend_token?: string;
+  scribecrate_beam_size?: string;
+  scribecrate_temperature?: string;
+  scribecrate_initial_prompt?: string;
+  scribecrate_word_timestamps?: StringBool;
   transcription_backend_url?: string;
   transcription_model?: string;
   transcription_device?: string;

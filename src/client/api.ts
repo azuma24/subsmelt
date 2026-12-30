@@ -556,7 +556,8 @@ export const transcribeAgain = (request: TranscribeAgainRequest) =>
     method: "POST",
     body: JSON.stringify(request),
   });
-export const getTranscriptionHealth = (opts?: FetchOpts) => fetchJSON<TranscriptionHealth>("/transcribe/health", opts);
+export const getTranscriptionHealth = (opts?: FetchOpts, provider?: "whisper" | "scribecrate") =>
+  fetchJSON<TranscriptionHealth>(provider ? `/transcribe/health?provider=${provider}` : "/transcribe/health", opts);
 export interface TranscriptionLogs {
   ok: boolean;
   /** Resolved log path on the backend host, or null when logging is off. */

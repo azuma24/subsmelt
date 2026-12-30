@@ -11,7 +11,6 @@ import {
   useLoadState,
   useSettingsQuery,
   useTasksQuery,
-  useTranscriptionHealthQuery,
   useIsMobile,
   type LoadState,
 } from "../../hooks";
@@ -20,7 +19,6 @@ import { setupState } from "../library/setup-state";
 import { useToast } from "../../ui/Toast";
 import { Accordion, SettingsSection, PageHeader } from "../../ui/primitives";
 import { LoadRegion } from "../../ui/QueryState";
-import { str } from "../../lib/settings-value";
 import {
   baseRevisions,
   changedElsewhere,
@@ -63,7 +61,16 @@ import {
 /** saved: written as sent. refused: written, minus keys the server refused. failed: nothing written. */
 type SaveOutcome = "saved" | "refused" | "failed";
 
-const speechConnectionFields = ["transcription_provider", "transcription_backend_url", "transcription_backend_token"];
+const speechConnectionFields = [
+  "transcription_provider",
+  "whisper_backend_url",
+  "whisper_backend_token",
+  "scribecrate_backend_url",
+  "scribecrate_backend_token",
+  "transcription_model",
+  "transcription_enabled",
+];
+const speechEdits = (form: SettingsForm) => speechConnectionFields.some((key) => key in form.edits);
 
 const without = (body: SettingsValues, keys: string[]): SettingsValues =>
   Object.fromEntries(Object.entries(body).filter(([key]) => !keys.includes(key)));
@@ -89,11 +96,8 @@ export function SettingsPage() {
   const settings = useMemo(() => view(form), [form]);
   const dirty = isDirty(form);
   const configLoadFailure = configLoadFailureOf(settings);
-  const transcriptionHealthQuery = useTranscriptionHealthQuery(Boolean(str(settings.transcription_backend_url)));
   const [saveScheduled, setSaveScheduled] = useState(false);
   const status = saveStatus(form, saveScheduled);
-  const [testingTranscription, setTestingTranscription] = useState(false);
-  const [transcriptionTestResult, setTranscriptionTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   // ?section=youtube lets other pages link straight to a section.
   const [params] = useSearchParams();
   const activeSection = settingsSection(params.get("section"));
@@ -144,8 +148,8 @@ export function SettingsPage() {
         );
         applyForm(saved(formRef.current, body, unused, result?.revisions));
         if (speechConnectionFields.some((key) => key in body && !(key in unused))) {
-          setTranscriptionTestResult(null);
           void queryClient.resetQueries({ queryKey: ["transcription-health"] });
+          void queryClient.invalidateQueries({ queryKey: ["whisper-models"] });
         }
         void queryClient.invalidateQueries({ queryKey: ["settings"] });
         void queryClient.invalidateQueries({ queryKey: LLM_STATUS_QUERY_KEY });
@@ -253,37 +257,9 @@ export function SettingsPage() {
     [],
   );
 
-  const handleTranscriptionTest = async (urlWaitsForToken: boolean) => {
-    setTestingTranscription(true);
-    setTranscriptionTestResult(null);
-    try {
-      // The test runs against the saved settings, so pending edits are saved first,
-      // and a URL the server did not take would test the old host instead.
-      if (dirty && (await persist()) === "failed") return;
-      if (urlWaitsForToken || speechConnectionFields.some((key) => key in formRef.current.edits)) {
-        setTranscriptionTestResult({ ok: false, message: t("settings.transcription.saveUrlFirst") });
-        return;
-      }
-      const { data: result, error } = await transcriptionHealthQuery.refetch();
-      if (error) throw error;
-      // A changed connection clears the query and cancels the previous test.
-      if (!result) return;
-      const rejected = result.health?.tokenAccepted === false;
-      const ok = result.ok && !rejected;
-      const message = rejected
-        ? t("settings.transcription.readiness.tokenRejectedSummary")
-        : ok
-          ? t("settings.transcription.testReachable")
-          : result.message || result.reason || t("settings.transcription.testNotReachable");
-      setTranscriptionTestResult({ ok, message });
-      addToast(message, ok ? "success" : "error");
-    } catch (e: unknown) {
-      const message = getErrorMessage(e);
-      setTranscriptionTestResult({ ok: false, message });
-      addToast(message, "error");
-    } finally {
-      setTestingTranscription(false);
-    }
+  const handleTranscriptionTest = async () => {
+    if (isDirty(formRef.current)) await persist();
+    return Boolean(formRef.current.server) && !speechEdits(formRef.current);
   };
 
   // NOTE: The section trees below are intentionally NOT wrapped in useMemo.
@@ -336,14 +312,13 @@ export function SettingsPage() {
       description: t("settings.transcription.description"),
       content: (
         <SttSection
-          settings={settings}
+          // A refused or failed activation must not claim that jobs changed destinations.
+          settings={{ ...settings, transcription_provider: form.server?.transcription_provider }}
           updateAndSave={updateAndSave}
           updateManyAndSave={updateManyAndSave}
-          healthQuery={transcriptionHealthQuery}
-          dirty={dirty}
+          dirty={speechEdits(form)}
           onTest={handleTranscriptionTest}
-          testing={testingTranscription}
-          testResult={transcriptionTestResult}
+          updatePrompt={(value) => updateAndSaveDebounced("scribecrate_initial_prompt", value)}
         />
       ),
     },

@@ -20,6 +20,7 @@ after(() => fs.rmSync(root, { recursive: true, force: true }));
 const { registerSettingsTasksRoutes } = await import("../routes/settings-tasks.js");
 const { registerTranscriptionRoutes } = await import("../routes/transcription.js");
 const { transcriptionWork } = await import("./work.js");
+const { createWorkPlan, publicWorkPlan } = await import("./work-plan.js");
 const { transcribeWithWhisper, BackendUnreachableError } = await import("../youtube/whisper.js");
 const { transcribeFileWithBackendUpload } = await import("./http-upload.js");
 const { buildTranscriptionRequest } = await import("./request.js");
@@ -94,6 +95,26 @@ function video(name: string) {
   return file;
 }
 const source = video("Sample");
+const decoding = {
+  scribecrate_temperature: "0.25",
+  scribecrate_beam_size: "7",
+  scribecrate_initial_prompt: "台北, Taipei",
+  scribecrate_word_timestamps: "1",
+};
+
+test("the speech tabs reject unknown probes and invalid recognition settings", async () => {
+  assert.equal((await fetch(api + "/transcribe/health?provider=unknown")).status, 400);
+  for (const patch of [
+    { scribecrate_temperature: "1.1" },
+    { scribecrate_temperature: "NaN" },
+    { scribecrate_beam_size: "1.5" },
+    { scribecrate_word_timestamps: "yes" },
+    { scribecrate_initial_prompt: "x".repeat(2001) },
+  ] as Record<string, string>[]) {
+    assert.equal((await save(patch)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+});
 
 test("switching providers uses authenticated discovery, the work queue and the YouTube fallback", async () => {
   assert.equal((await (await fetch(api + "/settings")).json()).transcription_provider, "whisper");
@@ -152,6 +173,122 @@ test("switching providers uses authenticated discovery, the work queue and the Y
   });
 });
 
+test("the queue freezes recognition settings, YouTube reads live ones, and history keeps the provider", async () => {
+  reply = sample;
+  assert.equal((await save({ ...settings, ...decoding })).status, 200);
+  const [item] = transcriptionWork.store.enqueue([{ kind: "file", input: video("Frozen"), request: {} }]);
+  assert.doesNotMatch(JSON.stringify(publicWorkPlan(item.plan)), /Taipei|test-secret/);
+  assert.equal(
+    (
+      await save({
+        scribecrate_temperature: "0",
+        scribecrate_beam_size: "",
+        scribecrate_initial_prompt: "",
+        scribecrate_word_timestamps: "0",
+      })
+    ).status,
+    200,
+  );
+  transcriptionWork.start();
+  await transcriptionWork.idle();
+  assert.equal(transcriptionWork.store.get(item.id)?.status, "succeeded");
+  const form = uploads.at(-1)!;
+  assert.equal(form.get("temperature"), "0.25");
+  assert.equal(form.get("beam"), "7");
+  assert.equal(form.get("prompt"), "台北, Taipei");
+  assert.equal(form.get("timestamp_granularities[]"), "word");
+
+  const [entry] = transcriptionHistory.listRecent(1);
+  const retry = { kind: "file" as const, input: source, request: { advancedOptions: entry.advancedOptions } };
+  assert.deepEqual(createWorkPlan(retry).effective.advanced_options, entry.advancedOptions);
+  const native = createWorkPlan(retry, { ...settings, transcription_provider: "whisper" });
+  assert.equal(native.effective.advanced_options, undefined);
+  assert.doesNotMatch(JSON.stringify(native), /Taipei/);
+
+  await transcribeWithWhisper({ mediaPath: video("Live"), language: "auto" }, () => {});
+  const live = uploads.at(-1)!;
+  assert.equal(live.get("temperature"), "0");
+  for (const key of ["beam", "prompt", "timestamp_granularities[]"]) assert.equal(live.has(key), false);
+  const [latest] = transcriptionHistory.listRecent(1);
+  const replay = createWorkPlan(
+    { ...retry, request: { advancedOptions: latest.advancedOptions } },
+    { ...settings, ...decoding },
+  );
+  assert.deepEqual(replay.effective.advanced_options, latest.advancedOptions);
+});
+
+test("per-run recognition values override individual service defaults, including false and zero", () => {
+  const plan = createWorkPlan(
+    {
+      kind: "file",
+      input: source,
+      request: { advancedOptions: { temperature: 0, word_timestamps: false, initial_prompt: "東京" } },
+    },
+    { ...settings, ...decoding },
+  );
+  assert.deepEqual(plan.effective.advanced_options, {
+    provider: "scribecrate",
+    temperature: 0,
+    word_timestamps: false,
+    initial_prompt: "東京",
+    beam_size: 7,
+  });
+  assert.doesNotMatch(JSON.stringify(publicWorkPlan(plan)), /東京|Taipei/);
+});
+
+test("word timings trim matching speech, preserve original text and speakers, and skip blank segments", async () => {
+  const timed = buildTranscriptionRequest({
+    videoPath: source,
+    mediaDir: media,
+    settings: { ...settings, ...decoding },
+  });
+  const run = (words: unknown, align = true) => {
+    reply = {
+      ...sample,
+      segments: [sample.segments[0], sample.segments[1], { ...sample.segments[2], text: "A B!" }],
+      words,
+    };
+    return transcribeFileWithBackendUpload(backend + "/speech", align ? timed : request, source, {
+      scribecrate: true,
+      token: "test-secret",
+    });
+  };
+  const words = [
+    { word: "phantom", start: 0, end: 0.8 },
+    { word: "こんにちは", start: 1.2, end: 3.7 },
+    { word: "A", start: 4.2, end: 4.5 },
+    { word: "B!", start: 4.7, end: 5.9 },
+  ];
+  assert.equal(
+    (await run(words)).content,
+    "1\n00:00:01,200 --> 00:00:03,700\nこんにちは\n\n2\n00:00:04,200 --> 00:00:05,900\n[SPEAKER_01] A B!\n",
+  );
+  const original = (await run(words, false)).content;
+  assert.match(original ?? "", /00:00:04,000 --> 00:00:06,000/);
+  for (const invalid of [
+    undefined,
+    [{ word: "partial", start: 1.1, end: 3 }],
+    [{ word: "こんにちは", start: 0.8, end: 3 }],
+    [...words].reverse(),
+    [{ word: "oops" }],
+  ]) {
+    assert.equal((await run(invalid)).content, original);
+  }
+});
+
+test("invalid per-job recognition parameters never leave the app", async () => {
+  const count = uploads.length;
+  for (const advanced_options of [{ temperature: 1.01 }, { beam_size: 0 }, { initial_prompt: "x".repeat(2001) }])
+    await assert.rejects(
+      transcribeFileWithBackendUpload(backend + "/speech", { ...request, advanced_options }, source, {
+        scribecrate: true,
+        token: "test-secret",
+      }),
+      /Invalid ScribeCrate recognition settings/,
+    );
+  assert.equal(uploads.length, count);
+});
+
 test("no speech never publishes aggregate text, a blank cue or a speaker label", async () => {
   await save(settings);
   reply = { ...sample, segments: [sample.segments[0]] };
@@ -200,6 +337,31 @@ test("explicit speech language and all local output formats use the original tim
   assert.equal(uploads.at(-1)?.get("language"), "zh");
   assert.match((await upload("ass")).content ?? "", /Dialogue: 0,0:00:01\.02,0:00:03\.81,.*こんにちは/);
   assert.equal((await upload("txt")).content, "こんにちは\n[SPEAKER_01] 字幕\n");
+});
+
+test("server-specific beam limits are actionable without reflecting private diagnostics", async () => {
+  const run = () =>
+    transcribeFileWithBackendUpload(
+      backend + "/speech",
+      {
+        ...request,
+        advanced_options: { beam_size: 9 },
+      },
+      source,
+      { scribecrate: true, token: "test-secret" },
+    );
+  status = 400;
+  try {
+    reply = { detail: "beam must be less than or equal to 5. test-secret" };
+    await assert.rejects(run(), {
+      message: "ScribeCrate allows a beam size up to 5. Reduce Beam size or leave it blank in Speech-to-text settings.",
+    });
+    reply = { detail: "other failure: test-secret" };
+    await assert.rejects(run(), { message: "Transcription backend returned HTTP 400" });
+  } finally {
+    status = 200;
+    reply = sample;
+  }
 });
 
 test("malformed transcripts, redirects, timeouts and cancellation fail without a legacy retry", async () => {

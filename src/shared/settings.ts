@@ -55,6 +55,14 @@ export const SETTINGS = {
   // Speech-to-text
   transcription_enabled: flag,
   transcription_provider: oneOf(["whisper", "scribecrate"]),
+  whisper_backend_url: s,
+  whisper_backend_token: secret,
+  scribecrate_backend_url: s,
+  scribecrate_backend_token: secret,
+  scribecrate_beam_size: s,
+  scribecrate_temperature: s,
+  scribecrate_initial_prompt: s,
+  scribecrate_word_timestamps: flag,
   transcription_backend_url: s,
   transcription_backend_token: secret,
   transcription_model: s,
@@ -98,6 +106,12 @@ const INTEGER_SYNTAX = /^-?\d+$/;
  * a setting at all, which the writable-key check reports separately).
  */
 export function settingError(key: string, value: string): string | null {
+  if (key === "scribecrate_beam_size" && value !== "" && !/^(?:[1-9]\d?|100)$/.test(value))
+    return "Enter a beam size from 1 to 100 or leave it blank for the server default.";
+  if (key === "scribecrate_temperature" && !/^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/.test(value))
+    return "Temperature must be a number from 0 to 1.";
+  if (key === "scribecrate_initial_prompt" && value.length > 2000)
+    return "Use at most 2000 characters for the initial prompt.";
   const spec = (SETTINGS as Record<string, SettingSpec>)[key];
   if (!spec) return null;
   switch (spec.kind) {
