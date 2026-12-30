@@ -2,7 +2,8 @@ import type { WaitCause } from "../../shared/dependency-wait.js";
 import { getAllSettings } from "../config.js";
 import { DependencyUnavailableError, outageMessage, transportWaitCause } from "../dependency-unavailable.js";
 import { type AskResult, DependencyWait } from "../dependency-wait.js";
-import { fetchTranscriptionHealth } from "./http-health.js";
+import { configuredHealth } from "./http-health.js";
+import type { TranscriptionSettings } from "./types.js";
 import { RequestTimeoutError, TOKEN_REJECTED_MESSAGE } from "./http-shared.js";
 
 /**
@@ -27,24 +28,22 @@ export function asWhisperOutage(error: unknown): DependencyUnavailableError | nu
   return new DependencyUnavailableError(outageMessage(error), { dependency: "whisper", waitCause, cause: error });
 }
 
-/**
- * Asks the backend's open /health, which also says whether it accepts the
- * token sent with it. Throws DependencyUnavailableError when the backend is
- * away or refuses the token, and nothing for any other answer.
- */
-export async function ensureWhisperAnswers(
-  backendUrl: string,
-  token: string | undefined,
+/** Check the configured server and its credentials before sending media. */
+export async function ensureBackendAnswers(
+  settings: TranscriptionSettings,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<string | undefined> {
   try {
-    const health = await fetchTranscriptionHealth(backendUrl, undefined, token, signal);
+    const health = await configuredHealth(settings, undefined, signal);
     if (health.tokenAccepted === false)
       throw new DependencyUnavailableError(TOKEN_REJECTED_MESSAGE, { dependency: "whisper", waitCause: "auth" });
+    // Keep the model that actually ran in history. The API's whisper-1
+    // request field is a fixed compatibility alias.
+    if (settings.transcription_provider === "scribecrate") return health.capabilities?.models?.[0];
   } catch (error) {
     const outage = signal?.aborted ? null : asWhisperOutage(error);
-    // Any other answer means the backend is there; the work itself then says what is wrong.
-    if (outage || signal?.aborted) throw outage ?? error;
+    // Legacy Whisper servers may lack health checks. ScribeCrate always has a model list.
+    if (outage || signal?.aborted || settings.transcription_provider === "scribecrate") throw outage ?? error;
   }
 }
 
@@ -53,7 +52,7 @@ async function askBackend(): Promise<AskResult> {
   const backendUrl = (settings.transcription_backend_url || "").replace(/\/+$/, "");
   if (settings.transcription_enabled !== "1" || !backendUrl) return { answered: true };
   try {
-    await ensureWhisperAnswers(backendUrl, settings.transcription_backend_token);
+    await ensureBackendAnswers(settings);
     return { answered: true };
   } catch (error) {
     const outage = asWhisperOutage(error);

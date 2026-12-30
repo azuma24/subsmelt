@@ -10,6 +10,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { ScanOutdatedError } from "../errors.js";
+import { transcribeWithScribeCrate } from "./scribecrate.js";
 import type {
   BackendTranscriptionRequest,
   BackendTranscriptionResponse,
@@ -37,6 +38,7 @@ const AUDIO_INPUT_FORMATS =
   "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpeg,mpegts,flv,asf,ogg,wav,mp3,aac,flac,ac3,aiff";
 
 interface FileUploadOptions extends TranscribeStreamingOptions {
+  scribecrate?: boolean;
   audioOnlyUpload?: boolean;
   onUploadPrepared?: (bytes: number, audioOnly: boolean) => void;
 }
@@ -63,9 +65,8 @@ async function packAudio(
     "-i",
     path.resolve(source),
   ];
-  if (streamIndex !== undefined) {
-    args.push("-map", `0:${streamIndex}`, "-af", "aresample=16000:async=1:first_pts=0");
-  }
+  if (streamIndex !== undefined) args.push("-map", `0:${streamIndex}`);
+  if (options.scribecrate || streamIndex !== undefined) args.push("-af", "aresample=16000:async=1:first_pts=0");
   args.push(
     "-vn",
     "-sn",
@@ -122,7 +123,11 @@ export async function transcribeFileWithBackendUpload(
     let outgoing = request;
     // Media above the cap can only travel as packed audio, whatever the setting.
     const oversized = file.size > BigInt(MAX_UPLOAD_BYTES);
-    if (options.audioOnlyUpload || oversized) {
+    // ScribeCrate cannot select a stream remotely. Never send a different
+    // track or fall back to uploading the video after extraction failed.
+    const packRequired =
+      options.scribecrate && (oversized || options.audioOnlyUpload || request.audio_stream_index !== undefined);
+    if (packRequired || options.audioOnlyUpload || oversized) {
       const started = performance.now();
       let packed: string | undefined;
       try {
@@ -132,6 +137,7 @@ export async function transcribeFileWithBackendUpload(
         packed = candidate;
       } catch (error) {
         if (options.signal?.aborted) throw new Error("Transcription cancelled");
+        if (packRequired) throw new Error(`Could not prepare audio for ScribeCrate: ${packFailureDetail(error)}`);
         if (oversized) {
           throw new Error(
             `Media file is over the ${MAX_UPLOAD_BYTES / 1024 ** 3} GB upload limit and its audio could not be extracted ` +
@@ -158,7 +164,7 @@ export async function transcribeFileWithBackendUpload(
         if (
           packedSize > 0 &&
           packedSize < MAX_UPLOAD_BYTES &&
-          (request.audio_stream_index !== undefined || packedSize < size)
+          (packRequired || request.audio_stream_index !== undefined || packedSize < size)
         ) {
           const { audio_stream_index: index, ...rest } = request;
           outgoing = { ...rest, ...(index !== undefined ? { source_audio_stream_index: index } : {}) };
@@ -167,8 +173,11 @@ export async function transcribeFileWithBackendUpload(
         }
       }
     }
-    await assertAudioStreamSupport(backendUrl, outgoing.audio_stream_index, options);
+    if (packRequired && source === filePath) throw new Error("Packed ScribeCrate audio is empty or exceeds 5 GB");
+    if (!options.scribecrate) await assertAudioStreamSupport(backendUrl, outgoing.audio_stream_index, options);
     options.onUploadPrepared?.(size, source !== filePath);
+    if (options.scribecrate)
+      return await transcribeWithScribeCrate(backendUrl, outgoing, await buildUploadForm(undefined, source), options);
     try {
       return await transcribeWithBackendUploadStreaming(backendUrl, outgoing, source, options);
     } catch (error) {
@@ -180,15 +189,15 @@ export async function transcribeFileWithBackendUpload(
   }
 }
 
-// Builds the multipart body: the request JSON plus the media file.
-async function buildUploadForm(request: BackendTranscriptionRequest, filePath: string): Promise<FormData> {
+// Only the native service expects a request JSON field alongside the file.
+async function buildUploadForm(request: BackendTranscriptionRequest | undefined, filePath: string): Promise<FormData> {
   const { size } = await stat(filePath);
   if (size > MAX_UPLOAD_BYTES) {
     throw new Error(`Media file is too large to upload (${size} bytes > ${MAX_UPLOAD_BYTES} byte cap)`);
   }
   const blob = await openAsBlob(filePath);
   const form = new FormData();
-  form.append("request", JSON.stringify(request));
+  if (request) form.append("request", JSON.stringify(request));
   form.append("file", blob, path.basename(filePath));
   return form;
 }

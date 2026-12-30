@@ -55,6 +55,7 @@ export function WhisperPage() {
   const workQuery = useTranscriptionWorkQuery();
   const work = workQuery.data?.items ?? [];
   const backendConfigured = Boolean(str(settings.transcription_backend_url));
+  const scribeCrate = settings.transcription_provider === "scribecrate";
   const enabled = str(settings.transcription_enabled, "0") === "1";
   const mediaDir = str(settings._media_dir, "/media");
 
@@ -63,6 +64,7 @@ export function WhisperPage() {
   const historyLoad = useLoadState(historyQuery);
   const attempts = historyQuery.data?.attempts ?? [];
   const caps = healthQuery.data?.health?.capabilities;
+  const serverModel = healthQuery.data?.health?.service === "scribecrate" ? caps?.models?.[0] : undefined;
 
   // One retry at a time: the panel disables Retry while this is set, so a
   // second click cannot start an overlapping run of the same file.
@@ -78,10 +80,12 @@ export function WhisperPage() {
           request: {
             postAction: attempt.postAction,
             outputFormat: attempt.outputFormat,
-            model: attempt.model,
+            ...(attempt.provider !== "scribecrate" && {
+              model: attempt.model,
+              device: attempt.device,
+              computeType: attempt.computeType,
+            }),
             language: attempt.language,
-            device: attempt.device,
-            computeType: attempt.computeType,
             advancedOptions: attempt.advancedOptions,
             audioStreamIndex: attempt.audioStreamIndex,
             audioOnlyUpload: attempt.audioOnlyUpload,
@@ -132,10 +136,12 @@ export function WhisperPage() {
           request: {
             postAction: target.postAction,
             outputFormat: target.outputFormat,
-            model: target.model,
+            ...(target.provider !== "scribecrate" && {
+              model: target.model,
+              device: target.device,
+              computeType: target.computeType,
+            }),
             language: target.language,
-            device: target.device,
-            computeType: target.computeType,
             advancedOptions: target.advancedOptions,
             audioStreamIndex: target.audioStreamIndex,
             audioOnlyUpload: target.audioOnlyUpload,
@@ -164,7 +170,7 @@ export function WhisperPage() {
   // Whisper models list — used to check downloaded flag before running.
   // Only query when the backend is configured; the models endpoint proxies to
   // the whisper backend and will 502 if it's not reachable.
-  const modelsQuery = useWhisperModelsQuery(backendConfigured && enabled);
+  const modelsQuery = useWhisperModelsQuery(backendConfigured && enabled && !scribeCrate);
   const whisperModels: WhisperModel[] = modelsQuery.data?.models ?? [];
 
   // Live download progress state + the downloadModel action.
@@ -387,16 +393,15 @@ export function WhisperPage() {
       kind: "file" as const,
       input: videoPath,
       request: {
-        model: effModel,
+        ...(!scribeCrate && { model: effModel, device: effDevice }),
         language: effLang,
-        device: effDevice,
         postAction: "transcribe_only",
         audioStreamIndex: singleInput === videoPath && audioTrack?.input === videoPath ? audioTrack.index : undefined,
       },
     }));
 
     try {
-      if (!(await ensureModelDownloaded(effModel))) return;
+      if (!scribeCrate && !(await ensureModelDownloaded(effModel))) return;
     } catch (e) {
       addToast(getErrorMessage(e), "error");
       return;
@@ -427,7 +432,7 @@ export function WhisperPage() {
     }
   };
 
-  const downloadsActive = Object.values(modelDownloads).some((dl) => dl.active);
+  const downloadsActive = !scribeCrate && Object.values(modelDownloads).some((dl) => dl.active);
 
   return (
     <div className="flex h-full flex-col">
@@ -467,7 +472,7 @@ export function WhisperPage() {
 
             {enabled && backendConfigured && (
               <>
-                {modelsQuery.isError && (
+                {!scribeCrate && modelsQuery.isError && (
                   <InlineError message={t("whisper.modelsLoadFailed")} onRetry={() => void modelsQuery.refetch()} />
                 )}
 
@@ -475,6 +480,7 @@ export function WhisperPage() {
               Everyday knobs stay visible; the device is an expert setting
               and lives behind the Advanced disclosure. */}
                 <RunOptionsSection
+                  managedModel={scribeCrate ? ["ScribeCrate", serverModel].filter(Boolean).join(" · ") : undefined}
                   modelDescriptors={modelDescriptors}
                   host={host}
                   effModel={effModel}

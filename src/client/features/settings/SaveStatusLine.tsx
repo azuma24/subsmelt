@@ -15,6 +15,7 @@ const FIELD_LABELS: Record<string, string> = {
   scan_profiles: "settings.sources.scanProfiles",
   monthly_token_budget: "settings.sources.monthlyTokenBudget",
   scan_hold_limit: "settings.sources.scanHoldBefore",
+  transcription_provider: "settings.transcription.provider",
   transcription_backend_url: "settings.transcription.backendUrl",
   transcription_backend_token: "settings.transcription.backendToken",
   transcription_device: "settings.transcription.device",

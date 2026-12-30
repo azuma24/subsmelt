@@ -91,6 +91,7 @@ function transcriptionRunOptions(
   // empty/whitespace, so an unset override falls through to Settings.
   const ov = options.overrides ?? {};
   const advanced = ov.advanced_options;
+  const scribecrate = options.settings.transcription_provider === "scribecrate";
 
   if (options.outputFormat !== undefined && !isOutputFormat(options.outputFormat)) {
     throw new Error(`Unsupported transcription output format: ${options.outputFormat}`);
@@ -105,15 +106,31 @@ function transcriptionRunOptions(
   const normalizedLanguage = language === "auto" || !/^[a-z]{3}$/.test(language) ? language : languageKey(language);
   if (!LANGUAGE_PATTERN.test(normalizedLanguage)) throw new Error(`Unsupported transcription language: ${language}`);
 
-  return {
+  const common = {
     output_format: options.outputFormat ?? TRANSCRIPTION_OUTPUT_FORMAT,
-    model: setting(ov.model ?? options.settings.transcription_model, "small"),
     language: normalizedLanguage,
-    device: setting(ov.device ?? options.settings.transcription_device, "cpu"),
-    compute_type: setting(ov.compute_type, TRANSCRIPTION_COMPUTE_TYPE),
     use_vad: true,
     post_action: postAction,
     ...(audioStreamIndex !== undefined ? { audio_stream_index: audioStreamIndex } : {}),
+  };
+
+  // ScribeCrate chooses its model and hardware on the server. Keep native
+  // overrides out of the work preview and history as well as the upload.
+  if (scribecrate) {
+    const { beam_size, initial_prompt } = advanced ?? {};
+    return {
+      ...common,
+      model: "whisper-1",
+      device: "auto",
+      compute_type: "auto",
+      ...(advanced && { advanced_options: { beam_size, initial_prompt } }),
+    };
+  }
+  return {
+    ...common,
+    model: setting(ov.model ?? options.settings.transcription_model, "small"),
+    device: setting(ov.device ?? options.settings.transcription_device, "cpu"),
+    compute_type: setting(ov.compute_type, TRANSCRIPTION_COMPUTE_TYPE),
     ...(ov.force_recognition === true ? { force_recognition: true } : {}),
     subtitle_quality: { ...SUBTITLE_QUALITY },
     ...(advanced ? { advanced_options: advanced } : {}),

@@ -88,6 +88,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   watcher_paused: "0",
   scan_hold_limit: "0",
   transcription_enabled: "0",
+  transcription_provider: "whisper",
   transcription_backend_url: "",
   // Optional shared-secret token (Phase 1 remote hardening). When non-empty it
   // is sent as `Authorization: Bearer <token>` on every backend call. Empty =

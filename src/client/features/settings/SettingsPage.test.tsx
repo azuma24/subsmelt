@@ -86,6 +86,50 @@ test("Sources shows a polling-only watcher as active and offers to pause it", ()
   assert.ok(page.buttons.includes("Pause monitoring"));
 });
 
+test("Speech-to-text defaults to Whisper and offers ScribeCrate", () => {
+  const page = renderPage(<SettingsPage />, freshInstall, { path: "/settings?section=stt" });
+  assert.match(page.text, /Transcription service/);
+  assert.match(page.html, /<option value="whisper" selected="">SubSmelt Whisper/);
+  assert.match(page.html, /<option value="scribecrate">ScribeCrate/);
+  assert.match(page.text, /SUBSMELT_WHISPER_TOKEN/);
+});
+
+test("ScribeCrate shows the server model and API key help without native backend controls", () => {
+  const page = renderPage(
+    <SettingsPage />,
+    [
+      ...freshInstall,
+      [
+        ["settings"],
+        {
+          transcription_enabled: "1",
+          transcription_provider: "scribecrate",
+          transcription_backend_url: "http://scribe:9000",
+          transcription_model: "old-model",
+          transcription_device: "cuda",
+        },
+      ],
+      [
+        ["transcription-health"],
+        {
+          ok: true,
+          endpointReachable: true,
+          health: { service: "scribecrate", tokenAccepted: true, capabilities: { models: ["large-v3"] } },
+        },
+      ],
+    ],
+    { path: "/settings?section=stt" },
+  );
+  assert.match(page.html, /<option value="scribecrate" selected="">ScribeCrate/);
+  assert.match(page.text, /ScribeCrate base URL without \/v1/);
+  assert.match(page.text, /ScribeCrate API key/);
+  assert.match(page.text, /If extraction fails, the job stops/);
+  assert.match(page.text, /Ready to transcribe/);
+  assert.match(page.text, /Model large-v3/);
+  assert.match(page.text, /Auto-detect/);
+  assert.doesNotMatch(page.html, /SUBSMELT_WHISPER_TOKEN|old-model|cuda|Model cache|ffmpeg|CPU RAM/);
+});
+
 test("while settings load, no section offers a control that could save a blank value", () => {
   for (const section of ["llm", "engine", "stt"]) {
     const page = renderPage(<SettingsPage />, [], { path: `/settings?section=${section}` });

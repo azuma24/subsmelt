@@ -53,6 +53,7 @@ export function SttSection({
   const isMobile = useIsMobile();
   const { t } = useTranslation();
   const { addToast } = useToast();
+  const scribeCrate = settings.transcription_provider === "scribecrate";
   const savedUrl = str(settings.transcription_backend_url);
   // A URL on another server waits here while a token is saved, and is saved together with the token for it.
   const newUrl = useHeldMoves<string>((held) => {
@@ -93,6 +94,17 @@ export function SttSection({
         onChange={(checked) => updateAndSave("transcription_enabled", checked ? "1" : "0")}
       />
       <div className="md:max-w-[340px]">
+        <label className={labelCls}>{t("settings.transcription.provider")}</label>
+        <Select
+          ariaLabel={t("settings.transcription.provider")}
+          value={scribeCrate ? "scribecrate" : "whisper"}
+          onChange={(value) => updateAndSave("transcription_provider", value)}
+        >
+          <option value="whisper">SubSmelt Whisper</option>
+          <option value="scribecrate">ScribeCrate</option>
+        </Select>
+      </div>
+      <div className="md:max-w-[340px]">
         <CommittedField
           label={t("settings.transcription.backendUrl")}
           value={heldUrl ?? savedUrl}
@@ -105,8 +117,8 @@ export function SttSection({
                   return savedUrl;
                 }
           }
-          placeholder="http://192.168.1.10:8001"
-          help={t("settings.transcription.backendUrlHelp")}
+          placeholder={scribeCrate ? "http://192.168.1.10:9000" : "http://192.168.1.10:8001"}
+          help={t(scribeCrate ? "settings.transcription.scribecrateUrlHelp" : "settings.transcription.backendUrlHelp")}
         />
       </div>
       <div className="md:max-w-[340px]">
@@ -118,7 +130,9 @@ export function SttSection({
               onCommit={(v) => updateAndSave("transcription_backend_token", v)}
               type="password"
               placeholder={savedToken ? "••••••••" : ""}
-              help={t("settings.transcription.backendTokenHelp")}
+              help={t(
+                scribeCrate ? "settings.transcription.scribecrateTokenHelp" : "settings.transcription.backendTokenHelp",
+              )}
             />
             {savedToken && (
               <button
@@ -141,7 +155,7 @@ export function SttSection({
         )}
       </div>
       <div className={`flex ${isMobile ? "flex-col" : "items-center"} gap-3`}>
-        <ActionButton variant="ghost" size="sm" onClick={() => onTest(heldUrl !== undefined)}>
+        <ActionButton variant="ghost" size="sm" disabled={testing} onClick={() => onTest(heldUrl !== undefined)}>
           {testing ? t("app.testing") : t("settings.transcription.testButton")}
         </ActionButton>
         {testResult && (
@@ -151,17 +165,19 @@ export function SttSection({
         )}
       </div>
       <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
-        <div>
-          <label className={labelCls}>{t("settings.transcription.model")}</label>
-          <ModelPicker
-            ariaLabel={t("settings.transcription.model")}
-            descriptors={modelDescriptors}
-            host={host}
-            value={selectedSttModel}
-            onChange={(modelId) => updateAndSave("transcription_model", modelId)}
-            className={selectCls}
-          />
-        </div>
+        {!scribeCrate && (
+          <div>
+            <label className={labelCls}>{t("settings.transcription.model")}</label>
+            <ModelPicker
+              ariaLabel={t("settings.transcription.model")}
+              descriptors={modelDescriptors}
+              host={host}
+              value={selectedSttModel}
+              onChange={(modelId) => updateAndSave("transcription_model", modelId)}
+              className={selectCls}
+            />
+          </div>
+        )}
         <div>
           <label className={labelCls}>{t("settings.transcription.language")}</label>
           <Select
@@ -175,7 +191,7 @@ export function SttSection({
               </option>
             ))}
           </Select>
-          <LanguageSupportWarning model={selectedDescriptor} language={selectedLanguage} />
+          {!scribeCrate && <LanguageSupportWarning model={selectedDescriptor} language={selectedLanguage} />}
         </div>
       </div>
       <GpuSharingFields settings={settings} updateAndSave={updateAndSave} />
@@ -183,11 +199,11 @@ export function SttSection({
 
       {/* Speech-to-text model manager — proxied to the configured backend. Requires a
           backend URL to be set; download progress streams over SSE. */}
-      <ModelManagerPanel enabled={Boolean(str(settings.transcription_backend_url))} host={host} />
+      {!scribeCrate && <ModelManagerPanel enabled={Boolean(savedUrl)} host={host} />}
 
       <ToggleRow
         title={t("processing.audioOnly")}
-        description={t("processing.audioOnlyHelp")}
+        description={t(scribeCrate ? "processing.scribecrateAudioOnlyHelp" : "processing.audioOnlyHelp")}
         checked={str(settings.transcription_audio_only_upload, "1") === "1"}
         onChange={(checked) => updateAndSave("transcription_audio_only_upload", checked ? "1" : "0")}
       />

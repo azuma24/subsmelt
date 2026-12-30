@@ -27,6 +27,7 @@ export const NO_SPEECH_SUMMARY = "No speech found";
 export type { TranscriptionAttemptStatus, TranscriptionHistoryEntry };
 
 interface StartAttemptInput {
+  provider?: TranscriptionHistoryEntry["provider"];
   inputPath: string;
   outputPath: string;
   model: string;
@@ -163,6 +164,7 @@ export class TranscriptionHistoryStore {
       inputPath: input.inputPath,
       outputPath: input.outputPath,
       model: input.model,
+      ...(input.provider && { provider: input.provider }),
       language: input.language,
       outputFormat: input.outputFormat,
       postAction: input.postAction,

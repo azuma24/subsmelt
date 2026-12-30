@@ -162,7 +162,7 @@ translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).
 and protects a damaged settings file. Update the backend separately to get these
 fixes.
 
-Videos with no subtitles can be transcribed by a Whisper backend: faster-whisper,
+SubSmelt defaults to its own Whisper backend. It supports faster-whisper,
 NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
 Speech-to-text models**, then set **Backend URL** and **Backend token** on the
 same page.
@@ -181,6 +181,16 @@ translation, it saves the note before cleanup.
 | Mac (Apple Silicon) | Download the [macOS arm64 zip][whisper]. [Mac setup](backend-whisper/packaging/macos/README.md) |
 
 [whisper]: https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.0
+
+### Connect to ScribeCrate
+
+1. Run [ScribeCrate](https://github.com/hwdsl2/scribecrate) on a host the SubSmelt server can reach. Set `WHISPER_MODEL` there and leave `WHISPER_LANGUAGE=auto` for automatic language detection.
+2. In **Settings → Speech-to-text**, select **ScribeCrate** under **Transcription service**. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
+3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
+
+SubSmelt uses the same service for queued work and YouTube videos that need transcription. Creator captions still take priority when enabled. Translation and corrections stay in SubSmelt. Manage the model, device and logs on the ScribeCrate host.
+
+With **Upload audio only** enabled, or when you select a track, SubSmelt uses local FFmpeg to send mono FLAC. If extraction fails, the job stops. Turning off audio-only mode can send the full video. Check `WHISPER_MAX_UPLOAD_MB` and reverse proxy limits if uploads return HTTP 413. Timed segments arrive together when recognition finishes, so there is no live percentage from the server.
 
 ## Security
 

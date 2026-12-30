@@ -63,6 +63,8 @@ import {
 /** saved: written as sent. refused: written, minus keys the server refused. failed: nothing written. */
 type SaveOutcome = "saved" | "refused" | "failed";
 
+const speechConnectionFields = ["transcription_provider", "transcription_backend_url", "transcription_backend_token"];
+
 const without = (body: SettingsValues, keys: string[]): SettingsValues =>
   Object.fromEntries(Object.entries(body).filter(([key]) => !keys.includes(key)));
 const only = (body: SettingsValues, keys: string[]): SettingsValues =>
@@ -141,6 +143,10 @@ export function SettingsPage() {
           (result?.rejected ?? []).map((key) => [key, t("settings.rejectedKeys", { keys: key })]),
         );
         applyForm(saved(formRef.current, body, unused, result?.revisions));
+        if (speechConnectionFields.some((key) => key in body && !(key in unused))) {
+          setTranscriptionTestResult(null);
+          void queryClient.resetQueries({ queryKey: ["transcription-health"] });
+        }
         void queryClient.invalidateQueries({ queryKey: ["settings"] });
         void queryClient.invalidateQueries({ queryKey: LLM_STATUS_QUERY_KEY });
         return Object.keys(unused).length > 0 ? "refused" : "saved";
@@ -253,27 +259,31 @@ export function SettingsPage() {
     try {
       // The test runs against the saved settings, so pending edits are saved first,
       // and a URL the server did not take would test the old host instead.
-      if (dirty && (await persist()) === "failed") {
-        setTestingTranscription(false);
-        return;
-      }
-      if (urlWaitsForToken || "transcription_backend_url" in formRef.current.edits) {
+      if (dirty && (await persist()) === "failed") return;
+      if (urlWaitsForToken || speechConnectionFields.some((key) => key in formRef.current.edits)) {
         setTranscriptionTestResult({ ok: false, message: t("settings.transcription.saveUrlFirst") });
-        setTestingTranscription(false);
         return;
       }
-      const result = await api.getTranscriptionHealth();
-      const message = result.ok
-        ? t("settings.transcription.testReachable")
-        : result.message || result.reason || t("settings.transcription.testNotReachable");
-      setTranscriptionTestResult({ ok: result.ok, message });
-      addToast(message, result.ok ? "success" : "error");
+      const { data: result, error } = await transcriptionHealthQuery.refetch();
+      if (error) throw error;
+      // A changed connection clears the query and cancels the previous test.
+      if (!result) return;
+      const rejected = result.health?.tokenAccepted === false;
+      const ok = result.ok && !rejected;
+      const message = rejected
+        ? t("settings.transcription.readiness.tokenRejectedSummary")
+        : ok
+          ? t("settings.transcription.testReachable")
+          : result.message || result.reason || t("settings.transcription.testNotReachable");
+      setTranscriptionTestResult({ ok, message });
+      addToast(message, ok ? "success" : "error");
     } catch (e: unknown) {
       const message = getErrorMessage(e);
       setTranscriptionTestResult({ ok: false, message });
       addToast(message, "error");
+    } finally {
+      setTestingTranscription(false);
     }
-    setTestingTranscription(false);
   };
 
   // NOTE: The section trees below are intentionally NOT wrapped in useMemo.

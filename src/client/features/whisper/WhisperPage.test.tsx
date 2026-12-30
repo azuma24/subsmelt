@@ -62,6 +62,37 @@ test("a configured backend shows run options and the library grouped by folder",
   assert.ok(!page.text.includes("Speech-to-text is disabled."));
 });
 
+test("ScribeCrate offers language and file selection without the Whisper model catalog", () => {
+  for (const isMobile of [false, true]) {
+    const page = renderPage(
+      <WhisperPage />,
+      [
+        [
+          ["settings"],
+          {
+            transcription_enabled: "1",
+            transcription_provider: "scribecrate",
+            transcription_backend_url: "http://scribe:9000",
+            transcription_model: "old-model",
+          },
+        ],
+        [
+          ["transcription-health"],
+          { ok: true, health: { service: "scribecrate", capabilities: { models: ["large-v3"] } } },
+        ],
+        [["whisper-models"], new SeededError("Unavailable")],
+        [["library"], { files: [], newJobs: 0, totalSubtitles: 0 }],
+        emptyHistory,
+      ],
+      { isMobile },
+    );
+    assert.match(page.text, /ScribeCrate · large-v3/);
+    assert.match(page.text, /Auto-detect/);
+    assert.ok(page.headings.includes("Transcribe library files"));
+    assert.doesNotMatch(page.text, /model list could not be loaded|old-model|Advanced options|Not downloaded/);
+  }
+});
+
 test("an active batch can be cancelled on opening Transcribe without any selection", () => {
   const page = renderPage(<WhisperPage />, [
     [["settings"], { transcription_enabled: "1", transcription_backend_url: "http://whisper:8000" }],

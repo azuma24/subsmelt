@@ -40,6 +40,8 @@ export type TranscriptionAttemptStatus = "running" | "succeeded" | "failed" | "c
 
 /** One run in transcription-history.json and GET /api/transcription/history. */
 export interface TranscriptionHistoryEntry {
+  /** Older entries used the native Whisper service. */
+  provider?: "whisper" | "scribecrate";
   id: string;
   inputPath: string;
   outputPath: string;
@@ -179,6 +181,7 @@ export interface TranscriptionHealth {
   reason?: string;
   message?: string;
   health?: {
+    service?: string;
     ffmpeg?: boolean;
     totalRamMb?: number;
     availableRamMb?: number;

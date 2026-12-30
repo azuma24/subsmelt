@@ -54,6 +54,7 @@ export const SETTINGS = {
   scan_hold_limit: int(0, 100_000),
   // Speech-to-text
   transcription_enabled: flag,
+  transcription_provider: oneOf(["whisper", "scribecrate"]),
   transcription_backend_url: s,
   transcription_backend_token: secret,
   transcription_model: s,

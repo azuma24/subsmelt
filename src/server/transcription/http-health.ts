@@ -2,7 +2,8 @@
 // used to check reachability before committing to a (possibly long)
 // transcription call.
 
-import type { BackendHealthResponse } from "./types.js";
+import type { BackendHealthResponse, TranscriptionSettings } from "./types.js";
+import { fetchScribeCrateHealth } from "./scribecrate.js";
 import {
   fetchJsonWithTimeout,
   fetchWithTimeout,
@@ -11,6 +12,15 @@ import {
   throwBackendError,
   transcriptionAuthHeaders,
 } from "./http-shared.js";
+
+export function configuredHealth(
+  settings: TranscriptionSettings,
+  model?: string,
+  signal?: AbortSignal,
+): Promise<BackendHealthResponse> {
+  const check = settings.transcription_provider === "scribecrate" ? fetchScribeCrateHealth : fetchTranscriptionHealth;
+  return check(settings.transcription_backend_url ?? "", model, settings.transcription_backend_token, signal);
+}
 
 export async function fetchTranscriptionHealth(
   backendUrl: string,

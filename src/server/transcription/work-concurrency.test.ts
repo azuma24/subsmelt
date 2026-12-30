@@ -191,12 +191,13 @@ test("with a limit of 2, queued work runs 2 at once and never 3, first in first 
 
   backend.finish(named(ids[1]));
   await until(() => backend.held().includes(named(ids[2])), "the next queued item takes the free place");
-  for (let done = 0; done < 3; done++) {
-    await until(() => backend.held().length > 0, "an upload is held");
+  // Release one slot at a time. A slow probe must not give two jobs a
+  // chance to reach the backend together and obscure queue admission order.
+  for (const next of ids.slice(3)) {
     backend.finish();
-    await settle();
+    await until(() => backend.held().includes(named(next)), "the oldest queued item takes the free place");
   }
-  await until(() => backend.held().length > 0, "the last upload is held");
+  backend.finish();
   backend.finish();
   await until(() => ids.every((id) => status(id) === "succeeded"), "all succeed");
   assert.equal(backend.state.most, 2, "never more than 2 uploads at once");

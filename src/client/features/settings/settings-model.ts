@@ -57,6 +57,7 @@ export interface ClientSettings {
 
   // ── Speech-to-text ──
   transcription_enabled?: StringBool;
+  transcription_provider?: "whisper" | "scribecrate";
   transcription_backend_url?: string;
   transcription_model?: string;
   transcription_device?: string;

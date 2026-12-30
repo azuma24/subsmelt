@@ -111,8 +111,7 @@ export function transcriptionAuthHeaders(token: string | undefined): Record<stri
 
 // Clear, actionable message when the backend rejects the configured token so the
 // user is pointed straight at the setting to fix.
-export const TOKEN_REJECTED_MESSAGE =
-  "Whisper backend rejected the token — check Transcription backend token in Settings";
+export const TOKEN_REJECTED_MESSAGE = "The speech service rejected the token. Check Backend token in Settings.";
 
 /**
  * Throws the backend's error for `status`. A refused token, a gateway's 502,

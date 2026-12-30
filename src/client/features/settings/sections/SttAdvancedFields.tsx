@@ -18,7 +18,7 @@ interface SttAdvancedFieldsProps {
  */
 export function SttDeviceFields({ settings, updateAndSave, host }: SttAdvancedFieldsProps) {
   const { t } = useTranslation();
-  if (isMetal(host)) return null;
+  if (isMetal(host) || settings.transcription_provider === "scribecrate") return null;
   return (
     <CommittedField
       label={t("settings.transcription.device")}

@@ -27,6 +27,15 @@ test("each log row shows its clock time in a time element, and its relative time
 
 const unfilteredLogsKey = ["logs", "", "", null, null, null, null];
 
+test("ScribeCrate exposes only the app log", () => {
+  const page = renderPage(<LogsPage />, [
+    [["settings"], { transcription_provider: "scribecrate" }],
+    [unfilteredLogsKey, [entry]],
+  ]);
+  assert.doesNotMatch(page.text, /Whisper backend/);
+  assert.match(page.text, /Queue stalled/);
+});
+
 test("an empty log says so and counts zero entries", () => {
   const page = renderPage(<LogsPage />, [[unfilteredLogsKey, []]]);
 

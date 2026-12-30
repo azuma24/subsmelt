@@ -80,7 +80,7 @@ function StatusBadge({
   return (
     <div className={`rounded-sm border px-3 py-2 ${classes}`}>
       <div className="text-xs uppercase tracking-wide opacity-80">{label}</div>
-      <div className="mt-1 text-sm font-medium">{detail}</div>
+      <div className="mt-1 break-words text-sm font-medium">{detail}</div>
     </div>
   );
 }
@@ -99,33 +99,10 @@ export function TranscriptionReadinessPanel({
   const enabled = str(settings.transcription_enabled, "0") === "1";
   const backendUrl = str(settings.transcription_backend_url);
   const configured = Boolean(backendUrl);
-  const selectedModel = str(settings.transcription_model, "small");
-  const selectedDevice = str(settings.transcription_device, "cpu");
+  const scribeCrate = settings.transcription_provider === "scribecrate";
   const health = healthQuery.data;
   const backendHealth = health?.health;
-  const capabilities = backendHealth?.capabilities;
-  const cacheInfo = backendHealth?.modelCache;
-  const requirements = {
-    required: cacheInfo?.requiredRamMb ?? modelRequirements(selectedModel).required,
-    recommended: cacheInfo?.recommendedRamMb ?? modelRequirements(selectedModel).recommended,
-  };
-  const availableRamMb = backendHealth?.availableRamMb;
-  const ramKnown = typeof availableRamMb === "number" && availableRamMb > 0;
-  const ramMeetsRequired = ramKnown ? availableRamMb >= requirements.required : undefined;
-  const ramMeetsRecommended = ramKnown ? availableRamMb >= requirements.recommended : undefined;
-  const modelDescriptors = capabilities ? descriptorsFrom(capabilities) : [];
-  const selectedDescriptor = findDescriptor(modelDescriptors, selectedModel);
-  // The local fallback only knows Whisper sizes, which are no substitute for another engine.
-  const localSuggestion =
-    ramMeetsRequired === false && selectedDescriptor.engine === "whisper" ? suggestCpuModel(availableRamMb) : null;
-  const suggestedModel = cacheInfo?.suggestedModel ?? localSuggestion;
-  const host = transcriptionHost(capabilities);
-  const models = capabilities?.models;
-  const outputFormats = capabilities?.outputFormats;
-  const selectedModelAdvertised = models?.length ? models.includes(selectedModel) : undefined;
-  const selectedOutputAdvertised = outputFormats?.length
-    ? outputFormats.includes(TRANSCRIPTION_OUTPUT_FORMAT)
-    : undefined;
+  const serverModel = backendHealth?.service === "scribecrate" ? backendHealth.capabilities?.models?.[0] : undefined;
   // /health answers without a token, so reachable alone does not mean the gated calls will work.
   const tokenRejected = Boolean(health?.endpointReachable) && backendHealth?.tokenAccepted === false;
 
@@ -190,19 +167,63 @@ export function TranscriptionReadinessPanel({
                     : t("settings.transcription.readiness.notReachable")
           }
         />
-        <StatusBadge
-          label={t("settings.transcription.readiness.ffmpeg")}
-          state={!health?.endpointReachable ? "info" : backendHealth?.ffmpeg ? "ok" : "fail"}
-          detail={
-            !health?.endpointReachable
-              ? unknownLabel
-              : backendHealth?.ffmpeg
-                ? t("settings.transcription.readiness.available")
-                : t("settings.transcription.readiness.missing")
-          }
-        />
+        {scribeCrate ? (
+          <StatusBadge label={t("settings.transcription.model")} state="info" detail={serverModel || unknownLabel} />
+        ) : (
+          <StatusBadge
+            label={t("settings.transcription.readiness.ffmpeg")}
+            state={!health?.endpointReachable ? "info" : backendHealth?.ffmpeg ? "ok" : "fail"}
+            detail={
+              !health?.endpointReachable
+                ? unknownLabel
+                : backendHealth?.ffmpeg
+                  ? t("settings.transcription.readiness.available")
+                  : t("settings.transcription.readiness.missing")
+            }
+          />
+        )}
       </div>
+      {scribeCrate ? (
+        health?.message && <p className="mt-3 text-xs text-warning">{health.message}</p>
+      ) : (
+        <WhisperDetails settings={settings} health={health} />
+      )}
+    </div>
+  );
+}
 
+function WhisperDetails({ settings, health }: { settings: Record<string, unknown>; health?: TranscriptionHealth }) {
+  const { t } = useTranslation();
+  const unknownLabel = t("settings.transcription.readiness.unknown");
+  const selectedModel = str(settings.transcription_model, "small");
+  const selectedDevice = str(settings.transcription_device, "cpu");
+  const backendHealth = health?.health;
+  const capabilities = backendHealth?.capabilities;
+  const cacheInfo = backendHealth?.modelCache;
+  const requirements = {
+    required: cacheInfo?.requiredRamMb ?? modelRequirements(selectedModel).required,
+    recommended: cacheInfo?.recommendedRamMb ?? modelRequirements(selectedModel).recommended,
+  };
+  const availableRamMb = backendHealth?.availableRamMb;
+  const ramKnown = typeof availableRamMb === "number" && availableRamMb > 0;
+  const ramMeetsRequired = ramKnown ? availableRamMb >= requirements.required : undefined;
+  const ramMeetsRecommended = ramKnown ? availableRamMb >= requirements.recommended : undefined;
+  const modelDescriptors = capabilities ? descriptorsFrom(capabilities) : [];
+  const selectedDescriptor = findDescriptor(modelDescriptors, selectedModel);
+  // The local fallback only knows Whisper sizes, which are no substitute for another engine.
+  const localSuggestion =
+    ramMeetsRequired === false && selectedDescriptor.engine === "whisper" ? suggestCpuModel(availableRamMb) : null;
+  const suggestedModel = cacheInfo?.suggestedModel ?? localSuggestion;
+  const host = transcriptionHost(capabilities);
+  const models = capabilities?.models;
+  const outputFormats = capabilities?.outputFormats;
+  const selectedModelAdvertised = models?.length ? models.includes(selectedModel) : undefined;
+  const selectedOutputAdvertised = outputFormats?.length
+    ? outputFormats.includes(TRANSCRIPTION_OUTPUT_FORMAT)
+    : undefined;
+
+  return (
+    <>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="rounded-md border border-border bg-surface-raised p-3">
           <div className="text-xs font-semibold text-text">{t("settings.transcription.readiness.cpuRamFit")}</div>
@@ -361,6 +382,6 @@ export function TranscriptionReadinessPanel({
         )}
         <div className="mt-2 text-warning">{t("settings.transcription.readiness.firstRunQuiet")}</div>
       </div>
-    </div>
+    </>
   );
 }

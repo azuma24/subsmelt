@@ -72,7 +72,10 @@ function effectiveRequest(
 export function createWorkPlan(item: WorkInput, settings = getAllSettings()): WorkPlan {
   const { input, request } = item;
   assertMediaPathAllowed(input, MEDIA_DIR);
-  const baseline = effectiveRequest(item, settings, false);
+  // Credentials, address and provider are resolved together when work runs.
+  // Keep the native defaults here so switching providers cannot turn a
+  // ScribeCrate API alias into a local Whisper model choice.
+  const baseline = effectiveRequest(item, { ...settings, transcription_provider: "whisper" }, false);
   const snapshot = {
     transcription_model: baseline.model,
     transcription_language: baseline.language,

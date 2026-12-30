@@ -222,6 +222,7 @@ async function transcribeRelayingProgress(
   },
 ) {
   return transcribeFileWithBackendUpload(backendUrl, request, videoPath, {
+    scribecrate: settings.transcription_provider === "scribecrate",
     timeoutSeconds,
     token: settings.transcription_backend_token,
     signal: run.controller.signal,
@@ -308,6 +309,8 @@ function languageNamedPath(
 }
 
 export interface TranscriptionAttemptOptions {
+  /** The model advertised by ScribeCrate during this attempt's preflight. */
+  serverModel?: string;
   videoPath: string;
   postAction: TranscribePostAction;
   outputFormat?: TranscriptionOutputFormat;
@@ -381,7 +384,8 @@ class TranscriptionAttempt {
       // MEDIA_DIR validation.
       inputPath: opts.videoPath,
       outputPath,
-      model: request.model,
+      model: opts.serverModel ?? request.model,
+      ...(settings.transcription_provider === "scribecrate" && { provider: "scribecrate" }),
       language: request.language,
       outputFormat: request.output_format,
       postAction: request.post_action,
@@ -507,7 +511,7 @@ class TranscriptionAttempt {
       ...metrics,
     });
     broadcast("transcription:progress", { path: opts.videoPath, pct: 100, done: true });
-    return { attemptId: this.entry.id, result, outputPath: finalPath, model: request.model, ...metrics };
+    return { attemptId: this.entry.id, result, outputPath: finalPath, model: this.entry.model, ...metrics };
   }
 
   /** Records how the attempt failed and returns the error to throw. */

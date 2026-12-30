@@ -31,6 +31,7 @@ export type {
 };
 
 export interface TranscriptionSettings {
+  transcription_provider?: string;
   transcription_backend_url?: string;
   transcription_backend_token?: string;
   transcription_model?: string;

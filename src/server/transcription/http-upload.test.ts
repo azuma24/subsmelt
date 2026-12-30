@@ -264,3 +264,51 @@ test("media above the upload limit reports why its audio could not be extracted"
   );
   assert.equal(calls, 0);
 });
+
+test("ScribeCrate gets only the requested track even when audio-only uploads are off", {
+  skip: !ffmpegAvailable,
+}, async (t) => {
+  const directory = await temporaryDirectory(t);
+  const source = path.join(directory, "two-tracks.mkv");
+  runFfmpeg(
+    "-f",
+    "lavfi",
+    "-i",
+    "anullsrc=duration=1",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=duration=1",
+    "-map",
+    "0:a",
+    "-map",
+    "1:a",
+    "-c:a",
+    "pcm_s16le",
+    source,
+  );
+  const captured = path.join(directory, "sent.flac");
+  const calls: string[] = [];
+  const url = await backend(t, async (req, res) => {
+    calls.push(req.url ?? "");
+    const file = (await uploadForm(req)).get("file");
+    assert(file instanceof File);
+    assert.equal(file.name, "audio.flac");
+    await writeFile(captured, Buffer.from(await file.arrayBuffer()));
+    res.end(JSON.stringify({ language: "en", segments: [] }));
+  });
+  const upload = (index: number) =>
+    transcribeFileWithBackendUpload(url, { ...transcriptionRequest(), audio_stream_index: index }, source, {
+      scribecrate: true,
+      audioOnlyUpload: false,
+    });
+  await upload(1);
+  assert(runFfmpeg("-i", captured, "-f", "s16le", "-").some((sample) => sample !== 0));
+  await assert.rejects(upload(9), /Could not prepare audio/);
+  await writeFile(source, "broken");
+  await assert.rejects(
+    transcribeFileWithBackendUpload(url, transcriptionRequest(), source, { scribecrate: true, audioOnlyUpload: true }),
+    /Could not prepare audio/,
+  );
+  assert.deepEqual(calls, ["/v1/audio/transcriptions"]);
+});

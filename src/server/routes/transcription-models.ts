@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { getAllSettings } from "../config.js";
+import { getAllSettings, getSetting } from "../config.js";
 import {
   deleteBackendModel,
   downloadBackendModel,
@@ -19,6 +19,12 @@ import { errorMessage } from "../errors.js";
 // over the existing SSE channel (event "model:download") for consistency with
 // transcription progress.
 export function registerTranscriptionModelsRoutes(app: Express): void {
+  app.use("/api/whisper/models", (_req, res, next) => {
+    if (getSetting("transcription_provider") === "scribecrate")
+      return res.status(409).json({ error: "ScribeCrate models are managed on the server." });
+    next();
+  });
+
   app.get("/api/whisper/models", async (_req, res) => {
     const settings = getAllSettings();
     const backendUrl = getTranscriptionBackendUrl(settings);

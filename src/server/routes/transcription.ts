@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { getAllSettings } from "../config.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { assertMediaPathAllowed, fetchTranscriptionHealth, fetchTranscriptionLogs } from "../transcription-client.js";
+import { assertMediaPathAllowed, configuredHealth, fetchTranscriptionLogs } from "../transcription-client.js";
 import { logger } from "../logger.js";
 import { getTranscriptionBackendUrl } from "../transcription/runtime.js";
 import { inFlightTranscriptions } from "../transcription/in-flight.js";
@@ -129,7 +129,7 @@ export function registerTranscriptionRoutes(app: Express): void {
       return res.json({ ok: false, endpointReachable: false, reason: "endpoint-missing" });
     }
     try {
-      const health = await fetchTranscriptionHealth(backendUrl, selectedModel, settings.transcription_backend_token);
+      const health = await configuredHealth(settings, selectedModel);
       return res.json({ ok: true, endpointReachable: true, backendUrl, health });
     } catch (error) {
       return res.json({
@@ -148,6 +148,8 @@ export function registerTranscriptionRoutes(app: Express): void {
   // dead backend is reported as data) so the Logs page can render the reason.
   app.get("/api/transcription/logs", async (req, res) => {
     const settings = getAllSettings();
+    if (settings.transcription_provider === "scribecrate")
+      return res.json({ ok: false, reason: "unsupported", lines: [] });
     const backendUrl = getTranscriptionBackendUrl(settings);
     if (!backendUrl) {
       return res.json({ ok: false, reason: "endpoint-missing", lines: [] });

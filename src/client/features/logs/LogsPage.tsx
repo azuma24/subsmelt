@@ -3,7 +3,7 @@ import { NavLink, useSearchParams } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as api from "../../api";
-import { useLoadState, useLogsQuery, useTranscriptionLogsQuery, useIsMobile } from "../../hooks";
+import { useLoadState, useLogsQuery, useSettingsQuery, useTranscriptionLogsQuery, useIsMobile } from "../../hooks";
 import { fullTime, getErrorMessage, highlightText, relativeTime } from "../../lib";
 import type { LogEntry, LogLevel } from "../../types";
 import { useToast } from "../../ui/Toast";
@@ -54,7 +54,9 @@ export function LogsPage() {
   // The Whisper backend keeps its own log on its own host — a separate source,
   // not another category of app log, so it gets a source switch rather than
   // being merged into the app's store.
-  const [source, setSource] = useState<LogSource>("app");
+  const [selectedSource, setSource] = useState<LogSource>("app");
+  const hasBackendLogs = useSettingsQuery().data?.transcription_provider !== "scribecrate";
+  const source = hasBackendLogs ? selectedSource : "app";
   const logsQuery = useLogsQuery({
     level,
     category,
@@ -140,14 +142,16 @@ export function LogsPage() {
         title={t("logs.title")}
         middle={
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <Tabs
-              tabs={[
-                { key: "app", label: t("logs.source.app") },
-                { key: "backend", label: t("logs.source.backend") },
-              ]}
-              activeKey={source}
-              onSelect={(key) => setSource(key as LogSource)}
-            />
+            {hasBackendLogs && (
+              <Tabs
+                tabs={[
+                  { key: "app", label: t("logs.source.app") },
+                  { key: "backend", label: t("logs.source.backend") },
+                ]}
+                activeKey={source}
+                onSelect={(key) => setSource(key as LogSource)}
+              />
+            )}
             {source === "app" && jobIdFilter && (
               <span className="text-xs text-accent">{t("logs.filteredByJob", { id: jobIdFilter })}</span>
             )}

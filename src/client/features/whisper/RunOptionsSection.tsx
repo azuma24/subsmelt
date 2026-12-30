@@ -9,6 +9,8 @@ import { Icon } from "../../ui/Icon";
 import { languageName } from "../../lib/language-name";
 
 export interface RunOptionsSectionProps {
+  /** A server-managed model has no local download or device controls. */
+  managedModel?: string;
   modelDescriptors: WhisperModelDescriptor[];
   host: TranscriptionHost;
   effModel: string;
@@ -30,6 +32,7 @@ const optionLabelCls = "flex flex-col gap-1 text-xs text-muted";
  * disclosure. Also renders model-download progress rows.
  */
 export function RunOptionsSection({
+  managedModel,
   modelDescriptors,
   host,
   effModel,
@@ -48,6 +51,27 @@ export function RunOptionsSection({
   const languages = COMMON_LANGS.includes(effLang) ? COMMON_LANGS : [...COMMON_LANGS, effLang];
   const languageLabel = (code: string) =>
     code === "auto" ? t("settings.transcription.languageAuto") : languageName(code, i18n.language);
+  const languageField = (
+    <label className={optionLabelCls}>
+      {t("whisper.language")}
+      <Select value={effLang} onChange={(value) => onLanguageChange(value)}>
+        {languages.map((l) => (
+          <option key={l} value={l}>
+            {languageLabel(l)}
+          </option>
+        ))}
+      </Select>
+      {!managedModel && <LanguageSupportWarning model={selectedModel} language={effLang} />}
+    </label>
+  );
+
+  if (managedModel) {
+    return (
+      <SettingsSection title={t("whisper.runOptions")} description={managedModel}>
+        <div className="md:max-w-[340px]">{languageField}</div>
+      </SettingsSection>
+    );
+  }
 
   const knobs = (
     <>
@@ -72,17 +96,7 @@ export function RunOptionsSection({
             </span>
           )}
         </label>
-        <label className={optionLabelCls}>
-          {t("whisper.language")}
-          <Select value={effLang} onChange={(value) => onLanguageChange(value)}>
-            {languages.map((l) => (
-              <option key={l} value={l}>
-                {languageLabel(l)}
-              </option>
-            ))}
-          </Select>
-          <LanguageSupportWarning model={selectedModel} language={effLang} />
-        </label>
+        {languageField}
       </div>
 
       <Accordion title={t("whisper.advancedOptions")}>

@@ -13,7 +13,7 @@ import {
   type TranscriptionOutputFormat,
 } from "../transcription-client.js";
 import { getTranscriptionBackendUrl, runTranscriptionAttempt, transcriptionMaxConcurrent } from "./runtime.js";
-import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureWhisperAnswers, whisperWait } from "./backend-wait.js";
+import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureBackendAnswers, whisperWait } from "./backend-wait.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import type { DependencyWait, Waiter } from "../dependency-wait.js";
 import { broadcast } from "../sse.js";
@@ -475,10 +475,11 @@ async function executeWork(
   }
   const backendUrl = getTranscriptionBackendUrl(settings);
   // Asked first, so a backend that is away costs no upload and no failed attempt in the history.
-  if (settings.transcription_enabled === "1" && backendUrl)
-    await ensureWhisperAnswers(backendUrl, settings.transcription_backend_token, signal);
+  const serverModel =
+    settings.transcription_enabled === "1" && backendUrl ? await ensureBackendAnswers(settings, signal) : undefined;
   const { outputPath, timingsMs, checkpointHit, uploadedBytes, audioOnlyUploaded } = await runTranscriptionAttempt({
     videoPath: item.input,
+    serverModel,
     postAction:
       request.postAction === "transcribe_and_translate"
         ? "transcribe_and_translate"
