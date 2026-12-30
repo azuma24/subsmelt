@@ -102,20 +102,24 @@ async function restore(job: number, lines: number[], listed?: CleanupChanges) {
 }
 
 /** Settings for a Whisper backend that answers every upload with `transcript`, in English. */
-function useWhisper(t: TestContext, transcript: string): Record<string, string> {
+async function useWhisper(t: TestContext, transcript: string): Promise<Record<string, string>> {
   const result = { type: "result", ok: true, content: transcript, language: "en", segments: 3 };
-  globalThis.fetch = (async () =>
-    new Response(`${JSON.stringify(result)}\n`, {
-      status: 200,
-      headers: { "Content-Type": "application/x-ndjson" },
-    })) as typeof fetch;
+  const whisper = express();
+  whisper.get("/health", (_req, res) => res.json({ ok: true }));
+  whisper.post("/transcribe/upload/stream", (req, res) => {
+    req.on("end", () => res.type("application/x-ndjson").end(`${JSON.stringify(result)}\n`));
+    req.resume();
+  });
+  const backend = whisper.listen(0, "127.0.0.1");
+  await once(backend, "listening");
   t.after(() => {
-    globalThis.fetch = moduleFetch;
+    backend.closeAllConnections();
+    backend.close();
   });
   return {
     ...config.getAllSettings(),
     transcription_enabled: "1",
-    transcription_backend_url: "http://whisper.test",
+    transcription_backend_url: `http://127.0.0.1:${(backend.address() as AddressInfo).port}`,
     transcription_audio_only_upload: "0",
     transcription_model: "small",
     transcription_language: "auto",
@@ -356,7 +360,7 @@ test("a transcript Whisper wrote again and that was then edited by hand takes no
     videoPath: video,
     postAction: "transcribe_only",
     overwrite: true,
-    settings: useWhisper(t, second),
+    settings: await useWhisper(t, second),
   });
   assert.equal(run.outputPath, srtPath);
   assert.deepEqual(await changesOf(job), { status: "retranscribed" });
