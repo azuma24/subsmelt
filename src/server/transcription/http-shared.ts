@@ -3,9 +3,10 @@
 // parsing, and the streaming-unsupported sentinel. Used by the upload
 // transport and by the model-manager client.
 
+import type { FormData, RequestInit as SpeechRequestInit, Response as SpeechResponse } from "undici";
 import { transcriptionTimingPhases, type TranscriptionTimings } from "../../shared/transcription.js";
 import { DependencyUnavailableError, responseWaitCause } from "../dependency-unavailable.js";
-import { fetchWithoutNodeTimeouts } from "../fetch-without-node-timeouts.js";
+import { fetchSpeechWithoutNodeTimeouts } from "../fetch-without-node-timeouts.js";
 import type {
   BackendTranscriptionResponse,
   TranscribeBackendOptions,
@@ -44,12 +45,12 @@ export async function fetchWithTimeout(
  */
 export async function fetchJsonWithTimeout(
   url: string,
-  init: RequestInit,
+  init: SpeechRequestInit,
   timeoutMs: number,
   label: string,
-): Promise<{ response: Response; body: unknown }> {
+): Promise<{ response: SpeechResponse; body: unknown }> {
   return withRequestDeadline(init.signal ?? undefined, timeoutMs, label, async (signal) => {
-    const response = await fetchWithoutNodeTimeouts(url, { ...init, signal });
+    const response = await fetchSpeechWithoutNodeTimeouts(url, { ...init, signal });
     const body: unknown = await response.json().catch((error: unknown) => {
       if (signal.aborted) throw error;
       return {};
@@ -297,7 +298,7 @@ class StreamDeadline {
 // terminal "result" line is returned, an "error" line throws. Every line
 // restarts the idle deadline.
 async function consumeTranscriptionNdjson(
-  body: ReadableStream<Uint8Array>,
+  body: AsyncIterable<Uint8Array>,
   deadline: StreamDeadline,
   options: TranscribeStreamingOptions | undefined,
 ): Promise<BackendTranscriptionResponse> {
@@ -335,7 +336,7 @@ async function consumeTranscriptionNdjson(
   };
 
   try {
-    for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of body) {
       buffer += decoder.decode(chunk, { stream: true });
       let newlineIndex = buffer.indexOf("\n");
       while (newlineIndex !== -1) {
@@ -374,15 +375,15 @@ async function consumeTranscriptionNdjson(
  */
 export async function postTranscriptionStream(
   url: string,
-  init: { headers: Record<string, string>; body: BodyInit },
+  init: { headers: Record<string, string>; body: FormData | string },
   label: string,
   options?: TranscribeStreamingOptions,
 ): Promise<BackendTranscriptionResponse> {
   const deadline = new StreamDeadline(resolveTranscribeTimeoutMs(options?.timeoutSeconds), label, options?.signal);
   try {
-    let response: Response;
+    let response: SpeechResponse;
     try {
-      response = await fetchWithoutNodeTimeouts(url, {
+      response = await fetchSpeechWithoutNodeTimeouts(url, {
         method: "POST",
         redirect: "error",
         ...init,
@@ -403,7 +404,7 @@ export async function postTranscriptionStream(
       if (response.status === 404 && !hasErrorCode(body)) throw new StreamingUnsupportedError();
       throwBackendError(body, response.status);
     }
-    return await consumeTranscriptionNdjson(response.body as ReadableStream<Uint8Array>, deadline, options);
+    return await consumeTranscriptionNdjson(response.body, deadline, options);
   } finally {
     deadline.dispose();
   }

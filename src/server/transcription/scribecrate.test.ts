@@ -625,9 +625,9 @@ test("server-specific beam limits are actionable without reflecting private diag
 });
 
 test("an already cancelled upload stops before fetch opens the multipart stream", async (t) => {
-  const send = t.mock.method(globalThis, "fetch");
+  const stream = t.mock.method(File.prototype, "stream");
   await assert.rejects(upload("srt", AbortSignal.abort()), /cancelled/);
-  assert.equal(send.mock.callCount(), 0);
+  assert.equal(stream.mock.callCount(), 0);
 });
 
 test("malformed transcripts, redirects and timeouts fail without a legacy retry", async () => {

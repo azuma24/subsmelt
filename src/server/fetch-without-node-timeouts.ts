@@ -1,4 +1,4 @@
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from "undici";
 
 /**
  * Node's fetch gives up on its own after 300 s without response headers, and
@@ -10,8 +10,13 @@ import { Agent } from "undici";
 const dispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
 /** Resolves `globalThis.fetch` per call, so a test that replaces it is still served. */
-export const fetchWithoutNodeTimeouts: typeof fetch = async (input, init) => {
-  // Node 26.0.0 can enqueue multipart data after closing an already aborted stream.
-  init?.signal?.throwIfAborted();
-  return globalThis.fetch(input, { ...init, dispatcher } as RequestInit);
-};
+export const fetchWithoutNodeTimeouts: typeof fetch = (input, init) =>
+  globalThis.fetch(input, { ...init, dispatcher } as RequestInit);
+
+// Pair the installed Undici client with its FormData for speech uploads.
+// Node 26.0.0's built-in fetch can enqueue file bytes after an early reply
+// closes the stream, causing an unhandled rejection outside the request.
+export async function fetchSpeechWithoutNodeTimeouts(url: string, init: UndiciRequestInit) {
+  init.signal?.throwIfAborted();
+  return undiciFetch(url, { ...init, dispatcher });
+}

@@ -8,6 +8,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { FormData } from "undici";
 
 import { ScanOutdatedError } from "../errors.js";
 import { transcribeWithScribeCrate } from "./scribecrate.js";

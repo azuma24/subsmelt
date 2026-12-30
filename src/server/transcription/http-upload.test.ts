@@ -156,6 +156,20 @@ test("an audio-only upload to a legacy backend keeps the selected track and its 
   assert(packed.subarray(2 * 16_000 * 2).some((sample) => sample !== 0));
 });
 
+test("an early rejection stops the multipart upload without a late stream error", async (t) => {
+  const source = path.join(await temporaryDirectory(t), "movie.mkv");
+  await writeFile(source, "");
+  await truncate(source, 8 * 1024 ** 2);
+  const url = await backend(t, (request, response) => {
+    request.resume();
+    response.writeHead(413, { "Content-Type": "application/json" }).end("{}");
+  });
+  await assert.rejects(
+    transcribeFileWithBackendUpload(url, transcriptionRequest(), source, { timeoutSeconds: 5 }),
+    /413/,
+  );
+});
+
 test("a backend without stream-selection support cannot silently use another track", async (t) => {
   const directory = await temporaryDirectory(t);
   const source = path.join(directory, "movie.mkv");

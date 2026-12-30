@@ -1,3 +1,4 @@
+import type { FormData } from "undici";
 import { z } from "zod";
 import { stringifyAss } from "../translator/ass.js";
 import { buildAssDocumentFromCues } from "../translator/convert.js";
