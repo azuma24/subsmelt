@@ -63,6 +63,7 @@ test("a configured backend shows run options and the library grouped by folder",
 });
 
 test("ScribeCrate offers language and file selection without the Whisper model catalog", () => {
+  const endpoint = "http://scribe:9000";
   for (const isMobile of [false, true]) {
     const page = renderPage(
       <WhisperPage />,
@@ -72,12 +73,12 @@ test("ScribeCrate offers language and file selection without the Whisper model c
           {
             transcription_enabled: "1",
             transcription_provider: "scribecrate",
-            transcription_backend_url: "http://scribe:9000",
+            transcription_backend_url: endpoint,
             transcription_model: "old-model",
           },
         ],
         [
-          ["transcription-health"],
+          ["transcription-health", "scribecrate", endpoint],
           { ok: true, health: { service: "scribecrate", capabilities: { models: ["large-v3"] } } },
         ],
         [["whisper-models"], new SeededError("Unavailable")],
