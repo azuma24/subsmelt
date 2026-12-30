@@ -6,7 +6,7 @@ Translate subtitles into multiple languages with a local model or a cloud
 provider. Open [live Preview](docs/processing-workflows.md#watch-a-translation)
 to read translated lines as they arrive.
 
-Current release [**1.1.0**](https://github.com/azuma24/subsmelt/releases/tag/v1.1.0) ·
+Current release [**1.1.1**](https://github.com/azuma24/subsmelt/releases/tag/v1.1.1) ·
 [Docker image](https://github.com/users/azuma24/packages/container/package/subsmelt) ·
 [Changelog](CHANGELOG.md) · [Update an existing installation](#update-an-existing-installation)
 
@@ -21,7 +21,7 @@ media folder and create the `notes` directory beside `compose.yaml`.
 ```yaml
 services:
   subsmelt:
-    image: ghcr.io/azuma24/subsmelt:1.1.0
+    image: ghcr.io/azuma24/subsmelt:1.1.1
     container_name: subsmelt
     init: true
     ports:
@@ -158,11 +158,12 @@ translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).
 
 ## Speech to text (optional)
 
-[Whisper backend 1.1.0][whisper] no longer stays busy when an upload is cut off
-and protects a damaged settings file. Update the backend separately to get these
-fixes.
+In **Settings → Speech-to-text**, choose **Subsmelt** or **Scribecrate** under
+**Speech to Text Backend**. You can save and test both connections. Select
+**Use Subsmelt** or **Use Scribecrate** to switch. Running jobs finish on their
+original service. Queued jobs and retries use the active service.
 
-SubSmelt defaults to its own Whisper backend. It supports faster-whisper,
+SubSmelt defaults to its own [Whisper backend 1.1.0][whisper]. It supports faster-whisper,
 NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
 Speech-to-text models**, then set **Backend URL** and **Backend token** on the
 same page.
@@ -185,8 +186,8 @@ translation, it saves the note before cleanup.
 ### Connect to ScribeCrate
 
 1. Run [ScribeCrate](https://github.com/hwdsl2/scribecrate) on a host the SubSmelt server can reach. Set `WHISPER_MODEL` there and leave `WHISPER_LANGUAGE=auto` for automatic language detection.
-2. In **Settings → Speech-to-text**, open the **ScribeCrate** tab. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
-3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Choose **Use ScribeCrate**, enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
+2. In **Settings → Speech-to-text**, open the **Scribecrate** tab. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
+3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Choose **Use Scribecrate**, enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
 
 Opening a tab leaves the active service unchanged. Each tab remembers its own URL and token. **Test speech-to-text** checks the saved server and shows the model reported by ScribeCrate. The language, audio upload and GPU scheduling settings apply to both services.
 
