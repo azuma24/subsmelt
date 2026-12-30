@@ -7,7 +7,7 @@ import {
   buildTranscriptionRequest,
   localTranscriptionOutputPath,
   transcribeTimeoutSeconds,
-  transcribeFileWithBackendUpload,
+  normalizeTranscriptionBackendUrl,
   type TranscribeStreamingOptions,
   type TranscriptionOverrides,
   type TranscribePostAction,
@@ -21,6 +21,8 @@ import {
   summarizeTranscriptionError,
   transcriptionHistory,
 } from "../transcription-history.js";
+import { transcriptionBackend, type TranscriptionBackend } from "./backend.js";
+import { ensureBackendAnswers } from "./backend-wait.js";
 import { broadcast } from "../sse.js";
 import { findAnyCase } from "../output-names.js";
 import { standardLangCode } from "../language-codes.js";
@@ -46,7 +48,7 @@ const MAX_SUBTITLE_BYTES = 50 * 1024 * 1024; // 50 MB cap for written subtitle c
 
 // ======== Speech-to-text / transcription ========
 export function getTranscriptionBackendUrl(settings = getAllSettings()): string {
-  return (settings.transcription_backend_url || "").replace(/\/+$/, "");
+  return normalizeTranscriptionBackendUrl(settings.transcription_backend_url ?? "");
 }
 
 // --- Shared transcription concurrency gate ---
@@ -208,9 +210,8 @@ export async function withTranscriptionRun<T>(
 }
 
 async function transcribeRelayingProgress(
-  backendUrl: string,
+  backend: TranscriptionBackend,
   request: BackendTranscriptionRequest,
-  settings: Record<string, string>,
   videoPath: string,
   run: TranscriptionRun,
   timeoutSeconds: number,
@@ -221,10 +222,8 @@ async function transcribeRelayingProgress(
     onUploadPrepared: (bytes: number, audioOnly: boolean) => void;
   },
 ) {
-  return transcribeFileWithBackendUpload(backendUrl, request, videoPath, {
-    scribecrate: settings.transcription_provider === "scribecrate",
+  return backend.transcribe(request, videoPath, {
     timeoutSeconds,
-    token: settings.transcription_backend_token,
     signal: run.controller.signal,
     onProgress({ pct, processedSeconds, totalSeconds }) {
       broadcast("transcription:progress", { path: videoPath, pct, processedSeconds, totalSeconds });
@@ -309,8 +308,6 @@ function languageNamedPath(
 }
 
 export interface TranscriptionAttemptOptions {
-  /** The model advertised by ScribeCrate during this attempt's preflight. */
-  serverModel?: string;
   videoPath: string;
   postAction: TranscribePostAction;
   outputFormat?: TranscriptionOutputFormat;
@@ -335,9 +332,9 @@ export interface TranscriptionAttemptOptions {
 
 export async function runTranscriptionAttempt(opts: TranscriptionAttemptOptions) {
   const settings = opts.settings || getAllSettings();
-  const backendUrl = getTranscriptionBackendUrl(settings);
+  const backend = transcriptionBackend(settings);
   if (settings.transcription_enabled !== "1") throw new Error("Speech-to-text is disabled in settings");
-  if (!backendUrl) throw new Error("Transcription backend URL is not configured");
+  if (!backend.url) throw new Error("Transcription backend URL is not configured");
 
   const request = buildTranscriptionRequest({
     videoPath: opts.videoPath,
@@ -351,16 +348,20 @@ export async function runTranscriptionAttempt(opts: TranscriptionAttemptOptions)
         : { ...opts.overrides, force_recognition: opts.forceRecognition },
   });
   const outputPath = localTranscriptionOutputPath(opts.videoPath, request.language, request.output_format);
-  // Refuses a second run of the same file before anything is recorded.
-  return withTranscriptionRun(opts.videoPath, opts.signal, (run) =>
-    new TranscriptionAttempt({ opts, settings, backendUrl, request, outputPath, run }).perform(),
-  );
+  // The check and upload share one connection and cancellation signal.
+  // A rejected key or offline server must not create a failed file attempt.
+  return withTranscriptionRun(opts.videoPath, opts.signal, async (run) => {
+    const serverModel = await ensureBackendAnswers(backend, run.controller.signal);
+    run.controller.signal.throwIfAborted();
+    return new TranscriptionAttempt({ opts, settings, backend, serverModel, request, outputPath, run }).perform();
+  });
 }
 
 interface AttemptContext {
   opts: TranscriptionAttemptOptions;
   settings: Record<string, string>;
-  backendUrl: string;
+  backend: TranscriptionBackend;
+  serverModel?: string;
   request: BackendTranscriptionRequest;
   /** Where the transcript goes when its language gives it no standard name. */
   outputPath: string;
@@ -384,8 +385,8 @@ class TranscriptionAttempt {
       // MEDIA_DIR validation.
       inputPath: opts.videoPath,
       outputPath,
-      model: opts.serverModel ?? request.model,
-      ...(settings.transcription_provider === "scribecrate" && { provider: "scribecrate" }),
+      model: ctx.serverModel ?? request.model,
+      provider: ctx.backend.id,
       language: request.language,
       outputFormat: request.output_format,
       postAction: request.post_action,
@@ -423,14 +424,14 @@ class TranscriptionAttempt {
   }
 
   private async recognize(): Promise<BackendTranscriptionResponse> {
-    const { opts, settings, request, run } = this.ctx;
+    const { opts, request, run } = this.ctx;
     const intakeRevision = opts.subtitleIntakeRevision;
     const timeoutSeconds = transcribeTimeoutSeconds(await probeMediaSeconds(opts.videoPath));
     // A translation batch on a shared GPU finishes first, and the backend's
     // preflight waits with it: it measures free VRAM, which the batch's model holds.
     return run.withGpu(async () => {
       if (intakeRevision !== undefined) await assertSubtitleIntakeStillMissing(opts.videoPath, intakeRevision);
-      return transcribeRelayingProgress(this.ctx.backendUrl, request, settings, opts.videoPath, run, timeoutSeconds, {
+      return transcribeRelayingProgress(this.ctx.backend, request, opts.videoPath, run, timeoutSeconds, {
         onProgress: opts.onProgress,
         audioOnlyUpload: this.audioOnlyUpload,
         onMetrics: (metrics) => {
@@ -511,7 +512,14 @@ class TranscriptionAttempt {
       ...metrics,
     });
     broadcast("transcription:progress", { path: opts.videoPath, pct: 100, done: true });
-    return { attemptId: this.entry.id, result, outputPath: finalPath, model: this.entry.model, ...metrics };
+    return {
+      attemptId: this.entry.id,
+      result,
+      outputPath: finalPath,
+      provider: this.ctx.backend.id,
+      model: this.entry.model,
+      ...metrics,
+    };
   }
 
   /** Records how the attempt failed and returns the error to throw. */

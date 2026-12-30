@@ -2,11 +2,10 @@ import type { Express } from "express";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { getAllSettings } from "../config.js";
-import { speechConnection } from "../speech-settings.js";
+import { transcriptionBackend } from "../transcription/backend.js";
 import { MEDIA_DIR } from "../scanner.js";
-import { assertMediaPathAllowed, configuredHealth, fetchTranscriptionLogs } from "../transcription-client.js";
+import { assertMediaPathAllowed } from "../transcription-client.js";
 import { logger } from "../logger.js";
-import { getTranscriptionBackendUrl } from "../transcription/runtime.js";
 import { inFlightTranscriptions } from "../transcription/in-flight.js";
 import { registerTranscriptionModelsRoutes } from "./transcription-models.js";
 import { registerTranscriptionHistoryRoutes } from "./transcription-history-routes.js";
@@ -124,15 +123,10 @@ export function registerTranscriptionRoutes(app: Express): void {
     // A tab can test a saved connection before making it active. Never
     // accept a destination or a credential from the health request.
     const provider = req.query.provider;
-    if (provider !== undefined) {
-      if (provider !== "whisper" && provider !== "scribecrate")
-        return res.status(400).json({ error: "Unknown speech provider" });
-      const { server, secret } = speechConnection(provider);
-      settings.transcription_provider = provider;
-      settings.transcription_backend_url = settings[server];
-      settings.transcription_backend_token = settings[secret];
-    }
-    const backendUrl = getTranscriptionBackendUrl(settings);
+    if (provider !== undefined && provider !== "whisper" && provider !== "scribecrate")
+      return res.status(400).json({ error: "Unknown speech provider" });
+    const backend = transcriptionBackend(settings, provider);
+    const backendUrl = backend.url;
     const selectedModel =
       typeof settings.transcription_model === "string" && settings.transcription_model.trim()
         ? settings.transcription_model.trim()
@@ -141,8 +135,8 @@ export function registerTranscriptionRoutes(app: Express): void {
       return res.json({ ok: false, endpointReachable: false, reason: "endpoint-missing" });
     }
     try {
-      const health = await configuredHealth(settings, selectedModel);
-      return res.json({ ok: true, endpointReachable: true, backendUrl, health });
+      const health = await backend.health(selectedModel);
+      return res.json({ ok: health.tokenAccepted !== false, endpointReachable: true, backendUrl, health });
     } catch (error) {
       return res.json({
         ok: false,
@@ -159,17 +153,15 @@ export function registerTranscriptionRoutes(app: Express): void {
   // sitting at the machine. Mirrors the health route's shape (never throws; a
   // dead backend is reported as data) so the Logs page can render the reason.
   app.get("/api/transcription/logs", async (req, res) => {
-    const settings = getAllSettings();
-    if (settings.transcription_provider === "scribecrate")
-      return res.json({ ok: false, reason: "unsupported", lines: [] });
-    const backendUrl = getTranscriptionBackendUrl(settings);
+    const { url: backendUrl, logs } = transcriptionBackend(getAllSettings());
+    if (!logs) return res.json({ ok: false, reason: "unsupported", lines: [] });
     if (!backendUrl) {
       return res.json({ ok: false, reason: "endpoint-missing", lines: [] });
     }
     const requested = parseInt(String(req.query.lines ?? "200"), 10);
     const lines = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 2000) : 200;
     try {
-      const body = await fetchTranscriptionLogs(backendUrl, lines, settings.transcription_backend_token);
+      const body = await logs(lines);
       return res.json({ ok: true, backendUrl, ...(body as Record<string, unknown>) });
     } catch (error) {
       return res.json({

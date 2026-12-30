@@ -80,6 +80,68 @@ test("speech tabs test each saved server independently and activate only on requ
   }
 });
 
+test("a stale tab cannot show another ScribeCrate server's model or replace its token", async ({ app, page }) => {
+  const next = await trapServer();
+  const original = "http://original.test:9000";
+  try {
+    expect((await post(app, { transcription_enabled: "0", scribecrate_backend_url: original })).ok).toBe(true);
+    await page.goto(`${app.url}/settings?section=stt`);
+    await page.getByRole("tab", { name: "ScribeCrate" }).click();
+    const url = page.getByLabel("Backend URL", { exact: true });
+    await expect(url).toHaveValue(original);
+    expect((await post(app, { scribecrate_backend_url: next.url, scribecrate_backend_token: "new-secret" })).ok).toBe(
+      true,
+    );
+    const probe = page.waitForRequest("**/api/transcribe/health?*");
+    await page.getByRole("button", { name: "Test speech-to-text" }).click();
+    expect(new URL((await probe).url()).search).toBe("?provider=scribecrate");
+    await expect(page.getByText(/Reload Settings and test the connection/)).toBeVisible();
+    await expect(page.getByText("trap-model", { exact: true })).toHaveCount(0);
+    const key = page.getByLabel("Backend token", { exact: true });
+    await key.fill("secret-for-original");
+    await key.press("Tab");
+    await expect(page.getByRole("alert").filter({ hasText: "Reload Settings and check the server" })).toBeVisible();
+    // An unrelated save refreshes Settings. A retry must still be bound to the original server.
+    await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("ja");
+    await expect(url).toHaveValue(next.url);
+    const retry = page.waitForResponse(
+      (res) => res.url().endsWith("/api/settings") && res.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    expect((await retry).status()).toBe(400);
+    await fetch(`${app.url}/api/transcribe/health?provider=scribecrate`);
+    expect(next.hits).toEqual(["/v1/models Bearer new-secret", "/v1/models Bearer new-secret"]);
+  } finally {
+    await next.close();
+  }
+});
+
+test("a token being typed stays bound to its server across a settings refetch", async ({ app, page }) => {
+  const next = await trapServer();
+  try {
+    const original = "http://original.test:9000";
+    expect((await post(app, { transcription_enabled: "0", scribecrate_backend_url: original })).ok).toBe(true);
+    await page.goto(`${app.url}/settings?section=stt`);
+    await page.getByRole("tab", { name: "ScribeCrate" }).click();
+    const key = page.getByLabel("Backend token", { exact: true });
+    const url = page.getByLabel("Backend URL", { exact: true });
+    await expect(url).toHaveValue(original);
+    await key.fill("secret-for-original");
+    expect((await post(app, { scribecrate_backend_url: next.url, scribecrate_backend_token: "new-secret" })).ok).toBe(
+      true,
+    );
+    expect((await fetch(`${app.url}/api/scan`, { method: "POST" })).ok).toBe(true);
+    await expect(url).toHaveValue(next.url);
+    await expect(key).toBeFocused();
+    await key.press("Tab");
+    await expect(page.getByRole("alert").filter({ hasText: "Reload Settings and check the server" })).toBeVisible();
+    await fetch(`${app.url}/api/transcribe/health?provider=scribecrate`);
+    expect(next.hits).toEqual(["/v1/models Bearer new-secret"]);
+  } finally {
+    await next.close();
+  }
+});
+
 test("a failed activation keeps the saved service visible until retry succeeds", async ({ app, page }) => {
   expect((await post(app, { transcription_enabled: "0", scribecrate_backend_url: "http://scribe.test:9000" })).ok).toBe(
     true,

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { scribeCrateDecodingOptions } from "./scribecrate.js";
 import path from "node:path";
 
 import type {
@@ -91,7 +92,10 @@ function transcriptionRunOptions(
   // empty/whitespace, so an unset override falls through to Settings.
   const ov = options.overrides ?? {};
   const scribecrate = options.settings.transcription_provider === "scribecrate";
-  const { provider, temperature, ...advanced } = ov.advanced_options ?? {};
+  const origin = ov.advanced_options?.provider;
+  const sameProvider = !origin || origin === (scribecrate ? "scribecrate" : "whisper");
+  const local = sameProvider ? ov : {};
+  const { provider, temperature, ...advanced } = local.advanced_options ?? {};
 
   if (options.outputFormat !== undefined && !isOutputFormat(options.outputFormat)) {
     throw new Error(`Unsupported transcription output format: ${options.outputFormat}`);
@@ -119,7 +123,14 @@ function transcriptionRunOptions(
   if (scribecrate) {
     // A replay already carries the settings used by the attempt, including
     // whether the server chose the beam size. Only fresh work needs defaults.
-    const defaults = provider === "scribecrate" ? {} : options.settings;
+    const replay =
+      provider === "scribecrate" &&
+      temperature !== undefined &&
+      advanced.word_timestamps !== undefined &&
+      advanced.initial_prompt !== undefined;
+    const defaults = replay ? {} : options.settings;
+    const beam =
+      advanced.beam_size ?? (defaults.scribecrate_beam_size ? Number(defaults.scribecrate_beam_size) : undefined);
     return {
       ...common,
       model: "whisper-1",
@@ -127,22 +138,24 @@ function transcriptionRunOptions(
       compute_type: "auto",
       advanced_options: {
         provider: "scribecrate",
-        beam_size:
-          advanced.beam_size ?? (defaults.scribecrate_beam_size ? Number(defaults.scribecrate_beam_size) : undefined),
-        temperature: temperature ?? Number(defaults.scribecrate_temperature ?? 0),
-        initial_prompt: advanced.initial_prompt ?? defaults.scribecrate_initial_prompt ?? "",
-        word_timestamps: advanced.word_timestamps ?? defaults.scribecrate_word_timestamps === "1",
+        ...scribeCrateDecodingOptions({
+          // Omit a server-selected beam entirely so a plan survives a JSON round trip.
+          ...(beam !== undefined && { beam_size: beam }),
+          temperature: temperature ?? Number(defaults.scribecrate_temperature ?? 0),
+          initial_prompt: advanced.initial_prompt ?? defaults.scribecrate_initial_prompt ?? "",
+          word_timestamps: advanced.word_timestamps ?? defaults.scribecrate_word_timestamps === "1",
+        }),
       },
     };
   }
   return {
     ...common,
-    model: setting(ov.model ?? options.settings.transcription_model, "small"),
-    device: setting(ov.device ?? options.settings.transcription_device, "cpu"),
-    compute_type: setting(ov.compute_type, TRANSCRIPTION_COMPUTE_TYPE),
-    ...(ov.force_recognition === true ? { force_recognition: true } : {}),
+    model: setting(local.model ?? options.settings.transcription_model, "small"),
+    device: setting(local.device ?? options.settings.transcription_device, "cpu"),
+    compute_type: setting(local.compute_type, TRANSCRIPTION_COMPUTE_TYPE),
+    ...(local.force_recognition === true ? { force_recognition: true } : {}),
     subtitle_quality: { ...SUBTITLE_QUALITY },
-    ...(!provider && Object.keys(advanced).length > 0 && { advanced_options: advanced }),
+    ...(Object.keys(advanced).length > 0 && { advanced_options: advanced }),
     chinese_script: "zh-TW",
   };
 }

@@ -566,17 +566,33 @@ offer in one write and returns the lines it skipped with the reason.
 
 ### Transcription
 
-The Whisper backend is a separate HTTP service. SubSmelt talks to it only by
-upload (`src/server/transcription/http-upload.ts`). SubSmelt sends the media
-bytes to `/transcribe/upload/stream`, reads NDJSON progress, and writes the
-returned subtitle beside the video. With `transcription_audio_only_upload` on,
-which is the default, SubSmelt first packs the audio into mono FLAC with
-`ffmpeg`. Media over 5 GB always goes as packed audio.
+SubSmelt sends media to the speech service selected in Settings.
+`src/server/transcription/backend.ts` binds the protocol, URL and token for
+one attempt. The queue and YouTube fallback both go through the same runtime.
+`GET /api/transcribe/health?provider=whisper` or `?provider=scribecrate` can
+test either saved connection without switching the active one.
 
-If the backend does not stream, SubSmelt falls back to the JSON route
-`/transcribe/upload` (`transcribeWithBackendUpload`). The other backend calls
-are `/health` and `/logs` (`http-health.ts`), and the model manager routes
-under `/models` (`http-models.ts`).
+- **SubSmelt backend** checks `/health`, uploads to
+  `/transcribe/upload/stream` and reads NDJSON progress. Older servers may
+  lack a health route or need the JSON upload route `/transcribe/upload`.
+  Only this service offers `/logs` and model management under `/models`.
+- **ScribeCrate** checks the API key at `/v1/models` before any upload.
+  `scribecrate.ts` sends multipart audio to `/v1/audio/transcriptions` and
+  renders timed segments from `verbose_json`. History and completed work
+  show the model reported by discovery. The request uses the API alias
+  `whisper-1`. Translation stays in SubSmelt.
+
+`http-upload.ts` handles the media for both services. With
+`transcription_audio_only_upload` on by default, SubSmelt packs the audio
+into mono FLAC with `ffmpeg`. Media over 5 GB always goes as packed audio.
+ScribeCrate also needs local packing for a selected track. If required
+packing fails, the upload stops.
+
+Queued plans store the resolved recognition choices and their provider.
+Credentials and the server address come from live settings when a run starts.
+A retry or queued job that changes providers keeps the language, audio
+selection and output format. It uses the new provider's recognition defaults
+so prompts and hardware overrides stay with their original provider.
 
 `transcription/runtime.ts` owns one transcription attempt:
 `runTranscriptionAttempt` and `withTranscriptionRun`. It limits concurrent runs
@@ -1232,10 +1248,10 @@ What counts as away (`dependency-unavailable.ts`):
   translator's own probe of a connection (`ensureReady` in
   `translator/connection-health.ts`) reads it the same way, so a job whose
   hosts sit behind a proxy that answers 502 waits instead of failing.
-- A refused token or key (401 or 403) from the Whisper backend, or a `/health`
-  answer with `tokenAccepted: false`.
-- The Whisper backend's own 503 with code `backend_busy`: it runs another
-  transcription. A busy backend never counts toward the 3-loss cap.
+- A refused token or key (401 or 403) from either service, or a native
+  `/health` answer with `tokenAccepted: false`.
+- A native 503 with code `backend_busy` or ScribeCrate's 503 while loading
+  its model. A busy backend never counts toward the 3-loss cap.
 
 Any other answer is about the item, which fails as before. The LLM wait asks
 each connection for its model list: a local host at `/models`, a cloud
@@ -1249,9 +1265,10 @@ Each engine:
   finished chunks kept, and the run ends and joins the LLM wait. A job that
   saved a chunk before it lost its connections starts the backoff again at 1
   minute.
-- **Transcription work.** `WorkRunner` checks the backend's `/health` before
-  each run; its `tokenAccepted` says whether the backend takes the token. An
-  outage puts the item back to `queued` and joins the Whisper wait. While
+- **Transcription work.** The runtime checks the selected service before
+  recording a file attempt. An outage puts the item back to `queued` and
+  joins the Whisper wait. Saving a change to the active connection asks
+  the service again immediately. While
   the wait lasts no item starts; the items still running finish or join the
   wait themselves, and the wait's answer starts them again. A loss while more
   than one item ran counts against none of them, since it cannot say which file
@@ -1390,8 +1407,10 @@ routes, which change one row at a time, so they carry no list revision.
 
 ### Secrets
 
-The secrets are the Whisper backend token (`transcription_backend_token`) and
-each connection's API key inside `llm_connections`. They live in plaintext in
+The secrets include the two speech tokens (`whisper_backend_token` and
+`scribecrate_backend_token`) and each API key inside `llm_connections`.
+The active speech token uses the legacy `transcription_backend_token`
+key on disk for rollback. Secrets live in plaintext in
 `config.json`, which `config.ts` writes with mode 0600. The copies in
 `config-backups/` hold the same secrets, also with mode 0600, in a 0700
 folder.
@@ -1399,9 +1418,10 @@ folder.
 - `GET /api/settings` returns each secret as a redaction marker, and a save
   that sends the marker back keeps the stored secret.
 - A saved secret belongs to the server it was saved for. A save that moves
-  `transcription_backend_url` to another origin is refused unless it sets the
-  token again or clears it (`SECRETS_BY_SERVER_SETTING` in
-  `routes/settings-tasks.ts`).
+  either speech URL to another origin must set or clear its token.
+  The Settings form sends `_speech_token_urls` keyed by the token field.
+  The server checks the expected address against the saved or newly submitted
+  URL so an older tab cannot overwrite another server's key.
 - A connection gets its stored key back only when its provider and endpoint
   origin match the saved ones (`sameKeyServer` in `connections.ts`). Otherwise
   the key becomes empty.

@@ -7,20 +7,16 @@ import { scanStartsQueue } from "../library-scan.js";
 import { markTranscript } from "../transcript-marks.js";
 import { runQueueSafely } from "../queue.js";
 import { getAllSettings } from "../config.js";
-import {
-  assertMediaPathAllowed,
-  type TranscribePostAction,
-  type TranscriptionOutputFormat,
-} from "../transcription-client.js";
-import { getTranscriptionBackendUrl, runTranscriptionAttempt, transcriptionMaxConcurrent } from "./runtime.js";
-import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureBackendAnswers, whisperWait } from "./backend-wait.js";
+import { assertMediaPathAllowed, type TranscriptionOutputFormat } from "../transcription-client.js";
+import { runTranscriptionAttempt, transcriptionMaxConcurrent } from "./runtime.js";
+import { asWhisperOutage, BACKEND_LOSS_LIMIT, whisperWait } from "./backend-wait.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import type { DependencyWait, Waiter } from "../dependency-wait.js";
 import { broadcast } from "../sse.js";
 import { errorMessage, isScanOutdated, ScanOutdatedError } from "../errors.js";
 import { logger } from "../logger.js";
 import { unfinishedVideos, videoMtime } from "../transcription-history.js";
-import { createWorkPlan, workOverrides, type WorkPlan } from "./work-plan.js";
+import { createWorkPlan, planProvider, workOverrides, type WorkPlan } from "./work-plan.js";
 import { readWorkArtifact, transcriptNote } from "./work-artifacts.js";
 import { embeddedVideoIdentity } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
@@ -50,6 +46,8 @@ export interface WorkItem extends WorkInput {
   error?: string;
   outputPath?: string;
   outputFormat?: string;
+  provider?: WorkPlan["provider"];
+  model?: string;
   plan?: WorkPlan;
   artifactReady?: boolean;
   noteReady?: boolean;
@@ -80,6 +78,7 @@ interface WorkState {
 
 function executionPlan(plan: WorkPlan) {
   return {
+    provider: planProvider(plan),
     effective: plan.effective,
     exportNote: plan.exportNote,
     audioOnlyUpload: plan.audioOnlyUpload,
@@ -448,7 +447,6 @@ async function executeWork(
   signal: AbortSignal,
   onWrite: (written: WrittenTranscript) => void,
 ): Promise<WorkResult> {
-  const settings = { ...getAllSettings(), ...item.plan?.settings };
   assertMediaPathAllowed(item.input, MEDIA_DIR);
   const request = item.request;
   const replacement = replacementOf(request);
@@ -473,30 +471,30 @@ async function executeWork(
   if (typeof request.subtitleIntakeRevision === "string") {
     await assertSubtitleIntakeStillMissing(item.input, request.subtitleIntakeRevision);
   }
-  const backendUrl = getTranscriptionBackendUrl(settings);
-  // Asked first, so a backend that is away costs no upload and no failed attempt in the history.
-  const serverModel =
-    settings.transcription_enabled === "1" && backendUrl ? await ensureBackendAnswers(settings, signal) : undefined;
-  const { outputPath, timingsMs, checkpointHit, uploadedBytes, audioOnlyUploaded } = await runTranscriptionAttempt({
-    videoPath: item.input,
-    serverModel,
-    postAction:
-      request.postAction === "transcribe_and_translate"
-        ? "transcribe_and_translate"
-        : ("transcribe_only" as TranscribePostAction),
-    outputFormat: request.outputFormat as TranscriptionOutputFormat | undefined,
-    overrides: workOverrides(request, item.plan?.effective.audio_stream_index),
-    settings,
-    signal,
-    overwrite: request.overwrite === true,
-    replaces: replacement && ((named) => mayOverwrite(replacement, named, item.written)),
-    onWrite: workAfterWrite ? onWrite : undefined,
-    subtitleIntakeRevision:
-      typeof request.subtitleIntakeRevision === "string" ? request.subtitleIntakeRevision : undefined,
-    onProgress,
-  });
+  const settings = getAllSettings();
+  if (item.plan) settings.correction_rule_sets = item.plan.settings.correction_rule_sets;
+  const { outputPath, provider, model, timingsMs, checkpointHit, uploadedBytes, audioOnlyUploaded } =
+    await runTranscriptionAttempt({
+      videoPath: item.input,
+      postAction:
+        item.plan?.effective.post_action ??
+        (request.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only"),
+      outputFormat:
+        item.plan?.effective.output_format ?? (request.outputFormat as TranscriptionOutputFormat | undefined),
+      overrides: workOverrides(request, item.plan),
+      settings,
+      signal,
+      overwrite: request.overwrite === true,
+      replaces: replacement && ((named) => mayOverwrite(replacement, named, item.written)),
+      onWrite: workAfterWrite ? onWrite : undefined,
+      subtitleIntakeRevision:
+        typeof request.subtitleIntakeRevision === "string" ? request.subtitleIntakeRevision : undefined,
+      onProgress,
+    });
   return {
     outputPath,
+    provider,
+    model,
     timingsMs,
     checkpointHit,
     uploadedBytes,

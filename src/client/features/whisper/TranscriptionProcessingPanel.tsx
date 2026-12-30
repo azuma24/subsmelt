@@ -16,6 +16,8 @@ export function TranscriptionProcessingPanel({ work }: { work: TranscriptionWork
       {items.map((item) => {
         const input = item.input.split(/[/\\]/).filter(Boolean).at(-1) ?? item.input;
         const effective = item.plan?.effective;
+        const provider = item.provider ?? item.plan?.provider;
+        const showDevice = provider !== "scribecrate" && provider === item.plan?.provider;
         return (
           <details key={item.id} className="space-y-2 rounded border border-border px-3 py-2">
             <summary className="cursor-pointer break-words text-sm font-medium text-text" title={item.input}>
@@ -24,11 +26,12 @@ export function TranscriptionProcessingPanel({ work }: { work: TranscriptionWork
             {effective && (
               <p className="break-words text-xs text-muted">
                 {[
-                  effective.model,
+                  provider === "scribecrate" ? "ScribeCrate" : t("settings.transcription.subsmeltBackend"),
+                  item.model ?? (provider === "scribecrate" ? undefined : effective.model),
                   effective.language,
                   effective.output_format.toUpperCase(),
-                  effective.device,
-                  effective.compute_type,
+                  showDevice && effective.device,
+                  showDevice && effective.compute_type,
                 ]
                   .filter(Boolean)
                   .join(" · ")}

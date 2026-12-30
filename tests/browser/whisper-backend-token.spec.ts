@@ -77,7 +77,13 @@ test("a backend URL on another server waits for its token while other settings s
     await prompt.fill("token-for-next");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(next.url);
-    expect(saves.slice(1)).toEqual([{ whisper_backend_url: next.url, whisper_backend_token: "token-for-next" }]);
+    expect(saves.slice(1)).toEqual([
+      {
+        whisper_backend_url: next.url,
+        whisper_backend_token: "token-for-next",
+        _speech_token_urls: { whisper_backend_token: next.url },
+      },
+    ]);
     await fetch(`${app.url}/api/transcribe/health`);
     expect(next.hits.filter((hit) => !hit.endsWith("Bearer token-for-next"))).toEqual([]);
     expect(next.hits.length).toBeGreaterThan(0);
@@ -138,7 +144,10 @@ test("a token or a same-server URL edit saves at once, and Back while a new serv
     await url.fill(`${old.url}/`);
     await url.press("Tab");
     await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(`${old.url}/`);
-    expect(saves).toEqual([{ whisper_backend_token: "token-renewed" }, { whisper_backend_url: `${old.url}/` }]);
+    expect(saves).toEqual([
+      { whisper_backend_token: "token-renewed", _speech_token_urls: { whisper_backend_token: old.url } },
+      { whisper_backend_url: `${old.url}/` },
+    ]);
     await url.fill("http://127.0.0.9:9");
     await url.press("Tab");
     await expect(page.getByLabel("Enter the token for the new backend")).toBeVisible();
@@ -170,12 +179,13 @@ test("the saved token never shows in its field, typing there replaces it, and Re
     await token.press("End");
     await token.pressSequentially("token-renewed");
     await token.press("Tab");
-    await expect.poll(() => saves).toEqual([{ whisper_backend_token: "token-renewed" }]);
+    const expected = { whisper_backend_token: old.url };
+    await expect.poll(() => saves).toEqual([{ whisper_backend_token: "token-renewed", _speech_token_urls: expected }]);
     await expect(saveStatus(page, "Saved")).toBeVisible();
 
     await page.reload();
     await page.getByRole("button", { name: "Remove token" }).click();
-    await expect.poll(() => saves.slice(1)).toEqual([{ whisper_backend_token: "" }]);
+    await expect.poll(() => saves.slice(1)).toEqual([{ whisper_backend_token: "", _speech_token_urls: expected }]);
     await expect(page.getByRole("button", { name: "Remove token" })).toBeHidden();
     await expect.poll(async () => (await app.settings()).transcription_backend_token).toBe("");
     await expect(token).toHaveAttribute("placeholder", "");

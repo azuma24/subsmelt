@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { languageName } from "../../../lib/language-name";
 import { REDACTED_SECRET } from "../settings-model";
 import { ScribeCrateFields } from "./ScribeCrateFields";
@@ -24,7 +24,7 @@ type Provider = "whisper" | "scribecrate";
 interface SttSectionProps {
   settings: Record<string, unknown>;
   updateAndSave: (key: string, value: unknown) => void;
-  updateManyAndSave: (updates: Record<string, unknown>) => void;
+  updateManyAndSave: (updates: Record<string, unknown>, tokenUrls: Record<string, string>) => void;
   updatePrompt: (value: string) => void;
   dirty: boolean;
   onTest: () => Promise<boolean>;
@@ -127,15 +127,26 @@ function ProviderPanel({
   });
   const heldUrl = newUrl.get("url");
   const pending = dirty || heldUrl !== undefined;
+  // Tab moves focus before React renders the URL committed on blur.
+  const displayedUrl = useRef(savedUrl);
+  useLayoutEffect(() => {
+    displayedUrl.current = savedUrl;
+  }, [savedUrl]);
   const commitUrl = (url: string) => {
     if (savedToken && movesToAnotherServer(savedUrl, url)) return newUrl.hold("url", url);
     newUrl.release("url");
+    displayedUrl.current = url;
     updateAndSave(urlKey, url);
   };
+  // Keep the token field mounted when a URL blur saves, but bind an edit
+  // to the server shown when focus arrived, even through a refetch.
+  const tokenTarget = useRef(savedUrl);
+  const saveToken = (token: string, target = savedUrl) =>
+    updateManyAndSave({ [tokenKey]: token }, { [tokenKey]: target });
   const saveUrlWithToken = (token: string) => {
     if (heldUrl === undefined) return;
     newUrl.release("url");
-    updateManyAndSave({ [urlKey]: heldUrl, [tokenKey]: token });
+    updateManyAndSave({ [urlKey]: heldUrl, [tokenKey]: token }, { [tokenKey]: heldUrl });
   };
 
   // Only the active, enabled connection polls. Test can probe either saved server.
@@ -189,11 +200,15 @@ function ProviderPanel({
           help={t(scribecrate ? "settings.transcription.scribecrateUrlHelp" : "settings.transcription.backendUrlHelp")}
         />
         {heldUrl === undefined ? (
-          <div>
+          <div
+            onFocusCapture={() => {
+              tokenTarget.current = displayedUrl.current;
+            }}
+          >
             <CommittedField
               label={t("settings.transcription.backendToken")}
               value={savedToken === REDACTED_SECRET ? "" : savedToken}
-              onCommit={(value) => updateAndSave(tokenKey, value)}
+              onCommit={(token) => saveToken(token, tokenTarget.current)}
               type="password"
               placeholder={savedToken ? "••••••••" : ""}
               help={t(
@@ -201,7 +216,7 @@ function ProviderPanel({
               )}
             />
             {savedToken && (
-              <ActionButton variant="quiet" size="sm" onClick={() => updateAndSave(tokenKey, "")}>
+              <ActionButton variant="quiet" size="sm" onClick={() => saveToken("")}>
                 {t("settings.transcription.removeToken")}
               </ActionButton>
             )}

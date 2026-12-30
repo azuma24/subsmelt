@@ -55,9 +55,23 @@ Opening a finished translation without a saved title can send a
 reuse the saved title. The queue also fills in missing titles for jobs skipped
 because their output already exists. **Stop** cancels that work.
 
+## Speech services
+
+The Library, Transcribe page, CLI and YouTube fallback use the service selected
+under **Settings → Speech-to-text**. [Connect to ScribeCrate](../README.md#connect-to-scribecrate)
+to use its hosted model. **Test speech-to-text** checks a saved server without
+uploading a file. Changing the active service affects the next attempt, including
+queued jobs. A running attempt stays on its original connection.
+
+The work API returns the planned provider in `plan.provider`. After recognition,
+`provider` and `model` identify the service and model used. If you switch
+providers, a retry keeps the audio track, language and output format and uses
+the new provider's recognition settings. A rejected key leaves work queued.
+Saving the corrected key for the active service triggers another check.
+
 ## Completion
 
-Pass `--note` when you submit through the CLI to download timestamped paragraphs of a Library transcript as a Markdown note. A raw speech recognition checkpoint lets the backend reuse compatible recognition when a later render or publish needs retrying. **Choose audio track** on a single selected video uses the stream index reported by FFprobe. **Upload audio only**, on by default, uses lossless mono FLAC when the backend needs an upload. Media above the 5 GB upload limit is always sent this way. Phase timings and bytes uploaded appear under recent work.
+Pass `--note` when you submit through the CLI to download timestamped paragraphs of a Library transcript as a Markdown note. A raw speech recognition checkpoint lets the SubSmelt backend reuse compatible recognition when a later render or publish needs retrying. **Choose audio track** on a single selected video uses the stream index reported by FFprobe. **Upload audio only**, on by default, uses lossless mono FLAC when the backend needs an upload. Media above the 5 GB upload limit is always sent this way. Phase timings and bytes uploaded appear under recent work.
 
 To measure the upload on your own media, run `npx tsx scripts/benchmark-transcription.ts --help`. Compare timing and subtitle hashes before changing the default. The comparison runs full upload and audio-only upload sequentially. Model warm-up can affect the measured time.
 

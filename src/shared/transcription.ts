@@ -1,3 +1,7 @@
+import type { SettingValue } from "./settings.js";
+
+export type TranscriptionProvider = SettingValue<"transcription_provider">;
+
 export const transcribePostActionValues = ["transcribe_only", "transcribe_and_translate"] as const;
 export type TranscribePostAction = (typeof transcribePostActionValues)[number];
 export type TranscriptionOutputFormat = "srt" | "vtt" | "txt" | "ass";
@@ -13,8 +17,8 @@ export interface TranscriptionSubtitleQualityOptions {
 }
 
 export interface TranscriptionAdvancedOptions {
-  /** A saved ScribeCrate attempt must not replay its prompt on another provider. */
-  provider?: "scribecrate";
+  /** Origin of saved options. Only server settings select the destination. */
+  provider?: TranscriptionProvider;
   temperature?: number;
   beam_size?: number;
   patience?: number;
@@ -44,7 +48,7 @@ export type TranscriptionAttemptStatus = "running" | "succeeded" | "failed" | "c
 /** One run in transcription-history.json and GET /api/transcription/history. */
 export interface TranscriptionHistoryEntry {
   /** Older entries used the native Whisper service. */
-  provider?: "whisper" | "scribecrate";
+  provider?: TranscriptionProvider;
   id: string;
   inputPath: string;
   outputPath: string;
@@ -70,6 +74,26 @@ export interface TranscriptionHistoryEntry {
   checkpointHit?: boolean;
   uploadedBytes?: number;
   audioOnlyUploaded?: boolean;
+}
+
+/** Library and Transcribe replay the same choices, even for pre-provider history. */
+export function transcriptionRetryRequest(attempt: TranscriptionHistoryEntry) {
+  const provider = attempt.provider ?? attempt.advancedOptions?.provider ?? "whisper";
+  return {
+    postAction: attempt.postAction,
+    outputFormat: attempt.outputFormat,
+    language: attempt.language,
+    audioStreamIndex: attempt.audioStreamIndex,
+    audioOnlyUpload: attempt.audioOnlyUpload,
+    overwrite: attempt.overwrite === true,
+    advancedOptions: { ...attempt.advancedOptions, provider },
+    ...(provider === "whisper" && {
+      model: attempt.model,
+      device: attempt.device,
+      computeType: attempt.computeType,
+      forceRecognition: attempt.forceRecognition,
+    }),
+  };
 }
 
 export type ModelEngine = "whisper" | "whispercpp" | "nemotron";

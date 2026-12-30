@@ -1,3 +1,4 @@
+import { transcriptionRetryRequest } from "../../../shared/transcription";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
@@ -54,12 +55,17 @@ export function WhisperPage() {
   const settings = (settingsQuery.data ?? {}) as Record<string, unknown>;
   const workQuery = useTranscriptionWorkQuery();
   const work = workQuery.data?.items ?? [];
-  const backendConfigured = Boolean(str(settings.transcription_backend_url));
+  const endpoint = str(settings.transcription_backend_url);
+  const backendConfigured = Boolean(endpoint.trim());
   const scribeCrate = settings.transcription_provider === "scribecrate";
   const enabled = str(settings.transcription_enabled, "0") === "1";
   const mediaDir = str(settings._media_dir, "/media");
 
-  const healthQuery = useTranscriptionHealthQuery(backendConfigured);
+  const healthQuery = useTranscriptionHealthQuery(
+    enabled && backendConfigured,
+    scribeCrate ? "scribecrate" : "whisper",
+    endpoint,
+  );
   const historyQuery = useTranscriptionHistoryQuery(true, 20);
   const historyLoad = useLoadState(historyQuery);
   const attempts = historyQuery.data?.attempts ?? [];
@@ -77,20 +83,7 @@ export function WhisperPage() {
         {
           kind: "file",
           input: attempt.inputPath,
-          request: {
-            postAction: attempt.postAction,
-            outputFormat: attempt.outputFormat,
-            ...(attempt.provider !== "scribecrate" && {
-              model: attempt.model,
-              device: attempt.device,
-              computeType: attempt.computeType,
-            }),
-            language: attempt.language,
-            advancedOptions: attempt.advancedOptions,
-            audioStreamIndex: attempt.audioStreamIndex,
-            audioOnlyUpload: attempt.audioOnlyUpload,
-            overwrite: attempt.overwrite === true,
-          },
+          request: transcriptionRetryRequest(attempt),
         },
       ]);
       void workQuery.refetch();
@@ -133,20 +126,7 @@ export function WhisperPage() {
         targets.map((target) => ({
           kind: "file",
           input: target.inputPath,
-          request: {
-            postAction: target.postAction,
-            outputFormat: target.outputFormat,
-            ...(target.provider !== "scribecrate" && {
-              model: target.model,
-              device: target.device,
-              computeType: target.computeType,
-            }),
-            language: target.language,
-            advancedOptions: target.advancedOptions,
-            audioStreamIndex: target.audioStreamIndex,
-            audioOnlyUpload: target.audioOnlyUpload,
-            overwrite: target.overwrite === true,
-          },
+          request: transcriptionRetryRequest(target),
         })),
       );
       void workQuery.refetch();

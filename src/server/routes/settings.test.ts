@@ -358,6 +358,34 @@ test("a local connection saved with a blank endpoint keeps its key on later save
   assert.equal((await save({ endpoint: "http://elsewhere.example:8000/v1" })).status, 400);
 });
 
+test("a token edit from a stale tab cannot replace or clear another server's token", async (t) => {
+  for (const provider of ["whisper", "scribecrate"]) {
+    const server = `${provider}_backend_url`;
+    const secret = `${provider}_backend_token`;
+    const previous = { server: getSetting(server), secret: getSetting(secret) };
+    t.after(() => {
+      setSetting(server, previous.server);
+      setSetting(secret, previous.secret);
+    });
+    const current = "http://new.example:9000";
+    const original = "http://old.example:9000";
+    setSetting(server, current);
+    setSetting(secret, "current-token");
+    for (const token of ["stale-token", ""]) {
+      const response = await postSettings({ [secret]: token, _speech_token_urls: { [secret]: original } });
+      assert.equal(response.status, 400);
+      const body = await response.json();
+      assert.match(body.invalid[secret], /Reload Settings/);
+      assert.doesNotMatch(JSON.stringify(body), /stale-token|current-token|\.example/);
+      assert.equal(getSetting(secret), "current-token");
+      assert.equal(getSetting(server), current);
+    }
+    const response = await postSettings({ [secret]: "updated-token", _speech_token_urls: { [secret]: current } });
+    assert.equal(response.status, 200);
+    assert.equal(getSetting(secret), "updated-token");
+  }
+});
+
 test("a backend URL moved to another server does not take its saved secret along", async () => {
   for (const [url, secret] of [
     ["transcription_backend_url", "transcription_backend_token"],

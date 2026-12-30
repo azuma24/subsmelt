@@ -382,7 +382,12 @@ export async function postTranscriptionStream(
   try {
     let response: Response;
     try {
-      response = await fetchWithoutNodeTimeouts(url, { method: "POST", ...init, signal: deadline.controller.signal });
+      response = await fetchWithoutNodeTimeouts(url, {
+        method: "POST",
+        redirect: "error",
+        ...init,
+        signal: deadline.controller.signal,
+      });
     } catch (error: unknown) {
       if (error instanceof Error && error.name === "AbortError") throw deadline.error();
       throw error;

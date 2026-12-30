@@ -105,6 +105,9 @@ export function SettingsPage() {
   // Synchronous mirror of `form` so rapid updateAndSave() calls in the same
   // tick build on each other instead of overwriting from a stale render closure.
   const formRef = useRef<SettingsForm>(form);
+  // Keep the destination the user saw when editing each token, even if a
+  // settings refetch changes the server snapshot before a retry.
+  const tokenUrls = useRef<Record<string, string>>({});
   // Serializes save POSTs so the last-issued (most complete) body is also the last write.
   const saveChainRef = useRef<Promise<SaveOutcome>>(Promise.resolve("saved"));
   // Typing coalesces into one POST per pause instead of one per keystroke.
@@ -137,10 +140,12 @@ export function SettingsPage() {
   // without it, and it waits, with its reason, to go along with the next save.
   // A list changed elsewhere since it was edited is merged and sent once more;
   // one that cannot merge, or changes again meanwhile, waits to be kept or discarded.
-  const send = (body: SettingsValues, merged = false): Promise<SaveOutcome> => {
+  const send = (body: SettingsValues, merged = false, targets = tokenUrls.current): Promise<SaveOutcome> => {
     applyForm(sending(formRef.current));
+    const expected = only(targets, Object.keys(body));
+    const payload = Object.keys(expected).length ? { ...body, _speech_token_urls: expected } : body;
     return api
-      .saveSettings(body, baseRevisions(formRef.current, body))
+      .saveSettings(payload, baseRevisions(formRef.current, body))
       .then((result): SaveOutcome => {
         // The server skips keys it does not use, such as a setting an older page still sends.
         const unused: Refusals = Object.fromEntries(
@@ -174,7 +179,7 @@ export function SettingsPage() {
         applyForm(saved(formRef.current, {}, refused));
         const rest = without(body, Object.keys(refused));
         if (Object.keys(rest).length === 0) return "refused";
-        return send(rest).then((outcome) => (outcome === "saved" ? "refused" : outcome));
+        return send(rest, false, targets).then((outcome) => (outcome === "saved" ? "refused" : outcome));
       });
   };
 
@@ -222,7 +227,8 @@ export function SettingsPage() {
     );
   };
 
-  const updateManyAndSave = async (updates: Record<string, unknown>) => {
+  const updateManyAndSave = async (updates: Record<string, unknown>, targets: Record<string, string>) => {
+    tokenUrls.current = { ...tokenUrls.current, ...targets };
     applyForm(editMany(formRef.current, updates));
     await persist();
   };

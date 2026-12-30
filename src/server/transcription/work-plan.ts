@@ -1,8 +1,11 @@
+import { z } from "zod";
+import { SETTINGS } from "../../shared/settings.js";
+import type { TranscriptionProvider } from "../../shared/transcription.js";
 import { getAllSettings } from "../config.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { parseCorrectionRuleSets } from "../../shared/corrections.js";
 import {
-  assertMediaPathAllowed,
+  type TranscriptionOverrides,
   buildTranscriptionRequest,
   type BackendTranscriptionRequest,
   type TranscriptionOutputFormat,
@@ -11,6 +14,7 @@ import { overridesFromBody } from "./runtime.js";
 import type { WorkInput } from "./work.js";
 
 export interface WorkPlan {
+  provider?: TranscriptionProvider;
   settings: Record<string, string>;
   effective: BackendTranscriptionRequest;
   origins: { runOverrides: string[] };
@@ -19,87 +23,74 @@ export interface WorkPlan {
   blockers?: string[];
 }
 
-const ADVANCED_KEYS = [
-  "provider",
-  "temperature",
-  "beam_size",
-  "patience",
-  "condition_on_previous_text",
-  "word_timestamps",
-  "initial_prompt",
-] as const;
+const advancedOptions = z.object({
+  provider: z.enum(SETTINGS.transcription_provider.values).optional(),
+  temperature: z.number().optional(),
+  beam_size: z.number().optional(),
+  patience: z.number().optional(),
+  condition_on_previous_text: z.boolean().optional(),
+  word_timestamps: z.boolean().optional(),
+  initial_prompt: z.string().optional(),
+});
 
 export function acceptedAdvancedOptions(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const source = value as Record<string, unknown>;
-  return Object.fromEntries(
-    ADVANCED_KEYS.filter((key) => ["number", "string", "boolean"].includes(typeof source[key])).map((key) => [
-      key,
-      source[key],
-    ]),
+  if (value == null) return undefined;
+  const result = advancedOptions.safeParse(value);
+  if (!result.success) throw new Error("Invalid advanced transcription options");
+  return result.data;
+}
+
+/** Old plans predate the explicit provider field. */
+export function planProvider(plan: WorkPlan): TranscriptionProvider {
+  const { advanced_options, model, device } = plan.effective;
+  return (
+    plan.provider ??
+    advanced_options?.provider ??
+    (model === "whisper-1" && device === "auto" ? "scribecrate" : "whisper")
   );
 }
 
-export function workOverrides(request: Record<string, unknown>, resolvedAudio?: number) {
-  const advancedOptions = acceptedAdvancedOptions(request.advancedOptions);
+/** Only replay the resolved plan. A raw request may contain settings the
+ * original provider ignored, including a prompt meant for a different server. */
+export function workOverrides(request: Record<string, unknown>, plan?: WorkPlan): TranscriptionOverrides {
+  if (!plan) {
+    const advanced = acceptedAdvancedOptions(request.advancedOptions);
+    return { ...overridesFromBody(request), advanced_options: { provider: "whisper", ...advanced } };
+  }
+  const effective = plan.effective;
   return {
-    ...(resolvedAudio !== undefined && { audio_stream_index: resolvedAudio }),
-    ...overridesFromBody(request),
-    ...(advancedOptions && { advanced_options: advancedOptions }),
+    model: effective.model,
+    language: effective.language,
+    device: effective.device,
+    compute_type: effective.compute_type,
+    audio_stream_index: effective.audio_stream_index,
+    audio_only_upload: plan.audioOnlyUpload,
+    force_recognition: effective.force_recognition,
+    advanced_options: { ...effective.advanced_options, provider: planProvider(plan) },
   };
-}
-
-function effectiveRequest(
-  item: WorkInput,
-  settings: Record<string, string>,
-  useOverrides: boolean,
-  resolvedAudio?: number,
-): WorkPlan["effective"] {
-  const { input, request } = item;
-  const options = {
-    settings,
-    ...(useOverrides && {
-      outputFormat: request.outputFormat as TranscriptionOutputFormat | undefined,
-      overrides: workOverrides(request, resolvedAudio),
-    }),
-  };
-  return buildTranscriptionRequest({
-    ...options,
-    videoPath: input,
-    mediaDir: MEDIA_DIR,
-    postAction: request.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only",
-  });
 }
 
 export function createWorkPlan(item: WorkInput, settings = getAllSettings()): WorkPlan {
   const { input, request } = item;
-  assertMediaPathAllowed(input, MEDIA_DIR);
-  // Credentials, address and provider are resolved together when work runs.
-  // Keep the native defaults here so switching providers cannot turn a
-  // ScribeCrate API alias into a local Whisper model choice.
-  const baseline = effectiveRequest(item, { ...settings, transcription_provider: "whisper" }, false);
-  const snapshot = {
-    ...(settings.transcription_provider === "scribecrate" && {
-      scribecrate_beam_size: settings.scribecrate_beam_size ?? "",
-      scribecrate_temperature: settings.scribecrate_temperature ?? "0",
-      scribecrate_initial_prompt: settings.scribecrate_initial_prompt ?? "",
-      scribecrate_word_timestamps: settings.scribecrate_word_timestamps ?? "0",
-    }),
-    transcription_model: baseline.model,
-    transcription_language: baseline.language,
-    transcription_device: baseline.device,
-    transcription_audio_only_upload: settings.transcription_audio_only_upload || "1",
-    correction_rule_sets: JSON.stringify(parseCorrectionRuleSets(settings.correction_rule_sets ?? "[]")),
-  };
-  const effective = effectiveRequest(item, { ...settings, ...snapshot }, true, baseline.audio_stream_index);
+  const advanced = acceptedAdvancedOptions(request.advancedOptions);
+  const overrides = { ...overridesFromBody(request), ...(advanced && { advanced_options: advanced }) };
+  const effective = buildTranscriptionRequest({
+    settings,
+    overrides,
+    outputFormat: request.outputFormat as TranscriptionOutputFormat | undefined,
+    videoPath: input,
+    mediaDir: MEDIA_DIR,
+    postAction: request.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only",
+  });
   return {
-    settings: snapshot,
+    provider: settings.transcription_provider === "scribecrate" ? "scribecrate" : "whisper",
+    settings: { correction_rule_sets: JSON.stringify(parseCorrectionRuleSets(settings.correction_rule_sets ?? "[]")) },
     effective,
     origins: {
-      runOverrides: [...Object.keys(workOverrides(request)), ...(request.outputFormat ? ["outputFormat"] : [])],
+      runOverrides: [...Object.keys(overrides), ...(request.outputFormat ? ["outputFormat"] : [])],
     },
     exportNote: request.exportNote === true,
-    audioOnlyUpload: workOverrides(request).audio_only_upload ?? snapshot.transcription_audio_only_upload === "1",
+    audioOnlyUpload: overrides.audio_only_upload ?? (settings.transcription_audio_only_upload || "1") === "1",
     blockers: [
       ...(settings.transcription_enabled !== "1" ? ["speechDisabled"] : []),
       ...(!settings.transcription_backend_url?.trim() ? ["backendMissing"] : []),
@@ -118,6 +109,7 @@ export function publicWorkPlan(plan: WorkPlan | undefined) {
   const { initial_prompt: _prompt, ...advanced } = advanced_options ?? {};
   return {
     ...rest,
+    provider: planProvider(plan),
     effective: { ...effective, ...(advanced_options && { advanced_options: advanced }) },
   };
 }

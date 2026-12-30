@@ -36,7 +36,12 @@ const modelId = z
   .min(1)
   .max(256)
   .regex(/^[^\r\n]+$/);
-const modelList = z.object({ data: z.array(z.object({ id: modelId })).min(1) });
+const model = z.object({
+  id: modelId,
+  object: z.literal("model").optional(),
+  owned_by: z.literal("faster-whisper").optional(),
+});
+const modelList = z.object({ object: z.literal("list").optional(), data: z.array(model).min(1) });
 
 // /health is public even on a protected server. /v1/models checks the key
 // before uploading media and tells us which model the server actually runs.
@@ -77,6 +82,7 @@ const seconds = z
   .nonnegative()
   .max(Number.MAX_SAFE_INTEGER / 1000);
 const transcript = z.object({
+  task: z.literal("transcribe").optional(),
   language: z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i),
   duration: seconds.optional(),
   words: z.unknown().optional(),
@@ -149,10 +155,12 @@ function decodeTranscript(
       timing.end - timing.start >= (format === "ass" ? 10 : 1) &&
       (segments[i - 1]?.end ?? 0) <= segment.start &&
       (segments[i + 1]?.start ?? Infinity) >= segment.end;
+    // ASS truncates to centiseconds. Give a shorter cue at least one tick.
+    const cueEnd = format === "ass" ? Math.max(end, (Math.floor(start / 10) + 1) * 10) : end;
     cues.push({
       type: "cue",
       data: {
-        ...(useWords ? timing : { start, end }),
+        ...(useWords ? timing : { start, end: cueEnd }),
         text: segment.speaker ? "[" + segment.speaker + "] " + text : text,
       },
     });
@@ -173,6 +181,12 @@ const decodingOptions = z.object({
   word_timestamps: z.boolean().default(false),
 });
 
+export function scribeCrateDecodingOptions(value: unknown) {
+  const decoding = decodingOptions.safeParse(value ?? {});
+  if (!decoding.success) throw new Error("Invalid ScribeCrate recognition settings");
+  return decoding.data;
+}
+
 export async function transcribeWithScribeCrate(
   backendUrl: string,
   request: BackendTranscriptionRequest,
@@ -180,9 +194,9 @@ export async function transcribeWithScribeCrate(
   options: TranscribeBackendOptions,
 ): Promise<BackendTranscriptionResponse> {
   const { api, headers } = endpoint(backendUrl, options.token);
-  const decoding = decodingOptions.safeParse(request.advanced_options ?? {});
-  if (!decoding.success) throw new Error("Invalid ScribeCrate recognition settings");
-  const { initial_prompt, beam_size, temperature, word_timestamps } = decoding.data;
+  const { initial_prompt, beam_size, temperature, word_timestamps } = scribeCrateDecodingOptions(
+    request.advanced_options,
+  );
   // ScribeCrate's streaming responses contain text deltas without clocks.
   // Use the original language even when translation follows in the app.
   form.set("model", "whisper-1");
@@ -200,8 +214,11 @@ export async function transcribeWithScribeCrate(
   );
   if (!response.ok) {
     // Avoid reflecting a remote diagnostic containing a private prompt or token.
+    const detail = z.object({ detail: z.string() }).safeParse(body);
+    // Model startup needs the queue's busy backoff without charging the file a lost run.
+    if (response.status === 503 && detail.success && detail.data.detail === "Model is not loaded yet. Please retry.")
+      throwBackendError({ detail: { code: "backend_busy", message: "ScribeCrate is loading its model." } }, 503);
     if (response.status === 400 && beam_size !== undefined) {
-      const detail = z.object({ detail: z.string() }).safeParse(body);
       const limit = detail.success && /^beam must be less than or equal to (\d{1,3})\./.exec(detail.data.detail);
       if (limit)
         throwBackendError(

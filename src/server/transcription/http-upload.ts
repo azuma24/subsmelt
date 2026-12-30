@@ -37,7 +37,7 @@ const runFfmpeg = promisify(execFile);
 const AUDIO_INPUT_FORMATS =
   "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpeg,mpegts,flv,asf,ogg,wav,mp3,aac,flac,ac3,aiff";
 
-interface FileUploadOptions extends TranscribeStreamingOptions {
+export interface FileUploadOptions extends TranscribeStreamingOptions {
   scribecrate?: boolean;
   audioOnlyUpload?: boolean;
   onUploadPrepared?: (bytes: number, audioOnly: boolean) => void;
@@ -220,6 +220,7 @@ export async function transcribeWithBackendUpload(
     `${url}/transcribe/upload`,
     {
       method: "POST",
+      redirect: "error",
       headers: { ...transcriptionAuthHeaders(options?.token) },
       body: form,
       signal: options?.signal,

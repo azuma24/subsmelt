@@ -32,6 +32,7 @@ async function uploadBackend(
   transcript = "1\n00:00:01,000 --> 00:00:02,000\nhello\n",
 ) {
   const server = http.createServer(async (req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ ok: true }));
     for await (const _ of req) {
       /* drain the upload */
     }

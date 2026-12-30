@@ -2,8 +2,7 @@ import type { WaitCause } from "../../shared/dependency-wait.js";
 import { getAllSettings } from "../config.js";
 import { DependencyUnavailableError, outageMessage, transportWaitCause } from "../dependency-unavailable.js";
 import { type AskResult, DependencyWait } from "../dependency-wait.js";
-import { configuredHealth } from "./http-health.js";
-import type { TranscriptionSettings } from "./types.js";
+import { transcriptionBackend, type TranscriptionBackend } from "./backend.js";
 import { RequestTimeoutError, TOKEN_REJECTED_MESSAGE } from "./http-shared.js";
 
 /**
@@ -30,29 +29,32 @@ export function asWhisperOutage(error: unknown): DependencyUnavailableError | nu
 
 /** Check the configured server and its credentials before sending media. */
 export async function ensureBackendAnswers(
-  settings: TranscriptionSettings,
+  backend: TranscriptionBackend,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
   try {
-    const health = await configuredHealth(settings, undefined, signal);
+    const health = await backend.health(undefined, signal);
     if (health.tokenAccepted === false)
       throw new DependencyUnavailableError(TOKEN_REJECTED_MESSAGE, { dependency: "whisper", waitCause: "auth" });
     // Keep the model that actually ran in history. The API's whisper-1
     // request field is a fixed compatibility alias.
-    if (settings.transcription_provider === "scribecrate") return health.capabilities?.models?.[0];
+    if (backend.id === "scribecrate") return health.capabilities?.models?.[0];
   } catch (error) {
     const outage = signal?.aborted ? null : asWhisperOutage(error);
-    // Legacy Whisper servers may lack health checks. ScribeCrate always has a model list.
-    if (outage || signal?.aborted || settings.transcription_provider === "scribecrate") throw outage ?? error;
+    // The original native service had no health route. Only an absent
+    // route is compatible, never a response from a different service.
+    const status = (error as { backendStatus?: number })?.backendStatus;
+    if (!signal?.aborted && backend.id === "whisper" && (status === 404 || status === 405)) return;
+    throw outage ?? error;
   }
 }
 
 async function askBackend(): Promise<AskResult> {
   const settings = getAllSettings();
-  const backendUrl = (settings.transcription_backend_url || "").replace(/\/+$/, "");
-  if (settings.transcription_enabled !== "1" || !backendUrl) return { answered: true };
+  const backend = transcriptionBackend(settings);
+  if (settings.transcription_enabled !== "1" || !backend.url) return { answered: true };
   try {
-    await ensureBackendAnswers(settings);
+    await ensureBackendAnswers(backend);
     return { answered: true };
   } catch (error) {
     const outage = asWhisperOutage(error);

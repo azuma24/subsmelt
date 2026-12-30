@@ -1,6 +1,6 @@
 import { getAllSettings } from "../config.js";
 import { getTranscriptionBackendUrl, NoSpeechError, runTranscriptionAttempt } from "../transcription/runtime.js";
-import { asWhisperOutage, BACKEND_LOSS_LIMIT, ensureBackendAnswers } from "../transcription/backend-wait.js";
+import { asWhisperOutage, BACKEND_LOSS_LIMIT } from "../transcription/backend-wait.js";
 import { DependencyUnavailableError } from "../dependency-unavailable.js";
 import type { TranscribeRequest, TranscribeResult } from "./subtitles.js";
 
@@ -56,6 +56,8 @@ export function isNoSpeechError(error: unknown): boolean {
 
 /** A run that lost the backend waits for it; a busy backend lost nothing of this video's. */
 function waitIfUnreachable(error: unknown): void {
+  // The runtime wraps outages only after starting a file attempt.
+  if (error instanceof DependencyUnavailableError) throw new BackendUnreachableError(error);
   const outage = asWhisperOutage(error);
   if (outage) throw new BackendUnreachableError(outage, outage.waitCause !== "busy");
 }
@@ -71,13 +73,8 @@ export async function transcribeWithWhisper(
 ): Promise<TranscribeResult> {
   const settings = getAllSettings();
   if (!transcriptionReady(settings)) throw new NotYetError(BACKEND_MISSING_REASON);
-  // Asked first, so a backend that is off costs no packed audio and no failed row in the transcription history.
-  const serverModel = await ensureBackendAnswers(settings).catch((error: unknown) => {
-    throw error instanceof DependencyUnavailableError ? new BackendUnreachableError(error) : error;
-  });
   const { result, outputPath, model } = await runTranscriptionAttempt({
     videoPath: req.mediaPath,
-    serverModel,
     postAction: "transcribe_only",
     overrides: { language: req.language },
     settings,

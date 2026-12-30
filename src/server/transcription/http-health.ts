@@ -2,8 +2,7 @@
 // used to check reachability before committing to a (possibly long)
 // transcription call.
 
-import type { BackendHealthResponse, TranscriptionSettings } from "./types.js";
-import { fetchScribeCrateHealth } from "./scribecrate.js";
+import type { BackendHealthResponse } from "./types.js";
 import {
   fetchJsonWithTimeout,
   fetchWithTimeout,
@@ -12,15 +11,6 @@ import {
   throwBackendError,
   transcriptionAuthHeaders,
 } from "./http-shared.js";
-
-export function configuredHealth(
-  settings: TranscriptionSettings,
-  model?: string,
-  signal?: AbortSignal,
-): Promise<BackendHealthResponse> {
-  const check = settings.transcription_provider === "scribecrate" ? fetchScribeCrateHealth : fetchTranscriptionHealth;
-  return check(settings.transcription_backend_url ?? "", model, settings.transcription_backend_token, signal);
-}
 
 export async function fetchTranscriptionHealth(
   backendUrl: string,
@@ -36,12 +26,27 @@ export async function fetchTranscriptionHealth(
     {
       headers: { ...transcriptionAuthHeaders(token) },
       signal,
+      redirect: "error",
     },
     SHORT_REQUEST_TIMEOUT_MS,
     "Transcription backend health check",
   );
+  if (response.status === 401 || response.status === 403) return { ok: false, tokenAccepted: false };
   if (!response.ok) throwBackendError(body, response.status);
-  return body as BackendHealthResponse;
+  // ScribeCrate also serves /health, but that public liveness response
+  // cannot authorize an upload using SubSmelt's native protocol.
+  const health = body as BackendHealthResponse | null;
+  if (
+    !health ||
+    typeof health !== "object" ||
+    health.ok === false ||
+    (health.service !== undefined && health.service !== "subsmelt-whisper") ||
+    (health.status === "ok" && "model" in health && !health.capabilities) ||
+    !(health.ok === true || health.status === "ok" || health.service === "subsmelt-whisper" || health.capabilities)
+  ) {
+    throw new Error("Invalid SubSmelt health response. Check the backend URL and selected service.");
+  }
+  return health;
 }
 
 /** Tail the Whisper backend's own log file.

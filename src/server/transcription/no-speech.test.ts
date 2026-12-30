@@ -25,6 +25,7 @@ type Reply = { content?: string; segments: number };
 /** A backend that answers every upload with `reply`. */
 async function backend(reply: () => Reply) {
   const server = http.createServer(async (req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ ok: true }));
     for await (const _ of req) {
       /* drain the upload */
     }

@@ -31,7 +31,8 @@ import {
   readConnectionList,
   restoreRedactedApiKeys,
 } from "../connections.js";
-import { namedSpeechSettings, speechConnections } from "../speech-settings.js";
+import { namedSpeechSettings, speechConnection, speechConnections } from "../speech-settings.js";
+import { whisperWait } from "../transcription/backend-wait.js";
 import { movesToAnotherServer } from "../../shared/llm.js";
 import { logger } from "../logger.js";
 import { normalizeMediaSubfolder } from "../media-paths.js";
@@ -77,7 +78,7 @@ function listRevisions(): Record<string, string> {
   return Object.fromEntries(LIST_SETTING_KEYS.map((key) => [key, revisionOf(getSetting(key))]));
 }
 
-function baseRevisionsOf(value: unknown): Record<string, string> {
+function stringMap(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(
     Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
@@ -136,7 +137,8 @@ export function registerSettingsTasksRoutes(app: Express): void {
     const provider =
       typeof input.transcription_provider === "string" ? input.transcription_provider : shown.transcription_provider;
     const settings = namedSpeechSettings(input, provider, shown);
-    const baseRevisions = baseRevisionsOf(settings._base_revisions);
+    const baseRevisions = stringMap(settings._base_revisions);
+    const tokenUrls = stringMap(settings._speech_token_urls);
     const revisions = listRevisions();
     // Each list changed since the request's base, with what it holds now.
     const changedElsewhere: Record<string, { value: string; revision: string }> = {};
@@ -234,6 +236,15 @@ export function registerSettingsTasksRoutes(app: Express): void {
       changedKeys.push(key);
     }
     for (const { server, secret, name } of SECRETS_BY_SERVER_SETTING) {
+      // A token-only edit may come from a stale tab. Compare with the actual
+      // destination of this patch, without ever using the precondition as a URL.
+      if (
+        settings._speech_token_urls !== undefined &&
+        secret in settings &&
+        tokenUrls[secret] !== (patch[server] ?? getSetting(server))
+      ) {
+        invalid[secret] = `The backend URL changed. Reload Settings and check the server before changing the ${name}.`;
+      }
       if (!(server in patch) || !movesToAnotherServer(getSetting(server), patch[server]) || !getSetting(secret))
         continue;
       const secretSetAgain = typeof settings[secret] === "string" && settings[secret] !== REDACTED_SECRET;
@@ -254,6 +265,11 @@ export function registerSettingsTasksRoutes(app: Express): void {
     if (changedKeys.length > 0) {
       setSettings(patch);
       logger.info("system", `Settings updated: ${changedKeys.join(", ")}`);
+      if (whisperWait.isWaiting() && getSetting("transcription_enabled") === "1") {
+        const { server, secret } = speechConnection(getSetting("transcription_provider"));
+        if (server in patch || secret in patch || "transcription_provider" in patch || "transcription_enabled" in patch)
+          void whisperWait.askNow();
+      }
     }
     if (rejected.length > 0) {
       logger.info("system", `Settings rejected (unknown keys): ${rejected.join(", ")}`);

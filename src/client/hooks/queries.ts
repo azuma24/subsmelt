@@ -178,7 +178,20 @@ export function useTranscriptionLogsQuery(enabled: boolean, follow: boolean) {
 export function useTranscriptionHealthQuery(enabled = true, provider?: "whisper" | "scribecrate", endpoint?: string) {
   return useQuery<TranscriptionHealth>({
     queryKey: provider ? ["transcription-health", provider, endpoint] : ["transcription-health"],
-    queryFn: ({ signal }) => api.getTranscriptionHealth({ signal }, provider),
+    queryFn: async ({ signal }) => {
+      const result = await api.getTranscriptionHealth({ signal }, provider);
+      // The server probes its saved URL, which another client may have edited.
+      // Do not cache its model or status under the old server's query key.
+      if (endpoint !== undefined && (result.backendUrl ?? "") !== endpoint.trim().replace(/\/+$/, "")) {
+        return {
+          ok: false,
+          endpointReachable: false,
+          reason: "endpoint-changed",
+          message: "The backend URL changed. Reload Settings and test the connection again.",
+        };
+      }
+      return result;
+    },
     ...(provider && { gcTime: 0, retry: false }),
     enabled,
     refetchInterval: enabled ? 15_000 : false,

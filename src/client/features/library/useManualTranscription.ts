@@ -1,3 +1,4 @@
+import { transcriptionRetryRequest } from "../../../shared/transcription";
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "../../i18n";
@@ -48,17 +49,16 @@ export function useManualTranscription(): UseManualTranscriptionResult {
                   : "failed",
         pct: item.progress,
         postAction:
-          item.request?.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only",
+          item.plan?.effective.post_action ??
+          (item.request?.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only"),
         message: item.error,
       };
     }
     return progress;
   }, [items]);
-  const submit = async (paths: string[], postAction: TranscribePostAction, extra: Record<string, unknown> = {}) => {
+  const submit = async (paths: string[], request: { postAction: TranscribePostAction }) => {
     try {
-      await api.queueTranscriptionWork(
-        paths.map((input) => ({ kind: "file", input, request: { postAction, ...extra } })),
-      );
+      await api.queueTranscriptionWork(paths.map((input) => ({ kind: "file", input, request })));
       void query.refetch();
       return true;
     } catch (error) {
@@ -72,9 +72,9 @@ export function useManualTranscription(): UseManualTranscriptionResult {
     isTranscribePending: active.length > 0,
     isRetryPending: false,
     handleTranscribe: async (path, action) => {
-      await submit([path], action);
+      await submit([path], { postAction: action });
     },
-    handleBatchTranscribe: (paths, action) => submit(paths, action),
+    handleBatchTranscribe: (paths, action) => submit(paths, { postAction: action }),
     handleCancelTranscription: async (path) => {
       try {
         await Promise.all(
@@ -86,17 +86,7 @@ export function useManualTranscription(): UseManualTranscriptionResult {
       }
     },
     handleRetryTranscription: async (attempt) => {
-      await submit([attempt.inputPath], attempt.postAction, {
-        outputFormat: attempt.outputFormat,
-        model: attempt.model,
-        language: attempt.language,
-        device: attempt.device,
-        computeType: attempt.computeType,
-        advancedOptions: attempt.advancedOptions,
-        audioStreamIndex: attempt.audioStreamIndex,
-        audioOnlyUpload: attempt.audioOnlyUpload,
-        overwrite: attempt.overwrite === true,
-      });
+      await submit([attempt.inputPath], transcriptionRetryRequest(attempt));
       void client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
     },
   };

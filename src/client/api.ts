@@ -1,3 +1,4 @@
+import type { TranscribePostAction, TranscriptionProvider } from "../shared/transcription";
 import type { PlaylistInput } from "../shared/youtube";
 import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
@@ -522,8 +523,18 @@ export interface TranscriptionWork {
   outputFormat?: string;
   createdAt: string;
   updatedAt?: string;
+  provider?: TranscriptionProvider;
+  model?: string;
   plan?: {
-    effective: { model: string; language: string; output_format: string; device: string; compute_type: string };
+    provider?: TranscriptionProvider;
+    effective: {
+      post_action?: TranscribePostAction;
+      model: string;
+      language: string;
+      output_format: string;
+      device: string;
+      compute_type: string;
+    };
     origins: { runOverrides: string[] };
     exportNote: boolean;
     audioOnlyUpload: boolean;
