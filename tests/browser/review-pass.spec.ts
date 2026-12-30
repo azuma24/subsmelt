@@ -213,21 +213,18 @@ test("a line changed since the review keeps its suggestion without Apply and say
   await expect(line(page, 2).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
   await expect(line(page, 1).getByRole("button", { name: "Apply to line 1" })).toBeVisible();
 
-  // The open preview reads the file again every few seconds; one landing between this edit and the
-  // click would rightly hide Apply. Its readings wait until the click, so the server is what refuses.
-  let clicked!: () => void;
-  const afterClick = new Promise<void>((resolve) => {
-    clicked = resolve;
-  });
-  await page.route(/\/api\/jobs\/\d+\/preview$/, async (route) => {
-    await afterClick;
-    await route.continue();
-  });
+  // Edit after the click but before the server reads the file. A preview refresh
+  // before the click would otherwise hide Apply and skip the server-side check.
   const editedElsewhere = srt([["Cap sur Serenity, vite."], ...changed.slice(1)]);
-  fs.writeFileSync(output, editedElsewhere);
+  await page.route(
+    /\/api\/jobs\/\d+\/review-flags\/1\/apply$/,
+    async (route) => {
+      fs.writeFileSync(output, editedElsewhere);
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await line(page, 1).getByRole("button", { name: "Apply to line 1" }).click();
-  clicked();
-  await page.unroute(/\/api\/jobs\/\d+\/preview$/);
   await expect(line(page, 1).getByRole("alert")).toHaveText("This line changed since the review.");
   await expect(line(page, 1).getByRole("button", { name: /^Apply/ })).toHaveCount(0);
   await expect(line(page, 1).getByText("This line changed since the review.")).toHaveCount(1);
