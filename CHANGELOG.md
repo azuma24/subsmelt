@@ -4,7 +4,9 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
-## [Unreleased]
+## [1.1.2] — 2026-12-31
+
+Live transcript lines, the thread and beam limits, the speech API and the new control window need Whisper backend 1.1.2. SubSmelt 1.1.2 also works with backend 1.1.0, without those features.
 
 ### Desktop control window
 

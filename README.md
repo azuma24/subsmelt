@@ -6,7 +6,7 @@ Translate subtitles into multiple languages with a local model or a cloud
 provider. Open [live Preview](docs/processing-workflows.md#watch-a-translation)
 to read translated lines as they arrive.
 
-Current release [**1.1.1**](https://github.com/azuma24/subsmelt/releases/tag/v1.1.1) ·
+Current release [**1.1.2**](https://github.com/azuma24/subsmelt/releases/tag/v1.1.2) ·
 [Docker image](https://github.com/users/azuma24/packages/container/package/subsmelt) ·
 [Changelog](CHANGELOG.md) · [Update an existing installation](#update-an-existing-installation)
 
@@ -21,7 +21,7 @@ media folder and create the `notes` directory beside `compose.yaml`.
 ```yaml
 services:
   subsmelt:
-    image: ghcr.io/azuma24/subsmelt:1.1.1
+    image: ghcr.io/azuma24/subsmelt:1.1.2
     container_name: subsmelt
     init: true
     ports:
@@ -163,12 +163,12 @@ In **Settings → Speech-to-text**, choose **Subsmelt**, **Scribecrate** or
 connection. Select **Use Subsmelt**, **Use Scribecrate** or **Use Lemonade** to
 switch. Running jobs finish on their original service. Queued jobs and retries use the active service.
 
-SubSmelt defaults to its own [Whisper backend 1.1.0][whisper]. It supports faster-whisper,
+SubSmelt defaults to its own [Whisper backend 1.1.2][whisper]. It supports faster-whisper,
 NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
 Speech-to-text models**, then set **Backend URL** and **Backend token** on the
 same page.
 
-With the current source builds of the app and backend, **Transcribe** and the
+With version 1.1.2 of the app and the backend, **Transcribe** and the
 selected video in **Library** show the latest line while a file is being
 recognized. Only the final result is saved as subtitles. Older backends still
 show progress. The [backend guide](backend-whisper/README.md) covers CPU
@@ -187,7 +187,7 @@ translation, it saves the note before cleanup.
 | Windows PC (NVIDIA GPU or CPU) | Download the [Windows installer][whisper]. It runs as you and starts at sign-in. [Windows setup](backend-whisper/packaging/windows/README.md) |
 | Mac (Apple Silicon) | Download the [macOS arm64 zip][whisper]. [Mac setup](backend-whisper/packaging/macos/README.md) |
 
-[whisper]: https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.0
+[whisper]: https://github.com/azuma24/subsmelt/releases/tag/whisper-v1.1.2
 
 ### Connect to ScribeCrate
 
