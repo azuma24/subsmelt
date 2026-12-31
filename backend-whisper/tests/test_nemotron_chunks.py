@@ -102,16 +102,18 @@ class ChunkOffsetTests(unittest.TestCase):
             handle.gguf.write_bytes(b"GGUF")
             audio = write_silent_wav(root / "audio.wav", 5.0)
             events = nemotron.run_chunks(handle, audio, [(0.0, 2.0), (2.0, 5.0)], 5.0, "auto", "auto", None)
-            progress = []
+            emitted = []
             try:
                 while True:
-                    progress.append(next(events))
+                    emitted.append(next(events))
             except StopIteration as done:
                 words, locales = done.value
         self.assertEqual(
-            progress,
+            emitted,
             [
+                {"type": "segment", "start": 0.0, "end": 1.9, "text": "word0 word1 word2 word3"},
                 {"type": "progress", "processedSeconds": 2.0, "totalSeconds": 5.0, "pct": 40.0},
+                {"type": "segment", "start": 2.0, "end": 4.9, "text": "word0 word1 word2 word3 word4 word5"},
                 {"type": "progress", "processedSeconds": 5.0, "totalSeconds": 5.0, "pct": 100.0},
             ],
         )

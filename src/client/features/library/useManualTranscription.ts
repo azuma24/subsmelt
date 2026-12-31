@@ -48,6 +48,7 @@ export function useManualTranscription(): UseManualTranscriptionResult {
                   ? "cancelled"
                   : "failed",
         pct: item.progress,
+        liveSegment: item.status === "running" ? item.liveSegment : undefined,
         postAction:
           item.plan?.effective.post_action ??
           (item.request?.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only"),

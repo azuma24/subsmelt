@@ -18,13 +18,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .audio import ffmpeg_binary, local_media_input
-from .engine import TranscriptionCancelled, progress_event
+from .engine import TranscriptionCancelled, progress_event, segment_event
 from .gpu import effective_device
 from .model_loader import lease
 from .nemotron_languages import map_language, short_code_for
 from .nemotron_runtime import NemotronHandle
 from .nemotron_words import Word, words_to_segments
-from .schemas import TranscribeRequest
+from .schemas import SubtitleQualityOptions, TranscribeRequest
 
 CHUNK_TARGET_S = 600.0
 CHUNK_MAX_S = 720.0
@@ -191,9 +191,9 @@ def run_chunks(
     locale: str,
     device: str,
     is_cancelled: Callable[[], bool] | None,
+    quality: SubtitleQualityOptions | None = None,
 ) -> Generator[dict, None, tuple[list[Word], list[str]]]:
-    """Transcribe each chunk in turn, yielding one progress line per chunk and
-    returning the offset words and the locales the model reported."""
+    """Preview completed chunks. Final segmentation still spans chunk boundaries."""
     words: list[Word] = []
     locales: list[str] = []
     with tempfile.TemporaryDirectory(prefix="subsmelt-nemo-") as tmp:
@@ -202,8 +202,12 @@ def run_chunks(
                 raise TranscriptionCancelled("Transcription cancelled by client")
             wav = audio_path if len(chunks) == 1 else cut_chunk(audio_path, chunk, Path(tmp), index)
             data = transcribe_chunk(handle, wav, locale, device, is_cancelled)
-            words.extend(_offset_words(data.get("words") or [], chunk[0]))
+            chunk_words = _offset_words(data.get("words") or [], chunk[0])
+            words.extend(chunk_words)
             locales.extend(data.get("languages") or [])
+            for segment in words_to_segments(chunk_words, quality):
+                if preview := segment_event(segment, chunk[1]):
+                    yield preview
             yield progress_event(chunk[1], duration)
     return words, locales
 
@@ -221,7 +225,7 @@ def run_raw(
         duration = wav_duration(audio_path)
         chunks = plan_chunks(duration, lambda: detect_silences(audio_path, is_cancelled))
         words, locales = yield from run_chunks(
-            handle, audio_path, chunks, duration, locale, _cli_device(request), is_cancelled
+            handle, audio_path, chunks, duration, locale, _cli_device(request), is_cancelled, request.subtitle_quality
         )
     language = short_code_for(locales[0]) if locales else None
     return [], SimpleNamespace(language=language, duration=duration, raw_words=words)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import threading
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -13,17 +12,6 @@ import anyio
 from starlette.concurrency import run_in_threadpool
 
 T = TypeVar("T")
-
-
-def positive_env(name: str, default: int) -> int:
-    raw = os.environ.get(name) or str(default)
-    try:
-        value = int(raw)
-    except ValueError:
-        raise ValueError(f"{name} must be a positive integer; got {raw!r}") from None
-    if value < 1:
-        raise ValueError(f"{name} must be a positive integer; got {raw!r}")
-    return value
 
 
 class Admission:

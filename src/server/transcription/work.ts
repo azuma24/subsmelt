@@ -20,7 +20,7 @@ import { createWorkPlan, planProvider, workOverrides, type WorkPlan } from "./wo
 import { readWorkArtifact, transcriptNote } from "./work-artifacts.js";
 import { embeddedVideoIdentity } from "../embedded-subtitles.js";
 import { assertSubtitleIntakeStillMissing } from "../subtitle-intake.js";
-import type { TranscriptionTimings } from "../../shared/transcription.js";
+import type { LiveTranscriptionSegment, TranscriptionTimings } from "../../shared/transcription.js";
 import type { TranscribeAgainOutcome } from "../../shared/transcribe-again.js";
 import {
   finishReplacement,
@@ -295,6 +295,8 @@ interface Run {
   input: string;
   controller: AbortController;
   alone: boolean;
+  // Kept out of WorkStore so provisional speech never enters queue files or retries.
+  liveSegment?: LiveTranscriptionSegment;
 }
 
 export class WorkRunner {
@@ -318,9 +320,13 @@ export class WorkRunner {
       onProgress: (pct: number) => void,
       signal: AbortSignal,
       onWrite: (written: WrittenTranscript) => void,
+      onSegment: (segment: LiveTranscriptionSegment) => void,
     ) => Promise<WorkResult> = executeWork,
     private readonly backendWait: DependencyWait = whisperWait,
   ) {}
+  liveSegment(id: string) {
+    return this.running.get(id)?.liveSegment;
+  }
   /** Takes queued work. While other work waits for the backend this work joins the wait, and a start asks the backend at once. */
   start(): void {
     if (this.backendWait.isWaiting() && this.waiter.hasWork()) {
@@ -377,7 +383,11 @@ export class WorkRunner {
     };
     try {
       const onWrite = (written: WrittenTranscript) => void this.store.update(item.id, { written });
-      const result = await this.execute(item, onProgress, controller.signal, onWrite);
+      const result = await this.execute(item, onProgress, controller.signal, onWrite, (segment) => {
+        if (controller.signal.aborted) return;
+        entry.liveSegment = segment;
+        broadcast("transcription:progress", { id: item.id, path: item.input, segment });
+      });
       const cancelled = this.cancelled.has(item.id);
       this.store.update(
         item.id,
@@ -446,6 +456,7 @@ async function executeWork(
   onProgress: (pct: number) => void,
   signal: AbortSignal,
   onWrite: (written: WrittenTranscript) => void,
+  onSegment: (segment: LiveTranscriptionSegment) => void,
 ): Promise<WorkResult> {
   assertMediaPathAllowed(item.input, MEDIA_DIR);
   const request = item.request;
@@ -490,6 +501,7 @@ async function executeWork(
       subtitleIntakeRevision:
         typeof request.subtitleIntakeRevision === "string" ? request.subtitleIntakeRevision : undefined,
       onProgress,
+      onSegment,
     });
   return {
     outputPath,

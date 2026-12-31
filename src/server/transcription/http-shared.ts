@@ -7,6 +7,7 @@ import type { FormData, RequestInit as SpeechRequestInit, Response as SpeechResp
 import { transcriptionTimingPhases, type TranscriptionTimings } from "../../shared/transcription.js";
 import { DependencyUnavailableError, responseWaitCause } from "../dependency-unavailable.js";
 import { fetchSpeechWithoutNodeTimeouts } from "../fetch-without-node-timeouts.js";
+import { isBlankCueText } from "../translator/cues.js";
 import type {
   BackendTranscriptionResponse,
   TranscribeBackendOptions,
@@ -239,6 +240,13 @@ export function toProgressUpdate(record: Record<string, unknown>): Transcription
   return { pct, processedSeconds, totalSeconds };
 }
 
+function previewSegment({ start, end, text }: Record<string, unknown>) {
+  if (typeof start !== "number" || !Number.isFinite(start) || start < 0) return;
+  if (typeof end !== "number" || !Number.isFinite(end) || end <= start) return;
+  if (typeof text !== "string" || text.length > 4096 || isBlankCueText(text, "srt")) return;
+  return { start, end, text: text.trim() };
+}
+
 /**
  * Deadline for a streamed run. The idle timer restarts on every line the
  * backend sends, so a long CPU run that keeps reporting progress is never cut
@@ -319,6 +327,9 @@ async function consumeTranscriptionNdjson(
         deadline.noteMediaSeconds(update.totalSeconds);
         options?.onProgress?.(update);
       }
+    } else if (type === "segment" && !result && !streamError) {
+      const segment = previewSegment(record);
+      if (segment) options?.onSegment?.(segment);
     } else if (type === "phase") {
       if (typeof record.phase === "string") options?.onPhase?.(record.phase);
     } else if (type === "timing") {

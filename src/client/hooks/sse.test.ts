@@ -8,10 +8,25 @@ import {
   createDebouncedInvalidator,
   createSseInvalidator,
   withJobEvent,
+  withLiveSegment,
   withVideoProgress,
   type JobsResponse,
 } from "./index.js";
 import type { Job, YoutubeVideo } from "../types.js";
+
+test("live speech patches only the matching active run, never a past run at the same path", () => {
+  const item = { kind: "file", input: "/media/demo.mp4", progress: 45, batchId: "a", createdAt: "now" } as const;
+  const running = { ...item, id: "current", status: "running" } as const;
+  const finished = { ...item, id: "old", status: "cancelled" } as const;
+  const old = { items: [running, finished] };
+  const segment = { start: 20, end: 22, text: "First line" };
+  const next = withLiveSegment(old, { id: "current", segment });
+  assert.deepEqual(next?.items, [{ ...running, liveSegment: segment }, finished]);
+  assert.equal(withLiveSegment(next, { id: "old", segment }), next);
+  assert.equal(withLiveSegment(next, { id: "current", segment: { ...segment, text: null } }), next);
+  assert.equal(withLiveSegment(undefined, { id: "current", segment }), undefined);
+  assert.deepEqual(getSSEInvalidationKeys("transcription:progress"), []);
+});
 
 test("parseSSEData returns parsed object payloads and ignores invalid JSON", () => {
   assert.deepEqual(parseSSEData('{"jobId":123,"status":"done"}'), { jobId: 123, status: "done" });

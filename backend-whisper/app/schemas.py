@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .limits import max_beam_size
 
 OutputFormat = Literal["srt", "vtt", "txt", "ass"]
 PostAction = Literal["transcribe_only", "transcribe_and_translate"]
@@ -26,7 +28,7 @@ class SubtitleQualityOptions(BaseModel):
 
 
 class AdvancedSttOptions(BaseModel):
-    beam_size: int | None = None
+    beam_size: int | None = Field(default=None, strict=True, ge=1)
     patience: float | None = None
     condition_on_previous_text: bool | None = None
     word_timestamps: bool | None = None
@@ -35,6 +37,14 @@ class AdvancedSttOptions(BaseModel):
     # speech, and the same terms in a 60-token initial prompt still lost windows
     # more often than no hints did. Losing speech is worse than a misspelled name.
     initial_prompt: str | None = None
+
+    @field_validator("beam_size")
+    @classmethod
+    def _check_beam(cls, value: int | None) -> int | None:
+        limit = max_beam_size()
+        if value is not None and value > limit:
+            raise ValueError(f"Beam size must not exceed {limit}")
+        return value
 
     @field_validator("initial_prompt")
     @classmethod
@@ -62,6 +72,43 @@ class TranscribeRequest(BaseModel):
     # The script a Chinese transcript is converted to; None leaves the model's
     # output as it came. Ignored for every other language.
     chinese_script: ChineseScript | None = None
+
+    @property
+    def effective_beam_size(self) -> int:
+        # Both Whisper engines default to 5. A lower host limit also applies
+        # when no advanced options were submitted.
+        if self.advanced_options and self.advanced_options.beam_size is not None:
+            return self.advanced_options.beam_size
+        return min(5, max_beam_size())
+
+
+class OpenAIRequest(TranscribeRequest):
+    """Only the /v1 adapter can select speech translation or change the wire format."""
+
+    task: Literal["transcribe", "translate"]
+    response_format: Literal["json", "verbose_json", "text", "srt", "vtt"]
+    temperature: float = Field(ge=0, le=1, allow_inf_nan=False)
+    include_words: bool
+    stream: bool
+
+
+class WhisperMetrics(BaseModel):
+    """Decoder measurements returned by faster-whisper and its cached results."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    seek: int
+    tokens: list[int]
+    temperature: float
+    avg_logprob: float
+    compression_ratio: float
+    no_speech_prob: float
+
+    @classmethod
+    def from_segment(cls, segment: object) -> WhisperMetrics | None:
+        if hasattr(segment, "seek"):
+            return cls.model_validate(segment, from_attributes=True)
+        return getattr(segment, "metrics", None)
 
 
 class HealthResponse(BaseModel):

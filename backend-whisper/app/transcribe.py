@@ -15,11 +15,11 @@ from . import nemotron, whisper_engine, whispercpp
 from .audio import extract_audio, ffmpeg_binary
 from .catalog import descriptor_for
 from .chinese_script import convert_segments, is_chinese
-from .engine import EngineRunner, LanguageNotSupportedError, TranscriptionCancelled, progress_event
+from .engine import EngineRunner, LanguageNotSupportedError, TranscriptionCancelled, progress_event, segment_event
 from .formatters import write_transcript
 from .model_loader import file_revision, model_revision
 from .nemotron_languages import fold_iso3, normalize_language
-from .schemas import TranscribeRequest
+from .schemas import OpenAIRequest, TranscribeRequest
 from .segments import clamp_to_duration, postprocess_segments, snap_start_to_words
 from .transcript_checkpoint import (
     RawTranscript,
@@ -91,13 +91,25 @@ def _finalize(segments: list, info: object, request: TranscribeRequest) -> dict:
     chinese_script = _chinese_script_for(request, language, detected)
     if chinese_script:
         processed = convert_segments(processed, chinese_script)
-    count, content = _render(processed, request)
     # Never report the literal "auto" — if detection produced nothing, return the
     # explicit language (when given) or None, not the sentinel.
+    language = (
+        fold_iso3(detected) if detected and detected != "auto" else (None if language in ("", "auto") else language)
+    )
+    if isinstance(request, OpenAIRequest):
+        if request.response_format == "verbose_json":
+            # Snapping and clamping can replace a raw cue, losing decoder measurements.
+            return {
+                "raw_segments": getattr(info, "raw_segments", processed),
+                "duration": duration,
+                "language": language,
+            }
+        processed = [cue for cue in processed if segment_event(cue, duration)]
+    count, content = _render(processed, request)
     return {
         "ok": True,
         "content": content,
-        "language": fold_iso3(detected) if detected else (None if language in ("", "auto") else language),
+        "language": language,
         "segments": count,
         "duration_seconds": getattr(info, "duration", None),
         "chinese_script": chinese_script,
@@ -229,6 +241,11 @@ def run_transcription_streaming(
                 segments, info = checkpoint.output()
             active, started = "render", time.monotonic()
             segments = _segments_for_request(segments, info, request, engine)
+            if checkpoint_hit:
+                for segment in segments:
+                    _raise_if_cancelled(is_cancelled)
+                    if preview := segment_event(segment, info.duration):
+                        yield preview
             _raise_if_cancelled(is_cancelled)
             if revision is not None and _input_revision(input_path) != revision:
                 raise RuntimeError("Media file changed during transcription")
@@ -285,6 +302,8 @@ def fake_transcribe_streaming_for_tests(
         if is_cancelled is not None and is_cancelled():
             raise TranscriptionCancelled("Transcription cancelled by client")
         collected.append(segment)
+        if preview := segment_event(segment, total_seconds):
+            yield preview
         yield progress_event(segment.end, total_seconds)
     _raise_if_cancelled(is_cancelled)
     info = SimpleNamespace(language=request.language, duration=total_seconds)

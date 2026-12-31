@@ -2,6 +2,13 @@ import type { SettingValue } from "./settings.js";
 
 export type TranscriptionProvider = SettingValue<"transcription_provider">;
 
+/** Provisional speech in media seconds. Only the final result can become a subtitle. */
+export interface LiveTranscriptionSegment {
+  start: number;
+  end: number;
+  text: string;
+}
+
 export const transcribePostActionValues = ["transcribe_only", "transcribe_and_translate"] as const;
 export type TranscribePostAction = (typeof transcribePostActionValues)[number];
 export type TranscriptionOutputFormat = "srt" | "vtt" | "txt" | "ass";
@@ -224,6 +231,10 @@ export interface TranscriptionHealth {
       nemoSpeech?: { available: boolean; version: string | null };
       devices?: string[];
       computeTypes?: string[];
+      cpuThreads?: number | null;
+      maxBeamSize?: number;
+      liveText?: boolean;
+      openaiAudio?: boolean;
       outputFormats?: string[];
       audioStreamSelection?: boolean;
       vad?: boolean;

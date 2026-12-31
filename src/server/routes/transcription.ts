@@ -52,7 +52,8 @@ function prepareWorkInput(entry: unknown): WorkInput {
 
 function publicWork(item: WorkItem) {
   const { request: _request, plan, artifactReady: _ready, ...fields } = item;
-  return { ...fields, plan: publicWorkPlan(plan) };
+  const liveSegment = item.status === "running" ? transcriptionWork.liveSegment(item.id) : undefined;
+  return { ...fields, plan: publicWorkPlan(plan), liveSegment };
 }
 
 export function registerTranscriptionRoutes(app: Express): void {

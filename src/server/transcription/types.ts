@@ -1,5 +1,6 @@
 import type { Response } from "undici";
 import type {
+  LiveTranscriptionSegment,
   ModelEngine,
   ModelSupports,
   TranscribePostAction,
@@ -116,6 +117,7 @@ export interface TranscriptionProgressUpdate {
 }
 
 export interface TranscribeStreamingOptions extends TranscribeBackendOptions {
+  onSegment?: (segment: LiveTranscriptionSegment) => void;
   // Called once per backend progress line.
   onProgress?: (update: TranscriptionProgressUpdate) => void;
   // Called on a backend phase line for a live status hint.

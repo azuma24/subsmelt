@@ -1,4 +1,4 @@
-import type { TranscribePostAction, TranscriptionProvider } from "../shared/transcription";
+import type { LiveTranscriptionSegment, TranscribePostAction, TranscriptionProvider } from "../shared/transcription";
 import type { PlaylistInput } from "../shared/youtube";
 import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
@@ -518,6 +518,7 @@ export interface TranscriptionWork {
   request?: Record<string, unknown>;
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   progress: number;
+  liveSegment?: LiveTranscriptionSegment;
   error?: string;
   outputPath?: string;
   outputFormat?: string;

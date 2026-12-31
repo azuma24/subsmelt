@@ -19,12 +19,14 @@ const { default: express } = await import("express");
 const { setSettings } = await import("../config.js");
 const { registerTranscriptionRoutes } = await import("./transcription.js");
 const { transcriptionWork } = await import("../transcription/work.js");
+const { addSSEClient } = await import("../sse.js");
 
 // Long enough that a cancel sent after the backend sees the request always lands first.
 const BACKEND_ANSWER_DELAY_MS = 1000;
 
 const app = express();
 app.use(express.json());
+app.get("/api/events", (_req, res) => addSSEClient(res));
 registerTranscriptionRoutes(app);
 const appServer = app.listen(0, "127.0.0.1");
 await once(appServer, "listening");
@@ -46,7 +48,11 @@ async function post(route: string, body: unknown): Promise<{ status: number; bod
 // A Whisper backend that answers `slowRoute` only after a delay and 404s every
 // other transcribe route, so an upload run takes the non-streaming fallback.
 // `expectedArrivals` lets a test wait for several concurrent runs to land.
-async function startBackend(slowRoute: string, answer: string, expectedArrivals = 1) {
+async function startBackend(
+  slowRoute: string,
+  answer: string | ((res: http.ServerResponse) => void),
+  expectedArrivals = 1,
+) {
   let markReceived!: () => void;
   let markClosed!: (hungUp: boolean) => void;
   const received = new Promise<void>((resolve) => {
@@ -66,6 +72,10 @@ async function startBackend(slowRoute: string, answer: string, expectedArrivals 
       return;
     }
     markReceived();
+    if (typeof answer === "function") {
+      answer(res);
+      return;
+    }
     const timer = setTimeout(() => {
       res.writeHead(200, { "Content-Type": "application/json" }).end(answer);
     }, BACKEND_ANSWER_DELAY_MS);
@@ -98,6 +108,52 @@ async function queueWork(input: string): Promise<string> {
 async function workStatus(id: string): Promise<string> {
   return (await fetch(`${appUrl}/api/transcribe/work/${id}`).then((res) => res.json())).status;
 }
+
+test("live speech reaches SSE and reconnecting clients, but never the queue file or finished transcript", async () => {
+  const segment = { start: 1, end: 2, text: "provisional speech" };
+  let finish!: () => void;
+  const backend = await startBackend("/transcribe/upload/stream", (res) => {
+    res.writeHead(200, { "Content-Type": "application/x-ndjson" });
+    res.write(`${JSON.stringify({ type: "segment", ...segment })}\n`);
+    finish = () =>
+      res.end(`${JSON.stringify({ type: "result", ok: true, content: SRT, language: "en", segments: 1 })}\n`);
+  });
+  setSettings({
+    transcription_enabled: "1",
+    transcription_backend_url: backend.url,
+    transcription_audio_only_upload: "0",
+  });
+  const videoPath = path.join(mediaDir, "show", "preview.mkv");
+  fs.writeFileSync(videoPath, "video", "utf8");
+  try {
+    const events = await fetch(`${appUrl}/api/events`, { signal: AbortSignal.timeout(5000) });
+    const id = await queueWork(videoPath);
+    const reader = events.body!.getReader();
+    const decoder = new TextDecoder();
+    let messages = "";
+    while (!messages.includes(segment.text)) {
+      const { value, done } = await reader.read();
+      assert.ok(!done);
+      messages += decoder.decode(value, { stream: true });
+    }
+    await reader.cancel();
+    assert.ok(
+      messages.includes(`event: transcription:progress\ndata: ${JSON.stringify({ id, path: videoPath, segment })}`),
+    );
+    const listed = await fetch(`${appUrl}/api/transcribe/work`).then((res) => res.json());
+    assert.deepEqual(listed.items.find((item: { id: string }) => item.id === id).liveSegment, segment);
+    assert.doesNotMatch(JSON.stringify(transcriptionWork.store.get(id)), /provisional speech/);
+    finish();
+    await transcriptionWork.idle();
+    const result = await fetch(`${appUrl}/api/transcribe/work/${id}`).then((res) => res.json());
+    assert.equal(result.status, "succeeded", result.error);
+    assert.equal(result.liveSegment, undefined);
+    assert.equal(transcriptionWork.liveSegment(id), undefined);
+    assert.equal(fs.readFileSync(result.outputPath, "utf8"), SRT);
+  } finally {
+    backend.close();
+  }
+});
 
 test("cancelling queued upload work aborts the backend stream", async () => {
   const backend = await startBackend(

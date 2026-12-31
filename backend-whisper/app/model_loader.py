@@ -9,6 +9,7 @@ from typing import Any
 
 from .catalog import descriptor_for
 from .gpu import cuda_device_count
+from .limits import cpu_threads
 from .model_cache import cache_root_from_env, describe_model_cache
 from .nemotron_runtime import find_gguf, load_handle
 from .nemotron_runtime import resolve_binary as resolve_nemotron_binary
@@ -26,7 +27,7 @@ from .whispercpp_runtime import resolve_binary as resolve_whispercpp_binary
 # so its VRAM comes back instead of every variant pinning GPU memory forever.
 # A transcription holds a ``lease`` while it runs; an evicted model that is
 # still leased is parked in _RETIRED and released when the last lease ends.
-_ModelKey = tuple[str, str, str, tuple | None]
+_ModelKey = tuple[str, str, str, tuple | None, int | None]
 _MODEL_CACHE: dict[_ModelKey, Any] = {}
 _LEASES: dict[_ModelKey, int] = {}
 _RETIRED: dict[_ModelKey, Any] = {}
@@ -149,7 +150,7 @@ def _model_id(model: str) -> str:
 
 
 def _cache_key(model: str, device: str, compute_type: str) -> _ModelKey:
-    return _model_id(model), device, compute_type, model_revision(model)
+    return _model_id(model), device, compute_type, model_revision(model), cpu_threads()
 
 
 def validate_device_and_compute_type(device: str, compute_type: str) -> None:
@@ -202,7 +203,7 @@ def get_whisper_model(model: str, device: str, compute_type: str) -> Any:
 def _resident_locked(model: str, key: _ModelKey) -> Any:
     """The cached instance for the key, loading (and evicting the previous
     resident) when absent. Caller holds ``_CACHE_LOCK``."""
-    _, device, compute_type, _ = key
+    _, device, compute_type, _, threads = key
     cached = _MODEL_CACHE.get(key)
     if cached is not None:
         return cached
@@ -231,12 +232,12 @@ def _resident_locked(model: str, key: _ModelKey) -> Any:
 
     # Free the resident model before loading so the new one has its VRAM.
     _evict_locked(lambda other: True)
-    model_instance = _load_whisper_model(model, device, compute_type)
+    model_instance = _load_whisper_model(model, device, compute_type, threads)
     _MODEL_CACHE[key] = model_instance
     return model_instance
 
 
-def _load_whisper_model(model: str, device: str, compute_type: str) -> Any:
+def _load_whisper_model(model: str, device: str, compute_type: str, threads: int | None) -> Any:
     from faster_whisper import WhisperModel  # type: ignore
 
     # Load from the exact snapshot dir the cache detector resolved, so the
@@ -257,6 +258,7 @@ def _load_whisper_model(model: str, device: str, compute_type: str) -> Any:
             source,
             device=device,
             compute_type=compute_type,
+            cpu_threads=threads or 0,  # 0 leaves the choice to CTranslate2.
             download_root=str(cache_root_from_env()),
             local_files_only=True,
         )

@@ -53,6 +53,9 @@ def main(argv):
     sleep = float(os.environ.get("SUBSMELT_FAKE_WHISPER_SLEEP", "0"))
     for pct in PROGRESS_LINES:
         print(f"whisper_print_progress_callback: progress =  {pct}%", file=sys.stderr)
+        if pct == 50 and not os.environ.get("SUBSMELT_FAKE_WHISPER_QUIET"):
+            print("[00:00:00.000 --> 00:00:01.000]   Hello from whisper.cpp.", flush=True)
+            print("[00:00:01.000 --> 00:00:02.000]   Second cue.", flush=True)
         time.sleep(sleep)
     with wave.open(wav_path, "rb") as wav:
         duration_ms = int(wav.getnframes() / wav.getframerate() * 1000)

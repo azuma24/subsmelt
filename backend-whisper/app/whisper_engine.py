@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 from types import SimpleNamespace
 
-from .engine import TranscriptionCancelled, progress_event
+from .engine import LanguageNotSupportedError, TranscriptionCancelled, progress_event, segment_event
 from .gpu import effective_compute_type, effective_device
 from .model_loader import CudaOutOfMemoryError, _is_cuda_oom, lease
 from .nemotron_languages import normalize_language
-from .schemas import TranscribeRequest
+from .schemas import OpenAIRequest, TranscribeRequest
 from .segments import snap_start_to_words
 
 
@@ -23,15 +24,20 @@ def faster_whisper_transcribe_kwargs(request: TranscribeRequest) -> dict:
     kwargs = {
         "language": None if language in ("", "auto") else language,
         "vad_filter": request.use_vad,
+        "beam_size": request.effective_beam_size,
         # Word timestamps default on: they are what lets cues snap to the
         # moment words are actually spoken — without them the opening segment
         # stretches back to 0:00 over lead-in silence. An explicit advanced
         # option can still turn them off.
         "word_timestamps": options.word_timestamps if options and options.word_timestamps is not None else True,
     }
+    if isinstance(request, OpenAIRequest):
+        if request.task == "translate":
+            kwargs["task"] = "translate"
+        # Temperature zero uses Whisper's normal fallback on low-confidence windows.
+        if request.temperature:
+            kwargs["temperature"] = request.temperature
     if options:
-        if options.beam_size is not None:
-            kwargs["beam_size"] = options.beam_size
         if options.patience is not None:
             kwargs["patience"] = options.patience
         if options.condition_on_previous_text is not None:
@@ -72,8 +78,7 @@ def _iter_segments_with_progress(
 ) -> Generator[dict, None, None]:
     """Drive the faster-whisper segment generator, appending to ``collected``.
 
-    Yields throttled ``progress`` dicts as audio time advances and honours
-    cooperative cancellation.
+    Preview each decoded segment independently of the progress throttle.
     """
     last_emitted = -min_progress_interval
     segment_iterator = iter(segments_iter)
@@ -88,7 +93,11 @@ def _iter_segments_with_progress(
         if is_cancelled is not None and is_cancelled():
             raise TranscriptionCancelled("Transcription cancelled by client")
         collected.append(segment)
-        processed_seconds = float(getattr(segment, "end", 0.0) or 0.0)
+        if preview := segment_event(segment, total_seconds):
+            yield preview
+        processed_seconds = getattr(segment, "end", None)
+        if not isinstance(processed_seconds, (int, float)) or not math.isfinite(processed_seconds):
+            continue
         if processed_seconds - last_emitted >= min_progress_interval:
             last_emitted = processed_seconds
             yield progress_event(processed_seconds, total_seconds)
@@ -110,8 +119,15 @@ def run_raw(
     _require_faster_whisper()
     with lease(request.model, effective_device(request.device), effective_compute_type(request.compute_type)) as model:
         load_ms = round((time.monotonic() - started) * 1000)
+        kwargs = faster_whisper_transcribe_kwargs(request)
+        language = kwargs["language"]
+        supported = getattr(model, "supported_languages", None)
+        if language and supported and language not in supported:
+            raise LanguageNotSupportedError(
+                request.model, language, f"Model {request.model!r} does not support language {language!r}."
+            )
         try:
-            segments_iter, info = model.transcribe(str(audio_path), **faster_whisper_transcribe_kwargs(request))
+            segments_iter, info = model.transcribe(str(audio_path), **kwargs)
         except Exception as exc:
             _raise_if_cuda_oom(exc, request.model)
             raise

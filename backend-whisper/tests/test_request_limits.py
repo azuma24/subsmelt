@@ -115,6 +115,24 @@ class RequestLimitsTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual((status, body["detail"]["code"]), (401, "unauthorized"))
 
+    async def test_openai_endpoints_share_native_protection_before_reading_uploads(self):
+        with mock.patch.dict(os.environ, {"SUBSMELT_WHISPER_TOKEN": "secret"}):
+            for route in ("/v1/models", *main.openai_audio.AUDIO_ROUTES):
+                method = "GET" if route == "/v1/models" else "POST"
+                status, _, body = response(await request(route, method=method, receive=receive_forbidden))
+                self.assertEqual((status, body["error"]["code"]), (401, "unauthorized"))
+        held = main.admission.acquire(1)
+        try:
+            for route in main.openai_audio.AUDIO_ROUTES:
+                headers = ((b"content-length", b"9999999999999"),)
+                status, _, body = response(await request(route, headers=headers, receive=receive_forbidden))
+                self.assertEqual((status, body["error"]["code"]), (413, "upload_too_large"))
+                status, headers, body = response(await request(route, receive=receive_forbidden))
+                self.assertEqual((status, body["error"]["code"]), (503, "backend_busy"))
+                self.assertEqual(headers[b"retry-after"], b"5")
+        finally:
+            held.release()
+
     async def test_declared_large_json_is_rejected_without_receive(self):
         with mock.patch.dict(os.environ, {"SUBSMELT_WHISPER_MAX_JSON_BYTES": "32"}):
             status, _, body = response(
@@ -574,12 +592,42 @@ class RequestLimitsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(main.admission._active, 0)
         self.assertEqual(response(await request("/transcribe/upload", [b"{}"]))[0], 422)
 
+    async def test_health_advertises_host_limits_and_engine_defaults(self):
+        for threads, beam, expected in (("", "", (None, 10)), ("3", "2", (3, 2))):
+            with mock.patch.dict(
+                os.environ, {"SUBSMELT_WHISPER_CPU_THREADS": threads, "SUBSMELT_WHISPER_MAX_BEAM_SIZE": beam}
+            ):
+                status, _, body = response(await request("/health", method="GET"))
+                self.assertEqual(status, 200)
+                caps = body["capabilities"]
+                self.assertEqual((caps["cpuThreads"], caps["maxBeamSize"]), expected)
+
+    async def test_native_uploads_refuse_invalid_beams_before_preflight_without_echoing_input(self):
+        with (
+            mock.patch.dict(os.environ, {"SUBSMELT_WHISPER_MAX_BEAM_SIZE": "3"}),
+            mock.patch.object(main, "validate_upload_request") as validate,
+        ):
+            for route in TRANSCRIBE_ROUTES:
+                for beam in (0, -1, 4, True, 1.5, "2", "private"):
+                    with self.subTest(route=route, beam=beam):
+                        options = {"beam_size": beam, "initial_prompt": "private"}
+                        payload = json.dumps({"advanced_options": options, "allow_unsafe": True}).encode()
+                        upload = multipart().replace(b'{"model":"small"}', payload)
+                        status, _, body = response(await request(route, [upload], headers=MULTIPART))
+                        self.assertEqual(status, 400)
+                        self.assertEqual(body["detail"]["code"], "bad_request")
+                        self.assertIn("1 to 3", body["detail"]["message"])
+                        self.assertNotIn("private", json.dumps(body))
+            validate.assert_not_called()
+
     async def test_invalid_limits_fail_startup_with_variable_name(self):
         for name in (
             "SUBSMELT_WHISPER_MAX_ACTIVE_TRANSCRIPTIONS",
             "SUBSMELT_WHISPER_MAX_JSON_BYTES",
             "SUBSMELT_WHISPER_BUSY_RETRY_AFTER_SECONDS",
             "SUBSMELT_WHISPER_MAX_UPLOAD_MB",
+            "SUBSMELT_WHISPER_CPU_THREADS",
+            "SUBSMELT_WHISPER_MAX_BEAM_SIZE",
         ):
             for value in ("0", "-1", "unlimited"):
                 with self.subTest(name=name, value=value), mock.patch.dict(os.environ, {name: value}):
@@ -601,7 +649,7 @@ class StreamBufferTests(unittest.IsolatedAsyncioTestCase):
                 yield {"type": "progress", "pct": i}
             yield {"type": "result", "content": "terminal subtitle"}
 
-        stream = main._ndjson_stream(generate(), threading.Event())
+        stream = main._event_stream(generate(), threading.Event())
         first = json.loads(await anext(stream))
         await wait(filled)
         # One item is yielded, the queue holds its finite capacity, and one
@@ -623,7 +671,7 @@ class StreamBufferTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 closed.set()
 
-        stream = main._ndjson_stream(generate(), threading.Event(), cleanup=cleaned.set)
+        stream = main._event_stream(generate(), threading.Event(), cleanup=cleaned.set)
         await anext(stream)
         await wait(filled)
         await stream.aclose()
@@ -647,7 +695,7 @@ class StreamBufferTests(unittest.IsolatedAsyncioTestCase):
         reservation = Admission().acquire(1)
         token = current_reservation.set(reservation)
         try:
-            stream = main._ndjson_stream(generate(), cancel, cleanup=cleaned.set)
+            stream = main._event_stream(generate(), cancel, cleanup=cleaned.set)
             reply = main._TranscriptionStreamResponse(stream, cancel)
             with self.assertRaises(ClientDisconnect):
                 await reply({"type": "http", "asgi": {"spec_version": "2.4"}}, receive_forbidden, fail)

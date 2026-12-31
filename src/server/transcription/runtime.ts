@@ -217,6 +217,7 @@ async function transcribeRelayingProgress(
   timeoutSeconds: number,
   observations: {
     onProgress?: (pct: number) => void;
+    onSegment?: TranscribeStreamingOptions["onSegment"];
     onMetrics: NonNullable<TranscribeStreamingOptions["onMetrics"]>;
     audioOnlyUpload: boolean;
     onUploadPrepared: (bytes: number, audioOnly: boolean) => void;
@@ -225,6 +226,7 @@ async function transcribeRelayingProgress(
   return backend.transcribe(request, videoPath, {
     timeoutSeconds,
     signal: run.controller.signal,
+    onSegment: observations.onSegment,
     onProgress({ pct, processedSeconds, totalSeconds }) {
       broadcast("transcription:progress", { path: videoPath, pct, processedSeconds, totalSeconds });
       observations.onProgress?.(pct);
@@ -314,6 +316,7 @@ export interface TranscriptionAttemptOptions {
   overrides?: TranscriptionOverrides;
   settings?: Record<string, string>;
   onProgress?: (pct: number) => void;
+  onSegment?: TranscribeStreamingOptions["onSegment"];
   /** Aborting it cancels the run, as POST /api/transcribe/cancel does. */
   signal?: AbortSignal;
   /**
@@ -433,6 +436,7 @@ class TranscriptionAttempt {
       if (intakeRevision !== undefined) await assertSubtitleIntakeStillMissing(opts.videoPath, intakeRevision);
       return transcribeRelayingProgress(this.ctx.backend, request, opts.videoPath, run, timeoutSeconds, {
         onProgress: opts.onProgress,
+        onSegment: opts.onSegment,
         audioOnlyUpload: this.audioOnlyUpload,
         onMetrics: (metrics) => {
           Object.assign(run.timingsMs, metrics.timingsMs);

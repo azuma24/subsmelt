@@ -51,7 +51,7 @@ def test_render_failure_leaves_raw_words_for_a_format_change(pipeline):
             transcribe.run_transcription(request, media)
     [artifact] = artifacts.glob("*.json")
     raw = transcript_checkpoint.RawTranscript.model_validate_json(artifact.read_bytes())
-    assert raw.version == 1
+    assert raw.version == 2
     assert raw.language == "de"
     assert raw.segments[0].start == 0.0
     assert raw.segments[0].words[0].start == 0.25
@@ -81,6 +81,35 @@ def test_render_timing_includes_segment_processing_on_replay(pipeline, monkeypat
     result = transcribe.run_transcription(request, media)
     assert result["checkpoint_hit"] is True
     assert result["timings_ms"]["render"] == 125
+
+
+@pytest.mark.parametrize("engine", ["whisper", "whispercpp"])
+def test_checkpoints_follow_the_effective_beam_and_ignore_thread_budget(engine, monkeypatch):
+    def key(**advanced):
+        request = TranscribeRequest(input_path="clip.wav", advanced_options=advanced or None)
+        return transcript_checkpoint.checkpoint_key(request, engine, "input", ("model",), None)
+
+    monkeypatch.setenv("SUBSMELT_WHISPER_MAX_BEAM_SIZE", "10")
+    default = key()
+    assert default == key(beam_size=5)
+    monkeypatch.setenv("SUBSMELT_WHISPER_MAX_BEAM_SIZE", "2")
+    limited = key()
+    assert limited != default
+    assert limited == key(beam_size=2)
+    assert limited != key(beam_size=1)
+    monkeypatch.setenv("SUBSMELT_WHISPER_CPU_THREADS", "2")
+    assert key() == limited
+
+
+def test_checkpoint_replays_each_segment_once_without_inventing_progress(pipeline):
+    request, media, _, _, calls = pipeline
+    transcribe.run_transcription(request, media)
+    events = list(transcribe.run_transcription_streaming(request, media))
+    assert [e for e in events if e["type"] not in ("timing", "result")] == [
+        {"type": "segment", "start": 0.25, "end": 1.0, "text": "first cue"}
+    ]
+    assert events[-1]["checkpoint_hit"]
+    assert len(calls) == 1
 
 
 def test_changed_media_model_and_decode_options_invalidate_the_checkpoint(pipeline):

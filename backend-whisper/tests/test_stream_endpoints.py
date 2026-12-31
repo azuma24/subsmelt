@@ -90,7 +90,7 @@ class DisconnectMidStreamTests(unittest.TestCase):
 
         async def client_that_leaves_after_first_line():
             cancel_event = asyncio.Event()
-            stream = main_module._ndjson_stream(slow_generator(cancel_event.is_set), cancel_event, cleanup=cleaned.set)
+            stream = main_module._event_stream(slow_generator(cancel_event.is_set), cancel_event, cleanup=cleaned.set)
             first = await stream.__anext__()
             await stream.aclose()  # the client is gone while a step is executing
             return first
@@ -110,7 +110,7 @@ class DisconnectMidStreamTests(unittest.TestCase):
 
         async def read_all():
             cancel_event = asyncio.Event()
-            stream = main_module._ndjson_stream(failing_generator(), cancel_event, cleanup=cleaned.set)
+            stream = main_module._event_stream(failing_generator(), cancel_event, cleanup=cleaned.set)
             return [line async for line in stream]
 
         lines = asyncio.run(read_all())
@@ -132,7 +132,7 @@ class DisconnectMidStreamTests(unittest.TestCase):
                 yield
 
             async def collect():
-                stream = main_module._ndjson_stream(failing(), asyncio.Event())
+                stream = main_module._event_stream(failing(), asyncio.Event())
                 return [json.loads(line) async for line in stream]
 
             return asyncio.run(collect())
@@ -163,7 +163,7 @@ class DisconnectMidStreamTests(unittest.TestCase):
             raise PermissionError("upload.wav is in use")
 
         async def read_all():
-            stream = main_module._ndjson_stream(one_line(), asyncio.Event(), cleanup=locked_cleanup)
+            stream = main_module._event_stream(one_line(), asyncio.Event(), cleanup=locked_cleanup)
             return [line async for line in stream]
 
         with self.assertLogs("app.main", level="ERROR") as logs:

@@ -28,6 +28,15 @@ function renderPanel(
 
 const WINDOWS_SETTINGS = { transcription_device: "cuda" };
 
+test("readiness shows the native server's CPU and beam limits when advertised", () => {
+  const text = renderPanel({ cpuThreads: 4, maxBeamSize: 10 });
+  assert.match(text, /CPU threads : 4/);
+  assert.match(text, /Maximum beam size : 10/);
+  assert.match(renderPanel({ cpuThreads: null }), /CPU threads : Server default/);
+  assert.doesNotMatch(renderPanel({}), /CPU threads|Maximum beam size/);
+  assert.doesNotMatch(renderPanel({ cpuThreads: -1, maxBeamSize: 0 }), /CPU threads|Maximum beam size/);
+});
+
 test("a Mac backend reads as the chip on Metal with its shared memory", () => {
   const text = renderPanel({
     devices: ["cpu"],

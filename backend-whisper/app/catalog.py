@@ -8,7 +8,7 @@ answers the running part. Nothing else should hard-code a model id.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
 from .nemotron_languages import NEMOTRON_SHORT_CODES
@@ -100,7 +100,8 @@ def _whisper(
         ram_mb=MemoryMb(*ram),
         vram_mb=MemoryMb(*vram),
         languages=languages,
-        supports=_WHISPER_SUPPORTS,
+        # The distilled English and turbo models cannot translate speech to English.
+        supports=replace(_WHISPER_SUPPORTS, translate_task=languages == "all" and model_id != "large-v3-turbo"),
     )
 
 

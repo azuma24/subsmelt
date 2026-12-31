@@ -25,12 +25,12 @@ from .engine import TranscriptionCancelled
 from .gpu import effective_compute_type, effective_device
 from .model_cache import cache_root_from_env
 from .nemotron_languages import map_language, normalize_language
-from .schemas import TranscribeRequest
+from .schemas import TranscribeRequest, WhisperMetrics
 from .version import backend_version
 from .whisper_engine import faster_whisper_transcribe_kwargs
 
 # Bump this when recognition output or its stored representation changes.
-_FORMAT_VERSION = 1
+_FORMAT_VERSION = 2
 _MAX_AGE_S = 30 * 24 * 60 * 60
 _MAX_FILES = 128
 _MAX_BYTES = 256 * 1024 * 1024
@@ -63,6 +63,7 @@ class RawSegment(_StoredModel):
     start: float
     end: float
     words: list[RawWord]
+    metrics: WhisperMetrics | None = None
 
     @classmethod
     def from_segment(cls, segment: object) -> RawSegment:
@@ -71,11 +72,12 @@ class RawSegment(_StoredModel):
             start=segment.start,
             end=segment.end,
             words=[RawWord.from_word(word) for word in (getattr(segment, "words", None) or ())],
+            metrics=WhisperMetrics.from_segment(segment),
         )
 
 
 class RawTranscript(_StoredModel):
-    version: Literal[1]
+    version: Literal[2]
     key: str
     engine: str
     language: str | None
@@ -148,7 +150,7 @@ def _decode_options(request: TranscribeRequest, engine: str) -> dict:
     return {
         "language": normalize_language(request.language) or "auto",
         "initial_prompt": (options.initial_prompt or None) if options else None,
-        "beam_size": options.beam_size if options else None,
+        "beam_size": request.effective_beam_size,
     }
 
 

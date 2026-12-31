@@ -19,6 +19,7 @@ from pathlib import Path
 
 import anyio
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ValidationError
@@ -26,13 +27,16 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
+from starlette.routing import get_route_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from .admission import admission, current_reservation, positive_env, run_blocking, wait_for_cleanup
+from . import openai_audio
+from .admission import admission, current_reservation, run_blocking, wait_for_cleanup
 from .audio import AudioStreamSelectionError
 from .catalog import ADVERTISED_MODELS
 from .engine import EngineUnavailableError, LanguageNotSupportedError, TranscriptionCancelled
 from .gpu import apple_gpu_info, cuda_device_count, effective_device, gpu_info, host_info, total_free_vram_mb
+from .limits import cpu_threads, max_beam_size, positive_env
 from .log_state import get_log_state, log_file_path
 from .model_cache import describe_model_cache
 from .model_loader import (
@@ -75,6 +79,7 @@ from .preflight import (
 )
 from .schemas import (
     HealthResponse,
+    OpenAIRequest,
     TranscribeRequest,
     UploadTranscribeResponse,
 )
@@ -93,7 +98,7 @@ ALLOW_UNSAFE = os.environ.get("SUBSMELT_WHISPER_ALLOW_UNSAFE", "0") == "1"
 USE_FAKE_TRANSCRIBE = os.environ.get("SUBSMELT_WHISPER_FAKE", "0") == "1"
 #: Matches the Node client's upload cap (src/server/transcription/http-upload.ts).
 DEFAULT_MAX_UPLOAD_MB = 5120
-UPLOAD_ROUTES = ("/transcribe/upload", "/transcribe/upload/stream")
+UPLOAD_ROUTES = ("/transcribe/upload", "/transcribe/upload/stream", *openai_audio.AUDIO_ROUTES)
 #: A sender that lost power or its network never closes the connection, and its
 #: upload would hold the transcription slot until a restart.
 UPLOAD_IDLE_SECONDS = 120
@@ -103,6 +108,9 @@ UPLOAD_IDLE_SECONDS = 120
 async def _lifespan(_app: FastAPI):
     _configured_token()  # An invalid mounted auth secret must prevent startup.
     _request_limits()
+    openai_audio.configured_model()
+    cpu_threads()
+    max_beam_size()
     try:
         yield
     finally:
@@ -189,6 +197,12 @@ def _request_limits() -> tuple[int, int, int]:
     )
 
 
+def _refusal(path: str, exc: StarletteHTTPException) -> JSONResponse:
+    if path.startswith("/v1/"):
+        return openai_audio.error_response(exc.status_code, exc.detail, exc.headers)
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
+
+
 class _RequestGate:
     """Authenticate, bound bodies, and reserve work before FastAPI reads them."""
 
@@ -196,18 +210,18 @@ class _RequestGate:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        path = scope.get("path", "").rstrip("/")
+        # Match Starlette's route even when an ASGI mount adds a URL prefix.
+        path = get_route_path(scope).rstrip("/") if scope["type"] == "http" else ""
         upload = path in UPLOAD_ROUTES
-        protected = upload or path == "/models" or path.startswith("/models/")
-        if scope["type"] != "http" or not protected:
+        protected = upload or path in ("/models", "/v1/models") or path.startswith("/models/")
+        if not protected:
             await self.app(scope, receive, send)
             return
         headers = Headers(scope=scope)
         if auth_required() and not _token_matches(
             _presented_token(headers.get("authorization"), headers.get("x-subsmelt-token"))
         ):
-            refusal = _unauthorized()
-            await JSONResponse({"detail": refusal.detail}, status_code=401)(scope, receive, send)
+            await _refusal(path, _unauthorized())(scope, receive, send)
             return
         active_limit, json_limit, retry_after = _request_limits()
         limit_bytes = _max_upload_mb() * 1024 * 1024 if upload else json_limit
@@ -221,21 +235,20 @@ class _RequestGate:
         )
         length = headers.get("content-length", "")
         if length.isdigit() and int(length) > limit_bytes:
-            await JSONResponse({"detail": too_large.detail}, status_code=413)(scope, receive, send)
+            await _refusal(path, too_large)(scope, receive, send)
             return
         transcription = upload and scope["method"] == "POST"
         reservation = admission.acquire(active_limit) if transcription else None
         if transcription and reservation is None:
-            await JSONResponse(
-                {
-                    "detail": {
-                        "code": "backend_busy",
-                        "message": "Whisper backend is busy; retry after the current transcription finishes",
-                    }
-                },
+            busy = HTTPException(
                 status_code=503,
+                detail={
+                    "code": "backend_busy",
+                    "message": "Whisper backend is busy; retry after the current transcription finishes",
+                },
                 headers={"Retry-After": str(retry_after)},
-            )(scope, receive, send)
+            )
+            await _refusal(path, busy)(scope, receive, send)
             return
         received = 0
         exceeded = False
@@ -268,7 +281,7 @@ class _RequestGate:
                 # Multipart parsing maps its cleanup exception to 400. Preserve
                 # the public 413 contract after the parser has closed its files.
                 if message["type"] == "http.response.start":
-                    await JSONResponse({"detail": too_large.detail}, status_code=413)(scope, receive, send)
+                    await _refusal(path, too_large)(scope, receive, send)
             else:
                 await send(message)
 
@@ -332,10 +345,17 @@ class _UploadRoute(APIRoute):
                 await wait_for_cleanup(asyncio.create_task(parse_form()), cancel_receive)
                 parsing = False
                 return await handler(request)
-            except BaseException:
+            except BaseException as exc:
                 # A final body chunk can finish parsing without another receive.
                 with anyio.CancelScope(shield=True):
                     await wait_for_cleanup(asyncio.create_task(request.close()))
+                if self.path in openai_audio.AUDIO_ROUTES:
+                    if isinstance(exc, StarletteHTTPException):
+                        return _refusal(self.path, exc)
+                    if isinstance(exc, RequestValidationError):
+                        return openai_audio.error_response(
+                            400, {"message": "A multipart audio file and model are required."}
+                        )
                 raise
 
         return handle_upload
@@ -363,8 +383,10 @@ def capabilities() -> dict:
         # SubSmelt readiness panel can show the server version and transport.
         "version": backend_version(),
         "transportModes": TRANSPORT_MODES,
+        "liveText": True,
+        "openaiAudio": True,
         # authRequired tells the client a shared-secret token must be sent on
-        # the gated routes (/models and /transcribe/upload). It is
+        # the gated routes (/models, /transcribe/upload and /v1). It is
         # surfaced via /health (which stays open) so an unauthenticated
         # reachability check can still learn a token is needed.
         "authRequired": auth_required(),
@@ -375,6 +397,8 @@ def capabilities() -> dict:
         "nemoSpeech": {"available": nemo_speech_availability()[0], "version": nemo_speech_version()},
         "devices": devices,
         "computeTypes": compute_types,
+        "cpuThreads": cpu_threads(),
+        "maxBeamSize": max_beam_size(),
         # The Apple GPU is listed here only; gpu_info() stays NVIDIA-only so the
         # VRAM preflight never gates a Mac, where memory is shared with the CPU.
         "gpus": gpu_info() + apple_gpu_info(),
@@ -577,8 +601,10 @@ STREAM_BUFFER_EVENTS = 16
 
 
 class _TranscriptionStreamResponse(StreamingResponse):
+    media_type = "application/x-ndjson"
+
     def __init__(self, stream: AsyncIterator[bytes], cancel_event: threading.Event, **kwargs) -> None:
-        super().__init__(stream, media_type="application/x-ndjson", **kwargs)
+        super().__init__(stream, **kwargs)
         self.cancel_event = cancel_event
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -590,10 +616,12 @@ class _TranscriptionStreamResponse(StreamingResponse):
             await self.body_iterator.aclose()
 
 
-def _ndjson_stream(
+def _event_stream(
     gen: Iterator[dict],
     cancel_event: threading.Event,
     cleanup: Callable[[], None] | None = None,
+    *,
+    sse: bool = False,
 ) -> AsyncIterator[bytes]:
     """A bounded, lossless bridge whose worker owns generator and file cleanup."""
     loop = asyncio.get_running_loop()
@@ -665,12 +693,18 @@ def _ndjson_stream(
         raise
 
     async def forward() -> AsyncIterator[bytes]:
+        first = True
         try:
             while True:
                 item = await queue.get()
                 if item is done:
                     break
-                yield (json.dumps(item) + "\n").encode("utf-8")
+                if sse:
+                    yield openai_audio.sse_frame(item, first)
+                    if item["type"] == "segment":
+                        first = False
+                else:
+                    yield (json.dumps(item) + "\n").encode("utf-8")
         finally:
             cancel_event.set()
 
@@ -831,9 +865,13 @@ def parse_upload_request(request_json: str, input_path: str) -> TranscribeReques
     try:
         return TranscribeRequest(**data)
     except ValidationError as exc:
+        errors = exc.errors(include_input=False, include_context=False, include_url=False)
+        message = "Invalid transcribe request"
+        if any(error["loc"] == ("advanced_options", "beam_size") for error in errors):
+            message = f"Beam size must be an integer from 1 to {max_beam_size()}"
         raise HTTPException(
             status_code=400,
-            detail={"code": "bad_request", "message": "Invalid transcribe request", "errors": exc.errors()},
+            detail={"code": "bad_request", "message": message, "errors": errors},
         ) from exc
 
 
@@ -961,29 +999,36 @@ async def transcribe_upload(
     _auth: None = Depends(require_token),
 ) -> UploadTranscribeResponse:
     """Transcribe uploaded media and return the subtitle content."""
-    return await run_blocking(_transcribe_upload, file, request)
+    return UploadTranscribeResponse(**await run_blocking(_transcribe_upload, file, request))
 
 
-def _transcribe_upload(file: UploadFile, request: str) -> UploadTranscribeResponse:
+def _prepare_upload(
+    file: UploadFile, request: str | OpenAIRequest, tmp_dir: Path
+) -> tuple[Path, TranscribeRequest, dict, str]:
+    digest = hashlib.sha256()
+    started = time.monotonic()
+    saved = _save_upload(file, tmp_dir, digest.update)
+    timings = {"uploadSave": elapsed_ms(started)}
+    started = time.monotonic()
+    parsed = (
+        parse_upload_request(request, str(saved))
+        if isinstance(request, str)
+        else request.model_copy(update={"input_path": str(saved)})
+    )
+    validate_upload_request(parsed, saved.stat().st_size // (1024 * 1024), tmp_dir)
+    timings["backendPreflight"] = elapsed_ms(started)
+    return saved, parsed, timings, digest.hexdigest()
+
+
+def _transcribe_upload(file: UploadFile, request: str | OpenAIRequest) -> dict:
     with tempfile.TemporaryDirectory(prefix="subsmelt-upload-") as tmp:
-        tmp_dir = Path(tmp)
-        digest = hashlib.sha256()
-        started = time.monotonic()
-        saved = _save_upload(file, tmp_dir, digest.update)
-        timings = {"uploadSave": elapsed_ms(started)}
-        started = time.monotonic()
-        upload_size_mb = int(saved.stat().st_size / 1024 / 1024)
-        parsed = parse_upload_request(request, str(saved))
-        validate_upload_request(parsed, upload_size_mb, tmp_dir)
-        timings["backendPreflight"] = elapsed_ms(started)
+        saved, parsed, timings, digest = _prepare_upload(file, request, Path(tmp))
         try:
             if USE_FAKE_TRANSCRIBE:
-                result = fake_transcribe_for_tests(saved, parsed)
-            else:
-                result = run_transcription(parsed, saved, input_digest=digest.hexdigest(), initial_timings=timings)
+                return fake_transcribe_for_tests(saved, parsed)
+            return run_transcription(parsed, saved, input_digest=digest, initial_timings=timings)
         except Exception as exc:
             raise _map_transcription_error(exc) from exc
-        return UploadTranscribeResponse(**result)
 
 
 def _upload_stream_response(
@@ -1006,9 +1051,12 @@ def _upload_stream_response(
             input_digest=input_digest,
             initial_timings=timings,
         )
-    stream = _ndjson_stream(gen, cancel_event, cleanup=tmp_ctx.cleanup)
+    sse = isinstance(parsed, OpenAIRequest)
+    stream = _event_stream(gen, cancel_event, cleanup=tmp_ctx.cleanup, sse=sse)
     headers = {"Server-Timing": f"preflight;dur={timings['backendPreflight']}, save;dur={timings.get('uploadSave', 0)}"}
-    return _TranscriptionStreamResponse(stream, cancel_event, headers=headers)
+    headers.update({"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    media_type = "text/event-stream" if sse else "application/x-ndjson"
+    return _TranscriptionStreamResponse(stream, cancel_event, headers=headers, media_type=media_type)
 
 
 @app.post("/transcribe/upload/stream")
@@ -1017,27 +1065,49 @@ async def transcribe_upload_stream(
     request: str = Form(...),
     _auth: None = Depends(require_token),
 ) -> StreamingResponse:
-    """Streaming upload transport: NDJSON progress then a terminal content result.
+    """Streaming upload transport: NDJSON progress and previews, then a terminal result.
 
     Validation (400/409/422) happens BEFORE the stream opens. The uploaded media
     is saved to a temp dir that is removed when the stream finishes — including on
     client disconnect (cooperative cancel).
     """
+    return await _stream_upload(file, request)
+
+
+async def _stream_upload(file: UploadFile, request: str | OpenAIRequest) -> StreamingResponse:
     tmp_ctx = tempfile.TemporaryDirectory(prefix="subsmelt-upload-")
-    tmp_dir = Path(tmp_ctx.name)
     try:
-        # Copying a multi-GB upload and the preflight probes are blocking work;
-        # run them on the threadpool so the loop keeps serving other clients.
-        digest = hashlib.sha256()
-        started = time.monotonic()
-        saved = await run_blocking(_save_upload, file, tmp_dir, digest.update)
-        timings = {"uploadSave": elapsed_ms(started)}
-        started = time.monotonic()
-        upload_size_mb = int(saved.stat().st_size / 1024 / 1024)
-        parsed = parse_upload_request(request, str(saved))
-        await run_blocking(validate_upload_request, parsed, upload_size_mb, tmp_dir)
-        timings["backendPreflight"] = elapsed_ms(started)
+        saved, parsed, timings, digest = await run_blocking(_prepare_upload, file, request, Path(tmp_ctx.name))
     except BaseException:
         tmp_ctx.cleanup()
         raise
-    return _upload_stream_response(saved, parsed, tmp_ctx, timings, digest.hexdigest())
+    return _upload_stream_response(saved, parsed, tmp_ctx, timings, digest)
+
+
+@app.get("/v1/models")
+def openai_models(_auth: None = Depends(require_token)) -> dict:
+    """List installed speech models without disclosing host paths."""
+    return openai_audio.model_list()
+
+
+@app.post("/v1/audio/transcriptions")
+@app.post("/v1/audio/translations")
+async def openai_speech(
+    request: Request,
+    file: UploadFile = File(...),
+    model: str = Form(...),
+    _auth: None = Depends(require_token),
+) -> Response:
+    """Transcribe audio or translate it to English with a local model."""
+    if file.size == 0:
+        raise HTTPException(400, {"message": "The audio file is empty.", "param": "file"})
+    parsed = await run_blocking(
+        openai_audio.parse_form, await request.form(), request.url.path.endswith("/translations")
+    )
+    if parsed.stream:
+        return await _stream_upload(file, parsed)
+
+    def recognize() -> Response:
+        return openai_audio.response(parsed, _transcribe_upload(file, parsed))
+
+    return await run_blocking(recognize)

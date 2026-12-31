@@ -9,6 +9,7 @@ import { useJobActions } from "../../hooks/useJobActions";
 import { useToast } from "../../ui/Toast";
 import { Icon } from "../../ui/Icon";
 import { RowActionsMenu } from "../../ui/RowActionsMenu";
+import { LiveTranscript } from "../whisper/LiveTranscript";
 import { TranslateFileForm } from "./TranslateFileForm";
 import {
   isManualTranscriptionBusy,
@@ -120,6 +121,7 @@ export function TranscribeBlock({ enabled, progress, onTranscribe, onCancel }: T
           />
         </div>
       )}
+      {progress?.stage === "transcribing" && progress.liveSegment && <LiveTranscript segment={progress.liveSegment} />}
     </section>
   );
 }

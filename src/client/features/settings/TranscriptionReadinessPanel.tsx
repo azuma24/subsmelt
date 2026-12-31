@@ -37,6 +37,10 @@ function list(values: string[] | undefined, unknownLabel: string): string {
   return values?.length ? values.join(", ") : unknownLabel;
 }
 
+function positiveLimit(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 function modelRequirements(model: string) {
   return MODEL_RAM_MB[model.toLowerCase()] ?? MODEL_RAM_MB.small;
 }
@@ -292,6 +296,20 @@ function WhisperDetails({ settings, health }: { settings: Record<string, unknown
               {t("settings.transcription.readiness.computeTypes")}:{" "}
               <span className="text-text">{list(capabilities?.computeTypes, unknownLabel)}</span>
             </div>
+            {(capabilities?.cpuThreads === null || positiveLimit(capabilities?.cpuThreads)) && (
+              <div>
+                {t("settings.transcription.readiness.cpuThreads")}:{" "}
+                <span className="text-text">
+                  {capabilities.cpuThreads ?? t("settings.transcription.serverDefault")}
+                </span>
+              </div>
+            )}
+            {positiveLimit(capabilities?.maxBeamSize) && (
+              <div>
+                {t("settings.transcription.readiness.maxBeamSize")}:{" "}
+                <span className="text-text">{capabilities.maxBeamSize}</span>
+              </div>
+            )}
             <div>
               {t("settings.transcription.readiness.vad")}:{" "}
               <span className="text-text">

@@ -33,11 +33,12 @@ import { useModelGate } from "./useModelGate";
 import { RunOptionsSection } from "./RunOptionsSection";
 import { AutoTranscriptionControl } from "./AutoTranscriptionControl";
 import { LibraryPicker } from "./LibraryPicker";
+import { LiveTranscript } from "./LiveTranscript";
 import { AudioTrackPicker } from "./AudioTrackPicker";
 import { TranscriptionProcessingPanel } from "./TranscriptionProcessingPanel";
 import { InlineError, LoadRegion } from "../../ui/QueryState";
 
-import { descriptorsFrom, transcriptionHost } from "./whisper-shared";
+import { baseName, descriptorsFrom, transcriptionHost } from "./whisper-shared";
 import { PageHeader } from "../../ui/primitives";
 import { Icon } from "../../ui/Icon";
 import { cancellableBatchIds } from "./work-batch.js";
@@ -490,6 +491,11 @@ export function WhisperPage() {
                       />
                     )}
                   </div>
+                )}
+                {activeWork.map((item) =>
+                  item.status === "running" && item.liveSegment ? (
+                    <LiveTranscript key={item.id} name={baseName(item.input)} segment={item.liveSegment} />
+                  ) : null,
                 )}
                 <LibraryPicker
                   libraryQuery={libraryQuery}

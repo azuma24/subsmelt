@@ -94,6 +94,28 @@ test("ScribeCrate offers language and file selection without the Whisper model c
   }
 });
 
+test("Transcribe shows only the active file's latest speech, escaped and timed, even before opening its folder", () => {
+  const active = { kind: "file", status: "running", id: "active", input: "/media/Show/Story.mkv", batchId: "a" };
+  const liveSegment = { start: 65.25, end: 66, text: "Look <here>!" };
+  const page = renderPage(<WhisperPage />, [
+    [["settings"], { transcription_enabled: "1", transcription_backend_url: "http://whisper:8000" }],
+    [["library"], { files: [], newJobs: 0, totalSubtitles: 0 }],
+    [
+      ["transcription-work"],
+      {
+        items: [
+          { ...active, liveSegment },
+          { ...active, id: "old", status: "cancelled", liveSegment: { ...liveSegment, text: "discarded" } },
+        ],
+      },
+    ],
+    emptyHistory,
+  ]);
+  assert.match(page.text, /Live transcript 00:01:05 Story.mkv Look <here>!/);
+  assert.match(page.html, /Look &lt;here&gt;!/);
+  assert.doesNotMatch(page.text, /discarded/);
+});
+
 test("an active batch can be cancelled on opening Transcribe without any selection", () => {
   const page = renderPage(<WhisperPage />, [
     [["settings"], { transcription_enabled: "1", transcription_backend_url: "http://whisper:8000" }],

@@ -1,5 +1,5 @@
 """The whisper.cpp engine runner: ``whisper-cli`` as one child process per
-transcription. The binary picks Metal itself; progress arrives on stderr and
+transcription. Progress arrives on stderr, provisional cues on stdout, and
 the finished transcript as one JSON document beside a ``-of`` prefix."""
 
 from __future__ import annotations
@@ -12,11 +12,12 @@ import select
 import subprocess
 import tempfile
 import wave
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
-from .engine import TranscriptionCancelled, progress_event
+from .engine import TranscriptionCancelled, progress_event, segment_event
+from .limits import cpu_threads
 from .model_loader import lease
 from .nemotron_languages import normalize_language
 from .schemas import TranscribeRequest
@@ -25,12 +26,9 @@ from .whispercpp_runtime import WhisperCppHandle
 from .word_timing import Word
 
 POLL_S = 0.2
-# Child output is decoded as UTF-8 whatever the locale: whisper-cli echoes file
-# paths, and a non-ASCII temp path in the system codepage would otherwise abort
-# the run with a decode error instead of a transcript.
-_TEXT_OUTPUT = {"text": True, "encoding": "utf-8", "errors": "replace"}
-
-_PROGRESS = re.compile(r"progress\s*=\s*([0-9.]+)\s*%")
+_PROGRESS = re.compile(r"progress\s*=\s*(\d+(?:\.\d+)?)\s*%")
+_CLOCK = r"(\d{2,}:[0-5]\d:[0-5]\d\.\d{3})"
+_PREVIEW = re.compile(rf"^\[{_CLOCK} --> {_CLOCK}\]\s*(.*)$")
 
 
 def wav_duration(path: Path) -> float:
@@ -38,7 +36,9 @@ def wav_duration(path: Path) -> float:
         return wav.getnframes() / wav.getframerate()
 
 
-def _command(handle: WhisperCppHandle, wav: Path, language: str, out_prefix: Path, options) -> list[str]:
+def _command(
+    handle: WhisperCppHandle, wav: Path, language: str, out_prefix: Path, request: TranscribeRequest
+) -> list[str]:
     command = [
         str(handle.binary),
         "-m",
@@ -47,53 +47,73 @@ def _command(handle: WhisperCppHandle, wav: Path, language: str, out_prefix: Pat
         str(wav),
         "-l",
         language,
+        "-bs",
+        str(request.effective_beam_size),
         "-ojf",
         "-pp",
         "-of",
         str(out_prefix),
     ]
-    if options:
-        if options.initial_prompt:
-            command += ["--prompt", options.initial_prompt]
-        if options.beam_size is not None:
-            command += ["-bs", str(options.beam_size)]
+    threads = cpu_threads()
+    if threads is not None:
+        command += ["-t", str(threads)]
+    options = request.advanced_options
+    if options and options.initial_prompt:
+        command += ["--prompt", options.initial_prompt]
     return command
 
 
-def _stream_stderr(proc: subprocess.Popen, is_cancelled: Callable[[], bool] | None) -> Generator[float, None, str]:
-    """Yield each progress percent the child prints; the generator's return
-    value is the full stderr text.
+def _seconds(clock: str) -> float:
+    hours, minutes, seconds = clock.split(":")
+    return float(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
-    The reader waits on select with a timeout so a cancel is honoured within
-    ``POLL_S`` even when the child prints nothing for a while. whisper-cli only
-    runs where a POSIX shell does, so select is safe here.
-    """
-    chunks: list[str] = []
-    stream = proc.stderr
-    assert stream is not None
-    while True:
-        ready, _, _ = select.select([stream], [], [], POLL_S)
-        if not ready:
-            if is_cancelled is not None and is_cancelled():
+
+def _cli_lines(proc: subprocess.Popen, is_cancelled: Callable[[], bool] | None) -> Iterator[tuple[bool, str]]:
+    """Drain both pipes without blocking cancellation on partial lines."""
+    pending = {proc.stdout: b"", proc.stderr: b""}
+    while pending:
+        ready, _, _ = select.select(list(pending), [], [], POLL_S)
+        if is_cancelled is not None and is_cancelled():
+            raise TranscriptionCancelled("Transcription cancelled by client")
+        for pipe in ready:
+            chunk = pipe.read1(8192)
+            lines = (pending.pop(pipe) + chunk).split(b"\n")
+            if chunk:
+                pending[pipe] = lines.pop()
+            for raw in lines:
+                if raw:
+                    yield pipe is proc.stderr, raw.decode("utf-8", errors="replace").strip()
+
+
+def _stream_cli(
+    command: list[str], duration: float, is_cancelled: Callable[[], bool] | None, min_progress_interval: float
+) -> Generator[dict, None, bool]:
+    """Read progress from stderr and timed text from stdout. Never log speech."""
+    last = -min_progress_interval
+    previewed = False
+    stderr = ""
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        try:
+            for is_stderr, line in _cli_lines(proc, is_cancelled):
+                if is_stderr:
+                    stderr = (stderr + line + "\n")[-500:]
+                    if match := _PROGRESS.search(line):
+                        seconds = float(match[1]) / 100.0 * duration
+                        if seconds - last >= min_progress_interval:
+                            last = seconds
+                            yield progress_event(seconds, duration)
+                elif match := _PREVIEW.match(line):
+                    cue = SimpleNamespace(start=_seconds(match[1]), end=_seconds(match[2]), text=match[3])
+                    if preview := segment_event(cue, duration):
+                        previewed = True
+                        yield preview
+            if proc.wait() != 0:
+                raise RuntimeError(f"whisper-cli exited with code {proc.returncode}: {stderr.strip()}")
+        finally:
+            # A disconnected reader may close the generator at any yield.
+            if proc.poll() is None:
                 proc.kill()
-                proc.communicate()
-                raise TranscriptionCancelled("Transcription cancelled by client")
-            continue
-        line = stream.readline()
-        if line:
-            chunks.append(line)
-            found = _PROGRESS.search(line)
-            if found:
-                yield float(found.group(1))
-            continue
-        break
-    chunks.append(stream.read() or "")
-    if is_cancelled is not None and is_cancelled():
-        proc.kill()
-        proc.communicate()
-        raise TranscriptionCancelled("Transcription cancelled by client")
-    proc.communicate()
-    return "".join(chunks)
+    return previewed
 
 
 def _token_words(tokens: list, text: str) -> tuple[Word, ...]:
@@ -173,31 +193,18 @@ def run_raw(
     with lease(request.model, "", "") as handle:
         with tempfile.TemporaryDirectory(prefix="subsmelt-whispercpp-") as tmp:
             out_prefix = Path(tmp) / "out"
-            command = _command(handle, audio_path, language, out_prefix, request.advanced_options)
-            proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **_TEXT_OUTPUT)
-            # Progress arrives as a percent of the audio; the pipeline expects
-            # seconds, throttled to one event per min_progress_interval.
-            last = -min_progress_interval
-            stderr = ""
-            stream = _stream_stderr(proc, is_cancelled)
-            while True:
-                try:
-                    pct = next(stream)
-                except StopIteration as done:
-                    stderr = done.value or ""
-                    break
-                seconds = pct / 100.0 * duration
-                if seconds - last >= min_progress_interval:
-                    last = seconds
-                    yield progress_event(seconds, duration)
-            if proc.returncode != 0:
-                raise RuntimeError(f"whisper-cli exited with code {proc.returncode}: {stderr.strip()[-500:]}")
+            command = _command(handle, audio_path, language, out_prefix, request)
+            previewed = yield from _stream_cli(command, duration, is_cancelled, min_progress_interval)
             try:
                 data = json.loads(Path(f"{out_prefix}.json").read_text(encoding="utf-8", errors="surrogateescape"))
             except (OSError, ValueError):
-                raise RuntimeError(f"whisper-cli exited with code {proc.returncode} without a JSON result") from None
+                raise RuntimeError("whisper-cli exited without a JSON result") from None
     result = data.get("result") or {}
     raw_segments = _segments_from(data, with_words=True)
+    if not previewed:
+        for segment in raw_segments:
+            if preview := segment_event(segment, duration):
+                yield preview
     return raw_segments, SimpleNamespace(language=result.get("language"), duration=duration, raw_segments=raw_segments)
 
 

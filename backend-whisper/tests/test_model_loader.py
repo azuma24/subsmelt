@@ -82,6 +82,16 @@ class GetWhisperModelTests(unittest.TestCase):
         seed_whisper_metadata(snap)
         return snap
 
+    def test_cpu_thread_override_reaches_the_model_and_changes_its_cache_key(self):
+        with mock.patch.dict(os.environ, {"SUBSMELT_WHISPER_CPU_THREADS": ""}):
+            first = model_loader.get_whisper_model("tiny", "cpu", "int8")
+            self.assertEqual(self._captured["kwargs"]["cpu_threads"], 0)
+            os.environ["SUBSMELT_WHISPER_CPU_THREADS"] = "3"
+            second = model_loader.get_whisper_model("tiny", "cpu", "int8")
+            self.assertIsNot(second, first)
+            self.assertEqual(self._captured["kwargs"]["cpu_threads"], 3)
+            self.assertIs(second, model_loader.get_whisper_model("tiny", "cpu", "int8"))
+
     def test_loads_from_resolved_snapshot_hub_layout(self):
         snap = self._seed("tiny", layout="hub")
         model_loader.get_whisper_model("tiny", "cpu", "int8")

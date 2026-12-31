@@ -1,3 +1,4 @@
+import type { LiveTranscriptionSegment } from "../../../shared/transcription";
 import type { ManualTranscriptionStage, TranscribePostAction } from "../../types";
 
 // Re-exported so consumers of this module get the stage/action pair from one place.
@@ -10,6 +11,7 @@ export interface ManualTranscriptionProgress {
   // Real per-segment completion percentage (0-100) sourced from the backend's
   // transcription:progress SSE events. Undefined until the first event arrives.
   pct?: number;
+  liveSegment?: LiveTranscriptionSegment;
 }
 
 type ManualTranscriptionEvent =

@@ -36,15 +36,48 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001
 | `POST /models/download/{id}/cancel` | token | Cancel one download. |
 | `DELETE /models/{model}` | token | Delete a downloaded model. |
 | `POST /transcribe/upload` | token | Transcribe an uploaded file and return the subtitle in one JSON response. |
-| `POST /transcribe/upload/stream` | token | The same, with NDJSON progress lines before a final `result` or `error` line. |
+| `POST /transcribe/upload/stream` | token | Stream NDJSON progress and provisional text before the final `result` or `error`. |
+| `GET /v1/models` | token | List installed, available speech models and the `whisper-1` alias when available. |
+| `POST /v1/audio/transcriptions` | token | Transcribe an uploaded file in its original language. |
+| `POST /v1/audio/translations` | token | Translate speech into English with a multilingual Whisper model. |
 
-The transcribe routes take a multipart form with two fields. `file` holds the media. `request` holds a JSON object with the options: `model`, `language`, `output_format` (`srt`, `vtt`, `txt`, or `ass`), `device`, `compute_type`, `use_vad`, `audio_stream_index`, `subtitle_quality`, `advanced_options`, `chinese_script`, `force_recognition`, and `allow_unsafe`.
+Both `/transcribe/upload` routes take a multipart form with two fields. `file` holds the media. `request` holds a JSON object with `model`, `language`, `output_format` (`srt`, `vtt`, `txt`, or `ass`), `device`, `compute_type`, `use_vad`, `audio_stream_index`, `subtitle_quality`, `advanced_options`, `chinese_script`, `force_recognition`, and `allow_unsafe`.
 
 Before any work starts, a transcription request is refused with:
 
 - 400 `bad_request` when the `request` JSON is invalid.
 - 409 `model_not_downloaded` when the model is not downloaded. The backend never downloads a model on its own.
 - 422 `insufficient_ram`, `insufficient_vram`, `insufficient_disk`, or `ffmpeg_missing` when the host cannot run the job. `allow_unsafe: true` skips this check. A reading the backend cannot take, such as free disk space on an unreadable mount, does not refuse the job.
+
+## Live text
+
+When `GET /health` reports `capabilities.liveText`, the native upload stream sends provisional `segment` events with times in seconds. A typical line looks like this.
+
+```json
+{"type":"segment","start":1.2,"end":3.4,"text":"The first line of speech."}
+```
+
+Faster-whisper sends each decoded segment. Nemotron sends the lines from each completed chunk. On macOS, whisper.cpp sends timestamped lines as the CLI prints them. A quiet CLI may only supply text when it finishes. Cached jobs replay their segments. This works on uploaded files and does not open a microphone.
+
+The app keeps only the latest preview per active file in memory for **Transcribe** and **Library**. Timings, line breaks and spelling can change during processing. Use the terminal `result` to write subtitles. Clients can ignore any event type they do not recognize.
+
+## OpenAI-compatible speech API
+
+When `capabilities.openaiAudio` is true, set your client's base URL to the speech server with a `/v1` suffix, such as `http://127.0.0.1:8001/v1`. Use the SubSmelt backend token as the API key. Recognition runs on that host. No OpenAI account is needed.
+
+```bash
+curl --fail-with-body http://127.0.0.1:8001/v1/audio/transcriptions \
+  -H "Authorization: Bearer $SUBSMELT_WHISPER_TOKEN" \
+  -F file=@clip.wav -F model=whisper-1 -F response_format=verbose_json \
+  -F 'timestamp_granularities[]=word'
+```
+
+Upload `file` and `model` as multipart fields. Download the model in SubSmelt first. Choose an ID from `GET /v1/models`, or use `whisper-1` to select `small` when installed, then the first available model in catalog order. Set `SUBSMELT_WHISPER_OPENAI_MODEL` to pin the alias to a managed model ID. A missing pinned model returns HTTP 409. For English translation, select a multilingual faster-whisper model such as `small` or `large-v3`. Turbo, English-only, and Nemotron models reject translation.
+
+- Omit `language` to detect speech automatically. Optional fields include `prompt`, `temperature` (0–1 for faster-whisper), and the `beam` extension. At zero, faster-whisper uses its usual low-confidence fallback.
+- Choose `response_format=json` (default), `text`, `srt`, `vtt` or `verbose_json`. Verbose responses include timed segments. Add `timestamp_granularities[]=word` for measured word times. Decoder metrics such as token IDs and confidence scores are available with faster-whisper.
+- For live updates use `stream=true` with JSON. The server sends SSE `transcript.text.delta` events, then `transcript.text.done` with the final text and a `[DONE]` marker. An error ends the stream without a successful final event.
+- These routes share authentication, upload limits, available transcription slots, resource checks and checkpoints with the native API. Errors use the OpenAI `error` object. File paths, device overrides and `allow_unsafe` are rejected here.
 
 ## Prompt and spelling hints
 
@@ -93,14 +126,18 @@ The backend has no queue. Health, logs, and model management stay available whil
 | `SUBSMELT_WHISPER_BUSY_RETRY_AFTER_SECONDS` | `5` | The `Retry-After` value on a busy response |
 | `SUBSMELT_WHISPER_MAX_JSON_BYTES` | `1048576` | Largest JSON body on a protected route |
 | `SUBSMELT_WHISPER_MAX_UPLOAD_MB` | `5120` | Largest upload in MiB, multipart overhead included |
+| `SUBSMELT_WHISPER_CPU_THREADS` | engine default | CPU threads per faster-whisper worker or whisper.cpp process. Nemotron manages its own threads. |
+| `SUBSMELT_WHISPER_MAX_BEAM_SIZE` | `10` | Largest accepted `advanced_options.beam_size` on native uploads or `beam` on the speech API. |
 
 Each limit must be a positive integer. An invalid value stops startup with an error that names the variable. Run one server process per GPU, because each process has its own limit and its own model cache.
+
+Set these variables on the speech server and restart it. `GET /health` reports `capabilities.cpuThreads` (`null` for the engine default) and `capabilities.maxBeamSize`. When the client omits the beam size, the server uses 5 or the configured limit, whichever is smaller. An explicit value outside the allowed range returns HTTP 400 even when other safety checks are disabled.
 
 The backend checks the token before it reads a body. An oversized JSON body gets 413 `json_too_large`, and an oversized upload gets 413 `upload_too_large`.
 
 ## Recognition checkpoints
 
-The backend saves the raw recognition output, with the detected language and word timings, before it renders subtitles. A retry with the same media, model, and recognition options reuses it, even when the subtitle format changed. Set `force_recognition: true` in the request to recognize again.
+The backend saves the raw recognition output, detected language, word timings and available decoder measurements before it renders subtitles. A retry with the same media, model, and recognition options reuses it, even when the subtitle format changed. Speech translation has a separate checkpoint. Set `force_recognition: true` in a native request to recognize again.
 
 Checkpoints live in `subsmelt-transcripts` under the model cache. Set `SUBSMELT_WHISPER_CHECKPOINT_DIR` to use another directory, or `SUBSMELT_WHISPER_CHECKPOINTS=0` to turn them off. The backend ignores entries older than 30 days and keeps at most 128 entries and 256 MiB.
 

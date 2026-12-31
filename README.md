@@ -168,6 +168,12 @@ NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
 Speech-to-text models**, then set **Backend URL** and **Backend token** on the
 same page.
 
+With the current source builds of the app and backend, **Transcribe** and the
+selected video in **Library** show the latest line while a file is being
+recognized. Only the final result is saved as subtitles. Older backends still
+show progress. The [backend guide](backend-whisper/README.md) covers CPU
+threads, beam limits, and the local OpenAI-compatible speech API.
+
 SubSmelt wraps long lines in new SRT and VTT transcripts using the spoken
 language, including when Whisper detects it automatically. For a second pass
 on recognition errors, turn on **Settings → Translation Engine → Advanced →

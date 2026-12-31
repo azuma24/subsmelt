@@ -86,6 +86,7 @@ class NemotronApiTests(unittest.TestCase):
         self.assertEqual(
             [line for line in lines if line["type"] != "timing"],
             [
+                {"type": "segment", "start": 0.0, "end": 2.9, "text": "word0 word1 word2 word3 word4 word5"},
                 {"type": "progress", "processedSeconds": 3.0, "totalSeconds": 3.0, "pct": 100.0},
                 {
                     "type": "result",

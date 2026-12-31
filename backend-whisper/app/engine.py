@@ -1,7 +1,7 @@
 """Vocabulary shared by the transcription pipeline and every engine runner.
 
 An engine runner is a generator ``(request, audio_path, is_cancelled,
-min_progress_interval)`` that yields progress dicts and returns
+min_progress_interval)`` that yields progress and provisional segment dicts and returns
 ``(segments, info)``: segments with ``start``, ``end`` and ``text``, info with
 ``language`` and ``duration``. This module holds only what runners and their
 caller both need, so it imports nothing from the rest of the app.
@@ -9,6 +9,10 @@ caller both need, so it imports nothing from the rest of the app.
 
 from __future__ import annotations
 
+import html
+import math
+import re
+import unicodedata
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Protocol
@@ -47,6 +51,31 @@ class EngineRunner(Protocol):
         is_cancelled: Callable[[], bool] | None,
         min_progress_interval: float,
     ) -> Generator[dict, None, tuple[list, object]]: ...
+
+
+_CUE_TAG = re.compile(r"</?(?:b|i|u|s|font|c|v|lang|ruby|rt)(?=[\s.>])[^>]*>|<(?:\d+:)?\d\d:\d\d\.\d{3}>", re.I)
+
+
+def segment_event(segment: object, duration: float | None = None) -> dict | None:
+    """Preview only visible speech inside the media, without changing the raw cue."""
+    text = getattr(segment, "text", None)
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    visible = html.unescape(_CUE_TAG.sub("", text))
+    if not any(not c.isspace() and unicodedata.category(c) not in {"Cf", "Cc", "Cs"} for c in visible):
+        return None
+    try:
+        start, end = float(segment.start), float(segment.end)
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
+    if not (math.isfinite(start) and math.isfinite(end)):
+        return None
+    if duration and duration > 0:
+        end = min(end, duration)
+    if not 0 <= start < end:
+        return None
+    return {"type": "segment", "start": start, "end": end, "text": text}
 
 
 def progress_event(processed_seconds: float, total_seconds: float) -> dict:

@@ -6,6 +6,13 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+### Speech to text
+
+- Watch the latest timestamped line in **Transcribe** and **Library** while the SubSmelt backend processes a file. Reloading restores the current line. Only the finished transcript becomes a subtitle.
+- Set a CPU thread count and a maximum beam size on the speech server. Settings shows both limits. The default beam limit is 10.
+- Connect OpenAI-compatible clients to the local [speech API](backend-whisper/README.md#openai-compatible-speech-api) for transcription, streaming text and speech translation into English.
+- Recognition checkpoints now include Whisper decoder measurements. Older checkpoints are skipped, so the first repeat of an earlier job may need to recognize the audio again.
+
 ## [1.1.1] — 2026-12-30
 
 ### Speech to text

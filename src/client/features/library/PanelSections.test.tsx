@@ -3,7 +3,22 @@ import assert from "node:assert/strict";
 import { renderPage } from "../../test-render";
 import type { ScannedFile } from "../../types";
 import { makeJob, makeTaskStatus } from "../../test-fixtures";
-import { SubtitleLanguages } from "./PanelSections";
+import { SubtitleLanguages, TranscribeBlock } from "./PanelSections";
+
+test("Library shows live text only while the selected video is transcribing", () => {
+  const liveSegment = { start: 4, end: 6, text: "Here we go" };
+  const block = (stage: "transcribing" | "cancelled") =>
+    renderPage(
+      <TranscribeBlock
+        enabled
+        onCancel={() => {}}
+        onTranscribe={() => {}}
+        progress={{ stage, postAction: "transcribe_only", liveSegment }}
+      />,
+    ).text;
+  assert.match(block("transcribing"), /Live transcript 00:00:04 Here we go/);
+  assert.doesNotMatch(block("cancelled"), /Live transcript|Here we go/);
+});
 
 const file: ScannedFile = {
   videoPath: "/media/Movies/Arrival.mkv",

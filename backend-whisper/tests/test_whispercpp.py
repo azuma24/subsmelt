@@ -65,13 +65,43 @@ class WhisperCppRunnerTests(unittest.TestCase):
     def test_progress_events_and_segments_match_the_fixture(self):
         events, (segments, info) = self._run(_request())
 
-        self.assertEqual([event["pct"] for event in events], [0.0, 50.0, 100.0])
+        self.assertEqual([e["pct"] for e in events if e["type"] == "progress"], [0.0, 50.0, 100.0])
+        previews = [e for e in events if e["type"] == "segment"]
+        self.assertEqual(
+            previews,
+            [
+                {"type": "segment", "start": 0.0, "end": 1.0, "text": "Hello from whisper.cpp."},
+                {"type": "segment", "start": 1.0, "end": 2.0, "text": "Second cue."},
+            ],
+        )
+        with mock.patch.dict("os.environ", {"SUBSMELT_FAKE_WHISPER_QUIET": "1"}):
+            quiet, _ = self._run(_request())
+        self.assertEqual([e for e in quiet if e["type"] == "segment"], previews)
         self.assertEqual(
             [(round(segment.start, 3), round(segment.end, 3), segment.text) for segment in segments],
             [(0.0, 1.0, " Hello from whisper.cpp."), (1.0, 2.0, " Second cue.")],
         )
         self.assertEqual(info.language, "en")
         self.assertEqual(info.duration, 2.0)
+
+    def test_cli_emits_speech_before_exit_and_stops_when_reader_disconnects(self):
+        command = [
+            sys.executable,
+            "-c",
+            "import time; print('[00:00:00.200 --> 00:00:01.400]  語音', flush=True); time.sleep(10)",
+        ]
+        started = time.monotonic()
+        events = whispercpp._stream_cli(command, 2.0, None, 0.5)
+        try:
+            self.assertEqual(next(events), {"type": "segment", "start": 0.2, "end": 1.4, "text": "語音"})
+        finally:
+            events.close()
+        self.assertLess(time.monotonic() - started, 5.0)
+
+    def test_preview_cannot_replace_a_missing_final_json_result(self):
+        with mock.patch.object(whispercpp, "_command", return_value=[sys.executable, "-c", "pass"]):
+            with self.assertRaisesRegex(RuntimeError, "without a JSON result"):
+                self._run(_request())
 
     def test_word_offsets_are_opt_in_and_can_be_disabled(self):
         _, (default_segments, _) = self._run(_request())
@@ -117,6 +147,16 @@ class WhisperCppRunnerTests(unittest.TestCase):
         with mock.patch("subprocess.Popen", popen_capture):
             self._run(_request(advanced_options=advanced_options))
         return seen["command"]
+
+    def test_host_caps_default_beam_and_sets_threads_even_without_advanced_options(self):
+        with mock.patch.dict(
+            "os.environ", {"SUBSMELT_WHISPER_CPU_THREADS": "3", "SUBSMELT_WHISPER_MAX_BEAM_SIZE": "2"}
+        ):
+            command = self._command_for(None)
+            self.assertEqual(command[command.index("-t") + 1], "3")
+            self.assertEqual(command[command.index("-bs") + 1], "2")
+        with mock.patch.dict("os.environ", {"SUBSMELT_WHISPER_CPU_THREADS": ""}):
+            self.assertNotIn("-t", self._command_for(None))
 
     def test_hotwords_are_ignored(self):
         both = self._command_for({"hotwords": ["Serenity"], "initial_prompt": "A product talk."})

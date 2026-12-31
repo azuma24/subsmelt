@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import type { TranscriptionWork } from "../api";
 import type { Job, JobsResponse, YoutubeVideo } from "../types";
 
 export type SSEEventName =
@@ -143,8 +144,7 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
     case "scan:hold":
       return [["scan-hold"]];
     case "transcription:progress":
-      // Per-path progress is consumed directly by the dashboard component via
-      // onEvent; it should not trigger query refetches on every tick.
+      // The live segment patches only the affected run and never causes a refetch.
       return [];
     case "transcription:work":
       if (data.status !== "succeeded") return [["transcription-work"], ["transcription-history"]];
@@ -183,6 +183,21 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
         ["youtube", "pipeline"],
       ];
   }
+}
+
+/** Only patch an active run. A retry of the same file has its own ID. */
+export function withLiveSegment(
+  old: { items: TranscriptionWork[] } | undefined,
+  { id, segment }: Record<string, unknown>,
+): { items: TranscriptionWork[] } | undefined {
+  if (!old || typeof id !== "string" || !segment || typeof segment !== "object") return old;
+  const { start, end, text } = segment as Record<string, unknown>;
+  if (typeof start !== "number" || typeof end !== "number" || typeof text !== "string" || !text.trim()) return old;
+  const index = old.items.findIndex((item) => item.id === id && item.status === "running");
+  if (index < 0) return old;
+  const items = old.items.slice();
+  items[index] = { ...items[index], liveSegment: { start, end, text } };
+  return { ...old, items };
 }
 
 /** A youtube:video progress tick applied to one playlist's cached rows. Ticks come from a download or a Whisper run. */
@@ -408,15 +423,17 @@ function ensureSse(queryClient: ReturnType<typeof useQueryClient>): SseSingleton
           }
         });
 
-        // Per-path transcription progress / per-model download progress are consumed
-        // directly by their components via onEvent; they must not invalidate queries.
-        if (
-          name === "transcription:progress" ||
-          name === "model:download" ||
-          name === "connection:benchmark" ||
-          name === "youtube:folder-move"
-        )
+        if (name === "transcription:progress") {
+          if (data.segment) {
+            queryClient.setQueryData<{ items: TranscriptionWork[] }>(["transcription-work"], (old) =>
+              withLiveSegment(old, data),
+            );
+          }
           return;
+        }
+
+        // Progress is consumed directly via onEvent and must not invalidate queries.
+        if (name === "model:download" || name === "connection:benchmark" || name === "youtube:folder-move") return;
 
         if (name === "youtube:video") {
           const { videoId, playlistId, status, pct } = data as {
