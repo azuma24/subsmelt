@@ -24,7 +24,8 @@ RUN cargo build --release --locked
 
 # ---- ffmpeg Stage ----
 # Built from source with only what yt-dlp needs to merge, remux, extract audio
-# and convert captions: 7 MB for ffmpeg and ffprobe together, against 390 MB
+# and convert captions, and what speech to text needs to pack audio as FLAC and
+# read it back as raw PCM: 7 MB for ffmpeg and ffprobe together, against 390 MB
 # for Debian's package. No MP3 (YouTube never serves it; it would always mean
 # re-encoding through LAME).
 FROM node:26-slim AS ffmpeg
@@ -42,9 +43,9 @@ RUN ./configure --prefix=/opt/ff --disable-everything --disable-autodetect --dis
       --enable-small --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-zlib \
       --enable-protocol=file,pipe \
       --enable-demuxer=mov,matroska,ogg,webvtt,srt,ass,aac,mp3,ffmetadata,concat,wav,flac \
-      --enable-muxer=mp4,ipod,mov,matroska,webm,ogg,opus,srt,webvtt,ass,adts,ffmetadata,null,flac \
+      --enable-muxer=mp4,ipod,mov,matroska,webm,ogg,opus,srt,webvtt,ass,adts,ffmetadata,null,flac,pcm_s16le \
       --enable-decoder=aac,opus,vorbis,mp3,webvtt,subrip,srt,ass,mov_text,ac3,eac3,dca,flac,alac,pcm_s16le,pcm_s24le \
-      --enable-encoder=aac,srt,subrip,webvtt,ass,mov_text,flac \
+      --enable-encoder=aac,srt,subrip,webvtt,ass,mov_text,flac,pcm_s16le \
       --enable-parsers --enable-bsfs \
       --enable-filter=aresample,aformat,anull,null,atrim,copy \
   && make -j"$(nproc)" \

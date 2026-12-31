@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
@@ -109,12 +109,18 @@ const save = (patch: Record<string, string>) =>
     body: JSON.stringify(patch),
   });
 
+const ffmpeg = process.env.SUBSMELT_FFMPEG || "ffmpeg";
+const hasFfmpeg = spawnSync(ffmpeg, ["-version"]).status === 0;
+const speechTest = hasFfmpeg ? test : test.skip;
+
 function video(name: string, audio = "sine", seconds = 1) {
   const file = path.join(media, name + ".mkv");
-  execFileSync(process.env.SUBSMELT_FFMPEG || "ffmpeg", [
-    ...["-loglevel", "error", "-y", "-f", "lavfi", "-t", String(seconds), "-i", audio],
-    ...["-f", "lavfi", "-i", `color=size=16x16:rate=1:duration=${seconds}`, file],
-  ]);
+  if (!hasFfmpeg) fs.writeFileSync(file, "");
+  else
+    execFileSync(ffmpeg, [
+      ...["-loglevel", "error", "-y", "-f", "lavfi", "-t", String(seconds), "-i", audio],
+      ...["-f", "lavfi", "-i", `color=size=16x16:rate=1:duration=${seconds}`, file],
+    ]);
   return file;
 }
 const source = video("Sample");
@@ -132,7 +138,7 @@ const transcribe = (language?: string, file = source, options: Partial<FileUploa
     ...options,
   });
 
-test("a video is transcribed through Lemonade once it is the active service", async () => {
+speechTest("a video is transcribed through Lemonade once it is the active service", async () => {
   assert.equal(
     (
       await save({
@@ -199,7 +205,7 @@ test("a queued job keeps its Lemonade model, and drops it when the service chang
   assert.equal(replay("whisper").model, getAllSettings().transcription_model);
 });
 
-test("the detected language is a code, or unknown when Lemonade gives none", async () => {
+speechTest("the detected language is a code, or unknown when Lemonade gives none", async () => {
   assert.equal((await transcribe()).language, "ja");
   assert.equal((await transcribe("zh-TW")).language, "zh-TW");
   assert.equal(uploads[1].get("language"), "zh");
@@ -209,7 +215,7 @@ test("the detected language is a code, or unknown when Lemonade gives none", asy
   assert.equal((await transcribe()).language, "ja");
 });
 
-test("Chinese is named by the script it is written in, and asked for in Traditional", async () => {
+speechTest("Chinese is named by the script it is written in, and asked for in Traditional", async () => {
   const chinese = (text: string) => ({
     ...japanese,
     language_probabilities: { zh: 0.99 },
@@ -236,7 +242,7 @@ test("Chinese is named by the script it is written in, and asked for in Traditio
   assert.equal(uploads.length, 2, "an unsure guess is asked for again too");
 });
 
-test("segments without length or out of order keep their text", async () => {
+speechTest("segments without length or out of order keep their text", async () => {
   reply = {
     ...japanese,
     segments: [
@@ -251,14 +257,14 @@ test("segments without length or out of order keep their text", async () => {
   );
 });
 
-test("music heard as a lone full stop is no speech, and no subtitle outlasts the video", async () => {
+speechTest("music heard as a lone full stop is no speech, and no subtitle outlasts the video", async () => {
   reply = { ...japanese, segments: [{ start: 0, end: 20, text: " ." }] };
   assert.equal((await transcribe()).segments, 0);
   reply = { ...japanese, duration: 12, segments: [{ start: 10, end: 29.98, text: "さようなら" }] };
   assert.equal((await transcribe()).content, "1\n00:00:10,000 --> 00:00:12,000\nさようなら\n");
 });
 
-test("a long video goes out in pieces cut in a pause, with progress and one language", async () => {
+speechTest("a long video goes out in pieces cut in a pause, with progress and one language", async () => {
   const long = video("Long", "aevalsrc='0.3*sin(1400*t)*not(between(t,50,52))'", 90);
   const progress: number[] = [];
   const live: number[] = [];
@@ -278,7 +284,7 @@ test("a long video goes out in pieces cut in a pause, with progress and one lang
   );
 });
 
-test("a piece where Whisper loops is tried again, and never saved as a loop", async () => {
+speechTest("a piece where Whisper loops is tried again, and never saved as a loop", async () => {
   const loop = {
     ...japanese,
     duration: 60,
@@ -295,7 +301,7 @@ test("a piece where Whisper loops is tried again, and never saved as a loop", as
   assert.equal(kept.segments, 2, "each line once");
 });
 
-test("digital silence is never sent, so Whisper cannot invent a line for it", async () => {
+speechTest("digital silence is never sent, so Whisper cannot invent a line for it", async () => {
   assert.equal((await transcribe("auto", video("Silent", "anullsrc", 3))).segments, 0);
   assert.equal(uploads.length, 0);
 });
@@ -343,7 +349,7 @@ test("a speech model is downloaded, followed and cancelled on the Lemonade serve
   assert.deepEqual(asked, []);
 });
 
-test("failures say what to change and never repeat the server's text", async () => {
+speechTest("failures say what to change and never repeat the server's text", async () => {
   status = 404;
   reply = { error: { code: "model_not_found", message: "private detail" } };
   await assert.rejects(transcribe(), /Lemonade has no model named Whisper-Small\. Choose another/);
