@@ -170,3 +170,133 @@ test("a failed activation keeps the saved service visible until retry succeeds",
   await expect.poll(async () => (await app.settings()).transcription_provider).toBe("scribecrate");
   await expect(page.getByRole("button", { name: "Use Scribecrate" })).toHaveCount(0);
 });
+
+test("Lemonade is saved, tested and activated from its own tab", async ({ app, page }) => {
+  const native = await trapServer();
+  const lemonade = await trapServer([
+    { id: "Whisper-Large-v3", recipe: "whispercpp", size: 3.1, downloaded: true, labels: ["transcription"] },
+    { id: "Whisper-Small", recipe: "whispercpp", size: 0.488, downloaded: false, labels: ["transcription"] },
+  ]);
+  try {
+    expect((await post(app, { transcription_enabled: "0", transcription_backend_url: native.url })).ok).toBe(true);
+    await page.goto(`${app.url}/settings?section=stt`);
+    await page.getByRole("tab", { name: "Lemonade", exact: true }).click();
+    const activate = page.getByRole("button", { name: "Use Lemonade" });
+    const model = page.getByRole("combobox", { name: "Model", exact: true });
+    await expect(activate).toBeDisabled();
+    await page.getByLabel("Backend URL", { exact: true }).fill(lemonade.url);
+    await page.getByLabel("Backend URL", { exact: true }).press("Tab");
+    await expect(activate).toBeEnabled();
+    await page.getByRole("button", { name: "Test speech-to-text" }).click();
+    await expect(model.getByRole("option")).toHaveText([
+      "Whisper-Small (0.49 GB, not downloaded)",
+      "Whisper-Large-v3 (3.1 GB)",
+    ]);
+    await expect(model).toHaveValue("Whisper-Large-v3");
+    expect(lemonade.hits).toEqual(["/v1/models?show_all=true "]);
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+    await model.selectOption("Whisper-Small");
+    await expect(page.getByText("Lemonade downloads this model the first time you use it")).toBeVisible();
+    await expect.poll(async () => (await app.settings()).lemonade_model).toBe("Whisper-Small");
+    expect((await app.settings()).transcription_backend_url).toBe(native.url);
+    await activate.click();
+    await expect.poll(async () => (await app.settings()).transcription_backend_url).toBe(lemonade.url);
+    await expect(page.getByRole("checkbox", { name: /Upload audio only/ })).toHaveCount(0);
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+    }
+    expect(native.hits).toEqual([]);
+  } finally {
+    await native.close();
+    await lemonade.close();
+  }
+});
+
+test("a Lemonade model downloads with progress, survives a reload and can be cancelled", async ({ app, page }) => {
+  const model = {
+    id: "Whisper-Large-v3",
+    recipe: "whispercpp",
+    size: 3.1,
+    downloaded: false,
+    labels: ["transcription"],
+  };
+  const job = {
+    id: "model:Whisper-Large-v3",
+    model_name: "Whisper-Large-v3",
+    status: "downloading",
+    running: true,
+    cumulative_bytes_downloaded: 1.2e9,
+    total_download_size: 3e9,
+  };
+  let jobs: object[] = [];
+  const lemonade = await trapServer([model], (url) => {
+    if (url === "/v1/pull") jobs = [job];
+    if (url === "/v1/downloads/control") jobs = [{ ...job, status: "cancelled", running: false }];
+    return url === "/v1/downloads" ? jobs : undefined;
+  });
+  try {
+    await post(app, {
+      transcription_enabled: "1",
+      transcription_provider: "lemonade",
+      lemonade_backend_url: lemonade.url,
+    });
+    await page.goto(`${app.url}/settings?section=stt`);
+    const start = page.getByRole("button", { name: "Download", exact: true });
+    const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+    const bar = page.getByRole("progressbar");
+    await start.click();
+    await expect(bar).toHaveAttribute("aria-valuenow", "40");
+    await expect(page.getByText("1.2 / 3.0 GB")).toBeVisible();
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      await expect(bar).toHaveAttribute("aria-valuenow", "40");
+      if (process.env.SPEECH_SHOTS) {
+        await cancel.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${process.env.SPEECH_SHOTS}/dl-${width}.png` });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect((await cancel.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await cancel.click();
+    await expect(page.getByText("Download cancelled")).toBeVisible();
+
+    jobs = [{ ...job, status: "error", running: false }];
+    await page.reload();
+    await expect(page.getByText("Download failed. Check Lemonade's internet connection")).toBeVisible();
+    if (process.env.SPEECH_SHOTS) await page.screenshot({ path: `${process.env.SPEECH_SHOTS}/dl-failed.png` });
+
+    await start.click();
+    await expect(bar).toBeVisible();
+    model.downloaded = true;
+    jobs = [{ ...job, status: "completed", running: false }];
+    await expect(page.getByRole("combobox", { name: "Model", exact: true }).getByRole("option")).toHaveText([
+      "Whisper-Large-v3 (3.1 GB)",
+    ]);
+    await expect(start).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+  } finally {
+    await lemonade.close();
+  }
+});
+
+test("the services can be compared at every width", async ({ app, page }) => {
+  for (const width of [375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${app.url}/settings?section=stt`);
+    await page.getByRole("button", { name: "Compare the services" }).click();
+    const table = page.getByRole("table", { name: "Compare the services" });
+    await expect(table.getByRole("columnheader")).toHaveText(["Subsmelt", "Scribecrate", "Lemonade"]);
+    await expect(table.getByRole("row", { name: /^Traditional Chinese/ }).getByRole("cell")).toHaveText([
+      "Yes",
+      "No",
+      "Partly",
+    ]);
+    if (process.env.SPEECH_SHOTS) await page.screenshot({ path: `${process.env.SPEECH_SHOTS}/cmp-${width}.png` });
+    const fits = await table.evaluate((node) => node.parentElement!.scrollWidth <= node.parentElement!.clientWidth);
+    expect(fits).toBe(true);
+  }
+});

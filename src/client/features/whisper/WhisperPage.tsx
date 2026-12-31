@@ -29,6 +29,7 @@ import { usePersistedExpansion } from "../../ui/file-tree/use-persisted-expansio
 import { useDrillDown } from "../../ui/file-tree/use-drill-down";
 import { TranscriptionHistoryPanel } from "../library/TranscriptionHistoryPanel";
 import { str } from "../../lib/settings-value";
+import { transcriptionProvider } from "../../../shared/transcription";
 import { useModelGate } from "./useModelGate";
 import { RunOptionsSection } from "./RunOptionsSection";
 import { AutoTranscriptionControl } from "./AutoTranscriptionControl";
@@ -38,7 +39,7 @@ import { AudioTrackPicker } from "./AudioTrackPicker";
 import { TranscriptionProcessingPanel } from "./TranscriptionProcessingPanel";
 import { InlineError, LoadRegion } from "../../ui/QueryState";
 
-import { baseName, descriptorsFrom, transcriptionHost } from "./whisper-shared";
+import { baseName, descriptorsFrom, EXTERNAL_SERVICE_NAMES, transcriptionHost } from "./whisper-shared";
 import { PageHeader } from "../../ui/primitives";
 import { Icon } from "../../ui/Icon";
 import { cancellableBatchIds } from "./work-batch.js";
@@ -58,20 +59,18 @@ export function WhisperPage() {
   const work = workQuery.data?.items ?? [];
   const endpoint = str(settings.transcription_backend_url);
   const backendConfigured = Boolean(endpoint.trim());
-  const scribeCrate = settings.transcription_provider === "scribecrate";
+  const provider = transcriptionProvider(settings.transcription_provider);
+  // Another service manages its own models and hardware.
+  const external = provider !== "whisper";
   const enabled = str(settings.transcription_enabled, "0") === "1";
   const mediaDir = str(settings._media_dir, "/media");
 
-  const healthQuery = useTranscriptionHealthQuery(
-    enabled && backendConfigured,
-    scribeCrate ? "scribecrate" : "whisper",
-    endpoint,
-  );
+  const healthQuery = useTranscriptionHealthQuery(enabled && backendConfigured, provider, endpoint);
   const historyQuery = useTranscriptionHistoryQuery(true, 20);
   const historyLoad = useLoadState(historyQuery);
   const attempts = historyQuery.data?.attempts ?? [];
   const caps = healthQuery.data?.health?.capabilities;
-  const serverModel = healthQuery.data?.health?.service === "scribecrate" ? caps?.models?.[0] : undefined;
+  const serverModel = provider === "lemonade" ? str(settings.lemonade_model) : caps?.models?.[0];
 
   // One retry at a time: the panel disables Retry while this is set, so a
   // second click cannot start an overlapping run of the same file.
@@ -151,7 +150,7 @@ export function WhisperPage() {
   // Whisper models list — used to check downloaded flag before running.
   // Only query when the backend is configured; the models endpoint proxies to
   // the whisper backend and will 502 if it's not reachable.
-  const modelsQuery = useWhisperModelsQuery(backendConfigured && enabled && !scribeCrate);
+  const modelsQuery = useWhisperModelsQuery(backendConfigured && enabled && !external);
   const whisperModels: WhisperModel[] = modelsQuery.data?.models ?? [];
 
   // Live download progress state + the downloadModel action.
@@ -374,7 +373,7 @@ export function WhisperPage() {
       kind: "file" as const,
       input: videoPath,
       request: {
-        ...(!scribeCrate && { model: effModel, device: effDevice }),
+        ...(!external && { model: effModel, device: effDevice }),
         language: effLang,
         postAction: "transcribe_only",
         audioStreamIndex: singleInput === videoPath && audioTrack?.input === videoPath ? audioTrack.index : undefined,
@@ -382,7 +381,7 @@ export function WhisperPage() {
     }));
 
     try {
-      if (!scribeCrate && !(await ensureModelDownloaded(effModel))) return;
+      if (!external && !(await ensureModelDownloaded(effModel))) return;
     } catch (e) {
       addToast(getErrorMessage(e), "error");
       return;
@@ -413,7 +412,7 @@ export function WhisperPage() {
     }
   };
 
-  const downloadsActive = !scribeCrate && Object.values(modelDownloads).some((dl) => dl.active);
+  const downloadsActive = !external && Object.values(modelDownloads).some((dl) => dl.active);
 
   return (
     <div className="flex h-full flex-col">
@@ -453,7 +452,7 @@ export function WhisperPage() {
 
             {enabled && backendConfigured && (
               <>
-                {!scribeCrate && modelsQuery.isError && (
+                {!external && modelsQuery.isError && (
                   <InlineError message={t("whisper.modelsLoadFailed")} onRetry={() => void modelsQuery.refetch()} />
                 )}
 
@@ -461,7 +460,9 @@ export function WhisperPage() {
               Everyday knobs stay visible; the device is an expert setting
               and lives behind the Advanced disclosure. */}
                 <RunOptionsSection
-                  managedModel={scribeCrate ? ["ScribeCrate", serverModel].filter(Boolean).join(" · ") : undefined}
+                  managedModel={
+                    external ? [EXTERNAL_SERVICE_NAMES[provider], serverModel].filter(Boolean).join(" · ") : undefined
+                  }
                   modelDescriptors={modelDescriptors}
                   host={host}
                   effModel={effModel}

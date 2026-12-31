@@ -40,6 +40,7 @@ export interface TranscriptionSettings {
   scribecrate_temperature?: string;
   scribecrate_initial_prompt?: string;
   scribecrate_word_timestamps?: string;
+  lemonade_model?: string;
   transcription_model?: string;
   transcription_device?: string;
   transcription_language?: string;

@@ -13,6 +13,8 @@ under `whisper-v<version>` with the same version number.
 
 ### Speech to text
 
+- Use [Lemonade](https://lemonade-server.ai) for transcription, for example on an AMD Strix Halo machine. In **Settings → Speech-to-text**, open the **Lemonade** tab, enter the server URL and pick a Whisper size. Whisper Large v3 is the default. Models the server doesn't have yet can be downloaded from the same tab, with progress.
+- **Compare the services** in the Speech-to-text settings shows what Subsmelt's own backend, Scribecrate and Lemonade each support.
 - Watch the latest timestamped line in **Transcribe** and **Library** while the SubSmelt backend processes a file. Reloading restores the current line. Only the finished transcript becomes a subtitle.
 - Set a CPU thread count and a maximum beam size on the speech server. Settings shows both limits. The default beam limit is 10.
 - Connect OpenAI-compatible clients to the local [speech API](backend-whisper/README.md#openai-compatible-speech-api) for transcription, streaming text and speech translation into English.

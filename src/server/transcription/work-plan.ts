@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SETTINGS } from "../../shared/settings.js";
-import type { TranscriptionProvider } from "../../shared/transcription.js";
+import { transcriptionProvider, type TranscriptionProvider } from "../../shared/transcription.js";
 import { getAllSettings } from "../config.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { parseCorrectionRuleSets } from "../../shared/corrections.js";
@@ -83,7 +83,7 @@ export function createWorkPlan(item: WorkInput, settings = getAllSettings()): Wo
     postAction: request.postAction === "transcribe_and_translate" ? "transcribe_and_translate" : "transcribe_only",
   });
   return {
-    provider: settings.transcription_provider === "scribecrate" ? "scribecrate" : "whisper",
+    provider: transcriptionProvider(settings.transcription_provider),
     settings: { correction_rule_sets: JSON.stringify(parseCorrectionRuleSets(settings.correction_rule_sets ?? "[]")) },
     effective,
     origins: {

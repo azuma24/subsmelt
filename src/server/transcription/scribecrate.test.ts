@@ -470,7 +470,7 @@ test("word timings trim matching speech, preserve original text and speakers, an
       words,
     };
     return transcribeFileWithBackendUpload(backend + "/speech", align ? timed : request, source, {
-      scribecrate: true,
+      provider: "scribecrate",
       token: "test-secret",
     });
   };
@@ -502,7 +502,7 @@ test("invalid per-job recognition parameters never leave the app", async () => {
   for (const advanced_options of [{ temperature: 1.01 }, { beam_size: 0 }, { initial_prompt: "x".repeat(2001) }])
     await assert.rejects(
       transcribeFileWithBackendUpload(backend + "/speech", { ...request, advanced_options }, source, {
-        scribecrate: true,
+        provider: "scribecrate",
         token: "test-secret",
       }),
       /Invalid ScribeCrate recognition settings/,
@@ -578,7 +578,7 @@ function upload(format: "srt" | "vtt" | "ass" | "txt", signal?: AbortSignal, tim
     backend + "/speech/v1",
     { ...request, language: "zh-TW", output_format: format },
     source,
-    { scribecrate: true, token: "test-secret", signal, timeoutSeconds },
+    { provider: "scribecrate", token: "test-secret", signal, timeoutSeconds },
   );
 }
 
@@ -608,7 +608,7 @@ test("server-specific beam limits are actionable without reflecting private diag
         advanced_options: { beam_size: 9 },
       },
       source,
-      { scribecrate: true, token: "test-secret" },
+      { provider: "scribecrate", token: "test-secret" },
     );
   status = 400;
   try {

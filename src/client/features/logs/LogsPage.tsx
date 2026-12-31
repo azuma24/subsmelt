@@ -3,6 +3,7 @@ import { NavLink, useSearchParams } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as api from "../../api";
+import { transcriptionProvider } from "../../../shared/transcription";
 import { useLoadState, useLogsQuery, useSettingsQuery, useTranscriptionLogsQuery, useIsMobile } from "../../hooks";
 import { fullTime, getErrorMessage, highlightText, relativeTime } from "../../lib";
 import type { LogEntry, LogLevel } from "../../types";
@@ -55,7 +56,7 @@ export function LogsPage() {
   // not another category of app log, so it gets a source switch rather than
   // being merged into the app's store.
   const [selectedSource, setSource] = useState<LogSource>("app");
-  const hasBackendLogs = useSettingsQuery().data?.transcription_provider !== "scribecrate";
+  const hasBackendLogs = transcriptionProvider(useSettingsQuery().data?.transcription_provider) === "whisper";
   const source = hasBackendLogs ? selectedSource : "app";
   const logsQuery = useLogsQuery({
     level,

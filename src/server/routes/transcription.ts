@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { isTranscriptionProvider } from "../../shared/transcription.js";
 import { getAllSettings } from "../config.js";
 import { transcriptionBackend } from "../transcription/backend.js";
 import { MEDIA_DIR } from "../scanner.js";
@@ -124,7 +125,7 @@ export function registerTranscriptionRoutes(app: Express): void {
     // A tab can test a saved connection before making it active. Never
     // accept a destination or a credential from the health request.
     const provider = req.query.provider;
-    if (provider !== undefined && provider !== "whisper" && provider !== "scribecrate")
+    if (provider !== undefined && !isTranscriptionProvider(provider))
       return res.status(400).json({ error: "Unknown speech provider" });
     const backend = transcriptionBackend(settings, provider);
     const backendUrl = backend.url;

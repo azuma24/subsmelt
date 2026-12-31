@@ -1,6 +1,32 @@
-import type { SettingValue } from "./settings.js";
+import { SETTINGS, type SettingValue } from "./settings.js";
 
 export type TranscriptionProvider = SettingValue<"transcription_provider">;
+
+export const transcriptionProviders = SETTINGS.transcription_provider.values;
+
+export const isTranscriptionProvider = (value: unknown): value is TranscriptionProvider =>
+  (transcriptionProviders as readonly unknown[]).includes(value);
+
+/** Anything else, an unset or older value included, means SubSmelt's own backend. */
+export const transcriptionProvider = (value: unknown): TranscriptionProvider =>
+  isTranscriptionProvider(value) ? value : "whisper";
+
+/** Turbo is faster but weaker outside English, and most videos here are not in English. */
+export const LEMONADE_DEFAULT_MODEL = "Whisper-Large-v3";
+
+/** One Whisper size a Lemonade server offers. It downloads a missing one on first use. */
+export interface LemonadeModel {
+  id: string;
+  sizeGb?: number;
+  downloaded: boolean;
+}
+
+/** A model download that the Lemonade server is running, or has just stopped. */
+export interface LemonadeDownload {
+  status: "downloading" | "cancelling" | "cancelled" | "failed" | "completed";
+  downloadedBytes: number;
+  totalBytes: number;
+}
 
 /** Provisional speech in media seconds. Only the final result can become a subtitle. */
 export interface LiveTranscriptionSegment {
@@ -223,6 +249,7 @@ export interface TranscriptionHealth {
     /** False when the backend needs a token and ours did not match; null when it needs none. */
     tokenAccepted?: boolean | null;
     capabilities?: {
+      lemonadeModels?: LemonadeModel[];
       version?: string;
       host?: BackendHost;
       gpus?: { name?: string; total_vram_mb?: number; free_vram_mb?: number }[];

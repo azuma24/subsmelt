@@ -569,8 +569,8 @@ offer in one write and returns the lines it skipped with the reason.
 SubSmelt sends media to the speech service selected in Settings.
 `src/server/transcription/backend.ts` binds the protocol, URL and token for
 one attempt. The queue and YouTube fallback both go through the same runtime.
-`GET /api/transcribe/health?provider=whisper` or `?provider=scribecrate` can
-test either saved connection without switching the active one.
+`GET /api/transcribe/health?provider=whisper`, `scribecrate` or `lemonade` can
+test any saved connection without switching the active one.
 
 - **SubSmelt backend** checks `/health`, uploads to
   `/transcribe/upload/stream` and reads NDJSON progress. Older servers may
@@ -581,8 +581,18 @@ test either saved connection without switching the active one.
   renders timed segments from `verbose_json`. History and completed work
   show the model reported by discovery. The request uses the API alias
   `whisper-1`. Translation stays in SubSmelt.
+- **Lemonade** uses the same two routes with the model in `lemonade_model`.
+  `lemonade.ts` offers every whisper.cpp size, downloaded or not (Lemonade
+  downloads a missing one on first use, or `lemonade-models.ts` starts, follows
+  and cancels a download that Lemonade itself runs), reads the language
+  code from `language_probabilities` (whisper.cpp names languages in English),
+  names Chinese by the script of its text, repairs segment clocks and drops segments without a letter or digit. It
+  always receives audio, because whisper.cpp cannot open a video.
+  `lemonade-audio.ts` cuts it in pauses into pieces of up to a minute, so a
+  repetition loop cannot run on; a looping piece is tried three times, then
+  keeps each line once. Pieces also give progress and fix one language early.
 
-`http-upload.ts` handles the media for both services. With
+`http-upload.ts` handles the media for every service. With
 `transcription_audio_only_upload` on by default, SubSmelt packs the audio
 into mono FLAC with `ffmpeg`. Media over 5 GB always goes as packed audio.
 ScribeCrate also needs local packing for a selected track. If required
@@ -1407,8 +1417,8 @@ routes, which change one row at a time, so they carry no list revision.
 
 ### Secrets
 
-The secrets include the two speech tokens (`whisper_backend_token` and
-`scribecrate_backend_token`) and each API key inside `llm_connections`.
+The secrets include the three speech tokens (`whisper_backend_token`,
+`scribecrate_backend_token` and `lemonade_backend_token`) and each API key inside `llm_connections`.
 The active speech token uses the legacy `transcription_backend_token`
 key on disk for rollback. Secrets live in plaintext in
 `config.json`, which `config.ts` writes with mode 0600. The copies in

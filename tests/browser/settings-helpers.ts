@@ -27,12 +27,15 @@ export const saveStatus = (page: Page, text: string) =>
   page.locator("header").getByRole("status").filter({ hasText: text });
 
 /** A server that answers anything, and records each request's path and headers. */
-export async function trapServer() {
+export async function trapServer(
+  models: object[] = [{ id: "trap-model", object: "model" }],
+  reply?: (url: string) => unknown,
+) {
   const hits: string[] = [];
   const server = http.createServer((request, response) => {
     hits.push(`${request.url} ${request.headers.authorization ?? ""}`);
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ status: "ok", ok: true, data: [{ id: "trap-model", object: "model" }] }));
+    response.end(JSON.stringify(reply?.(request.url ?? "") ?? { status: "ok", ok: true, data: models }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;

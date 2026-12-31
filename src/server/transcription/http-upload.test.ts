@@ -313,7 +313,7 @@ test("ScribeCrate gets only the requested track even when audio-only uploads are
   });
   const upload = (index: number) =>
     transcribeFileWithBackendUpload(url, { ...transcriptionRequest(), audio_stream_index: index }, source, {
-      scribecrate: true,
+      provider: "scribecrate",
       audioOnlyUpload: false,
     });
   await upload(1);
@@ -321,7 +321,10 @@ test("ScribeCrate gets only the requested track even when audio-only uploads are
   await assert.rejects(upload(9), /Could not prepare audio/);
   await writeFile(source, "broken");
   await assert.rejects(
-    transcribeFileWithBackendUpload(url, transcriptionRequest(), source, { scribecrate: true, audioOnlyUpload: true }),
+    transcribeFileWithBackendUpload(url, transcriptionRequest(), source, {
+      provider: "scribecrate",
+      audioOnlyUpload: true,
+    }),
     /Could not prepare audio/,
   );
   assert.deepEqual(calls, ["/v1/audio/transcriptions"]);

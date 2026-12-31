@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../api";
+import type { TranscriptionProvider } from "../../shared/transcription";
 import { withPreviewCounts } from "./preview-counts";
 import { useSseConnected, useSsePollInterval } from "./sse";
 import type {
@@ -175,7 +176,7 @@ export function useTranscriptionLogsQuery(enabled: boolean, follow: boolean) {
   });
 }
 
-export function useTranscriptionHealthQuery(enabled = true, provider?: "whisper" | "scribecrate", endpoint?: string) {
+export function useTranscriptionHealthQuery(enabled = true, provider?: TranscriptionProvider, endpoint?: string) {
   return useQuery<TranscriptionHealth>({
     queryKey: provider ? ["transcription-health", provider, endpoint] : ["transcription-health"],
     queryFn: async ({ signal }) => {

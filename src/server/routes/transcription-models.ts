@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { getAllSettings } from "../config.js";
 import { ModelDownloadCancelledError } from "../transcription-client.js";
 import { transcriptionBackend } from "../transcription/backend.js";
+import { lemonadeDownloads } from "../transcription/lemonade-models.js";
 import { logger } from "../logger.js";
 import { broadcast } from "../sse.js";
 import { errorMessage } from "../errors.js";
@@ -15,7 +16,7 @@ import { errorMessage } from "../errors.js";
 export function registerTranscriptionModelsRoutes(app: Express): void {
   function modelManager(res: Response) {
     const { url, models } = transcriptionBackend(getAllSettings());
-    if (!models) res.status(409).json({ error: "ScribeCrate models are managed on the server." });
+    if (!models) res.status(409).json({ error: "This speech service manages its models on its own server." });
     else if (!url) res.status(400).json({ error: "Transcription backend URL is not configured" });
     else return models;
   }
@@ -77,6 +78,26 @@ export function registerTranscriptionModelsRoutes(app: Express): void {
   };
   app.get("/api/whisper/models/download/:operationId", operation);
   app.post("/api/whisper/models/download/:operationId/cancel", operation);
+
+  // Settings can prepare a Lemonade model before Lemonade is the active service.
+  const lemonade = (action: "get" | "start" | "cancel") => async (req: Request<{ model: string }>, res: Response) => {
+    const { model } = req.params;
+    const settings = getAllSettings();
+    const { url } = transcriptionBackend(settings, "lemonade");
+    if (!url) return res.status(400).json({ error: "The Lemonade server URL is not configured" });
+    try {
+      const download = await lemonadeDownloads(url, settings.lemonade_backend_token)[action](model);
+      if (action !== "get") logger.info("system", `Lemonade model ${model}: download ${action} requested`);
+      return res.json({ download });
+    } catch (error) {
+      return res.status(502).json({ error: errorMessage(error) || "Lemonade model download failed" });
+    }
+  };
+  app
+    .route("/api/lemonade/models/:model/download")
+    .get(lemonade("get"))
+    .post(lemonade("start"))
+    .delete(lemonade("cancel"));
 
   app.delete("/api/whisper/models/:model", async (req, res) => {
     const manager = modelManager(res);

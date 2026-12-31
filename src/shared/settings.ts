@@ -54,7 +54,7 @@ export const SETTINGS = {
   scan_hold_limit: int(0, 100_000),
   // Speech-to-text
   transcription_enabled: flag,
-  transcription_provider: oneOf(["whisper", "scribecrate"]),
+  transcription_provider: oneOf(["whisper", "scribecrate", "lemonade"]),
   whisper_backend_url: s,
   whisper_backend_token: secret,
   scribecrate_backend_url: s,
@@ -63,6 +63,9 @@ export const SETTINGS = {
   scribecrate_temperature: s,
   scribecrate_initial_prompt: s,
   scribecrate_word_timestamps: flag,
+  lemonade_backend_url: s,
+  lemonade_backend_token: secret,
+  lemonade_model: s,
   transcription_backend_url: s,
   transcription_backend_token: secret,
   transcription_model: s,

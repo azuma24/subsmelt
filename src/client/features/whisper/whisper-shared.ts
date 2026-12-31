@@ -35,6 +35,9 @@ export const MODEL_LABEL_KEYS: Record<string, string> = {
 
 export { modelEngine, transcriptionHost } from "../../../shared/transcription";
 
+/** Speech services other than SubSmelt's own, by the name their users know. */
+export const EXTERNAL_SERVICE_NAMES = { whisper: undefined, scribecrate: "ScribeCrate", lemonade: "Lemonade" } as const;
+
 /** On a Mac, faster-whisper runs on the CPU while whisper.cpp and Nemotron use Metal. */
 export const isMetal = (host: TranscriptionHost): host is BackendHost => host.accelerator === "metal";
 

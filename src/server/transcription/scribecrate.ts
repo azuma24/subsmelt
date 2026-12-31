@@ -20,11 +20,11 @@ import type {
   TranscriptionOutputFormat,
 } from "./types.js";
 
-function endpoint(backendUrl: string, token?: string) {
+export function endpoint(backendUrl: string, token?: string, name = "ScribeCrate") {
   const url = normalizeTranscriptionBackendUrl(backendUrl);
   const parsed = URL.parse(url);
   if (!parsed || !/^https?:\/\//i.test(url) || parsed.username || parsed.password || /[?#\\\s]/.test(url))
-    throw new Error("ScribeCrate needs an HTTP(S) server URL without credentials, query or fragment");
+    throw new Error(`${name} needs an HTTP(S) server URL without credentials, query or fragment`);
   return {
     api: url.endsWith("/v1") ? url : url + "/v1",
     headers: transcriptionAuthHeaders(token),
@@ -132,13 +132,14 @@ function render(cues: SubtitleCueNode[], format: TranscriptionOutputFormat): str
 }
 
 // Only timed segments may create speech, even when the server returns words.
-function decodeTranscript(
+export function decodeTranscript(
   body: unknown,
   format: TranscriptionOutputFormat,
   wordTiming: boolean,
+  name = "ScribeCrate",
 ): BackendTranscriptionResponse {
   const result = transcript.safeParse(body);
-  if (!result.success) throw new Error("Invalid ScribeCrate transcript. Expected verbose JSON with timed segments.");
+  if (!result.success) throw new Error(`Invalid ${name} transcript. Expected verbose JSON with timed segments.`);
   const align = wordTiming ? wordAlignment(result.data.words) : undefined;
   const cues: SubtitleCueNode[] = [];
   const segments = result.data.segments;
@@ -147,7 +148,7 @@ function decodeTranscript(
     if (isBlankCueText(text, "srt")) continue;
     const start = Math.round(segment.start * 1000);
     const end = Math.round(segment.end * 1000);
-    if (end <= start || start < (cues.at(-1)?.data.start ?? 0)) throw new Error("Invalid ScribeCrate segment timing");
+    if (end <= start || start < (cues.at(-1)?.data.start ?? 0)) throw new Error(`Invalid ${name} segment timing`);
     const timing = align?.(segment.start, segment.end, text);
     // Overlapping segments and times collapsing at subtitle precision keep
     // their original boundaries.

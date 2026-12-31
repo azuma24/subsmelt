@@ -8,7 +8,12 @@ import type {
   TranscriptionOutputFormat,
 } from "./types.js";
 import { transcribePostActionValues } from "./types.js";
-import { TRANSCRIPTION_COMPUTE_TYPE, TRANSCRIPTION_OUTPUT_FORMAT } from "../../shared/transcription.js";
+import {
+  LEMONADE_DEFAULT_MODEL,
+  TRANSCRIPTION_COMPUTE_TYPE,
+  TRANSCRIPTION_OUTPUT_FORMAT,
+  transcriptionProvider,
+} from "../../shared/transcription.js";
 // The language-alias table (2-letter codes + ISO-3 aliases) lives with the
 // subtitle routing, which already normalizes the same labels for translation.
 import { languageKey } from "../youtube/subtitle-routes.js";
@@ -91,9 +96,9 @@ function transcriptionRunOptions(
   // Per-run overrides (Whisper page) win over Settings. setting() ignores
   // empty/whitespace, so an unset override falls through to Settings.
   const ov = options.overrides ?? {};
-  const scribecrate = options.settings.transcription_provider === "scribecrate";
+  const active = transcriptionProvider(options.settings.transcription_provider);
   const origin = ov.advanced_options?.provider;
-  const sameProvider = !origin || origin === (scribecrate ? "scribecrate" : "whisper");
+  const sameProvider = !origin || origin === active;
   const local = sameProvider ? ov : {};
   const { provider, temperature, ...advanced } = local.advanced_options ?? {};
 
@@ -120,7 +125,7 @@ function transcriptionRunOptions(
 
   // ScribeCrate chooses its model and hardware on the server. Keep native
   // overrides out of the work preview and history as well as the upload.
-  if (scribecrate) {
+  if (active === "scribecrate") {
     // A replay already carries the settings used by the attempt, including
     // whether the server chose the beam size. Only fresh work needs defaults.
     const replay =
@@ -146,6 +151,17 @@ function transcriptionRunOptions(
           word_timestamps: advanced.word_timestamps ?? defaults.scribecrate_word_timestamps === "1",
         }),
       },
+    };
+  }
+  if (active === "lemonade") {
+    // A model named without its provider was picked for SubSmelt's own backend.
+    const model = provider === "lemonade" ? local.model : undefined;
+    return {
+      ...common,
+      model: setting(model ?? options.settings.lemonade_model, LEMONADE_DEFAULT_MODEL),
+      device: "auto",
+      compute_type: "auto",
+      advanced_options: { provider: "lemonade" },
     };
   }
   return {

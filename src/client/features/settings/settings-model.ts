@@ -13,6 +13,7 @@
  */
 
 import type { ReviewMode } from "../../../shared/review";
+import type { TranscriptionProvider } from "../../../shared/transcription";
 
 /**
  * String-boolean: the server stores certain toggles as the literal strings
@@ -57,7 +58,7 @@ export interface ClientSettings {
 
   // ── Speech-to-text ──
   transcription_enabled?: StringBool;
-  transcription_provider?: "whisper" | "scribecrate";
+  transcription_provider?: TranscriptionProvider;
   whisper_backend_url?: string;
   whisper_backend_token?: string;
   scribecrate_backend_url?: string;
@@ -66,6 +67,9 @@ export interface ClientSettings {
   scribecrate_temperature?: string;
   scribecrate_initial_prompt?: string;
   scribecrate_word_timestamps?: StringBool;
+  lemonade_backend_url?: string;
+  lemonade_backend_token?: string;
+  lemonade_model?: string;
   transcription_backend_url?: string;
   transcription_model?: string;
   transcription_device?: string;

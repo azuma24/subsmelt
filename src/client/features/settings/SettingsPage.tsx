@@ -67,6 +67,8 @@ const speechConnectionFields = [
   "whisper_backend_token",
   "scribecrate_backend_url",
   "scribecrate_backend_token",
+  "lemonade_backend_url",
+  "lemonade_backend_token",
   "transcription_model",
   "transcription_enabled",
 ];

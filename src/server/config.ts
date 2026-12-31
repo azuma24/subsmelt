@@ -6,6 +6,7 @@ import { logger } from "./logger.js";
 import { setLogSecretSource } from "./log-redaction.js";
 import { namedSpeechSettings, speechConnection, storedSpeechSettings } from "./speech-settings.js";
 import { SECRET_SETTING_KEYS } from "../shared/settings.js";
+import { LEMONADE_DEFAULT_MODEL } from "../shared/transcription.js";
 import type { TranslationTask } from "../shared/tasks.js";
 import { errorMessage } from "./errors.js";
 import { RETIRED_FOLDER_RULE_KEYS } from "./folder-settings-migration.js";
@@ -98,6 +99,9 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   scribecrate_temperature: "0",
   scribecrate_initial_prompt: "",
   scribecrate_word_timestamps: "0",
+  lemonade_backend_url: "",
+  lemonade_backend_token: "",
+  lemonade_model: LEMONADE_DEFAULT_MODEL,
   // The active connection, projected from the two named pairs for existing callers.
   transcription_backend_url: "",
   transcription_backend_token: "",

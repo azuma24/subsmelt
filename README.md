@@ -158,10 +158,10 @@ translation engine: [docs/why-llm-translation.md](docs/why-llm-translation.md).
 
 ## Speech to text (optional)
 
-In **Settings → Speech-to-text**, choose **Subsmelt** or **Scribecrate** under
-**Speech to Text Backend**. You can save and test both connections. Select
-**Use Subsmelt** or **Use Scribecrate** to switch. Running jobs finish on their
-original service. Queued jobs and retries use the active service.
+In **Settings → Speech-to-text**, choose **Subsmelt**, **Scribecrate** or
+**Lemonade** under **Speech to Text Backend**. You can save and test each
+connection. Select **Use Subsmelt**, **Use Scribecrate** or **Use Lemonade** to
+switch. Running jobs finish on their original service. Queued jobs and retries use the active service.
 
 SubSmelt defaults to its own [Whisper backend 1.1.0][whisper]. It supports faster-whisper,
 NVIDIA Nemotron, and whisper.cpp on a Mac. Download models from **Settings →
@@ -195,13 +195,25 @@ translation, it saves the note before cleanup.
 2. In **Settings → Speech-to-text**, open the **Scribecrate** tab. Enter the server base URL, such as `http://scribecrate:9000` on a shared Docker network. Use HTTPS across untrusted networks. Enter the server's `WHISPER_API_KEY` in **Backend token** if configured.
 3. Choose **Test speech-to-text** to verify access to `/v1/models` without uploading media. Choose **Use Scribecrate**, enable speech-to-text and try a short video. A detected Japanese transcript, for example, is saved beside the video as `Video.jpn.srt`.
 
-Opening a tab leaves the active service unchanged. Each tab remembers its own URL and token. **Test speech-to-text** checks the saved server and shows the model reported by ScribeCrate. The language, audio upload and GPU scheduling settings apply to both services.
+Opening a tab leaves the active service unchanged. Each tab remembers its own URL and token. **Test speech-to-text** checks the saved server and shows the model reported by ScribeCrate. The language and GPU scheduling settings apply to every service.
 
 **Recognition settings** apply to new ScribeCrate requests. Leave **Beam size** blank for the server default (the usual request limit is 10). Use **Temperature** 0 for deterministic decoding, add names or vocabulary to **Initial prompt**, and enable **Word timestamps** to trim silence when word timings match the segment text. The prompt is sent with the audio and saved in local job history for retries. Model selection, hardware and speaker detection are configured on the ScribeCrate host.
 
 SubSmelt uses the same service for queued work and YouTube videos that need transcription. Creator captions still take priority when enabled. Translation and corrections stay in SubSmelt. Manage the model, device and logs on the ScribeCrate host.
 
 With **Upload audio only** enabled, or when you select a track, SubSmelt uses local FFmpeg to send mono FLAC. If extraction fails, the job stops. Turning off audio-only mode can send the full video. Check `WHISPER_MAX_UPLOAD_MB` and reverse proxy limits if uploads return HTTP 413. Timed segments arrive together when recognition finishes, so there is no live percentage from the server.
+
+### Connect to Lemonade
+
+[Lemonade](https://lemonade-server.ai) runs whisper.cpp on AMD GPUs, such as Strix Halo.
+
+1. Run Lemonade on an address the SubSmelt server can reach.
+2. In **Settings → Speech-to-text**, open the **Lemonade** tab. Enter the server URL, such as `http://192.168.1.10:13305`, and the API key if you set one.
+3. Choose **Test speech-to-text**, pick a Whisper size under **Model**, then choose **Use Lemonade**. The default, `Whisper-Large-v3`, is the most accurate across languages; `Whisper-Large-v3-Turbo` is faster and best for English. If the server doesn't have the model, choose **Download** to fetch it with progress. Otherwise Lemonade downloads it with the first video.
+
+SubSmelt extracts the audio with local FFmpeg and never sends the video. It sends about a minute at a time, cut in pauses, because Whisper Large v3 can otherwise get stuck repeating one line for the rest of a long video. This also gives live progress. A piece that still repeats itself is tried again.
+
+Digital silence is skipped, but background noise can still produce a line nobody said. SubSmelt asks for Traditional Chinese unless **Language** is Simplified; Whisper usually follows. Beam size, prompts and the processor cannot be set from SubSmelt. **Compare the services** in the same settings shows what each service supports.
 
 ## Security
 

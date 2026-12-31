@@ -1,12 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { languageName } from "../../../lib/language-name";
 import { REDACTED_SECRET } from "../settings-model";
+import { LemonadeFields } from "./LemonadeFields";
 import { ScribeCrateFields } from "./ScribeCrateFields";
+import { ServiceComparison } from "./ServiceComparison";
 import { useTranslation } from "../../../i18n";
 import { Accordion, ActionButton, Select, Tabs } from "../../../ui/primitives";
 import { CommittedField } from "../committed-input";
 import { SecretForNewServer, useHeldMoves } from "../NewServerSecret";
 import { movesToAnotherServer } from "../../../../shared/llm";
+import { transcriptionProvider, type TranscriptionProvider } from "../../../../shared/transcription";
 import { useToast } from "../../../ui/Toast";
 import { str } from "../../../lib/settings-value";
 import { ModelManagerPanel } from "../ModelManagerPanel";
@@ -19,8 +22,39 @@ import { ToggleRow, labelCls, selectCls } from "./shared";
 import { useTranscriptionHealthQuery } from "../../../hooks";
 import { Icon } from "../../../ui/Icon";
 
-const providerNames = { whisper: "Subsmelt", scribecrate: "Scribecrate" };
-type Provider = keyof typeof providerNames;
+/** Everything that differs between the services beside their own fields. */
+const services = {
+  whisper: {
+    name: "Subsmelt",
+    urlExample: "http://192.168.1.10:8001",
+    urlHelp: "settings.transcription.backendUrlHelp",
+    tokenHelp: "settings.transcription.backendTokenHelp",
+    guide: undefined,
+  },
+  scribecrate: {
+    name: "Scribecrate",
+    urlExample: "http://192.168.1.10:9000",
+    urlHelp: "settings.transcription.scribecrateUrlHelp",
+    tokenHelp: "settings.transcription.scribecrateTokenHelp",
+    guide: {
+      href: "https://github.com/hwdsl2/scribecrate#quick-start",
+      label: "settings.transcription.scribecrateSetupGuide",
+    },
+  },
+  lemonade: {
+    name: "Lemonade",
+    urlExample: "http://192.168.1.10:13305",
+    urlHelp: "settings.transcription.lemonadeUrlHelp",
+    tokenHelp: "settings.transcription.lemonadeTokenHelp",
+    guide: { href: "https://lemonade-server.ai/docs/", label: "settings.transcription.lemonadeSetupGuide" },
+  },
+} as const satisfies Record<TranscriptionProvider, unknown>;
+const serviceNames = {
+  whisper: services.whisper.name,
+  scribecrate: services.scribecrate.name,
+  lemonade: services.lemonade.name,
+};
+const serviceTabs = Object.entries(services).map(([key, { name }]) => ({ key, label: name }));
 
 interface SttSectionProps {
   settings: Record<string, unknown>;
@@ -36,13 +70,12 @@ export function SttSection(props: SttSectionProps) {
   const { settings, updateAndSave } = props;
   const { t, i18n } = useTranslation();
   const panelId = useId();
-  const active = settings.transcription_provider === "scribecrate" ? "scribecrate" : "whisper";
-  const [tab, setTab] = useState<Provider>();
+  const active = transcriptionProvider(settings.transcription_provider);
+  const [tab, setTab] = useState<TranscriptionProvider>();
   const provider = tab ?? active;
   const heading = t("settings.transcription.provider");
   const language = str(settings.transcription_language, "auto");
   const languages = COMMON_LANGS.includes(language) ? COMMON_LANGS : [...COMMON_LANGS, language];
-  const scribecrate = active === "scribecrate";
 
   return (
     <div data-testid="primary-content" className="space-y-5">
@@ -58,27 +91,19 @@ export function SttSection(props: SttSectionProps) {
           <Tabs
             ariaLabel={heading}
             panelId={panelId}
-            className="w-full max-w-full sm:w-56 [&>button]:flex-1"
-            tabs={[
-              { key: "whisper", label: providerNames.whisper },
-              { key: "scribecrate", label: providerNames.scribecrate },
-            ]}
+            className="w-full max-w-full sm:w-80 [&>button]:flex-1"
+            tabs={serviceTabs}
             activeKey={provider}
-            onSelect={(key) => setTab(key === "scribecrate" ? "scribecrate" : "whisper")}
+            onSelect={(key) => setTab(transcriptionProvider(key))}
           />
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-            {t("settings.transcription.activeService")} <strong className="text-text">{providerNames[active]}</strong>
+            {t("settings.transcription.activeService")} <strong className="text-text">{services[active].name}</strong>
           </p>
         </div>
+        <ServiceComparison names={serviceNames} active={active} />
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${provider}`}>
-        <ProviderPanel
-          key={provider}
-          {...props}
-          provider={provider}
-          active={provider === active}
-          name={providerNames[provider]}
-        />
+        <ProviderPanel key={provider} {...props} provider={provider} active={provider === active} />
       </div>
       <fieldset className="space-y-4 border-t border-border">
         <legend className="pr-3 text-sm font-semibold text-text">{t("settings.transcription.commonSettings")}</legend>
@@ -95,12 +120,17 @@ export function SttSection(props: SttSectionProps) {
             ))}
           </Select>
         </div>
-        <ToggleRow
-          title={t("processing.audioOnly")}
-          description={t(scribecrate ? "processing.scribecrateAudioOnlyHelp" : "processing.audioOnlyHelp")}
-          checked={str(settings.transcription_audio_only_upload, "1") === "1"}
-          onChange={(checked) => updateAndSave("transcription_audio_only_upload", checked ? "1" : "0")}
-        />
+        {/* Lemonade reads audio files only, so there is nothing to choose. */}
+        {active !== "lemonade" && (
+          <ToggleRow
+            title={t("processing.audioOnly")}
+            description={t(
+              active === "scribecrate" ? "processing.scribecrateAudioOnlyHelp" : "processing.audioOnlyHelp",
+            )}
+            checked={str(settings.transcription_audio_only_upload, "1") === "1"}
+            onChange={(checked) => updateAndSave("transcription_audio_only_upload", checked ? "1" : "0")}
+          />
+        )}
         <GpuSharingFields settings={settings} updateAndSave={updateAndSave} />
       </fieldset>
     </div>
@@ -110,17 +140,16 @@ export function SttSection(props: SttSectionProps) {
 function ProviderPanel({
   provider,
   active,
-  name,
   settings,
   dirty,
   onTest,
   updateAndSave,
   updateManyAndSave,
   updatePrompt,
-}: SttSectionProps & { provider: Provider; active: boolean; name: string }) {
+}: SttSectionProps & { provider: TranscriptionProvider; active: boolean }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  const scribecrate = provider === "scribecrate";
+  const service = services[provider];
   const urlKey = `${provider}_backend_url`;
   const tokenKey = `${provider}_backend_token`;
   const savedUrl = str(settings[urlKey]);
@@ -157,6 +186,8 @@ function ProviderPanel({
   const configured = Boolean(savedUrl.trim());
   const poll = active && configured && !pending && settings.transcription_enabled === "1";
   const healthQuery = useTranscriptionHealthQuery(poll, provider, savedUrl);
+  const { refetch } = healthQuery;
+  const refetchHealth = useCallback(() => void refetch(), [refetch]);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
   const test = async () => {
@@ -200,8 +231,8 @@ function ProviderPanel({
                   return savedUrl;
                 }
           }
-          placeholder={scribecrate ? "http://192.168.1.10:9000" : "http://192.168.1.10:8001"}
-          help={t(scribecrate ? "settings.transcription.scribecrateUrlHelp" : "settings.transcription.backendUrlHelp")}
+          placeholder={service.urlExample}
+          help={t(service.urlHelp)}
         />
         {heldUrl === undefined ? (
           <div
@@ -215,9 +246,7 @@ function ProviderPanel({
               onCommit={(token) => saveToken(token, tokenTarget.current)}
               type="password"
               placeholder={savedToken ? "••••••••" : ""}
-              help={t(
-                scribecrate ? "settings.transcription.scribecrateTokenHelp" : "settings.transcription.backendTokenHelp",
-              )}
+              help={t(service.tokenHelp)}
             />
             {savedToken && (
               <ActionButton variant="quiet" size="sm" onClick={() => saveToken("")}>
@@ -245,17 +274,17 @@ function ProviderPanel({
             disabled={!configured || pending || testing}
             onClick={() => updateAndSave("transcription_provider", provider)}
           >
-            {t("settings.transcription.useService", { service: name })}
+            {t("settings.transcription.useService", { service: service.name })}
           </ActionButton>
         )}
-        {scribecrate && (
+        {service.guide && (
           <a
-            href="https://github.com/hwdsl2/scribecrate#quick-start"
+            href={service.guide.href}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
           >
-            {t("settings.transcription.scribecrateSetupGuide")}
+            {t(service.guide.label)}
             <span aria-hidden="true">↗</span>
           </a>
         )}
@@ -268,7 +297,15 @@ function ProviderPanel({
           !configured && <span className="text-xs text-muted">{t("settings.transcription.activateHint")}</span>
         )}
       </div>
-      {scribecrate ? (
+      {provider === "lemonade" && (
+        <LemonadeFields
+          settings={settings}
+          updateAndSave={updateAndSave}
+          models={capabilities?.lemonadeModels}
+          onModelsChanged={refetchHealth}
+        />
+      )}
+      {provider === "scribecrate" && (
         <>
           <div className="text-xs leading-6 text-muted">
             {capabilities?.models?.[0] && (
@@ -281,7 +318,8 @@ function ProviderPanel({
           </div>
           <ScribeCrateFields settings={settings} updateAndSave={updateAndSave} updatePrompt={updatePrompt} />
         </>
-      ) : (
+      )}
+      {provider === "whisper" && (
         <>
           <div className="md:max-w-[340px]">
             <label className={labelCls}>{t("settings.transcription.model")}</label>

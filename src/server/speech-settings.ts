@@ -1,11 +1,14 @@
+import { transcriptionProvider } from "../shared/transcription.js";
+
 /** A token belongs to a provider and its server, even when the other tab is active. */
 export const speechConnections = {
   whisper: { server: "whisper_backend_url", secret: "whisper_backend_token", name: "Whisper backend token" },
   scribecrate: { server: "scribecrate_backend_url", secret: "scribecrate_backend_token", name: "ScribeCrate API key" },
+  lemonade: { server: "lemonade_backend_url", secret: "lemonade_backend_token", name: "Lemonade API key" },
 } as const;
 
 export function speechConnection(provider: string | undefined) {
-  return provider === "scribecrate" ? speechConnections.scribecrate : speechConnections.whisper;
+  return speechConnections[transcriptionProvider(provider)];
 }
 
 type Settings = Record<string, string>;

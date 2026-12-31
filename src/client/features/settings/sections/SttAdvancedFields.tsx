@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../../i18n";
+import { transcriptionProvider } from "../../../../shared/transcription";
 import { Accordion } from "../../../ui/primitives";
 import { CommittedField } from "../committed-input";
 import { str } from "../../../lib/settings-value";
@@ -18,7 +19,7 @@ interface SttAdvancedFieldsProps {
  */
 export function SttDeviceFields({ settings, updateAndSave, host }: SttAdvancedFieldsProps) {
   const { t } = useTranslation();
-  if (isMetal(host) || settings.transcription_provider === "scribecrate") return null;
+  if (isMetal(host) || transcriptionProvider(settings.transcription_provider) !== "whisper") return null;
   return (
     <CommittedField
       label={t("settings.transcription.device")}

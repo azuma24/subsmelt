@@ -10,7 +10,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { FormData } from "undici";
 
+import type { TranscriptionProvider } from "../../shared/transcription.js";
 import { ScanOutdatedError } from "../errors.js";
+import { transcribeWithLemonade } from "./lemonade.js";
 import { transcribeWithScribeCrate } from "./scribecrate.js";
 import type {
   BackendTranscriptionRequest,
@@ -38,8 +40,22 @@ const runFfmpeg = promisify(execFile);
 const AUDIO_INPUT_FORMATS =
   "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpeg,mpegts,flv,asf,ogg,wav,mp3,aac,flac,ac3,aiff";
 
+/** Services with an OpenAI-style upload route instead of SubSmelt's own. */
+const openAiServices = {
+  scribecrate: {
+    name: "ScribeCrate",
+    transcribe: async (url: string, request: BackendTranscriptionRequest, file: string, options: FileUploadOptions) =>
+      transcribeWithScribeCrate(url, request, await buildUploadForm(undefined, file), options),
+  },
+  lemonade: { name: "Lemonade", transcribe: transcribeWithLemonade },
+};
+
+const openAiService = (provider: TranscriptionProvider = "whisper") =>
+  provider === "whisper" ? undefined : openAiServices[provider];
+
 export interface FileUploadOptions extends TranscribeStreamingOptions {
-  scribecrate?: boolean;
+  /** Which service receives the file; SubSmelt's own backend when unset. */
+  provider?: TranscriptionProvider;
   audioOnlyUpload?: boolean;
   onUploadPrepared?: (bytes: number, audioOnly: boolean) => void;
 }
@@ -67,7 +83,8 @@ async function packAudio(
     path.resolve(source),
   ];
   if (streamIndex !== undefined) args.push("-map", `0:${streamIndex}`);
-  if (options.scribecrate || streamIndex !== undefined) args.push("-af", "aresample=16000:async=1:first_pts=0");
+  if (openAiService(options.provider) || streamIndex !== undefined)
+    args.push("-af", "aresample=16000:async=1:first_pts=0");
   args.push(
     "-vn",
     "-sn",
@@ -117,6 +134,7 @@ export async function transcribeFileWithBackendUpload(
   options: FileUploadOptions,
 ): Promise<BackendTranscriptionResponse> {
   let temp: string | undefined;
+  const service = openAiService(options.provider);
   try {
     const file = await stat(filePath, { bigint: true });
     let source = filePath;
@@ -124,10 +142,15 @@ export async function transcribeFileWithBackendUpload(
     let outgoing = request;
     // Media above the cap can only travel as packed audio, whatever the setting.
     const oversized = file.size > BigInt(MAX_UPLOAD_BYTES);
-    // ScribeCrate cannot select a stream remotely. Never send a different
+    // These services cannot select a stream remotely. Never send a different
     // track or fall back to uploading the video after extraction failed.
+    // Lemonade reads audio files only, so it never gets the video at all.
     const packRequired =
-      options.scribecrate && (oversized || options.audioOnlyUpload || request.audio_stream_index !== undefined);
+      service &&
+      (options.provider === "lemonade" ||
+        oversized ||
+        options.audioOnlyUpload ||
+        request.audio_stream_index !== undefined);
     if (packRequired || options.audioOnlyUpload || oversized) {
       const started = performance.now();
       let packed: string | undefined;
@@ -138,7 +161,7 @@ export async function transcribeFileWithBackendUpload(
         packed = candidate;
       } catch (error) {
         if (options.signal?.aborted) throw new Error("Transcription cancelled");
-        if (packRequired) throw new Error(`Could not prepare audio for ScribeCrate: ${packFailureDetail(error)}`);
+        if (packRequired) throw new Error(`Could not prepare audio for ${service.name}: ${packFailureDetail(error)}`);
         if (oversized) {
           throw new Error(
             `Media file is over the ${MAX_UPLOAD_BYTES / 1024 ** 3} GB upload limit and its audio could not be extracted ` +
@@ -174,11 +197,10 @@ export async function transcribeFileWithBackendUpload(
         }
       }
     }
-    if (packRequired && source === filePath) throw new Error("Packed ScribeCrate audio is empty or exceeds 5 GB");
-    if (!options.scribecrate) await assertAudioStreamSupport(backendUrl, outgoing.audio_stream_index, options);
+    if (packRequired && source === filePath) throw new Error(`Packed ${service.name} audio is empty or exceeds 5 GB`);
+    if (!service) await assertAudioStreamSupport(backendUrl, outgoing.audio_stream_index, options);
     options.onUploadPrepared?.(size, source !== filePath);
-    if (options.scribecrate)
-      return await transcribeWithScribeCrate(backendUrl, outgoing, await buildUploadForm(undefined, source), options);
+    if (service) return await service.transcribe(backendUrl, outgoing, source, options);
     try {
       return await transcribeWithBackendUploadStreaming(backendUrl, outgoing, source, options);
     } catch (error) {

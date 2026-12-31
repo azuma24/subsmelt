@@ -1,4 +1,4 @@
-import type { TranscriptionProvider } from "../../shared/transcription.js";
+import { transcriptionProvider, type TranscriptionProvider } from "../../shared/transcription.js";
 import { speechConnection } from "../speech-settings.js";
 import { fetchTranscriptionHealth, fetchTranscriptionLogs } from "./http-health.js";
 import {
@@ -9,18 +9,24 @@ import {
 } from "./http-models.js";
 import { normalizeTranscriptionBackendUrl } from "./http-shared.js";
 import { transcribeFileWithBackendUpload, type FileUploadOptions } from "./http-upload.js";
+import { fetchLemonadeHealth } from "./lemonade.js";
 import { fetchScribeCrateHealth } from "./scribecrate.js";
 import type { BackendTranscriptionRequest, DownloadBackendModelOptions } from "./types.js";
+
+const healthChecks = {
+  whisper: fetchTranscriptionHealth,
+  scribecrate: fetchScribeCrateHealth,
+  lemonade: fetchLemonadeHealth,
+};
 
 // Bind one settings snapshot to the protocol that owns its credentials. Only
 // Settings may probe an inactive connection. Jobs always use the active pair.
 export function transcriptionBackend(settings: Record<string, string>, probe?: TranscriptionProvider) {
-  const id: TranscriptionProvider =
-    probe ?? (settings.transcription_provider === "scribecrate" ? "scribecrate" : "whisper");
+  const id = probe ?? transcriptionProvider(settings.transcription_provider);
   const { server, secret } = speechConnection(id);
   const url = normalizeTranscriptionBackendUrl((probe ? settings[server] : settings.transcription_backend_url) ?? "");
   const token = probe ? settings[secret] : settings.transcription_backend_token;
-  const check = id === "scribecrate" ? fetchScribeCrateHealth : fetchTranscriptionHealth;
+  const check = healthChecks[id];
   return {
     id,
     url,
@@ -28,8 +34,8 @@ export function transcriptionBackend(settings: Record<string, string>, probe?: T
     transcribe: (
       request: BackendTranscriptionRequest,
       file: string,
-      options: Omit<FileUploadOptions, "token" | "scribecrate">,
-    ) => transcribeFileWithBackendUpload(url, request, file, { ...options, token, scribecrate: id === "scribecrate" }),
+      options: Omit<FileUploadOptions, "token" | "provider">,
+    ) => transcribeFileWithBackendUpload(url, request, file, { ...options, token, provider: id }),
     logs: id === "whisper" ? (lines: number) => fetchTranscriptionLogs(url, lines, token) : undefined,
     models:
       id === "whisper"

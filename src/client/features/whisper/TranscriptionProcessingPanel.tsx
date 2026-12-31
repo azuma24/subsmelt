@@ -1,5 +1,6 @@
 import { transcriptionWorkDownloadUrl, type TranscriptionWork } from "../../api";
 import { useTranslation } from "../../i18n";
+import { EXTERNAL_SERVICE_NAMES } from "./whisper-shared";
 import { formatBytes } from "../convert/download-outputs";
 
 export function TranscriptionProcessingPanel({ work }: { work: TranscriptionWork[] }) {
@@ -17,7 +18,7 @@ export function TranscriptionProcessingPanel({ work }: { work: TranscriptionWork
         const input = item.input.split(/[/\\]/).filter(Boolean).at(-1) ?? item.input;
         const effective = item.plan?.effective;
         const provider = item.provider ?? item.plan?.provider;
-        const showDevice = provider !== "scribecrate" && provider === item.plan?.provider;
+        const showDevice = (provider ?? "whisper") === "whisper" && provider === item.plan?.provider;
         return (
           <details key={item.id} className="space-y-2 rounded border border-border px-3 py-2">
             <summary className="cursor-pointer break-words text-sm font-medium text-text" title={item.input}>
@@ -26,7 +27,7 @@ export function TranscriptionProcessingPanel({ work }: { work: TranscriptionWork
             {effective && (
               <p className="break-words text-xs text-muted">
                 {[
-                  provider === "scribecrate" ? "ScribeCrate" : t("settings.transcription.subsmeltBackend"),
+                  (provider && EXTERNAL_SERVICE_NAMES[provider]) ?? t("settings.transcription.subsmeltBackend"),
                   item.model ?? (provider === "scribecrate" ? undefined : effective.model),
                   effective.language,
                   effective.output_format.toUpperCase(),

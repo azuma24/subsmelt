@@ -1,4 +1,9 @@
-import type { LiveTranscriptionSegment, TranscribePostAction, TranscriptionProvider } from "../shared/transcription";
+import type {
+  LemonadeDownload,
+  LiveTranscriptionSegment,
+  TranscribePostAction,
+  TranscriptionProvider,
+} from "../shared/transcription";
 import type { PlaylistInput } from "../shared/youtube";
 import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
@@ -568,7 +573,7 @@ export const transcribeAgain = (request: TranscribeAgainRequest) =>
     method: "POST",
     body: JSON.stringify(request),
   });
-export const getTranscriptionHealth = (opts?: FetchOpts, provider?: "whisper" | "scribecrate") =>
+export const getTranscriptionHealth = (opts?: FetchOpts, provider?: TranscriptionProvider) =>
   fetchJSON<TranscriptionHealth>(provider ? `/transcribe/health?provider=${provider}` : "/transcribe/health", opts);
 export interface TranscriptionLogs {
   ok: boolean;
@@ -610,6 +615,9 @@ export const cancelWhisperModelDownload = (operationId: string) =>
   });
 export const isWhisperModelDownloadCancelled = (error: unknown) =>
   error instanceof ApiError && error.code === "model_download_cancelled";
+/** Read, start or cancel the download a Lemonade server runs for one of its speech models. */
+export const lemonadeDownload = (model: string, opts: FetchOpts & { method?: "POST" | "DELETE" } = {}) =>
+  fetchJSON<{ download: LemonadeDownload | null }>(`/lemonade/models/${encodeURIComponent(model)}/download`, opts);
 export const deleteWhisperModel = (model: string) =>
   fetchJSON<WhisperModelDeleteResult>(`/whisper/models/${encodeURIComponent(model)}`, { method: "DELETE" });
 
