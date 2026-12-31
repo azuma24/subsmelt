@@ -113,7 +113,9 @@ class UserBackendController:
         return self._log_file_of()
 
     def running(self) -> bool:
-        if self._proc is not None and self._proc.poll() is None:
+        # A background status probe can overlap Stop clearing the process handle.
+        proc = self._proc
+        if proc is not None and proc.poll() is None:
             return True
         return backend_pid(None, self._runner) is not None
 

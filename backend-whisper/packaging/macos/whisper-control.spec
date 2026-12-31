@@ -30,6 +30,8 @@ APP_VERSION = _match.group(1) if _match else "0.0.0"
 # pystray picks its backend dynamically (darwin here); pull its submodules, the
 # image library, and the shared modules the tray and the window import.
 hiddenimports = [
+    "control_style",
+    "control_window",
     "server_launch",
     "gui_config",
     "windows_admin",

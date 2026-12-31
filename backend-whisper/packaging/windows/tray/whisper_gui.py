@@ -5,14 +5,14 @@ A small Tkinter control window that OWNS a run_server.exe child process:
     * pick bind host (127.0.0.1 / 0.0.0.0) + port + optional token
     * Start / Stop / Restart the server
     * live status + a Refresh that reads /health (version, GPU, ffmpeg, models)
-    * open the health page / logs / config
+    * inspect resources, set up a connection, or follow the log without leaving the app
     * CLOSING the window HIDES it to the system tray (the server keeps running);
       a tray icon restores it or quits (Quit stops the server).
 
 Native: Tkinter uses Win32 widgets and ships with CPython, so the frozen exe is
 self-contained with no heavy GUI deps. The server's own console is hidden
 (CREATE_NO_WINDOW); the child is given its own log file (whisper-server-gui.log
-next to the service's log) and "View log" shows it.
+next to the service's log) and Monitor shows it.
 
 Deps: pystray + pillow (tray) are tray-build-only; tkinter is stdlib. All three
 imports are guarded so this file syntax-checks anywhere.
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import queue
+import socket
 import subprocess
 import sys
 import threading
@@ -32,11 +33,10 @@ from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import ttk
 
     _HAS_TK = True
 except Exception:  # pragma: no cover - tk absent on some minimal builds
-    tk = ttk = None  # type: ignore
+    tk = None  # type: ignore
     _HAS_TK = False
 
 try:
@@ -537,6 +537,17 @@ def status_label(
     return label
 
 
+def valid_port(port: str) -> bool:
+    return port.isascii() and port.isdecimal() and len(port) <= 5 and 1 <= int(port) <= 65535
+
+
+def client_url(host: str, port: str) -> str:
+    """The wildcard bind is not a client address. Use the PC name on the LAN."""
+    if not valid_port(port):
+        return ""
+    return f"http://{socket.gethostname() if host == '0.0.0.0' else host}:{port}"
+
+
 def health_url(host: str, port: str) -> str:
     """A wide bind is reached over loopback; anything else is used as given."""
     url_host = "127.0.0.1" if host == "0.0.0.0" else host
@@ -547,12 +558,15 @@ def fetch_health(host: str, port: str, token: str) -> dict | None:
     """GET /health (open route). Returns parsed JSON or None on failure."""
     import json
 
-    req = urllib.request.Request(health_url(host, port))
-    if token.strip():
-        req.add_header("Authorization", f"Bearer {token.strip()}")
     try:
+        req = urllib.request.Request(health_url(host, port))
+        if token.strip():
+            req.add_header("Authorization", f"Bearer {token.strip()}")
         with urllib.request.urlopen(req, timeout=4) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            health = json.loads(resp.read().decode("utf-8"))
+        if not isinstance(health, dict) or not isinstance(health.get("capabilities", {}), dict):
+            return None
+        return health
     except Exception:
         return None
 
@@ -618,101 +632,87 @@ class WhisperGuiApp:
         # server having to be running (the /health readout only covers the
         # server, and only after a Refresh).
         self.root.title(f"SubSmelt Whisper Backend {APP_VERSION}")
-        self.root.geometry("560x600")
         self._tray_icon = None
+        self.running = False
+        self._endpoint = (self.saved["host"], self.saved["port"], self.saved["token"])
+        self._health_results = queue.SimpleQueue()
+        self._process_results = queue.SimpleQueue()
+        self._polling = False
+        self._checking = False
+        self._auth_required = None
+        self.service_busy = False
         self._build_ui()
-        # Close button hides to tray instead of quitting.
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
-        self._poll_status()
         self._refresh_service()
+        self._poll_status()
         self._drain_messages()
         if self.config_error is not None:
             self._set_info(unreadable_config_note(self.config_error))
 
-    # ---- UI ----
     def _build_ui(self) -> None:
-        pad = {"padx": 10, "pady": 4}
-        frm = ttk.Frame(self.root)
-        frm.pack(fill="both", expand=True, padx=12, pady=12)
+        # Keep the optional Tk dependency out of the headless controller and tray.
+        from control_window import ControlWindow
 
-        self.status_var = tk.StringVar(value="○ Stopped")
-        ttk.Label(frm, textvariable=self.status_var, font=("Segoe UI", 12, "bold")).grid(
-            row=0, column=0, columnspan=3, sticky="w", **pad
-        )
-
-        # Host
-        ttk.Label(frm, text="Bind address:").grid(row=1, column=0, sticky="w", **pad)
-        # Prefilled from config.json (which run_server reads on every start), so
-        # settings survive a restart of this window.
         self.host_var = tk.StringVar(value=self.saved["host"])
-        ttk.Radiobutton(frm, text="127.0.0.1 (local only)", variable=self.host_var, value="127.0.0.1").grid(
-            row=1, column=1, sticky="w"
-        )
-        ttk.Radiobutton(frm, text="0.0.0.0 (LAN/remote)", variable=self.host_var, value="0.0.0.0").grid(
-            row=2, column=1, sticky="w"
-        )
-
-        # Port
-        ttk.Label(frm, text="Port:").grid(row=3, column=0, sticky="w", **pad)
         self.port_var = tk.StringVar(value=self.saved["port"])
-        ttk.Entry(frm, textvariable=self.port_var, width=10).grid(row=3, column=1, sticky="w")
-
-        # Token / API key
-        ttk.Label(frm, text="API key (token):").grid(row=4, column=0, sticky="w", **pad)
         self.token_var = tk.StringVar(value=self.saved["token"] or os.environ.get("SUBSMELT_WHISPER_TOKEN", ""))
-        # Masked by default: this window is often on screen while screen-sharing
-        # a "why won't it connect" call. Reveal is one button away.
-        self.token_entry = ttk.Entry(frm, textvariable=self.token_var, width=28, show=TOKEN_MASK_CHAR)
-        self.token_entry.grid(row=4, column=1, sticky="w")
+        self.view = ControlWindow(self, APP_VERSION, TOKEN_MASK_CHAR)
+        for field in (self.host_var, self.port_var, self.token_var):
+            field.trace_add("write", self._update_connection)
+        self.view.render_health(None)
+        self._set_info("Use Ctrl+1, Ctrl+2 and Ctrl+3 to switch views. Ctrl+4 opens Compact view.")
 
-        # Its own row rather than a third column: three buttons beside the entry
-        # push past the window width and clip the last one.
-        key_btns = ttk.Frame(frm)
-        key_btns.grid(row=5, column=1, sticky="w", padx=10)
-        ttk.Button(key_btns, text="Generate", command=self.on_generate_token).pack(side="left", padx=(0, 4))
-        ttk.Button(key_btns, text="Copy", command=self.on_copy_token).pack(side="left", padx=4)
-        self.reveal_btn = ttk.Button(key_btns, text="Show", command=self.toggle_token_visibility)
-        self.reveal_btn.pack(side="left", padx=4)
+    def _update_connection(self, *_args) -> None:
+        # A trace runs on every edit. No file, process or network probes here.
+        host, port, token = self.host_var.get(), self.port_var.get(), self.token_var.get()
+        valid = valid_port(port)
+        pending = self.running and (host, port, token) != self._endpoint
+        if not self.running:
+            self._endpoint = (host, port, token)
+        url = client_url(*self._endpoint[:2])
+        if not valid:
+            hint = "Enter a port from 1 to 65535."
+        elif pending:
+            hint = "Restart to apply edits. The URL below still points to the current server."
+        elif host == "0.0.0.0":
+            hint = "If this PC’s name doesn’t resolve on your NAS, use its LAN IP address."
+        elif host == "127.0.0.1":
+            hint = "Only apps running on this computer can connect."
+        else:
+            hint = f"Using the configured address {host}."
+        warning = ""
+        if self.running and self._endpoint[0] != "127.0.0.1" and not self._protected():
+            warning = "This server is open to the network. Set a token and restart to protect it."
+        elif bind_warning(host, token):
+            warning = "Starting with these settings will allow network access without a token."
+        self.view.update_form(
+            url=url, valid=valid, pending=pending, warning=warning, hint=hint, has_token=bool(self._endpoint[2].strip())
+        )
 
-        # Buttons
-        btns = ttk.Frame(frm)
-        btns.grid(row=6, column=0, columnspan=3, sticky="w", **pad)
-        self.start_btn = ttk.Button(btns, text="Start", command=self.on_start)
-        self.start_btn.pack(side="left", padx=4)
-        self.stop_btn = ttk.Button(btns, text="Stop", command=self.on_stop)
-        self.stop_btn.pack(side="left", padx=4)
-        ttk.Button(btns, text="Restart", command=self.on_restart).pack(side="left", padx=4)
-        ttk.Button(btns, text="Refresh", command=self.on_refresh).pack(side="left", padx=4)
+    def apply(self) -> None:
+        if self.running:
+            self.on_restart()
+        else:
+            self.on_start()
 
-        # Which server the buttons above control: the installed service when
-        # there is one (each action behind a UAC prompt), else this window's own.
-        self.service_var = tk.StringVar(value="Installed service: checking…")
-        ttk.Label(frm, textvariable=self.service_var).grid(row=7, column=0, columnspan=3, sticky="w", **pad)
-
-        links = ttk.Frame(frm)
-        links.grid(row=9, column=0, columnspan=3, sticky="w", **pad)
-        ttk.Button(links, text="Open health page", command=self.open_health).pack(side="left", padx=4)
-        ttk.Button(links, text="View log", command=self.view_log).pack(side="left", padx=4)
-        ttk.Button(links, text="Open logs", command=self.open_logs).pack(side="left", padx=4)
-        ttk.Button(links, text="Open config", command=self.open_config).pack(side="left", padx=4)
-
-        # Version is in the title bar too, but a maximised or screenshotted
-        # window often loses that, and this is the line people quote in reports.
-        ttk.Label(frm, text=f"GUI version {APP_VERSION}").grid(row=10, column=0, columnspan=3, sticky="w", **pad)
-
-        # Info box (health output). Rows 11/12 — the version label above owns
-        # row 10; sharing a cell would stack the two labels on top of each other.
-        ttk.Label(frm, text="Server info:").grid(row=11, column=0, sticky="nw", **pad)
-        self.info = tk.Text(frm, height=10, width=58, wrap="word", state="disabled", font=("Consolas", 9))
-        self.info.grid(row=12, column=0, columnspan=3, sticky="nsew", padx=10, pady=6)
-        frm.rowconfigure(12, weight=1)
-        frm.columnconfigure(2, weight=1)
+    def on_copy_url(self) -> None:
+        if self._copy_to_clipboard(self.view.url.get()):
+            self._set_info("URL copied. Paste it into SubSmelt → Settings → Speech to Text → Backend URL.")
+        else:
+            self._set_info("Clipboard unavailable. Open Setup to select and copy the URL manually.")
 
     def _set_info(self, text: str) -> None:
-        self.info.config(state="normal")
-        self.info.delete("1.0", "end")
-        self.info.insert("1.0", text)
-        self.info.config(state="disabled")
+        self.view.small_note.configure(text=text.strip().split("\n", 1)[0][:100])
+        if self.view.current == "Monitor" and text.startswith("Could not open"):
+            self.view.log_note.configure(text=text)
+        info = self.view.info
+        info.config(state="normal")
+        info.delete("1.0", "end")
+        for line in text.splitlines():
+            tag = "warning" if line.startswith("WARNING") else "error" if "failed" in line.lower() else ""
+            info.insert("end", line + "\n", tag)
+        info.config(state="disabled")
+        info.yview_moveto(0)
 
     # ---- actions ----
     def _save_settings(self, host: str, port: str, token: str) -> tuple[bool, str]:
@@ -733,9 +733,15 @@ class WhisperGuiApp:
         note = shadowed_note(shadowed_by_env())
         return True, f"\n\nNote: {note}" if note else ""
 
-    def on_start(self) -> None:
+    def on_start(self, *, restart: bool = False) -> None:
         host, port, token = self.host_var.get(), self.port_var.get(), self.token_var.get()
-        _saved, saved_note = self._save_settings(host, port, token)
+        if not valid_port(port):
+            self._set_info("Enter a port from 1 to 65535 in Setup.")
+            return
+        saved, saved_note = self._save_settings(host, port, token)
+        if not saved:
+            self._set_info(saved_note.strip())
+            return
 
         self._refresh_service(port)
         if drives_service(self.service):
@@ -748,10 +754,13 @@ class WhisperGuiApp:
         # launched anything is the difference between the form values describing
         # the running server and describing nothing at all.
         was_running = self.ctl.running()
-        if was_running and isinstance(self.ctl, UserBackendController):
+        if was_running and (restart or isinstance(self.ctl, UserBackendController)):
             # The backend reads its settings when it starts: Start applies them.
             self.ctl.stop()
             was_running = self.ctl.running()
+            if not was_running:
+                self._generation += 1
+                self.active = None
 
         # Refuse to launch into a port something else already serves. run_server
         # probes CUDA before it binds, so a doomed child can outlive the startup
@@ -767,6 +776,7 @@ class WhisperGuiApp:
         self.active = launched_settings(self.active, was_running, self.ctl.running(), (host, port, token))
         if launched:
             self._generation += 1
+            self.running = False
 
         warning = bind_warning(host, token)
         lines = [f"Start: {msg}"]
@@ -810,14 +820,16 @@ class WhisperGuiApp:
                     "check the log in the data directory.",
                 )
                 return
-            if fetch_health(host, port, token) is not None:
-                ready = [f"Ready: serving on http://{host}:{port}"]
+            health = fetch_health(host, port, token)
+            if health is not None:
+                self._health_results.put((generation, health))
+                ready = ["The server is ready for transcription."]
                 warning = bind_warning(host, token)
                 if warning:
                     # Readiness must not read as an all-clear on a backend that
                     # is now genuinely open to the network.
                     ready.append(f"\nWARNING: {warning}")
-                    ready.append("\nPress Generate next to the API key field to fix this.")
+                    ready.append("\nOpen Setup to generate a token.")
                 self._post_info_for(generation, "".join(ready))
                 return
             time.sleep(self.READY_POLL_SECONDS)
@@ -840,11 +852,21 @@ class WhisperGuiApp:
 
     def _drain_messages(self) -> None:
         """Collect anything the readiness poller left, on the Tk thread."""
+        if self._polling and not self._process_results.empty():
+            generation, running = self._process_results.get_nowait()
+            self._polling = False
+            if generation == self._generation:
+                self._refresh_status(running)
         text = self._messages.latest(self._generation)
         if text is not None:
+            service_done = self.service_busy
+            self.service_busy = False
             self._set_info(text)
-            self._refresh_status()
             self._refresh_service()
+            self._refresh_status()
+            if service_done and self.running:
+                self._request_health()
+        self._drain_health()
         self.root.after(self.MESSAGE_POLL_MS, self._drain_messages)
 
     # ---- API key ----
@@ -865,7 +887,7 @@ class WhisperGuiApp:
             )
             return
         self.token_var.set(token)
-        self._reveal_token(True)  # you cannot copy-check what you cannot see
+        self._reveal_token(False)  # The new secret stays masked even while screen sharing.
         copied = self._copy_to_clipboard(token)
         head = "New API key generated" + (
             " and copied to the clipboard." if copied else " (clipboard unavailable — copy it above)."
@@ -879,7 +901,10 @@ class WhisperGuiApp:
             return
         self._refresh_service(port)
         if drives_service(self.service) and not self.ctl.running():
-            self.on_service("restart", note=f"\n\n{head}{paste}{note}")
+            if self.service.state == "running":
+                self.on_service("restart", note=f"\n\n{head}{paste}{note}")
+            else:
+                self._set_info(f"{head}{paste}\n\nSaved for the next Start.{note}")
         elif self.ctl.running():
             self.on_restart()
             self._set_info(f"{head} Restarting the backend with it…{paste}{note}")
@@ -888,7 +913,12 @@ class WhisperGuiApp:
 
     def on_copy_token(self) -> None:
         """Copy the current key to the clipboard."""
-        token = self.token_var.get().strip()
+        self._copy_token(self.token_var.get().strip())
+
+    def copy_server_token(self) -> None:
+        self._copy_token(self._endpoint[2].strip())
+
+    def _copy_token(self, token: str) -> None:
         if not token:
             self._set_info("There is no API key to copy. Press Generate to make one.")
             return
@@ -898,11 +928,11 @@ class WhisperGuiApp:
             self._set_info("Could not reach the clipboard. Press Show and copy the key by hand.")
 
     def toggle_token_visibility(self) -> None:
-        self._reveal_token(self.token_entry.cget("show") != "")
+        self._reveal_token(self.view.token_entry.cget("show") != "")
 
     def _reveal_token(self, reveal: bool) -> None:
-        self.token_entry.config(show="" if reveal else TOKEN_MASK_CHAR)
-        self.reveal_btn.config(text="Hide" if reveal else "Show")
+        self.view.token_entry.config(show="" if reveal else TOKEN_MASK_CHAR)
+        self.view.reveal.config(text="Hide" if reveal else "Show")
 
     def _copy_to_clipboard(self, text: str) -> bool:
         """Put `text` on the Windows clipboard. False if the clipboard refused.
@@ -931,7 +961,6 @@ class WhisperGuiApp:
         owns = windows_admin.service_owns_port(status, port)
         self.service = status
         self.service_port = port if owns else None
-        self.service_var.set(service_label(status, owns, port))
         return owns
 
     def on_service(self, action: str, note: str = "") -> None:
@@ -940,6 +969,11 @@ class WhisperGuiApp:
         Runs off the Tk thread: the elevated command waits for the service to
         change state, and the window must stay responsive meanwhile.
         """
+        self._generation += 1
+        self._checking = False
+        self.service_busy = True
+        self._update_connection()
+        self.view.refresh.configure(text="Refresh")
         generation = self._generation
         waiting = "waiting for administrator approval…" if sys.platform == "win32" else "working…"
         self._set_info(f"{action.capitalize()} service: {waiting}{note}")
@@ -971,8 +1005,7 @@ class WhisperGuiApp:
             # on_start saves the form, then restarts a running service.
             self.on_start()
             return
-        self.ctl.stop()
-        self.on_start()
+        self.on_start(restart=True)
 
     def _server_settings(self) -> tuple[str, str, str]:
         """host/port/token of the running child, else the installed service's
@@ -983,6 +1016,8 @@ class WhisperGuiApp:
         """
         if self.active:
             return self.active
+        if isinstance(self.ctl, UserBackendController) and self.running:
+            return self._endpoint
         if drives_service(self.service):
             # The service runs on what was saved, not on edits not yet applied.
             saved = effective_config()
@@ -991,57 +1026,114 @@ class WhisperGuiApp:
 
     def on_refresh(self) -> None:
         self._refresh_service()
-        if not (self.ctl.running() or self.service.state == "running"):
+        if not isinstance(self.ctl, UserBackendController):
+            self._refresh_status()
+        if not self.running:
             self._set_info("Server is not running.")
             return
-        health = fetch_health(*self._server_settings())
-        if not health:
-            self._set_info("Could not reach /health yet (still starting?). Try again.")
+        self._request_health()
+
+    def _request_health(self, *, automatic: bool = False) -> None:
+        if self._checking or self.service_busy:
             return
-        caps = health.get("capabilities", {})
-        gpus = caps.get("gpus") or []
-        gpu_txt = (
-            "; ".join(
-                f"{g.get('name', 'GPU')} ({g.get('free_vram_mb', '?')}MB free / {g.get('total_vram_mb', '?')}MB)"
-                for g in gpus
-            )
-            or "none (CPU)"
-        )
-        lines = [
-            f"version:      {caps.get('version', '?')}",
-            f"authRequired: {caps.get('authRequired')}",
-            f"ffmpeg:       {health.get('ffmpeg')}",
-            f"RAM:          {health.get('availableRamMb', '?')} / {health.get('totalRamMb', '?')} MB",
-            f"devices:      {', '.join(caps.get('devices', []))}",
-            f"computeTypes: {', '.join(caps.get('computeTypes', []))}",
-            f"transports:   {', '.join(caps.get('transportModes', []))}",
-            f"GPUs:         {gpu_txt}",
-            f"models:       {', '.join(caps.get('models', []))}",
-        ]
-        self._set_info("\n".join(lines))
+        self._checking = True
+        self.view.refresh.configure(text="Checking…")
+        self.view.refresh.state(["disabled"])
+        generation = self._generation
+        host, port, token = self._server_settings()
+
+        def check():
+            # A detached process can be on a different port. Never send a
+            # saved secret to an unverified listener during automatic discovery.
+            self._health_results.put((generation, fetch_health(host, port, "" if automatic else token)))
+
+        threading.Thread(target=check, daemon=True).start()
+
+    def _drain_health(self) -> None:
+        while True:
+            try:
+                generation, health = self._health_results.get_nowait()
+            except queue.Empty:
+                return
+            if generation != self._generation or not self.running:
+                continue
+            self._checking = False
+            self.view.refresh.configure(text="Refresh")
+            self.view.refresh.state(["!disabled"])
+            self.view.render_health(health)
+            if not health:
+                self.view.headline.configure(text="Server not responding")
+                self._set_info("The server may still be starting. Refresh in a moment or check Monitor.")
+            else:
+                self.view.headline.configure(text="Server reachable")
+                self._auth_required = health.get("capabilities", {}).get("authRequired")
+                self._update_status_text(False)
+                self._update_connection()
 
     def _poll_status(self) -> None:
         """Re-check liveness on a timer so a crashed backend stops reading as up."""
-        self._refresh_status()
+        if isinstance(self.ctl, UserBackendController):
+            # A detached Windows process requires netstat and sometimes many
+            # tasklist calls. Do not stall typing or log scrolling on each poll.
+            if not self._polling and not self.service_busy:
+                self._polling = True
+                generation = self._generation
+
+                def probe():
+                    self._process_results.put((generation, self.ctl.running()))
+
+                threading.Thread(target=probe, daemon=True).start()
+        else:
+            self._refresh_status()
         self.root.after(self.STATUS_POLL_MS, self._poll_status)
 
-    def _refresh_status(self) -> None:
-        running = self.ctl.running()
-        if not running:
-            self.active = None  # a dead process owns no settings
-        if drives_service(self.service) and not running:
-            # sc.exe only: the listener check (netstat) stays with _refresh_service.
+    def _refresh_status(self, child: bool | None = None) -> None:
+        if child is None:
+            child = self.ctl.running()
+        if not child:
+            self.active = None
+        service = drives_service(self.service) and not child
+        if service:
             self.service = query_installed_service()
-            running = self.service.state == "running"
-            self.status_var.set(service_status_label(self.service, self.service_port))
-        else:
-            current = (self.host_var.get(), self.port_var.get(), self.token_var.get())
-            self.status_var.set(status_label(running, self.active, current))
+        running = child or self.service.state == "running"
+        changed = running != self.running
+        self.running = running
+        if changed:
+            self._auth_required = None
+            if not running and not self.service_busy:
+                self._generation += 1
+            self._checking = False
+            self.view.refresh.configure(text="Refresh")
+            self.view.render_health(None)
+        if running:
+            if self.active:
+                self._endpoint = self.active
+            elif service or changed:
+                saved = effective_config()
+                self._endpoint = (saved["host"], saved["port"], saved["token"])
+        self._update_connection()
+        self._update_status_text(changed)
+        if changed and running and not self.active and not self.config_error:
+            self._request_health(automatic=True)
         if self._tray_icon is not None:
             try:
                 self._tray_icon.icon = _icon_image(running)
             except Exception:
                 pass
+
+    def _protected(self) -> bool:
+        return self._auth_required if self._auth_required is not None else bool(self._endpoint[2].strip())
+
+    def _update_status_text(self, changed: bool) -> None:
+        host = self._endpoint[0]
+        protected = self._protected()
+        warning = host != "127.0.0.1" and not protected
+        access = "This PC only" if host == "127.0.0.1" else "Local network" if host == "0.0.0.0" else host
+        access += "  ·  " + ("Token required" if protected else "No token")
+        service = drives_service(self.service)
+        owner = "System service" if service else "Current user"
+        status = self.service.state.capitalize() if service else ("Running" if self.running else "Stopped")
+        self.view.update_status(status, owner, access, warning, changed, self._checking or self.service_busy)
 
     def open_health(self) -> None:
         host, port, _token = self._server_settings()
@@ -1063,47 +1155,8 @@ class WhisperGuiApp:
             return resolve_log_file()
         return self.ctl.log_file or gui_log_file()
 
-    def view_log(self) -> None:
-        """Show the tail of this window's server log in a window.
-
-        "Open logs" only ever opened Explorer at the folder, which is no help
-        when the question is "what did the server just say". Reads the file
-        directly rather than going through the server's /logs endpoint so it
-        still works when the server is down — which is exactly when the log
-        matters most.
-        """
-        log_file = self._log_file()
-        win = tk.Toplevel(self.root)
-        win.title(f"SubSmelt Whisper log — {log_file}")
-        win.geometry("900x520")
-
-        bar = ttk.Frame(win)
-        bar.pack(fill="x", padx=8, pady=6)
-        status = ttk.Label(bar, text="")
-        status.pack(side="left")
-
-        text = tk.Text(win, wrap="none", font=("Consolas", 9))
-        yscroll = ttk.Scrollbar(win, orient="vertical", command=text.yview)
-        xscroll = ttk.Scrollbar(win, orient="horizontal", command=text.xview)
-        text.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
-        yscroll.pack(side="right", fill="y")
-        xscroll.pack(side="bottom", fill="x")
-        text.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=(0, 8))
-
-        def reload_log() -> None:
-            # Re-resolve each time: a Start since this window opened may have
-            # given the child a different path.
-            lines, note = read_log_tail(self._log_file(), LOG_TAIL_LINES)
-            text.configure(state="normal")
-            text.delete("1.0", "end")
-            text.insert("1.0", "\n".join(lines) if lines else note)
-            text.configure(state="disabled")
-            text.see("end")  # tail view: newest at the bottom
-            status.config(text=note if lines else "")
-
-        ttk.Button(bar, text="Refresh", command=reload_log).pack(side="right", padx=4)
-        ttk.Button(bar, text="Open folder", command=self.open_logs).pack(side="right", padx=4)
-        reload_log()
+    def log_tail(self):
+        return read_log_tail(self._log_file(), LOG_TAIL_LINES)
 
     def open_config(self) -> None:
         """Open config.json; the installed one in an elevated Notepad."""
@@ -1124,6 +1177,7 @@ class WhisperGuiApp:
     # ---- tray / lifecycle ----
     def hide_to_tray(self) -> None:
         """Window close → hide to tray; server keeps running."""
+        self._reveal_token(False)
         if self._tray_icon is None:
             # No tray available: closing actually quits (after stopping server).
             self.quit_app()

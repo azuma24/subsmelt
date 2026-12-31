@@ -6,6 +6,11 @@ under `whisper-v<version>` with the same version number.
 
 ## [Unreleased]
 
+### Desktop control window
+
+- The light control window now has an overview with memory meters and server controls, a three-step connection guide, and a log monitor with severity filters and an option to follow new entries. Use Compact view to keep the controls beside another app.
+- Copy the server URL and token separately. While the server runs, Overview keeps its connection details separate from unapplied edits in Setup. Generating a replacement token now asks for confirmation.
+
 ### Speech to text
 
 - Watch the latest timestamped line in **Transcribe** and **Library** while the SubSmelt backend processes a file. Reloading restores the current line. Only the finished transcript becomes a subtitle.

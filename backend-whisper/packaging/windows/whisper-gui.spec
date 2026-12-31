@@ -21,6 +21,8 @@ GUI_SCRIPT = os.path.join(TRAY_DIR, "whisper_gui.py")
 BACKEND_ROOT = os.path.abspath(os.path.join(SPEC_DIR, os.pardir, os.pardir))
 
 hiddenimports = [
+    "control_style",
+    "control_window",
     "server_launch",
     "gui_config",
     "windows_admin",

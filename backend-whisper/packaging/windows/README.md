@@ -124,11 +124,8 @@ optional — only needed for the `.exe` installer).
 
 - **Test the server without installing:** double-click `run-built-server.bat`
   after the build, then open `http://127.0.0.1:8001/health` and `/version`.
-- **Native GUI app (recommended):** double-click `run-gui.bat`. Opens a real
-  window to pick bind host (127.0.0.1 / 0.0.0.0) + port + API key (with a
-  **Generate** button that mints one and copies it to the clipboard), then
-  Start / Stop / Restart the server, read `/health` (version, GPU, ffmpeg,
-  models), and open the health page / logs / config. **Closing the window hides
+- **Native GUI app (recommended)**. Double-click `run-gui.bat` or open the control
+  window from the tray. The window uses a light theme. **Closing the window hides
   it to the system tray** (the server keeps running); the tray icon restores it
   or quits (Quit stops the server). No console window. `build-local.bat` builds
   `whisper-gui.exe`.
@@ -142,9 +139,9 @@ optional — only needed for the `.exe` installer).
 - **Tray-only (no window):** double-click `run-tray.bat` — a tray icon with
   Start / Stop / Restart / Open health page / Open logs / Quit. `build-local.bat`
   builds `whisper-tray.exe`. Skip both extra exes with `-SkipTray`.
-- **API key:** the backend can mint its own. In the GUI app, press **Generate**
-  next to the API key field — it produces a 256-bit key and copies it to the
-  clipboard, saves it and restarts the backend so it takes effect; paste it into
+- **API key**. In **Setup**, press **Generate** and confirm to create a 256-bit
+  key. The window keeps it masked, copies it to the clipboard, saves the connection
+  settings and restarts a running backend. Paste the new key into
   **SubSmelt → Settings → Speech to Text → Backend token**. Headless installs
   use the launcher instead:
 
@@ -169,7 +166,20 @@ optional — only needed for the `.exe` installer).
   `build-local.bat -Version 1.0.0`, `build-local.bat -Clean`,
   `build-local.bat -SkipInstaller`.
 
-The manual steps below are the same thing broken out, for when you want control.
+## Control window
+
+| View | Shortcut | When to use it |
+|---|---|---|
+| Overview | Ctrl+1 | Start or restart the server, copy the URL and token separately, and check memory, GPU and speech settings. |
+| Setup | Ctrl+2 | Choose **This PC only** or **Local network**, set the port and token, and connect SubSmelt. |
+| Monitor | Ctrl+3 | Read the last 500 log lines, even when the server is down. Filter by severity or turn off **Follow** to pause updates. |
+| Compact view | Ctrl+4 | Keep the server controls next to another app. **Full view** restores the previous window size. |
+
+Press F5 to refresh diagnostics, or to reread the log while in Monitor.
+If the server is running, **Apply and restart** saves the edited settings and restarts it.
+Until then, Overview copies the current connection and Setup lets you copy the edited token.
+For a local network connection, the URL uses the PC name. If your NAS cannot resolve
+the name, use the PC's LAN address with the same port.
 
 ---
 
