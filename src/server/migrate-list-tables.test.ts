@@ -159,7 +159,8 @@ function seedDatabase(file: string, schema: string): void {
   // Jobs 8 and 9 were created and cleared later: the counter stays at 9.
   db.prepare("UPDATE sqlite_sequence SET seq = 9 WHERE name = 'jobs'").run();
   db.prepare(
-    "INSERT INTO logs (timestamp, level, category, message, job_id) VALUES ('2026-12-01', 'info', 'queue', 'x', 2)",
+    // Dated now: a start deletes logs older than 30 days.
+    "INSERT INTO logs (timestamp, level, category, message, job_id) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'info', 'queue', 'x', 2)",
   ).run();
   const folder = db.prepare(`
     INSERT INTO folder_settings (path, automation, source_kind, no_subtitle, extra_task_ids, without_video)
