@@ -58,10 +58,16 @@ async function openEdit(page: Page, base: string) {
   return page.getByRole("dialog", { name: "Edit AI" });
 }
 
+/** The open month picker shows one year at a time, and last month can be in the year before. */
+async function showYear(page: Page, from: Date, to: Date) {
+  const years = to.getUTCFullYear() - from.getUTCFullYear();
+  const step = page.getByRole("button", { name: years > 0 ? "Next year" : "Previous year" });
+  for (let i = 0; i < Math.abs(years); i++) await step.click();
+}
+
 async function pickMonth(page: Page, from: Date, to: Date) {
   await page.getByRole("button", { name: monthName(from), exact: true }).click();
-  for (let year = from.getUTCFullYear(); year > to.getUTCFullYear(); year--)
-    await page.getByRole("button", { name: "Previous year" }).click();
+  await showYear(page, from, to);
   await page.getByRole("button", { name: new RegExp(`^${monthName(to)},`) }).click();
 }
 
@@ -82,10 +88,8 @@ test("editing the filter asks to confirm only a choice that can release many vid
   const save = dialog.getByRole("button", { name: "Save", exact: true });
 
   await dialog.getByRole("button", { name: monthName(lastMonth), exact: true }).click();
-  await expect(page.getByRole("button", { name: `${monthName(firstOfMonth(0))}, 5 videos` })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await pickMonth(page, lastMonth, firstOfMonth(0));
+  await showYear(page, lastMonth, firstOfMonth(0));
+  await page.getByRole("button", { name: `${monthName(firstOfMonth(0))}, 5 videos` }).click();
   await expect(confirm).toHaveCount(0);
   await expect(save).toBeEnabled();
 
