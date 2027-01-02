@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { Express } from "express";
+import { ffprobeBinary } from "../embedded-subtitles.js";
 import { MEDIA_DIR } from "../scanner.js";
 import { assertMediaPathAllowed } from "../transcription-client.js";
 
@@ -12,7 +13,7 @@ const inputFormats = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,ogg,wav,m
 export async function probeMediaSeconds(file: string): Promise<number | undefined> {
   try {
     const { stdout } = await runTool(
-      "ffprobe",
+      ffprobeBinary(),
       ["-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration", "-of", "csv=p=0", file],
       { timeout: 15_000, killSignal: "SIGKILL" },
     );
@@ -44,7 +45,7 @@ export function registerAudioTrackRoute(app: Express) {
     }
     try {
       const { stdout } = await runTool(
-        "ffprobe",
+        ffprobeBinary(),
         [
           "-v",
           "error",

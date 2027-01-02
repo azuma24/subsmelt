@@ -60,7 +60,7 @@ const LANG_SUFFIXES = new Set([
 // Plus every code and name in the shared language table, so each code a task
 // writes (sv, uk, zh-TW, ...) is read back as a language.
 for (const alias of allLanguageFileAliases()) LANG_SUFFIXES.add(alias.toLowerCase());
-const FLAG_SUFFIXES = new Set(["sdh", "forced", "cc", "hi"]);
+const FLAG_SUFFIXES = new Set(["sdh", "forced", "cc", "hi", "commentary"]);
 
 /**
  * A known language code, optionally with script or region subtags: "en",
@@ -101,16 +101,20 @@ export function langSuffixOf(stem: string): string | null {
   return langAt > 0 ? parts[langAt] : null;
 }
 
-const FORCED_FLAG = /^(?:forced|signs|songs)$/i;
+// A name part that says the file is not the film's dialogue, so nothing is translated from it.
+const PARTIAL_FLAG = /^(?:forced|signs|songs|commentary)$/i;
 
+export const isPartialFlag = (part: string): boolean => PARTIAL_FLAG.test(part);
+
+/** Whether a subtitle's name marks it as forced, signs and songs, or commentary. */
 export function isForcedSubtitleName(stem: string, isVideoStem: (stem: string) => boolean): boolean {
   const parts = stem.split(".");
-  const hasForcedFlag = (rest: string[]) => rest.some((part) => FORCED_FLAG.test(part));
+  const hasForcedFlag = (rest: string[]) => rest.some(isPartialFlag);
   for (let end = parts.length; end > 0; end--) {
     if (isVideoStem(parts.slice(0, end).join("."))) return hasForcedFlag(parts.slice(end));
   }
   const [language, flag] = parts.slice(-2);
-  return parts.length > 2 && FORCED_FLAG.test(flag) && isLangSuffix(language);
+  return parts.length > 2 && isPartialFlag(flag) && isLangSuffix(language);
 }
 
 /** Apply output pattern substitution */

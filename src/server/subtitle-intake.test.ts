@@ -77,7 +77,7 @@ test(
       enabled: 1,
     });
     makeVideo(video("Embedded"), [{ language: "eng" }, { language: "eng", forced: true }]);
-    makeVideo(video("Ambiguous"), [{ language: "eng" }, { language: "eng" }]);
+    makeVideo(video("Two tracks"), [{ language: "eng" }, { language: "eng" }]);
     makeVideo(video("Forced"), [{ language: "eng", forced: true }]);
     makeVideo(video("Wrong language"), [{ language: "fra" }]);
     makeVideo(video("Unlabelled"), [{}]);
@@ -100,7 +100,7 @@ test(
     snapshot = await scanFolder(false, options);
     const row = (name: string) => snapshot.files.find((file) => file.videoName === `${name}.mkv`);
     assert.equal(row("Embedded")?.intake?.action, "embedded");
-    assert.equal(row("Ambiguous")?.intake?.action, "ambiguous");
+    assert.deepEqual([row("Two tracks")?.intake?.action, row("Two tracks")?.intake?.track], ["embedded", 1]);
     assert.equal(row("Forced")?.intake?.action, "forced_only");
     assert.equal(row("Wrong language")?.intake?.action, "language_mismatch");
     assert.equal(row("Unlabelled")?.intake?.action, "ambiguous");
@@ -154,7 +154,7 @@ test(
     const [watched, full] = await Promise.all([scanAndEnqueue("poll"), scanAndEnqueue()]);
     assert.equal(watched.files.find((file) => file.videoPath === video("Embedded"))?.intake?.action, "imported");
     assert.equal(full.files.find((file) => file.videoPath === video("Embedded"))?.intake?.action, "sidecar");
-    assert.equal(watched.newJobs, 4);
+    assert.equal(watched.newJobs, 5);
     assert.equal(full.newJobs, 0);
 
     makeVideo(video("Replacement"), [{ language: "eng" }]);

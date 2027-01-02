@@ -251,7 +251,12 @@ export function SubtitleLanguages({
   return (
     <section className="space-y-2">
       <h3 className={HEADING}>{t("library.panel.languages")}</h3>
-      {showName && <p className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{subtitle.srtName}</p>}
+      {showName && (
+        <p className="text-xs text-muted [overflow-wrap:anywhere]">
+          <span className="font-mono">{subtitle.srtName}</span>
+          {subtitle.extracted && ` · ${t("library.embedded.origin")}`}
+        </p>
+      )}
       {subtitle.tasks.length === 0 && skippedWithoutVideo ? (
         <p className="text-sm text-muted">
           {t("library.panel.skippedWithoutVideo")}{" "}

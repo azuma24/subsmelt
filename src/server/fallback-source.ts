@@ -5,6 +5,8 @@ export interface FallbackCandidate {
   bitmap: boolean;
   hearingImpaired: boolean;
   cues: number | null;
+  /** The language's place in the person's list, smaller first. Equal when they listed none. */
+  preference: number;
 }
 
 function feedsSomeTask(candidate: FallbackCandidate, targetLanguages: readonly string[]): boolean {
@@ -18,6 +20,7 @@ function usable(candidate: FallbackCandidate, targetLanguages: readonly string[]
 function rank(candidate: FallbackCandidate): number[] {
   return [
     candidate.origin === "sidecar" ? 0 : 1,
+    candidate.preference,
     candidate.hearingImpaired ? 1 : 0,
     candidate.resolvedLanguage === null ? 1 : 0,
     -(candidate.cues ?? 0),

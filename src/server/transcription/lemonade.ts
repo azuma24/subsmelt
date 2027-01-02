@@ -7,6 +7,7 @@ import {
   SHORT_REQUEST_TIMEOUT_MS,
   throwBackendError,
 } from "./http-shared.js";
+import { chineseScript } from "../chinese-script.js";
 import { logger } from "../logger.js";
 import { audioPieces } from "./lemonade-audio.js";
 import { decodeTranscript, endpoint } from "./scribecrate.js";
@@ -76,28 +77,6 @@ const whisperCppTranscript = z.looseObject({
   language_probabilities: z.record(z.string(), z.number()).optional(),
   segments: z.array(z.looseObject({ start: z.number(), end: z.number(), text: z.string() })),
 });
-
-/** The two-byte characters of an encoding: GB2312 holds Simplified Chinese, Big5 Traditional. */
-function charactersOf(encoding: string, [firstLead, lastLead]: number[], firstTrail: number): Set<string> {
-  const decoder = new TextDecoder(encoding);
-  const characters = new Set<string>();
-  for (let lead = firstLead; lead <= lastLead; lead++)
-    for (let trail = firstTrail; trail <= 0xfe; trail++) characters.add(decoder.decode(Uint8Array.of(lead, trail)));
-  return characters;
-}
-const simplified = charactersOf("gbk", [0xb0, 0xf7], 0xa1);
-const traditional = charactersOf("big5", [0xa4, 0xf9], 0x40);
-
-/**
- * whisper.cpp reports both scripts as "zh" and usually writes Simplified. The
- * file must not be named as Traditional then, or a scan would take it for a
- * finished Traditional subtitle.
- */
-function chineseScript(text: string): "zh" | "zh-CN" | "zh-TW" {
-  let balance = 0;
-  for (const character of text) balance += Number(traditional.has(character)) - Number(simplified.has(character));
-  return balance < 0 ? "zh-CN" : balance > 0 ? "zh-TW" : "zh";
-}
 
 /** Whisper continues in the script it is prompted with. Plain "zh" means Traditional across SubSmelt. */
 const TRADITIONAL_REQUEST = /^zh(-(TW|HK|MO|Hant))?$/i;
@@ -206,6 +185,8 @@ export async function transcribeWithLemonade(
   }
   const code = language ?? guess?.code;
   const text = segments.map((segment) => segment.text).join("");
+  // whisper.cpp reports both scripts as "zh" and usually writes Simplified. Named as Traditional,
+  // a scan would take the file for a finished Traditional subtitle.
   const named = request.language === "auto" && code === "zh" ? chineseScript(text) : code;
   const decoded = decodeTranscript({ language: named ?? "und", segments }, request.output_format, false, NAME);
   return { ...decoded, language: named };

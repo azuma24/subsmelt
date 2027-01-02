@@ -162,11 +162,12 @@ test("without the embedded switch the tracks inside videos are left alone", asyn
 
 test("a subtitle already in the target language is never a source", async () => {
   const english = await preview({ scope: "folder", langCode: "en", targetLang: "English" });
-  assert.equal(english.skip.alreadyTarget, hasFfmpeg ? 3 : 2);
+  assert.equal(english.skip.alreadyTarget, 2);
+  assert.equal(english.extract, hasFfmpeg ? 1 : 0, "an English track inside the video is saved, not translated");
   assert.deepEqual(english.translate, { sidecar: 0, fallback: 1, embedded: 0 });
 });
 
-test("a folder without a source language reads its best subtitle file without opening the video", async () => {
+test("a folder without a source language reads its best subtitle file", async () => {
   const counts = await preview({ folder: "Shows", scope: "folder" });
   assert.deepEqual(counts.source, { kind: "any" });
   assert.deepEqual(counts.translate, { sidecar: 1, fallback: 0, embedded: 0 });

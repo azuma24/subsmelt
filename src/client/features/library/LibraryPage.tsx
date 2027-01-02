@@ -280,6 +280,7 @@ export function LibraryPage() {
         <QueueBand
           jobs={jobs}
           batches={jobsQuery.data?.batches ?? []}
+          extraction={jobsQuery.data?.extraction}
           queueRunning={queueRunning}
           runOnly={queueStatusQuery.data?.runOnly ?? null}
           waitingFor={waitingFor}

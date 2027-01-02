@@ -179,3 +179,26 @@ test("folders of the same name in different shows count apart, and the media roo
   assert.ok(page.text.includes("Media folder (1 subtitle)"), page.text);
   assert.ok(!page.text.includes("media (1 subtitle)"));
 });
+
+test("tracks inside videos are listed with what the scan does with them, and unread videos are counted", () => {
+  const video = { videoPath: "/media/Serenity.mkv", videoName: "Serenity.mkv", videoMtime: 1, subtitles: [] };
+  const tracks = { extract: ["Serenity.chi.srt"], source: null };
+  const source = { extract: [], source: { file: "Anchor.eng.srt", newTasks: [1] } };
+  const page = renderPage(
+    <Modal
+      plan={{
+        files: [
+          { ...video, tracks },
+          { ...video, videoPath: "/media/Anchor.mkv", videoName: "Anchor.mkv", tracks: source },
+        ],
+        newJobs: 1,
+        uncheckedVideos: 2,
+        topFolders: [],
+      }}
+    />,
+  );
+  assert.match(page.text, /Serenity\.mkv Extract Serenity\.chi\.srt/);
+  assert.match(page.text, /Anchor\.mkv Translate from a subtitle inside the video, saved as Anchor\.eng\.srt/);
+  assert.match(page.text, /2 videos have not been checked for subtitles inside them/);
+  assert.ok(page.buttons.includes("Proceed"));
+});

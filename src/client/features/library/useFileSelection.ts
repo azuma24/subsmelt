@@ -7,7 +7,7 @@ import type { QueuePlace } from "../../../shared/queue-order";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { useToast } from "../../ui/Toast";
 import type { FileRow } from "./file-rows";
-import { picksIn, type Picks, selectionJobs, transcribableVideos } from "./file-selection";
+import { extractableVideos, picksIn, type Picks, selectionJobs, transcribableVideos } from "./file-selection";
 import { useBulkQualityFix } from "./useBulkQualityFix";
 import type { UseManualTranscriptionResult } from "./useManualTranscription";
 
@@ -78,6 +78,7 @@ export function useFileSelection({ view, shown, jobsById, queue, transcription }
     busy:
       submitting || run.isPending || runNext.isPending || retry.isPending || remove.isPending || qualityFix.isPending,
     transcribable: videos.length,
+    extractable: extractableVideos(selection.rows),
     transcribe: async () => {
       if (!transcription || !videos.length) return;
       if (videos.length > 500) {

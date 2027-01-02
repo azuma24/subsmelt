@@ -35,6 +35,12 @@ export const SETTINGS = {
   scan_exclude_folders: s,
   scan_profiles: json,
   translate_without_video: oneOf(["on", "off"]),
+  // Subtitle tracks inside videos
+  embedded_subtitles: flag,
+  embedded_scan_extract: flag,
+  // Codes to extract, first one first. Empty: what translation needs.
+  embedded_languages: s,
+  embedded_srt_copy: flag,
   // Translation engine
   context_window: int(0, 100),
   parallel_chunks: int(1, 32),

@@ -222,7 +222,11 @@
           "embedded": "Eingebettete Spur {{track}} ({{used}}) importieren — kein Untertitel auf {{language}} (Ersatz)",
           "imported": "{{file}} importiert — kein Untertitel auf {{language}} (Ersatz)",
           "unlabelled": "ohne Sprachangabe"
-        }
+        },
+        "extract": "{{files}} extrahieren",
+        "source": "Aus einem Untertitel im Video übersetzen, gespeichert als {{file}}",
+        "unchecked_one": "{{count}} Video wurde noch nicht auf Untertitel im Video geprüft. Der Scan prüft es zuerst und extrahiert eventuell, statt zu übersetzen.",
+        "unchecked_other": "{{count}} Videos wurden noch nicht auf Untertitel im Video geprüft. Der Scan prüft sie zuerst und extrahiert eventuell, statt zu übersetzen."
       }
     },
     "details": {
@@ -509,6 +513,21 @@
         "custom": "Alle {{minutes}} Minuten",
         "offNote": "Gescannt wird nur, wenn du „Scannen“ drückst.",
         "pausedNote": "Die Überwachung ist pausiert, geplante Scans laufen nicht."
+      },
+      "embedded": {
+        "title": "Untertitel in Videos",
+        "summaryOff": "Nicht verwendet",
+        "summaryOn": "Bei Bedarf verwendet",
+        "summaryExtract": "Beim Scannen extrahiert",
+        "use": "Untertitel in Videos verwenden",
+        "useHelp": "Vor dem Übersetzen oder Transkribieren sieht ein Scan im Video nach. Ein Untertitel in deiner Sprache wird unverändert gespeichert, ein anderer Textuntertitel kann statt einer Transkription übersetzt werden.",
+        "scan": "Bei jedem Scan extrahieren",
+        "scanHelp": "Speichert die Sprachen unten aus jedem Video, auch wenn nichts zu übersetzen ist. Der erste Scan liest jedes Video einmal.",
+        "srt": "Zusätzlich eine SRT-Kopie speichern",
+        "srtHelp": "Für Player, die ASS oder SSA nicht anzeigen. Das formatierte Original bleibt daneben erhalten.",
+        "languages": "Zu extrahierende Sprachen",
+        "languagesHelp": "Sprachcodes, die bevorzugte Ausgangssprache zuerst. zh-Hant oder zh-Hans für traditionelles oder vereinfachtes Chinesisch.",
+        "languagesSet": "{{languages}}. Die erste wird als Ausgangssprache bevorzugt."
       }
     },
     "saveFailed": "Speichern fehlgeschlagen: {{message}}",
@@ -1979,23 +1998,44 @@
   },
   "library": {
     "embedded": {
-      "find": "Eingebettete Spuren suchen",
+      "find": "Untertitel im Video",
       "loading": "Eingebettete Untertitel werden gesucht …",
       "none": "Keine eingebetteten Untertitelspuren gefunden.",
-      "choose": "Eingebettete Untertitelspur auswählen",
       "track": "Spur {{number}}",
       "unknownLanguage": "Unbekannte Sprache",
       "default": "Standard",
-      "forced": "Erzwungen",
-      "bitmap": "Bildspur",
+      "bitmap": "Bildbasierter Untertitel – OCR nötig, Extraktion übersprungen.",
       "unsupported": "Nicht unterstütztes Format",
-      "import": "Spur importieren",
-      "importing": "Spur wird importiert …",
-      "imported": "{{file}} importiert",
-      "conflict": "Eine Untertiteldatei mit diesem Namen existiert bereits.",
-      "failed": "Die Untertitelspur konnte nicht importiert werden.",
-      "changed": "Das Video wurde geändert. Prüfe die Spuren erneut.",
-      "noText": "Dieses Video enthält keine importierbaren Textspuren."
+      "failed": "Extraktion fehlgeschlagen: {{error}}",
+      "unknownScript": "Chinesisch (Schrift unbekannt)",
+      "kind": {
+        "full": "Vollständig",
+        "sdh": "SDH",
+        "forced": "Erzwungen",
+        "signs": "Schilder und Lieder",
+        "commentary": "Kommentar"
+      },
+      "willSave": "Wird als {{file}} gespeichert",
+      "savedAs": "Extrahiert als {{file}}",
+      "taken": "{{file}} ist schon vorhanden und wird nicht ersetzt",
+      "preview": "Vorschau",
+      "hidePreview": "Vorschau ausblenden",
+      "previewLoading": "Spur wird gelesen …",
+      "translate": "Übersetzen…",
+      "extractTranslate": "Extrahieren und übersetzen…",
+      "translateFrom": "Aus {{language}} übersetzen",
+      "extractSelected": "Auswahl extrahieren",
+      "extractAll": "Alle Textspuren extrahieren",
+      "rescan": "Neu prüfen",
+      "cancel": "Extraktion abbrechen",
+      "waiting": "Extraktion wartet …",
+      "running": "Wird extrahiert …",
+      "notWritable": "SubSmelt kann nicht in diesen Ordner schreiben. Mach ihn beschreibbar, um Untertitel zu extrahieren.",
+      "origin": "Aus dem Video extrahiert",
+      "previewNone_one": "Kein Text in der ersten {{count}} Minute.",
+      "previewNone_other": "Kein Text in den ersten {{count}} Minuten.",
+      "extractCount_one": "{{count}} Spur extrahieren",
+      "extractCount_other": "{{count}} Spuren extrahieren"
     },
     "jobsUnavailable": "Auftragsstatus und Dateidetails sind bis zum erneuten Laden der Warteschlange nicht verfügbar.",
     "sort": {
@@ -2249,7 +2289,9 @@
       "queued_one": "{{n}} Übersetzung nach {{lang}} eingereiht",
       "queued_other": "{{n}} Übersetzungen nach {{lang}} eingereiht",
       "submitNone": "Übersetzungen einreihen",
-      "nothingHelp": "Versuche eine andere Sprache, nimm die Unterordner dazu oder verwende die Untertitel in den Videodateien."
+      "nothingHelp": "Versuche eine andere Sprache, nimm die Unterordner dazu oder verwende die Untertitel in den Videodateien.",
+      "extract": "Schon im Video auf {{lang}} (gespeichert, nicht übersetzt)",
+      "onlyExtract": "Nichts zu übersetzen, aber einige Videos enthalten die Sprache schon"
     },
     "batch": {
       "tag": "Stapel",
@@ -2346,7 +2388,48 @@
       "quality_other": "{{count}} Qualitätsmarkierungen",
       "both": "{{review}}, {{quality}}"
     },
-    "reviewScan": "Scan prüfen"
+    "reviewScan": "Scan prüfen",
+    "extract": {
+      "open": "Untertitel extrahieren…",
+      "title": "Untertitel aus Videos extrahieren",
+      "which": "Welche Spuren",
+      "choice": {
+        "needed": "Was die Übersetzung braucht",
+        "languages": "Deine festgelegten Sprachen",
+        "all": "Alle Textspuren"
+      },
+      "choiceHelp": {
+        "needed": "Deine Zielsprachen, wenn ein Video sie enthält, sonst die beste Spur zum Übersetzen.",
+        "all": "Auch erzwungene, Schilder- und Kommentarspuren."
+      },
+      "languagesUnset": "Noch keine Sprachen festgelegt. Füge sie in den Einstellungen unter „Untertitel in Videos“ hinzu.",
+      "openSettings": "Einstellungen öffnen",
+      "checking": "Videos werden geprüft … Ein großer Ordner kann beim ersten Mal einige Minuten dauern.",
+      "nothing": "Nichts zu extrahieren",
+      "skip": {
+        "alreadySaved": "Haben diese Untertitel schon",
+        "pictureOnly": "Nur Bilduntertitel (OCR nötig)",
+        "noTrack": "Keine passende Textspur",
+        "unreadable": "Nicht lesbar",
+        "notWritable": "Ordner nicht beschreibbar"
+      },
+      "notWritableHelp": "SubSmelt kann in einige Ordner nicht schreiben. Mach sie beschreibbar, um ihre Videos einzubeziehen.",
+      "showFiles": "Dateinamen anzeigen",
+      "submitNone": "Untertitel extrahieren",
+      "tag": "Extraktion",
+      "videos_one": "{{n}} ausgewähltes Video",
+      "videos_other": "{{n}} ausgewählte Videos",
+      "willSave_one": "{{n}} Untertiteldatei wird neben dem Video gespeichert.",
+      "willSave_other": "{{n}} Untertiteldateien werden neben den Videos gespeichert.",
+      "moreVideos_one": "und {{n}} weiteres Video",
+      "moreVideos_other": "und {{n}} weitere Videos",
+      "submit_one": "{{n}} Untertitel extrahieren",
+      "submit_other": "{{n}} Untertitel extrahieren",
+      "started_one": "{{n}} Untertitel wird extrahiert",
+      "started_other": "{{n}} Untertitel werden extrahiert",
+      "progress_one": "{{done}} von {{total}} Video",
+      "progress_other": "{{done}} von {{total}} Videos"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

@@ -5,11 +5,34 @@ import { isForcedSubtitleName, langSuffixOf } from "../output-names.js";
 import type { SubtitleIntakeDecision } from "../../shared/subtitle-intake.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
+import type { TrackPlan } from "./tracks.js";
 
 /** What a source subtitle translates for: its video, if any, and the tasks it starts. */
 export interface SourcePlan {
   videoPath: string | null;
   effectiveTasks: TranslationTask[];
+}
+
+/** The language a subtitle's name gives it, or null when it gives none or the file is not the whole dialogue. */
+export function dialogueLanguage(index: LibraryIndex, srtPath: string): string | null {
+  const stem = path.basename(srtPath, path.extname(srtPath));
+  const dir = path.dirname(srtPath);
+  if (isForcedSubtitleName(stem, (videoStem) => index.videoWithStem(dir, videoStem) !== undefined)) return null;
+  const suffix = langSuffixOf(stem);
+  return suffix ? resolvedLanguage(suffix, preferredChinese()) : null;
+}
+
+/** The languages each video has a complete subtitle in, whoever made it. */
+export function languagesBeside(index: LibraryIndex): Map<string, Set<string>> {
+  const byVideo = new Map<string, Set<string>>();
+  for (const srtPath of index.srtFiles) {
+    const video = index.matchingVideo(srtPath);
+    const language = video && dialogueLanguage(index, srtPath);
+    if (!video || !language) continue;
+    const languages = byVideo.get(video) ?? new Set();
+    byVideo.set(video, languages.add(language));
+  }
+  return byVideo;
 }
 
 /**
@@ -37,7 +60,18 @@ export function planSources(
   index: LibraryIndex,
   sources: string[],
   intake: ReadonlyMap<string, SubtitleIntakeDecision>,
+  tracks: ReadonlyMap<string, TrackPlan>,
 ): Map<string, SourcePlan> {
+  const beside = languagesBeside(index);
+  const preferred = preferredChinese();
+  // A language the video has already, beside it or in a track about to be extracted, is not translated into.
+  const isMissing = (videoPath: string | null, srtPath: string) => (task: TranslationTask) => {
+    const language = taskTargetLanguage(task, preferred);
+    const present =
+      videoPath !== null &&
+      (beside.get(videoPath)?.has(language) || tracks.get(videoPath)?.targets.has(language)) === true;
+    return !present || index.existingOutput(srtPath, task) !== null;
+  };
   const plans = new Map<string, SourcePlan>();
   for (const srtPath of sources) {
     const videoPath = index.matchingVideo(srtPath);
@@ -47,7 +81,10 @@ export function planSources(
     const chosen = !decision || decision.file === path.basename(srtPath);
     if (chosen && (videoPath || scope.policy.at(folder).withoutVideo.value))
       effectiveTasks.push(...scope.tasksFor(folder));
-    plans.set(srtPath, { videoPath, effectiveTasks: effectiveTasks.filter(translates(index, srtPath)) });
+    plans.set(srtPath, {
+      videoPath,
+      effectiveTasks: effectiveTasks.filter(translates(index, srtPath)).filter(isMissing(videoPath, srtPath)),
+    });
   }
   return plans;
 }

@@ -12,6 +12,7 @@ const sidecar = (name: string, language: string | null, cues: number, extra: Par
   bitmap: false,
   hearingImpaired: false,
   cues,
+  preference: 0,
   ...extra,
 });
 const embedded = (name: string, language: string | null, cues: number, extra: Partial<FallbackCandidate> = {}) => ({

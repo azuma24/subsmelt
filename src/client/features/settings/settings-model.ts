@@ -44,6 +44,10 @@ export interface ClientSettings {
   auto_scan_interval?: string;
   monthly_token_budget?: string;
   scan_hold_limit?: string;
+  embedded_subtitles?: StringBool;
+  embedded_scan_extract?: StringBool;
+  embedded_languages?: string;
+  embedded_srt_copy?: StringBool;
 
   // ── Translation engine ──
   context_window?: string;

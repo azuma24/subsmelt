@@ -80,6 +80,7 @@ function library(): ScanResult {
   });
   return {
     complete: true,
+    uncheckedVideos: 0,
     errors: [],
     jobRowMtimes: {},
     missingJobPaths: [],

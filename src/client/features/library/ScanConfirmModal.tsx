@@ -18,6 +18,8 @@ export interface ScanPlan {
   files: ScannedFile[];
   newJobs: number;
   topFolders: ScanFolderCount[];
+  /** Videos whose subtitle tracks only the scan itself will read. */
+  uncheckedVideos?: number;
   complete?: boolean;
   errors?: { path: string; message: string }[];
 }
@@ -81,11 +83,17 @@ export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfir
         })
       : t(`dashboard.scanConfirm.intake.${action}`, { file, track });
   const intake = scanPlan.files.filter((file) => file.intake);
-  const willRunIntake = intake.some(
-    ({ intake: choice }) =>
-      choice?.action === "embedded" || choice?.action === "transcribe" || choice?.action === "transcribe_and_translate",
-  );
-  const nothingNew = scanPlan.newJobs === 0 && !willRunIntake;
+  const inside = scanPlan.files.filter((file) => file.tracks);
+  const unchecked = scanPlan.uncheckedVideos ?? 0;
+  const willRunIntake =
+    inside.some(({ tracks }) => tracks?.extract.length) ||
+    intake.some(
+      ({ intake: choice }) =>
+        choice?.action === "embedded" ||
+        choice?.action === "transcribe" ||
+        choice?.action === "transcribe_and_translate",
+    );
+  const nothingNew = scanPlan.newJobs === 0 && !willRunIntake && unchecked === 0;
   const subtitles = countScanSubtitles(scanPlan.files);
   const untargetedSubtitles = countUntargetedSubtitles(scanPlan.files);
   const noTargetApplies = subtitles === 0 && untargetedSubtitles > 0;
@@ -135,7 +143,10 @@ export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfir
           {folders.length > 0 ? folders.join(", ") : t("dashboard.scanConfirm.none")}
         </div>
       </div>
-      {intake.length > 0 && (
+      {unchecked > 0 && (
+        <p className="mt-3 text-sm text-muted">{t("dashboard.scanConfirm.intake.unchecked", { count: unchecked })}</p>
+      )}
+      {intake.length + inside.length > 0 && (
         <section className="mt-3 rounded-sm border border-border">
           <h4 className="border-b border-border px-3 py-2 text-sm font-medium text-text">
             {t("dashboard.scanConfirm.intake.title")}
@@ -149,6 +160,26 @@ export function ScanConfirmModal({ scanPlan, onClose, onConfirm, t }: ScanConfir
                       {videoName}
                     </bdi>
                     <span className="text-muted">{intakeLabel(choice)}</span>
+                  </li>
+                ),
+            )}
+            {inside.map(
+              ({ videoPath, videoName, tracks }) =>
+                tracks && (
+                  <li key={`inside:${videoPath}`} className="px-3 py-2 text-xs">
+                    <bdi className="block break-words font-medium text-text" title={videoPath ?? undefined}>
+                      {videoName}
+                    </bdi>
+                    {tracks.extract.length > 0 && (
+                      <span className="block text-muted [overflow-wrap:anywhere]">
+                        {t("dashboard.scanConfirm.intake.extract", { files: tracks.extract.join(", ") })}
+                      </span>
+                    )}
+                    {tracks.source && (
+                      <span className="block text-muted [overflow-wrap:anywhere]">
+                        {t("dashboard.scanConfirm.intake.source", { file: tracks.source.file })}
+                      </span>
+                    )}
                   </li>
                 ),
             )}

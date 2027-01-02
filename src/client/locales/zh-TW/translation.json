@@ -218,7 +218,11 @@
           "embedded": "匯入內嵌字幕軌 {{track}}（{{used}}）— 沒有{{language}}字幕（備援）",
           "imported": "已匯入 {{file}} — 沒有{{language}}字幕（備援）",
           "unlabelled": "未標記語言"
-        }
+        },
+        "extract": "擷取 {{files}}",
+        "source": "從影片內的字幕翻譯，儲存為 {{file}}",
+        "unchecked_one": "{{count}} 部影片尚未檢查內部字幕。掃描會先檢查，可能直接擷取字幕而不翻譯。",
+        "unchecked_other": "{{count}} 部影片尚未檢查內部字幕。掃描會先檢查，可能直接擷取字幕而不翻譯。"
       }
     },
     "details": {
@@ -502,6 +506,21 @@
         "custom": "每 {{minutes}} 分鐘",
         "offNote": "只有按下「掃描」時才會掃描。",
         "pausedNote": "監控已暫停,排程掃描不會執行。"
+      },
+      "embedded": {
+        "title": "影片內的字幕",
+        "summaryOff": "不使用",
+        "summaryOn": "需要時使用",
+        "summaryExtract": "掃描時擷取",
+        "use": "使用影片內的字幕",
+        "useHelp": "翻譯或轉錄之前，掃描會先查看影片內部。已有你所需語言的字幕會原樣儲存，其他文字字幕可直接翻譯，無需語音轉錄。",
+        "scan": "每次掃描時擷取",
+        "scanHelp": "即使無需翻譯，也會從每部影片儲存下列語言。首次掃描會讀取每部影片一次。",
+        "srt": "同時儲存 SRT 副本",
+        "srtHelp": "適用於無法顯示 ASS 或 SSA 的播放器。帶樣式的原檔會保留在旁邊。",
+        "languages": "要擷取的語言",
+        "languagesHelp": "語言代碼，依翻譯來源的優先順序填寫。繁體中文用 zh-Hant，簡體中文用 zh-Hans。",
+        "languagesSet": "{{languages}}。優先從第一種語言翻譯。"
       }
     },
     "saveFailed": "儲存失敗：{{message}}",
@@ -1929,23 +1948,44 @@
   },
   "library": {
     "embedded": {
-      "find": "尋找內嵌字幕軌",
+      "find": "影片內的字幕",
       "loading": "正在搜尋內嵌字幕…",
       "none": "找不到內嵌字幕軌。",
-      "choose": "選擇內嵌字幕軌",
       "track": "第 {{number}} 軌",
       "unknownLanguage": "未知語言",
       "default": "預設",
-      "forced": "強制",
-      "bitmap": "圖像字幕軌",
+      "bitmap": "圖像字幕：需要 OCR，已略過擷取。",
       "unsupported": "不支援的格式",
-      "import": "匯入字幕軌",
-      "importing": "正在匯入字幕軌…",
-      "imported": "已匯入 {{file}}",
-      "conflict": "已有同名字幕檔。",
-      "failed": "無法匯入字幕軌。",
-      "changed": "影片已變更，請重新檢查字幕軌。",
-      "noText": "此影片沒有可匯入的文字字幕軌。"
+      "failed": "擷取失敗：{{error}}",
+      "unknownScript": "中文（簡繁未知）",
+      "kind": {
+        "full": "完整",
+        "sdh": "SDH",
+        "forced": "強制",
+        "signs": "招牌與歌曲",
+        "commentary": "評論字幕"
+      },
+      "willSave": "將儲存為 {{file}}",
+      "savedAs": "已擷取為 {{file}}",
+      "taken": "{{file}} 已存在，不會被取代",
+      "preview": "預覽",
+      "hidePreview": "隱藏預覽",
+      "previewLoading": "正在讀取字幕軌…",
+      "translate": "翻譯…",
+      "extractTranslate": "擷取並翻譯…",
+      "translateFrom": "從{{language}}翻譯",
+      "extractSelected": "擷取所選",
+      "extractAll": "擷取所有文字字幕軌",
+      "rescan": "重新檢查",
+      "cancel": "取消擷取",
+      "waiting": "正在等待擷取…",
+      "running": "正在擷取…",
+      "notWritable": "SubSmelt 無法寫入此資料夾。請將資料夾設為可寫入以擷取字幕。",
+      "origin": "從影片中擷取",
+      "previewNone_one": "前 {{count}} 分鐘內沒有字幕。",
+      "previewNone_other": "前 {{count}} 分鐘內沒有字幕。",
+      "extractCount_one": "擷取 {{count}} 條字幕軌",
+      "extractCount_other": "擷取 {{count}} 條字幕軌"
     },
     "jobsUnavailable": "重新載入佇列前，工作狀態和檔案詳細資料無法使用。",
     "sort": {
@@ -2196,7 +2236,9 @@
       "queued_one": "已將 {{n}} 個{{lang}}翻譯加入佇列",
       "queued_other": "已將 {{n}} 個{{lang}}翻譯加入佇列",
       "submitNone": "將翻譯加入佇列",
-      "nothingHelp": "試試其他語言、包含子資料夾，或使用影片內的字幕。"
+      "nothingHelp": "試試其他語言、包含子資料夾，或使用影片內的字幕。",
+      "extract": "影片內已有{{lang}}字幕（直接儲存，不翻譯）",
+      "onlyExtract": "沒有需要翻譯的內容，但部分影片已有該語言"
     },
     "batch": {
       "tag": "批次",
@@ -2280,7 +2322,48 @@
       "quality_other": "{{count}} 個品質標記",
       "both": "{{review}}，{{quality}}"
     },
-    "reviewScan": "檢視掃描結果"
+    "reviewScan": "檢視掃描結果",
+    "extract": {
+      "open": "擷取字幕…",
+      "title": "從影片中擷取字幕",
+      "which": "哪些字幕軌",
+      "choice": {
+        "needed": "翻譯所需的字幕軌",
+        "languages": "你列出的語言",
+        "all": "所有文字字幕軌"
+      },
+      "choiceHelp": {
+        "needed": "影片中有目標語言時擷取該語言，否則擷取最適合翻譯的字幕軌。",
+        "all": "包括強制、招牌和評論字幕軌。"
+      },
+      "languagesUnset": "尚未列出語言。請在設定的「影片內的字幕」中新增。",
+      "openSettings": "開啟設定",
+      "checking": "正在檢查影片… 大型資料夾首次檢查可能需要幾分鐘。",
+      "nothing": "沒有可擷取的內容",
+      "skip": {
+        "alreadySaved": "已有這些字幕",
+        "pictureOnly": "只有圖像字幕（需要 OCR）",
+        "noTrack": "沒有符合的文字字幕軌",
+        "unreadable": "無法讀取",
+        "notWritable": "資料夾無法寫入"
+      },
+      "notWritableHelp": "SubSmelt 無法寫入部分資料夾。請將其設為可寫入以包含其中的影片。",
+      "showFiles": "顯示檔名",
+      "submitNone": "擷取字幕",
+      "tag": "擷取中",
+      "videos_one": "已選 {{n}} 部影片",
+      "videos_other": "已選 {{n}} 部影片",
+      "willSave_one": "將在影片旁儲存 {{n}} 個字幕檔。",
+      "willSave_other": "將在影片旁儲存 {{n}} 個字幕檔。",
+      "moreVideos_one": "以及另外 {{n}} 部影片",
+      "moreVideos_other": "以及另外 {{n}} 部影片",
+      "submit_one": "擷取 {{n}} 條字幕",
+      "submit_other": "擷取 {{n}} 條字幕",
+      "started_one": "正在擷取 {{n}} 條字幕",
+      "started_other": "正在擷取 {{n}} 條字幕",
+      "progress_one": "{{done}} / {{total}} 部影片",
+      "progress_other": "{{done}} / {{total}} 部影片"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

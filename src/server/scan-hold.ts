@@ -16,6 +16,10 @@ export function scanWork(files: ScannedFile[], transcripts: WorkInput[]): ScanWo
   const work: ScanWork[] = [];
   for (const file of files) {
     if (file.leftAlone) continue;
+    for (const taskId of file.tracks?.source?.newTasks ?? []) {
+      const video = file.videoPath ?? "";
+      work.push({ key: `translate\0${video}\0${taskId}`, folder: topFolder(video), kind: "translations" });
+    }
     for (const subtitle of file.subtitles) {
       for (const task of subtitle.tasks) {
         if (task.status !== "new") continue;

@@ -376,7 +376,11 @@
           "embedded": "Import embedded track {{track}} ({{used}}) — no {{language}} subtitle (fallback)",
           "imported": "Imported {{file}} — no {{language}} subtitle (fallback)",
           "unlabelled": "unlabelled"
-        }
+        },
+        "extract": "Extract {{files}}",
+        "source": "Translate from a subtitle inside the video, saved as {{file}}",
+        "unchecked_one": "{{count}} video has not been checked for subtitles inside it. The scan checks it first, so it may extract a subtitle instead of starting a translation.",
+        "unchecked_other": "{{count}} videos have not been checked for subtitles inside them. The scan checks them first, so it may extract subtitles instead of starting translations."
       }
     },
     "details": {
@@ -663,6 +667,21 @@
         "custom": "Every {{minutes}} minutes",
         "offNote": "Scans run only when you press Scan.",
         "pausedNote": "Monitoring is paused, so scheduled scans don't run."
+      },
+      "embedded": {
+        "title": "Subtitles inside videos",
+        "summaryOff": "Not used",
+        "summaryOn": "Used when needed",
+        "summaryExtract": "Extracted during scans",
+        "use": "Use subtitles inside videos",
+        "useHelp": "Before translating or transcribing, a scan looks inside the video. A subtitle already in your language is saved as it is, and any other text subtitle can be translated instead of running speech-to-text.",
+        "scan": "Extract during every scan",
+        "scanHelp": "Saves the languages below from every video, also when nothing needs translating. The first scan reads every video once.",
+        "srt": "Save an SRT copy too",
+        "srtHelp": "For players that can’t show ASS or SSA. The styled original is kept beside it.",
+        "languages": "Languages to extract",
+        "languagesHelp": "Language codes, the one you prefer to translate from first. Use zh-Hant or zh-Hans for Traditional or Simplified Chinese.",
+        "languagesSet": "{{languages}}. The first is preferred to translate from."
       }
     },
     "saveFailed": "Save failed: {{message}}",
@@ -1979,23 +1998,44 @@
   },
   "library": {
     "embedded": {
-      "find": "Find embedded tracks",
+      "find": "Subtitles inside the video",
       "loading": "Checking for embedded subtitles…",
       "none": "No embedded subtitle tracks found.",
-      "choose": "Choose an embedded subtitle track",
       "track": "Track {{number}}",
       "unknownLanguage": "Unknown language",
       "default": "Default",
-      "forced": "Forced",
-      "bitmap": "Image track",
+      "bitmap": "Image-based subtitle — OCR required, extraction skipped.",
       "unsupported": "Unsupported format",
-      "import": "Import track",
-      "importing": "Importing track…",
-      "imported": "Imported {{file}}",
-      "conflict": "A subtitle file with this name already exists.",
-      "failed": "Could not import the subtitle track.",
-      "changed": "The video changed. Check its tracks again.",
-      "noText": "This video has no importable text tracks."
+      "failed": "Extraction failed: {{error}}",
+      "unknownScript": "Chinese (script unknown)",
+      "kind": {
+        "full": "Full",
+        "sdh": "SDH",
+        "forced": "Forced",
+        "signs": "Signs and songs",
+        "commentary": "Commentary"
+      },
+      "willSave": "Saves as {{file}}",
+      "savedAs": "Extracted as {{file}}",
+      "taken": "{{file}} already exists and is not replaced",
+      "preview": "Preview",
+      "hidePreview": "Hide preview",
+      "previewLoading": "Reading the track…",
+      "translate": "Translate…",
+      "extractTranslate": "Extract and translate…",
+      "translateFrom": "Translate from {{language}}",
+      "extractSelected": "Extract selected",
+      "extractAll": "Extract all text tracks",
+      "rescan": "Rescan",
+      "cancel": "Cancel extraction",
+      "waiting": "Waiting to extract…",
+      "running": "Extracting…",
+      "notWritable": "SubSmelt can’t write to this folder. Make the folder writable to extract subtitles.",
+      "origin": "Extracted from the video",
+      "previewNone_one": "No lines in the first {{count}} minute.",
+      "previewNone_other": "No lines in the first {{count}} minutes.",
+      "extractCount_one": "Extract {{count}} track",
+      "extractCount_other": "Extract {{count}} tracks"
     },
     "jobsUnavailable": "Job statuses and file details are unavailable until the queue reloads.",
     "sort": {
@@ -2249,7 +2289,9 @@
       "queued_one": "Queued {{n}} translation to {{lang}}",
       "queued_other": "Queued {{n}} translations to {{lang}}",
       "submitNone": "Queue translations",
-      "nothingHelp": "Try another language, include the subfolders, or use the subtitles inside video files."
+      "nothingHelp": "Try another language, include the subfolders, or use the subtitles inside video files.",
+      "extract": "Already inside the video in {{lang}} (saved, not translated)",
+      "onlyExtract": "Nothing to translate, but some videos hold the language already"
     },
     "batch": {
       "tag": "Batch",
@@ -2346,7 +2388,48 @@
       "quality_other": "{{count}} quality flags",
       "both": "{{review}}, {{quality}}"
     },
-    "reviewScan": "Review scan"
+    "reviewScan": "Review scan",
+    "extract": {
+      "open": "Extract subtitles…",
+      "title": "Extract subtitles from videos",
+      "which": "Which tracks",
+      "choice": {
+        "needed": "What translation needs",
+        "languages": "Your listed languages",
+        "all": "Every text track"
+      },
+      "choiceHelp": {
+        "needed": "Your translation languages when a video has them, and otherwise the best track to translate from.",
+        "all": "Forced, signs and commentary tracks too."
+      },
+      "languagesUnset": "No languages listed yet. Add them under Subtitles inside videos in Settings.",
+      "openSettings": "Open settings",
+      "checking": "Checking the videos… A large folder can take a few minutes the first time.",
+      "nothing": "Nothing to extract",
+      "skip": {
+        "alreadySaved": "Already have these subtitles",
+        "pictureOnly": "Image subtitles only (OCR required)",
+        "noTrack": "No matching text track",
+        "unreadable": "Could not be read",
+        "notWritable": "Folder not writable"
+      },
+      "notWritableHelp": "SubSmelt can’t write to some folders. Make them writable to include their videos.",
+      "showFiles": "Show file names",
+      "submitNone": "Extract subtitles",
+      "tag": "Extracting",
+      "videos_one": "{{n}} selected video",
+      "videos_other": "{{n}} selected videos",
+      "willSave_one": "{{n}} subtitle file will be saved beside its video.",
+      "willSave_other": "{{n}} subtitle files will be saved beside their videos.",
+      "moreVideos_one": "and {{n}} more video",
+      "moreVideos_other": "and {{n}} more videos",
+      "submit_one": "Extract {{n}} subtitle",
+      "submit_other": "Extract {{n}} subtitles",
+      "started_one": "Extracting {{n}} subtitle",
+      "started_other": "Extracting {{n}} subtitles",
+      "progress_one": "{{done}} of {{total}} video",
+      "progress_other": "{{done}} of {{total}} videos"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

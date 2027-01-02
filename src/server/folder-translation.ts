@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { getTasks, preferredChinese, type TranslationTask } from "./config.js";
 import db, { createJob, listJobTaskStatuses, retryJobInBatch } from "./db.js";
+import { languageKeys, trackInLanguage } from "./embedded/choose.js";
+import { holdsDialogue } from "./embedded/identify.js";
+import { failedTracks, requestExtraction, startExtractions } from "./embedded/queue.js";
+import { probeTracks } from "./embedded/tracks.js";
 import { checkDestination } from "./embedded-subtitles.js";
 import {
   resolveTask,
@@ -10,6 +14,7 @@ import {
   type Rejected,
   type ResolvedTask,
 } from "./file-translation.js";
+import { relativeFolder, walkFolders, writable } from "./folder-files.js";
 import { resolvedLanguage, taskTargetLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { caseKey, SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "./media-paths.js";
@@ -23,9 +28,11 @@ import {
 import { MEDIA_DIR } from "./scanner.js";
 import { findTaskOutputs } from "./scanner/task-outputs.js";
 import { folderPolicy, type FolderPolicy } from "./folder-settings.js";
-import { createBatchSourceDecider, intakeCompanionStem, type BatchSource } from "./subtitle-intake.js";
+import { readSettings } from "./settings-schema.js";
+import { type BatchSource, decideBatchSource, intakeCompanionStem } from "./subtitle-intake.js";
 import { estimateTranslation } from "./translation-estimate.js";
 import { createBatch, setBatchTotal } from "./translation-batches.js";
+import { canProbeEmbeddedSubtitles, parseLanguageList } from "../shared/embedded-subtitles.js";
 import type { ResolvedSource } from "../shared/folder-settings.js";
 import type {
   FolderScope,
@@ -56,12 +63,23 @@ interface PlannedTranslation {
   retryJobId: number | null;
 }
 
-type VideoOutcome = { translate: PlannedTranslation } | { skip: keyof FolderTranslationSkips };
+/** A video with the wanted language inside: that track is saved, and nothing is translated. */
+interface PlannedExtraction {
+  video: string;
+  revision: string;
+  track: number;
+}
+
+type VideoOutcome =
+  | { translate: PlannedTranslation }
+  | { extract: PlannedExtraction }
+  | { skip: keyof FolderTranslationSkips };
 
 interface FolderPlan {
   source: ResolvedSource;
   videos: number;
   items: PlannedTranslation[];
+  extract: PlannedExtraction[];
   skip: FolderTranslationSkips;
 }
 
@@ -69,38 +87,6 @@ type TaskShape = Pick<TranslationTask, "target_lang" | "lang_code" | "output_pat
   id: number | null;
   former_lang_codes?: string[];
 };
-
-async function walk(dir: string, scope: FolderScope, signal?: AbortSignal): Promise<Map<string, string[]>> {
-  const folders = new Map<string, string[]>();
-  const pending = [dir];
-  while (pending.length > 0) {
-    signal?.throwIfAborted();
-    const current = pending.shift()!;
-    const entries = await fs.promises.readdir(current, { withFileTypes: true }).catch(() => []);
-    const files: string[] = [];
-    for (const entry of entries) {
-      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
-      if (entry.isFile()) files.push(entry.name);
-      else if (entry.isDirectory() && scope === "subfolders") pending.push(path.join(current, entry.name));
-    }
-    folders.set(current, files);
-  }
-  return folders;
-}
-
-function writable(dir: string): boolean {
-  try {
-    fs.accessSync(dir, fs.constants.W_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function relativeFolder(dir: string): string {
-  const relative = path.relative(path.resolve(MEDIA_DIR), path.resolve(dir)).split(path.sep).join("/");
-  return relative === "." ? "" : relative;
-}
 
 function languageOfName(file: string): string | null {
   const suffix = langSuffixOf(path.basename(file, path.extname(file)));
@@ -117,7 +103,7 @@ interface PlanContext {
   outputTasks: TaskShape[];
   jobs: Map<string, { id: number; status: string }>;
   busyOutputs: Set<string>;
-  decide: ReturnType<typeof createBatchSourceDecider>;
+  preference: readonly string[];
   policy: FolderPolicy;
   signal?: AbortSignal;
 }
@@ -150,10 +136,12 @@ async function planVideo(ctx: PlanContext, folder: FolderFiles, videoName: strin
     )
   )
     return { skip: "alreadyTarget" };
+  const inside = ctx.selection.embedded ? await targetTrack(ctx, video) : null;
+  if (inside) return { extract: inside };
   const allSidecars = folder.names
     .filter((name) => SIDECAR_FORMATS.has(path.extname(name).toLowerCase()) && intakeCompanionStem(name) === stem)
     .map((name) => path.join(folder.dir, name));
-  const source = await ctx.decide({
+  const source = await decideBatchSource({
     video,
     sources,
     untranslatedSources: sources.filter((file) => !folder.outputs.has(caseKey(file))),
@@ -162,9 +150,29 @@ async function planVideo(ctx: PlanContext, folder: FolderFiles, videoName: strin
     source: folder.source,
     embedded: ctx.selection.embedded,
     preferredChinese: ctx.preferred,
+    preference: ctx.preference,
     signal: ctx.signal,
   });
   return planSource(ctx, folder, video, allSidecars, source);
+}
+
+/** The track inside a video that is already in the wanted language. A video that cannot be read has none. */
+async function targetTrack(ctx: PlanContext, video: string): Promise<PlannedExtraction | null> {
+  if (!canProbeEmbeddedSubtitles(video)) return null;
+  try {
+    const probe = await probeTracks(video, { identify: true, requireClean: true, signal: ctx.signal });
+    const failed = failedTracks(video, probe.revision);
+    const track = trackInLanguage(
+      probe.tracks.filter((entry) => !failed.has(entry.index)),
+      ctx.target,
+    );
+    if (!track?.format) return null;
+    checkDestination(video, track, track.format);
+    return { video, revision: probe.revision, track: track.index };
+  } catch {
+    ctx.signal?.throwIfAborted();
+    return null;
+  }
 }
 
 function chosenSource(
@@ -182,7 +190,7 @@ function chosenSource(
     return {
       srtPath: checkDestination(video, track, track.format),
       sourceTrack: track.index,
-      language: track.language ? resolvedLanguage(track.language, ctx.preferred) : null,
+      language: track.resolvedLanguage ? resolvedLanguage(track.resolvedLanguage, ctx.preferred) : null,
       bytes: (track.cues ?? DEFAULT_TRACK_CUES) * BYTES_PER_CUE,
     };
   } catch {
@@ -200,7 +208,7 @@ function planSource(
   const chosen = chosenSource(ctx, video, source);
   if (!chosen) {
     const pictures =
-      source.tracks.some((track) => track.isBitmap && !track.isForced) ||
+      source.tracks.some((track) => track.isBitmap && holdsDialogue(track)) ||
       allSidecars.some((file) => PICTURE_FORMATS.has(path.extname(file).toLowerCase()));
     return { skip: pictures ? "pictureOnly" : "noSubtitle" };
   }
@@ -263,7 +271,7 @@ export async function planFolderTranslation(
         .filter((job) => job.owns_output || job.status === "pending" || job.status === "translating")
         .map((job) => caseKey(job.output_path)),
     ),
-    decide: createBatchSourceDecider(),
+    preference: languageKeys(parseLanguageList(readSettings().embedded_languages)),
     policy,
     signal,
   };
@@ -271,10 +279,11 @@ export async function planFolderTranslation(
     source: policy.at(relativeFolder(selection.dir)).source.value,
     videos: 0,
     items: [],
+    extract: [],
     skip: { alreadyTarget: 0, alreadyQueued: 0, noSubtitle: 0, pictureOnly: 0, notWritable: 0 },
   };
 
-  for (const [dir, names] of await walk(selection.dir, selection.scope, signal)) {
+  for (const [dir, names] of await walkFolders(selection.dir, selection.scope, signal)) {
     const videos = names.filter((name) => ctx.videoExts.has(path.extname(name).toLowerCase()));
     if (videos.length === 0) continue;
     const folder = readFolder(dir, names, ctx);
@@ -286,6 +295,7 @@ export async function planFolderTranslation(
       for (const outcome of outcomes) {
         plan.videos += 1;
         if ("translate" in outcome) plan.items.push(outcome.translate);
+        else if ("extract" in outcome) plan.extract.push(outcome.extract);
         else plan.skip[outcome.skip] += 1;
       }
     }
@@ -304,6 +314,7 @@ export function previewOf(plan: FolderPlan): FolderTranslationPreview {
     source: plan.source,
     videos: plan.videos,
     translate,
+    extract: plan.extract.length,
     skip: plan.skip,
     estimate: estimateTranslation(bytes),
   };
@@ -318,7 +329,9 @@ export function resolveTaskShape(
   return { resolved, shape };
 }
 
-export type FolderTranslationResult = { kind: "queued"; batchId: number; queued: number; taskId: number } | Rejected;
+export type FolderTranslationResult =
+  | { kind: "queued"; batchId: number | null; queued: number; extracting: number; taskId: number }
+  | Rejected;
 
 export async function queueFolderTranslation(
   selection: FolderSelection,
@@ -328,20 +341,24 @@ export async function queueFolderTranslation(
   const task = resolveTaskShape(target);
   if ("kind" in task) return task;
   const plan = await planFolderTranslation(selection, task.shape, signal);
-  if (plan.items.length === 0)
+  if (plan.items.length === 0 && plan.extract.length === 0)
     return { kind: "rejected", status: 409, error: "Nothing in this folder needs translating" };
 
   const saved = saveTask(task.resolved);
   const folder = relativeFolder(selection.dir);
+  for (const { video, revision, track } of plan.extract) requestExtraction(video, revision, [track]);
+  startExtractions();
+  const extracting = plan.extract.length;
+  if (plan.items.length === 0) return { kind: "queued", batchId: null, queued: 0, extracting, taskId: saved.id };
   const batch = queueBatch(folder, selection, saved, plan.items);
   if (!batch)
     return { kind: "rejected", status: 409, error: `${saved.target_lang} was deleted while the folder was planned` };
   const { batchId, queued } = batch;
   logger.info(
     "queue",
-    `Folder translation #${batchId}: ${queued} file(s) in ${folder || "the library"} queued to ${saved.target_lang}`,
+    `Folder translation #${batchId}: ${queued} file(s) in ${folder || "the library"} queued to ${saved.target_lang}, ${extracting} already inside their video`,
   );
-  return { kind: "queued", batchId, queued, taskId: saved.id };
+  return { kind: "queued", batchId, queued, extracting, taskId: saved.id };
 }
 
 /** One batch with a job per planned file, or null when the task went away while the folder was planned. */

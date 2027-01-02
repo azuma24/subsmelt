@@ -2,6 +2,7 @@ import type { DependencyWaitStatus } from "./dependency-wait.js";
 import type { QualityOptions } from "./folder-settings.js";
 import type { QualityFlag, QualityReport, QualityTally } from "./quality.js";
 import type { ActiveReviewMode, JobReview } from "./review.js";
+import type { ExtractionStatus } from "./embedded-subtitles.js";
 import type { TranslationBatch } from "./translation-batches.js";
 
 export type JobStatus = "pending" | "translating" | "done" | "error" | "skipped";
@@ -125,6 +126,8 @@ export interface JobsResponse {
   queueRunning: boolean;
   currentJobId: number | null;
   batches: TranslationBatch[];
+  /** Subtitles being copied out of videos, or null while none are. */
+  extraction: ExtractionStatus | null;
 }
 
 export interface QueueStatus {

@@ -51,6 +51,7 @@ import { assertMediaPathAllowed } from "../transcription-client.js";
 import { getWatcherStatus } from "../watcher.js";
 import { isQueueStartHeld } from "../gpu-gate.js";
 import { getAllSettings } from "../config.js";
+import { extractionStatus } from "../embedded/queue.js";
 import { logger } from "../logger.js";
 import { type Job, type JobPreview, type PreviewLine, reviewStateOf, translationStatus } from "../../shared/jobs.js";
 import type { QualityFlag, QualityReport } from "../../shared/quality.js";
@@ -148,6 +149,7 @@ export function registerJobsRoutes(app: Express): void {
       queueRunning: isQueueRunning(),
       currentJobId: getCurrentJobId(),
       batches: listActiveBatches(),
+      extraction: extractionStatus(),
     });
   });
 
