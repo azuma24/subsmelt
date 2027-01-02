@@ -22,6 +22,7 @@ import { bestFallbackSource, type FallbackCandidate } from "./fallback-source.js
 import { resolvedLanguage } from "./language-codes.js";
 import { logger } from "./logger.js";
 import { isPartialFlag, stripLangSuffix } from "./output-names.js";
+import { readSettings } from "./settings-schema.js";
 import { noSpeechVideos } from "./transcription-history.js";
 import { hasValidSubtitleText, readSubtitleText, cueCountIfValid } from "./subtitle-text.js";
 import { languageKey, preferredChineseKey, type PreferredChinese } from "./youtube/subtitle-routes.js";
@@ -198,8 +199,12 @@ export async function decideSubtitleIntake(options: SubtitleIntakeOptions): Prom
         checkDestination(video, selected, selected.format);
         return decision("embedded", { track, revision: probe.revision, ...used });
       }
-      const [saved] = await saveTracks(video, probe.revision, [selected], { strict: true, signal });
+      const srtCopy = readSettings().embedded_srt_copy;
+      // The track's own format comes first; an SRT copy that could not be written does not undo it.
+      const [saved] = await saveTracks(video, probe.revision, [selected], { strict: true, srtCopy, signal });
       if (saved.result === "exists") return decision("invalid_sidecar");
+      if (saved.result === "failed")
+        throw new EmbeddedSubtitleError(422, saved.error ?? "The subtitle track could not be extracted.");
       return decision("imported", { track, file: saved.file, ...used });
     } catch (error) {
       signal?.throwIfAborted();

@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, promises as fsPromises, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  promises as fsPromises,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
@@ -301,5 +310,40 @@ test(
 
     const { file, fallbackLanguage } = preview.files.find((row) => row.videoName === "Seoul.mkv")?.intake ?? {};
     assert.deepEqual({ file, fallbackLanguage }, { file: "Seoul.ja.srt", fallbackLanguage: "ja" });
+  },
+);
+
+test(
+  "an imported track gets the SRT copy the settings ask for, and one that cannot be saved is no source",
+  requireFfmpeg,
+  async () => {
+    const dir = path.join(media, "Imports");
+    mkdirSync(dir, { recursive: true });
+    setSettings({
+      scan_exclude_folders: JSON.stringify(excludeAllBut(media, ["Imports"])),
+      embedded_srt_copy: "1",
+    });
+    await sourceRule("Imports", "en", "ask");
+    const input = path.join(root, "broken.srt");
+    writeFileSync(input, `${srt("Full dialogue")}2\n00:00:03,500 --> 00:00:03,500\nNo time at all\n\n`);
+    const add = (name: string, source: string, codec: string) =>
+      runFfmpeg([
+        ...["-f", "lavfi", "-i", "color=s=16x16:r=1:d=4", "-i", source, "-map", "0:v", "-map", "1:s"],
+        ...["-c:v", "ffv1", "-c:s", codec, "-metadata:s:s:0", "language=eng", path.join(dir, name)],
+      ]);
+    add("Styled.mkv", trackInput, "ass");
+    add("Broken.mkv", input, "copy");
+    await wait(2_050);
+
+    const scan = await scanFolder(true, { intake: "run", transcriptionAvailable: false });
+
+    const action = (name: string) => scan.files.find((row) => row.videoName === name)?.intake?.action;
+    assert.deepEqual([action("Styled.mkv"), action("Broken.mkv")], ["imported", "import_failed"]);
+    assert.deepEqual(readdirSync(dir).sort(), ["Broken.mkv", "Styled.eng.ass", "Styled.eng.srt", "Styled.mkv"]);
+    const sources = getJobs().filter((job) => job.srt_path.startsWith(`${dir}${path.sep}`));
+    assert.deepEqual(
+      sources.map((job) => path.basename(job.srt_path)),
+      ["Styled.eng.ass"],
+    );
   },
 );
