@@ -54,8 +54,8 @@ independent review. These are the gaps their builders reported.
 - [ ] **The move without hard links has a window** in which a file another
       program writes can be replaced. It asks first; closing the window
       needs another way to claim the destination.
-- [ ] **Convert and embedded-subtitle extraction do not ask whether a move
-      holds the folder.** They fail cleanly and can leave a stray file.
+- [ ] **Convert does not ask whether a move holds the folder.** It fails
+      cleanly and can leave a stray file.
 - [ ] **A move record that names no checkable folder has no way out in the
       app.**
 - [ ] **A transcription-history file with corrupt JSON reads as empty,** so
@@ -195,9 +195,9 @@ excluded.
       be looked into has no way out in the app.
 - [ ] **Folder move leftovers.** A translation that waited for a move starts
       again when the move ends, but a transcription or an edit that was
-      refused is tried again by hand. Convert and embedded-subtitle
-      extraction do not ask about a move: a file one of them writes into a
-      held folder reads as a stray file, not as the move's.
+      refused is tried again by hand. Convert does not
+      ask about a move: a file it writes into a held folder reads as a stray
+      file, not as the move's.
       Notes keep the old playlist name in their
       front matter until written again. The browser keeps its Library sort,
       open and pinned folders under the old path. Files a playlist left in
