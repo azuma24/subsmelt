@@ -10,6 +10,7 @@ import { chooseTracks, languageKeys } from "../embedded/choose.js";
 import { failedTracks, requestExtraction } from "../embedded/queue.js";
 import { cachedTracks, probeCounts, probeTracks } from "../embedded/tracks.js";
 import { sidecarPath } from "../embedded-subtitles.js";
+import { writable } from "../folder-files.js";
 import { taskTargetLanguage } from "../language-codes.js";
 import { logger } from "../logger.js";
 import { caseKey } from "../media-paths.js";
@@ -20,7 +21,7 @@ import type { ScannedTracks } from "../../shared/scan.js";
 import type { IntakeRequest } from "./intake.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
-import { languagesBeside } from "./source-plans.js";
+import { isPartialSubtitle, languagesBeside } from "./source-plans.js";
 
 /** What a scan takes from the tracks inside one video. */
 export interface TrackPlan {
@@ -63,6 +64,9 @@ export async function planTracks(scope: ScanScope, index: LibraryIndex, request:
     everyVideo: settings.embedded_scan_extract,
     languages: preference,
   });
+  const failedSources = new Set(
+    jobs.filter((job) => job.status === "error" && job.source_track !== null).map((job) => job.srt_path),
+  );
   const before = { ...probeCounts };
   let unchecked = 0;
   for (let start = 0; start < looks.length; start += VIDEOS_AT_ONCE) {
@@ -71,7 +75,7 @@ export async function planTracks(scope: ScanScope, index: LibraryIndex, request:
         const probe = await readLook(look, request);
         if (probe === "unchecked") unchecked++;
         else if (probe) {
-          const plan = planLook(look, probe, preference, jobs);
+          const plan = planLook(look, probe, preference, failedSources);
           if (plan) plans.set(look.video, plan);
         }
       }),
@@ -117,8 +121,16 @@ function videosToLookInside(
   const sources = new Map<string, string[]>();
   for (const srtPath of index.srtFiles) {
     const video = index.matchingVideo(srtPath);
-    if (video) sources.set(video, [...(sources.get(video) ?? []), srtPath]);
+    // Nothing is translated from a forced subtitle, so the video's own dialogue track is still wanted.
+    if (video && !isPartialSubtitle(index, srtPath)) sources.set(video, [...(sources.get(video) ?? []), srtPath]);
   }
+  const folders = new Map<string, boolean>();
+  const canWriteBeside = (video: string): boolean => {
+    const dir = path.dirname(video);
+    const known = folders.get(dir) ?? writable(dir);
+    folders.set(dir, known);
+    return known;
+  };
   return index.videoFiles.flatMap((video) => {
     if (!canProbeEmbeddedSubtitles(video) || scope.leftAlone(video)) return [];
     const settings = scope.policy.at(scope.folderOf(video));
@@ -139,7 +151,8 @@ function videosToLookInside(
     const languages = options.everyVideo ? options.languages.filter((language) => !present.has(language)) : [];
     const works = own.length > 0 || byRule ? tasks.length > 0 : transcribes;
     const wantsMore = options.everyVideo && (languages.length > 0 || (own.length === 0 && allTasks.length > 0));
-    if (!works && !wantsMore) return [];
+    // Reading a track that cannot be saved costs a pass over the whole video.
+    if ((!works && !wantsMore) || !canWriteBeside(video)) return [];
     return [
       {
         video,
@@ -158,17 +171,14 @@ function planLook(
   look: Look,
   probe: EmbeddedSubtitleProbe,
   preference: readonly string[],
-  jobs: readonly JobTaskStatus[],
+  failedSources: ReadonlySet<string>,
 ): TrackPlan | null {
   const { video } = look;
   const preferred = preferredChinese();
   const failed = failedTracks(video, probe.revision);
-  const failedJobs = new Set(
-    jobs.filter((job) => job.status === "error" && job.source_track !== null).map((job) => job.srt_path),
-  );
   const usable = probe.tracks.filter(
     (track) =>
-      track.format !== null && !failed.has(track.index) && !failedJobs.has(sidecarPath(video, track, track.format)),
+      track.format !== null && !failed.has(track.index) && !failedSources.has(sidecarPath(video, track, track.format)),
   );
   const chosen = chooseTracks(usable, { ...look, preference, preferred });
   if (chosen.tracks.length === 0) return null;

@@ -44,7 +44,7 @@ import {
   setStopRequested,
 } from "./queue/state.js";
 import { forgetConnectionLosses, type JobEnd, runJob } from "./queue/run-job.js";
-import { prepareJobSource } from "./queue/batch-source.js";
+import { prepareJobSource, readJobSource } from "./queue/batch-source.js";
 import { announceReview } from "./queue/review-now.js";
 import { writeJobTitle } from "./queue/titles.js";
 import { recordUsage } from "./usage.js";
@@ -562,6 +562,7 @@ async function adaptiveWorker(index: number, filter: Set<number> | null) {
 
     const job = claimNextJob(filter);
     if (!job) break;
+    const reading = job.requested_review ? null : readJobSource(job);
     // While this job translates, the tracks the next ones need are extracted.
     for (const next of nextTrackJobs(filter, EXTRACTIONS_AT_ONCE)) prepareJobSource(next);
 
@@ -569,12 +570,13 @@ async function adaptiveWorker(index: number, filter: Set<number> | null) {
     // Without split, a file stays on its worker's connection and the rest are fallbacks.
     const jobMode: LlmMode = split ? "parallel" : parallel ? "fallback" : mode;
     const primary = order[0];
+    const sourceError = await reading;
     const releasePrimary = primary ? await acquireConnectionLock(primary) : undefined;
     let end: JobEnd = "settled";
     try {
       if (isStopRequested() || noConnectionReachable) break;
       splitJobRunning = split;
-      end = await runJob(job, order, jobMode, primary ? new Set([primary.id]) : new Set<string>(), split);
+      end = await runJob(job, order, jobMode, primary ? new Set([primary.id]) : new Set<string>(), split, sourceError);
     } finally {
       splitJobRunning = false;
       releasePrimary?.();

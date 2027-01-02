@@ -17,6 +17,7 @@ import { readSettings } from "../settings-schema.js";
 import { chooseTracks, languageKeys } from "./choose.js";
 import { holdsDialogue } from "./identify.js";
 import { requestExtraction, startExtractions } from "./queue.js";
+import { sidecarFormats } from "./save.js";
 import { probeTracks } from "./tracks.js";
 
 /** The videos a bulk extraction covers: a folder, or the ones selected, as full paths. */
@@ -25,7 +26,7 @@ export type ExtractionScope = { dir: string; scope: FolderScope } | { videos: st
 interface PlannedVideo {
   video: string;
   revision: string;
-  tracks: { index: number; file: string }[];
+  tracks: { index: number; files: string[] }[];
 }
 
 type Skip = "alreadySaved" | "pictureOnly" | "noTrack" | "unreadable" | "notWritable";
@@ -72,12 +73,12 @@ export async function planExtraction(
       }
     }
   }
-  const tracks = items.reduce((sum, item) => sum + item.tracks.length, 0);
+  const files = items.reduce((sum, item) => sum + item.tracks.flatMap((track) => track.files).length, 0);
   const examples = items.slice(0, EXAMPLES).map((item) => ({
     video: path.basename(item.video),
-    files: item.tracks.map(({ file }) => file),
+    files: item.tracks.flatMap((track) => track.files),
   }));
-  return { items, preview: { videos, extract: { videos: items.length, tracks }, ...skipped, examples } };
+  return { items, preview: { videos, extract: { videos: items.length, files }, ...skipped, examples } };
 }
 
 type Choose = (tracks: readonly EmbeddedSubtitleTrack[], beside: ReadonlySet<string>) => EmbeddedSubtitleTrack[];
@@ -122,14 +123,16 @@ async function planVideo(
     const pictures = probe.tracks.some((track) => track.isBitmap && holdsDialogue(track));
     return pictures && !probe.tracks.some((track) => track.format !== null) ? "pictureOnly" : "noTrack";
   }
+  const srtCopy = readSettings().embedded_srt_copy;
   const taken = new Set(names.map((name) => name.toLowerCase()));
   const tracks: PlannedVideo["tracks"] = [];
   for (const track of chosen) {
-    const file = path.basename(sidecarPath(video, track, track.format ?? "srt"));
     // Two tracks can share a name, such as two plain English ones: the first keeps it.
-    if (taken.has(file.toLowerCase())) continue;
-    taken.add(file.toLowerCase());
-    tracks.push({ index: track.index, file });
+    const files = sidecarFormats(track, srtCopy)
+      .map((format) => path.basename(sidecarPath(video, track, format)))
+      .filter((file) => !taken.has(file.toLowerCase()));
+    for (const file of files) taken.add(file.toLowerCase());
+    if (files.length > 0) tracks.push({ index: track.index, files });
   }
   return tracks.length > 0 ? { video, revision: probe.revision, tracks } : "alreadySaved";
 }
@@ -152,7 +155,7 @@ function languagesOf(video: string, names: readonly string[]): Set<string> {
 export async function queueExtraction(
   scope: ExtractionScope,
   choice: ExtractionChoice,
-): Promise<{ videos: number; tracks: number }> {
+): Promise<ExtractionPreview["extract"]> {
   const { items, preview } = await planExtraction(scope, choice);
   for (const item of items)
     requestExtraction(

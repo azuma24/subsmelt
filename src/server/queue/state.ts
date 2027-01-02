@@ -98,6 +98,11 @@ export function releaseJob(jobId: number, controller: AbortController): void {
   cancelledJobIds.delete(jobId);
 }
 
+/** Ends the time a job could be stopped before its translation registers its own controller. */
+export function releaseAbort(jobId: number, controller: AbortController): void {
+  if (abortControllers.get(jobId) === controller) abortControllers.delete(jobId);
+}
+
 /** Aborts every in-flight job's LLM calls (a queue stop). */
 export function abortAllJobs(reason: string): void {
   for (const controller of abortControllers.values()) controller.abort(reason);

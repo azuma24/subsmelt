@@ -13,12 +13,16 @@ export interface SourcePlan {
   effectiveTasks: TranslationTask[];
 }
 
+/** Whether a subtitle's name calls it forced, signs and songs or commentary, so not the whole dialogue. */
+export function isPartialSubtitle(index: LibraryIndex, srtPath: string): boolean {
+  const { dir, name } = path.parse(srtPath);
+  return isForcedSubtitleName(name, (videoStem) => index.videoWithStem(dir, videoStem) !== undefined);
+}
+
 /** The language a subtitle's name gives it, or null when it gives none or the file is not the whole dialogue. */
 export function dialogueLanguage(index: LibraryIndex, srtPath: string): string | null {
-  const stem = path.basename(srtPath, path.extname(srtPath));
-  const dir = path.dirname(srtPath);
-  if (isForcedSubtitleName(stem, (videoStem) => index.videoWithStem(dir, videoStem) !== undefined)) return null;
-  const suffix = langSuffixOf(stem);
+  if (isPartialSubtitle(index, srtPath)) return null;
+  const suffix = langSuffixOf(path.parse(srtPath).name);
   return suffix ? resolvedLanguage(suffix, preferredChinese()) : null;
 }
 
@@ -40,11 +44,9 @@ export function languagesBeside(index: LibraryIndex): Map<string, Set<string>> {
  * a subtitle already in a task's language only shows that task once its output exists.
  */
 function translates(index: LibraryIndex, srtPath: string): (task: TranslationTask) => boolean {
-  const stem = path.basename(srtPath, path.extname(srtPath));
-  const dir = path.dirname(srtPath);
-  if (isForcedSubtitleName(stem, (videoStem) => index.videoWithStem(dir, videoStem) !== undefined)) return () => false;
+  if (isPartialSubtitle(index, srtPath)) return () => false;
   const preferred = preferredChinese();
-  const suffix = langSuffixOf(stem);
+  const suffix = langSuffixOf(path.parse(srtPath).name);
   const language = suffix ? resolvedLanguage(suffix, preferred) : null;
   return (task: TranslationTask) =>
     taskTargetLanguage(task, preferred) !== language || index.existingOutput(srtPath, task) !== null;

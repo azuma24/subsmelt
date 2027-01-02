@@ -202,6 +202,9 @@ test("with the SRT copy on, the styled original is kept beside it", requireFfmpe
     const video = at("Styled.mkv");
     makeVideo(video, [{ lines: ["Styled line"], language: "eng", codec: "ass" }]);
     const { revision } = await tracksFor(video);
+    const dryRun = await previewOf({ videos: [video], choice: "all" });
+    assert.deepEqual(dryRun.extract, { videos: 1, files: 2 });
+    assert.deepEqual(dryRun.examples[0].files, ["Styled.eng.ass", "Styled.eng.srt"]);
     await extract(video, [1], revision);
     await idle();
     assert.deepEqual(filesOf("Styled"), ["Styled.eng.ass", "Styled.eng.srt"]);
@@ -308,7 +311,7 @@ test("cancelling stops a running extraction and the ones behind it", requireFfmp
   process.env.SUBSMELT_FFMPEG = slow;
   try {
     const started = await post("/extractions", { folder: "Cancel", scope: "folder", choice: "all" });
-    assert.deepEqual(await started.json(), { videos: 4, tracks: 4 });
+    assert.deepEqual(await started.json(), { videos: 4, files: 4 });
     await until(() => extractions.extractionStatus()?.running.length === 2);
     assert.equal(extractions.extractionStatus()?.total, 4, "two run, two wait");
     assert.deepEqual(await (await post("/extractions/cancel", {})).json(), { cancelled: 4 });
@@ -361,7 +364,7 @@ test("a bulk preview sorts every video by what would happen, and writes nothing"
     const all = await previewOf({ ...folder, choice: "all" });
     assert.deepEqual(all, {
       videos: 6,
-      extract: { videos: 1, tracks: 3 },
+      extract: { videos: 1, files: 3 },
       alreadySaved: 1,
       pictureOnly: 1,
       noTrack: 1,
@@ -374,7 +377,7 @@ test("a bulk preview sorts every video by what would happen, and writes nothing"
       { video: "Two.mkv", files: ["Two.fra.srt"] },
     ]);
     const one = await previewOf({ videos: [inDir("Two.mkv")], choice: "all" });
-    assert.deepEqual([one.videos, one.extract.tracks], [1, 3]);
+    assert.deepEqual([one.videos, one.extract.files], [1, 3]);
     assert.deepEqual(readdirSync(dir), before);
 
     const { revision } = await tracksFor(path.join(dir, "Locked", "Locked.mkv"));

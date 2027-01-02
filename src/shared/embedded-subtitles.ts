@@ -92,8 +92,8 @@ export type ExtractionRequest = { choice: ExtractionChoice } & (
 
 export interface ExtractionPreview {
   videos: number;
-  /** Videos with something to extract, and how many tracks that is. */
-  extract: { videos: number; tracks: number };
+  /** Videos with something to extract, and how many files that writes. */
+  extract: { videos: number; files: number };
   /** Videos whose chosen languages are all beside them already. */
   alreadySaved: number;
   /** Videos with image tracks only, which would need OCR. */

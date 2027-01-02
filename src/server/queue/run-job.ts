@@ -160,10 +160,13 @@ export async function runJob(
   llmMode: LlmMode,
   reservedConnectionIds: Set<string> = new Set(),
   splitFile = false,
+  /** Why the job's track could not be read from its video, when the queue tried. */
+  sourceError: unknown = null,
 ): Promise<JobEnd> {
   const ctx = beginJob(job, conns, llmMode, reservedConnectionIds, splitFile);
   let end: JobEnd = "settled";
   try {
+    if (sourceError) throw sourceError;
     if (job.requested_review) {
       const plan = await planJob(ctx);
       const llm = jobLlm(ctx, plan, "review", "Translation review");

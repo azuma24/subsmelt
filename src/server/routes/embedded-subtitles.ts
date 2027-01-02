@@ -87,7 +87,7 @@ function requireWritable(video: string): void {
 
 async function listTracks(video: string, fresh: boolean, signal: AbortSignal): Promise<EmbeddedSubtitleList> {
   const probe = await probeTracks(video, { fresh, identify: true, signal });
-  const saved = savedTracks(video);
+  const saved = savedTracks(video, probe.revision);
   return {
     revision: probe.revision,
     writable: writable(path.dirname(video)),
@@ -173,9 +173,9 @@ export function registerEmbeddedSubtitleRoutes(app: Express): void {
     route("Could not queue this translation.", async (req, res, signal) => {
       const target = parseTranslationTarget(req.body);
       if (typeof target === "string") throw new EmbeddedSubtitleError(400, target);
-      const { video, tracks } = await requestedTracks(req.body, [req.body.index], signal);
+      const { video, revision, tracks } = await requestedTracks(req.body, [req.body.index], signal);
       const [track] = tracks;
-      const extracted = savedTracks(video).get(track.index);
+      const extracted = savedTracks(video, revision).get(track.index);
       const srtPath = extracted
         ? path.join(path.dirname(video), extracted)
         : sidecarPath(video, track, track.format ?? "srt");

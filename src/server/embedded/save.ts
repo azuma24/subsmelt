@@ -13,15 +13,17 @@ import { strictCueTime } from "../translator/srt-vtt.js";
 import { readTracks } from "./extract.js";
 
 const recordSource = db.prepare(
-  `INSERT OR REPLACE INTO extracted_subtitles (path, video_path, track_index, codec, language, title)
-   VALUES (?, ?, ?, ?, ?, ?)`,
+  `INSERT OR REPLACE INTO extracted_subtitles (path, video_path, track_index, codec, language, title, stamp)
+   VALUES (?, ?, ?, ?, ?, ?, ?)`,
 );
+/** Size and change time of the content: renaming a video or changing its rights leaves its tracks as they were. */
+const contentStamp = (revision: string): string => revision.split(":").slice(2, 4).join(":");
 
-/** The files written from a video's tracks that are still there, by stream index. */
-export function savedTracks(video: string): Map<number, string> {
+/** The files written from this version of a video's tracks that are still there, by stream index. */
+export function savedTracks(video: string, revision: string): Map<number, string> {
   const rows = db
-    .prepare("SELECT path, track_index FROM extracted_subtitles WHERE video_path = ? ORDER BY path DESC")
-    .all(video) as { path: string; track_index: number }[];
+    .prepare("SELECT path, track_index FROM extracted_subtitles WHERE video_path = ? AND stamp = ? ORDER BY path DESC")
+    .all(video, contentStamp(revision)) as { path: string; track_index: number }[];
   return new Map(
     rows.filter((row) => fs.existsSync(row.path)).map((row) => [row.track_index, path.basename(row.path)]),
   );
@@ -46,6 +48,12 @@ function readsAsSubtitle(content: string, format: string): boolean {
   return (
     timed.length * 2 > cues.length && timed.some(({ data }) => visibleCueText(data?.text ?? "", format).trim() !== "")
   );
+}
+
+/** The formats a track is saved in: its own, and SRT beside it when the setting asks for a copy. */
+export function sidecarFormats({ format }: EmbeddedSubtitleTrack, srtCopy: boolean): string[] {
+  if (!format) return [];
+  return srtCopy && format !== "srt" ? [format, "srt"] : [format];
 }
 
 interface SaveOptions {
@@ -77,8 +85,7 @@ export async function saveTracks(
           ? "Image-based subtitle — OCR required, extraction skipped."
           : "This subtitle format is not supported for import.",
       );
-    const formats = srtCopy && track.format !== "srt" ? [track.format, "srt"] : [track.format];
-    const files = formats.map((format) => {
+    const files = sidecarFormats(track, srtCopy).map((format) => {
       const destination = sidecarPath(video, track, format);
       const taken = claimed.has(destination) || findAnyCase(destination) !== null;
       claimed.add(destination);
@@ -109,7 +116,15 @@ export async function saveTracks(
         results.push({ ...entry, result: "exists" });
         continue;
       }
-      recordSource.run(destination, video, track.index, track.codec, track.language, track.title);
+      recordSource.run(
+        destination,
+        video,
+        track.index,
+        track.codec,
+        track.language,
+        track.title,
+        contentStamp(revision),
+      );
       results.push({ ...entry, result: "saved" });
       logger.info(
         "scan",

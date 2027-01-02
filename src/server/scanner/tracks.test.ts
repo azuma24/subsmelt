@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { after, beforeEach } from "node:test";
@@ -230,3 +230,28 @@ test(
     }
   },
 );
+
+test("a forced subtitle beside the video does not hide the dialogue track inside it", requireFfmpeg, async () => {
+  makeVideo(at("Serenity.mkv"), [{ lines: ["Hello"], language: "eng" }]);
+  writeFileSync(at("Serenity.eng.forced.srt"), srtOf(["Sign"]));
+  setSettings({ embedded_scan_extract: "1" });
+  await scan();
+  assert.deepEqual(jobs(), [["Serenity.eng.srt", "Serenity.chi.srt", 1]]);
+});
+
+test("a folder SubSmelt cannot write to is not read", requireFfmpeg, async (t) => {
+  if (process.getuid?.() === 0) return t.skip("root can write anywhere");
+  const folder = at("Read only");
+  mkdirSync(folder);
+  makeVideo(path.join(folder, "Serenity.mkv"), [{ lines: ["Hello"], language: "eng" }]);
+  setSettings({ embedded_scan_extract: "1", embedded_languages: "eng" });
+  chmodSync(folder, 0o555);
+  const read = probeCounts.read;
+  try {
+    await scan();
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+  assert.equal(probeCounts.read, read);
+  assert.deepEqual(jobs(), []);
+});

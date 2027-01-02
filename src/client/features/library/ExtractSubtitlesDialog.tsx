@@ -82,7 +82,7 @@ function ExtractForm({
     retry: false,
   });
   const start = useMutationWithInvalidation(api.startExtraction);
-  const files = preview.data?.extract.tracks ?? 0;
+  const files = preview.data?.extract.files ?? 0;
   const format = (n: number) => n.toLocaleString(i18n.language);
   const place =
     "videos" in target
@@ -268,9 +268,9 @@ export function Preview({
     body = (
       <>
         <p className="m-0 mt-2 text-base font-medium text-text">
-          {extract.tracks === 0
+          {extract.files === 0
             ? t("library.extract.nothing")
-            : t("library.extract.willSave", { count: extract.tracks, n: format(extract.tracks) })}
+            : t("library.extract.willSave", { count: extract.files, n: format(extract.files) })}
         </p>
         {skips.length > 0 && (
           <dl className="m-0 mt-2 border-t border-border pt-1">

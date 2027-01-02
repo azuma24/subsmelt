@@ -46,7 +46,7 @@ db.exec(`
 // --- Schema: Subtitle tracks inside videos ---
 // embedded_probes is a cache: losing a row costs one read of its video. A video has one row in
 // embedded_extractions, and asking for more of its tracks adds to it; a finished row is deleted,
-// while a failed one stays so that scans do not try the same file forever.
+// while one with failed tracks stays so that scans do not try the same track forever.
 db.exec(`
   CREATE TABLE IF NOT EXISTS embedded_probes (
     path TEXT PRIMARY KEY,
@@ -63,6 +63,7 @@ db.exec(`
     codec TEXT NOT NULL,
     language TEXT,
     title TEXT,
+    stamp TEXT NOT NULL,
     extracted_at TEXT NOT NULL DEFAULT (datetime('now'))
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS idx_extracted_subtitles_video ON extracted_subtitles (video_path);
@@ -71,6 +72,7 @@ db.exec(`
     video_path TEXT NOT NULL UNIQUE,
     stamp TEXT NOT NULL,
     tracks TEXT NOT NULL,
+    failed TEXT NOT NULL DEFAULT '[]',
     state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'running', 'error')),
     attempts INTEGER NOT NULL DEFAULT 0,
     error TEXT

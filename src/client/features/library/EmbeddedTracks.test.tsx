@@ -71,7 +71,7 @@ test("in a folder that cannot be written nothing can be picked", () => {
 
 const preview = (partial: Partial<ExtractionPreview> = {}): ExtractionPreview => ({
   videos: 30,
-  extract: { videos: 22, tracks: 25 },
+  extract: { videos: 22, files: 25 },
   alreadySaved: 4,
   pictureOnly: 3,
   noTrack: 0,
@@ -96,7 +96,7 @@ test("the bulk preview counts what is written and what is left out, and explains
 test("the bulk preview shows its wait, its empty case and a failure with a retry", () => {
   assert.match(show({ loading: true }).text, /Checking the videos/);
   assert.match(
-    show({ preview: preview({ extract: { videos: 0, tracks: 0 }, examples: [] }) }).text,
+    show({ preview: preview({ extract: { videos: 0, files: 0 }, examples: [] }) }).text,
     /Nothing to extract/,
   );
   const failed = show({ error: "Folder not found" });
