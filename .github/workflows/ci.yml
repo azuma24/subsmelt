@@ -35,6 +35,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Tests that read or make videos are skipped, or fail, without it.
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       # Exercise the source-only fallback on the oldest supported Node.
       - name: Build Rust subtitle engine
         if: matrix.node == '26'
@@ -70,6 +74,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Tests that read or make videos are skipped, or fail, without it.
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
