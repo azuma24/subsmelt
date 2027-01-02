@@ -80,7 +80,7 @@ const preview = (partial: Partial<JobPreview>): JobPreview => ({
   lines: [],
   ...partial,
 });
-const listed: JobsResponse = { jobs, queueRunning: false, currentJobId: null, batches: [] };
+const listed: JobsResponse = { jobs, queueRunning: false, currentJobId: null, batches: [], extraction: null };
 const flag = (index: number, state: { applied?: boolean; dismissed?: boolean } = {}) => ({
   index,
   issue: "meaning" as const,

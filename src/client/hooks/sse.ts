@@ -33,7 +33,8 @@ export type SSEEventName =
   | "youtube:folder-move"
   | "youtube:placement"
   | "connection:benchmark"
-  | "dependency:wait";
+  | "dependency:wait"
+  | "extraction:update";
 
 export type SSEEventHandler = (type: SSEEventName, data: Record<string, unknown>) => void;
 
@@ -68,6 +69,7 @@ export const SSE_EVENT_NAMES: readonly SSEEventName[] = [
   "youtube:placement",
   "connection:benchmark",
   "dependency:wait",
+  "extraction:update",
 ];
 
 type QueryKey = readonly unknown[];
@@ -138,6 +140,11 @@ export function getSSEInvalidationKeys(name: SSEEventName, data: Record<string, 
       return [["watcher-status"], ["settings"]];
     case "scan:complete":
       return [["jobs"], ["queue-status"], ["logs"], ["settings"], ["transcription-history"], ["library"]];
+    case "extraction:update":
+      // An empty event is the queue running dry: only then does the library, a walk of the media folder, load again.
+      return typeof data.total === "number"
+        ? [["embedded-subtitles"]]
+        : [["embedded-subtitles"], ["jobs"], ["library"], ["logs"]];
     case "quality:counted":
       // Translations finished before counts were kept now have one for their row.
       return [["jobs"]];
@@ -273,6 +280,15 @@ export function withJobEvent(
   const patch = jobEventPatch(name, data);
   if (!old || typeof jobId !== "number" || !patch || !old.jobs.some((job) => job.id === jobId)) return old;
   return { ...old, jobs: old.jobs.map((job) => (job.id === jobId ? { ...job, ...patch } : job)) };
+}
+
+/** The extraction queue's state as the event carries it; an empty one means nothing is left to extract. */
+export function withExtraction(old: JobsResponse | undefined, data: Record<string, unknown>): JobsResponse | undefined {
+  if (!old) return old;
+  const { total, done, failed, running } = data;
+  const known =
+    typeof total === "number" && typeof done === "number" && typeof failed === "number" && Array.isArray(running);
+  return { ...old, extraction: known ? { total, done, failed, running: running.map(String) } : null };
 }
 
 // A status change still refetches the jobs list for the fields no event
@@ -456,6 +472,9 @@ function ensureSse(queryClient: ReturnType<typeof useQueryClient>): SseSingleton
         }
         if (name.startsWith("job:"))
           queryClient.setQueryData<JobsResponse>(["jobs"], (old) => withJobEvent(old, name, data));
+
+        if (name === "extraction:update")
+          queryClient.setQueryData<JobsResponse>(["jobs"], (old) => withExtraction(old, data));
 
         refresh(name, data);
       });

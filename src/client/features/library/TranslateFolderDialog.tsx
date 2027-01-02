@@ -104,6 +104,7 @@ function TranslateFolderForm({
     retry: false,
   });
   const total = preview.data ? translationCount(preview.data) : 0;
+  const extract = preview.data?.extract ?? 0;
 
   const source = folders.isLoading ? null : folders.resolve(folder).source.value;
   const name = folder === "" ? t("library.folders.all") : folder.split("/").pop();
@@ -116,11 +117,13 @@ function TranslateFolderForm({
       onSuccess: (result) => {
         onDone();
         addToast(
-          t("library.translateFolder.queued", {
-            count: result.queued,
-            n: format(result.queued),
-            lang: language.targetLang,
-          }),
+          result.queued > 0
+            ? t("library.translateFolder.queued", {
+                count: result.queued,
+                n: format(result.queued),
+                lang: language.targetLang,
+              })
+            : t("library.extract.started", { count: result.extracting, n: format(result.extracting) }),
           "success",
         );
       },
@@ -242,14 +245,16 @@ function TranslateFolderForm({
           </button>
           <button
             type="submit"
-            disabled={total === 0 || preview.isFetching || mutation.isPending}
+            disabled={total + extract === 0 || preview.isFetching || mutation.isPending}
             className={`${button} bg-accent text-accent-text hover:brightness-110`}
           >
             {mutation.isPending
               ? t("library.translateFolder.queueing")
               : total > 0
                 ? t("library.translateFolder.submit", { count: total, n: format(total) })
-                : t("library.translateFolder.submitNone")}
+                : extract > 0
+                  ? t("library.extract.submit", { count: extract, n: format(extract) })
+                  : t("library.translateFolder.submitNone")}
           </button>
         </div>
       </footer>

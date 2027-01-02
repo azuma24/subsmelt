@@ -7,6 +7,7 @@ import {
   parseSSEData,
   createDebouncedInvalidator,
   createSseInvalidator,
+  withExtraction,
   withJobEvent,
   withLiveSegment,
   withVideoProgress,
@@ -156,7 +157,13 @@ test("createDebouncedInvalidator batches duplicate keys until flushed", () => {
 
 const job = (id: number, status: string): Job =>
   ({ id, status, completed_cues: 0, total_cues: 0, error: null, connection: null }) as Job;
-const jobs = (...rows: Job[]): JobsResponse => ({ jobs: rows, queueRunning: true, currentJobId: null, batches: [] });
+const jobs = (...rows: Job[]): JobsResponse => ({
+  jobs: rows,
+  queueRunning: true,
+  currentJobId: null,
+  batches: [],
+  extraction: null,
+});
 
 test("job events patch only their job in the cached list", () => {
   const list = jobs(job(1, "translating"), job(2, "pending"));
@@ -217,7 +224,13 @@ test("phase transitions refresh just the affected preview without refetching the
 });
 
 test("the analysis phase patches the job without refetching the list", () => {
-  const list = { jobs: [makeJob({ id: 1, status: "translating" })], queueRunning: true, currentJobId: 1, batches: [] };
+  const list = {
+    jobs: [makeJob({ id: 1, status: "translating" })],
+    queueRunning: true,
+    currentJobId: 1,
+    batches: [],
+    extraction: null,
+  };
   assert.deepEqual(getSSEInvalidationKeys("job:analyzing"), []);
   assert.equal(withJobEvent(list, "job:analyzing", { jobId: 1, since: 1234 })?.jobs[0].analyzing_since, 1234);
   const started = withJobEvent(list, "job:analyzing", { jobId: 1, since: 1234 });
@@ -228,7 +241,13 @@ test("the analysis phase patches the job without refetching the list", () => {
 });
 
 test("a job starting again clears a leftover analysis timer", () => {
-  const list = { jobs: [makeJob({ id: 1, analyzing_since: 1234 })], queueRunning: true, currentJobId: 1, batches: [] };
+  const list = {
+    jobs: [makeJob({ id: 1, analyzing_since: 1234 })],
+    queueRunning: true,
+    currentJobId: 1,
+    batches: [],
+    extraction: null,
+  };
   assert.equal(withJobEvent(list, "job:start", { jobId: 1 })?.jobs[0].analyzing_since, null);
 });
 
@@ -238,6 +257,7 @@ test("a review asked for by hand moves on without the job leaving done", () => {
     queueRunning: true,
     currentJobId: null,
     batches: [],
+    extraction: null,
   };
   const running = withJobEvent(list, "job:review", { jobId: 1, state: "running" });
   assert.deepEqual([running?.jobs[0].status, running?.jobs[0].review_state], ["done", "running"]);
@@ -247,4 +267,13 @@ test("a review asked for by hand moves on without the job leaving done", () => {
     getSSEInvalidationKeys("job:review", { jobId: 1, state: null }).some((key) => key[0] === "job-preview"),
     "the preview reads the review again",
   );
+});
+
+test("extraction events move the queue band, and only the last one loads the library again", () => {
+  const list = { jobs: [], queueRunning: false, currentJobId: null, batches: [], extraction: null };
+  const status = { total: 3, done: 1, failed: 0, running: ["Serenity 02.mkv"] };
+  assert.deepEqual(withExtraction(list, status)?.extraction, status);
+  assert.equal(withExtraction({ ...list, extraction: status }, {})?.extraction, null);
+  assert.deepEqual(getSSEInvalidationKeys("extraction:update", status), [["embedded-subtitles"]]);
+  assert.ok(getSSEInvalidationKeys("extraction:update", {}).some(([key]) => key === "library"));
 });

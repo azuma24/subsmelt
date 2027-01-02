@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { ActionButton } from "../../ui/primitives";
 import { Icon } from "../../ui/Icon";
+import { ExtractSubtitlesDialog } from "./ExtractSubtitlesDialog";
 import type { FileSelection } from "./useFileSelection";
 
 // In a phone's single row of actions a button scrolls out of view rather than squeezing its label.
@@ -52,7 +53,11 @@ export function SelectionBar({ selection, total, canRun, focusOnClose }: Selecti
           total={total}
           canRun={canRun}
           summary={summary}
-          details={details.length > 0 || selection.transcribable ? details.join(" · ") : t("library.selection.nothing")}
+          details={
+            details.length > 0 || selection.transcribable || selection.extractable.length > 0
+              ? details.join(" · ")
+              : t("library.selection.nothing")
+          }
           focusOnClose={focusOnClose}
         />
       )}
@@ -90,7 +95,8 @@ function Bar({
       if (node?.contains(document.activeElement)) document.getElementById(focusOnClose)?.focus({ preventScroll: true });
     };
   }, [focusOnClose]);
-  const { waiting, failed, fixable, busy } = selection;
+  const { waiting, failed, fixable, extractable, busy } = selection;
+  const [extracting, setExtracting] = useState(false);
 
   return (
     <section
@@ -112,7 +118,11 @@ function Bar({
         <span className="font-medium text-text">{summary}</span>
         {details && <span className="text-muted">{` · ${details}`}</span>}
       </p>
-      {(waiting.length > 0 || failed.length > 0 || fixable.length > 0 || selection.transcribable > 0) && (
+      {(waiting.length > 0 ||
+        failed.length > 0 ||
+        fixable.length > 0 ||
+        extractable.length > 0 ||
+        selection.transcribable > 0) && (
         <div
           data-scroll-strip
           className="order-last flex basis-full gap-2 overflow-x-auto pl-3 md:flex-wrap @max-2xl:pl-12 @2xl:order-none @2xl:basis-auto @2xl:overflow-visible @2xl:pl-2"
@@ -174,6 +184,17 @@ function Bar({
               {t("library.selection.fixQuality")}
             </ActionButton>
           )}
+          {extractable.length > 0 && (
+            <ActionButton
+              size="sm"
+              variant="ghost"
+              className={KEEP_WIDTH}
+              busy={busy}
+              onClick={() => setExtracting(true)}
+            >
+              {t("library.extract.open")}
+            </ActionButton>
+          )}
           {waiting.length > 0 && (
             <ActionButton
               size="sm"
@@ -198,6 +219,13 @@ function Bar({
       >
         <Icon name="close" />
       </button>
+      {extracting && (
+        <ExtractSubtitlesDialog
+          target={{ videos: extractable }}
+          onClose={() => setExtracting(false)}
+          onStarted={selection.clear}
+        />
+      )}
     </section>
   );
 }

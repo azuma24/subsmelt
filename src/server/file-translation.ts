@@ -111,12 +111,19 @@ function findCompanionVideo(srtPath: string): string | null {
   return null;
 }
 
-/** Queue one library subtitle for translation into one language, without touching the global tasks. */
-export function queueFileTranslation(srtPathInput: string, target: FileTranslationTarget): FileTranslationResult {
+/**
+ * Queue one library subtitle for translation into one language, without touching the global tasks.
+ * With `inside`, the subtitle is a track still inside that video, which the queue extracts first.
+ */
+export function queueFileTranslation(
+  srtPathInput: string,
+  target: FileTranslationTarget,
+  inside?: { video: string; track: number },
+): FileTranslationResult {
   // Scan results name subtitles by their resolved path under MEDIA_DIR, and the
   // jobs table keys on that exact string.
   const srtPath = path.resolve(srtPathInput);
-  const sourceProblem = checkSource(srtPath);
+  const sourceProblem = inside ? null : checkSource(srtPath);
   if (sourceProblem) return sourceProblem;
 
   const resolved = resolveTask(target);
@@ -160,7 +167,8 @@ export function queueFileTranslation(srtPathInput: string, target: FileTranslati
     task_id: task.id,
     srt_path: srtPath,
     output_path: outputPath,
-    video_path: findCompanionVideo(srtPath),
+    video_path: inside?.video ?? findCompanionVideo(srtPath),
+    source_track: inside?.track,
     status: "pending",
   });
   const jobId = Number(lastInsertRowid);

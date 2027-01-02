@@ -1,11 +1,15 @@
 import path from "node:path";
 import { preferredChinese } from "../config.js";
+import { languageKeys } from "../embedded/choose.js";
 import { taskTargetLanguage } from "../language-codes.js";
 import { caseKey, SUBTITLE_EXTENSIONS } from "../media-paths.js";
-import { createSubtitleIntakeDecider, intakeCompanionStem } from "../subtitle-intake.js";
+import { readSettings } from "../settings-schema.js";
+import { parseLanguageList } from "../../shared/embedded-subtitles.js";
+import { decideSubtitleIntake, intakeCompanionStem } from "../subtitle-intake.js";
 import type { SubtitleIntakeDecision } from "../../shared/subtitle-intake.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
+import type { TrackPlan } from "./tracks.js";
 
 /** How a walk asks about intake: a preview only reports, a run may also extract an embedded track. */
 export interface IntakeRequest {
@@ -41,13 +45,15 @@ export async function decideIntake(
   index: LibraryIndex,
   taskOutputs: ReadonlySet<string>,
   request: IntakeRequest,
+  tracks: ReadonlyMap<string, TrackPlan>,
 ): Promise<Map<string, SubtitleIntakeDecision>> {
   const decisions = new Map<string, SubtitleIntakeDecision>();
   const videos = index.videoFiles.filter(
-    (video) => scope.policy.at(scope.folderOf(video)).source.value.kind === "language",
+    (video) =>
+      scope.policy.at(scope.folderOf(video)).source.value.kind === "language" && !tracks.get(video)?.coversEveryTarget,
   );
   if (videos.length === 0) return decisions;
-  const decideSubtitleIntake = createSubtitleIntakeDecider();
+  const preference = languageKeys(parseLanguageList(readSettings().embedded_languages));
   const sourcesByVideo = groupByVideo(index.srtFiles, (file) => index.matchingVideo(file));
   const sidecarsByVideo = groupByVideo(
     index.files.filter((file) => SIDECAR_FORMATS.has(path.extname(file).toLowerCase())),
@@ -69,6 +75,7 @@ export async function decideIntake(
         .map((task) => taskTargetLanguage(task, preferredChinese())),
       rule: { ...source, fallback: noSubtitle === "ask" ? "off" : noSubtitle },
       preferredChinese: preferredChinese(),
+      preference,
       run: request.mode === "run" && !scope.leftAlone(video),
       transcriptionAvailable: request.transcriptionAvailable,
       signal: request.signal,

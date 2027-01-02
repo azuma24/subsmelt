@@ -43,6 +43,43 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL);
 `);
 
+// --- Schema: Subtitle tracks inside videos ---
+// embedded_probes is a cache: losing a row costs one read of its video. A video has one row in
+// embedded_extractions, and asking for more of its tracks adds to it; a finished row is deleted,
+// while one with failed tracks stays so that scans do not try the same track forever.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS embedded_probes (
+    path TEXT PRIMARY KEY,
+    stamp TEXT NOT NULL,
+    tracks TEXT,
+    clean INTEGER NOT NULL DEFAULT 1 CHECK (clean IN (0, 1)),
+    sampled INTEGER NOT NULL DEFAULT 0 CHECK (sampled IN (0, 1)),
+    checked_at TEXT NOT NULL DEFAULT (datetime('now'))
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS extracted_subtitles (
+    path TEXT PRIMARY KEY,
+    video_path TEXT NOT NULL,
+    track_index INTEGER NOT NULL,
+    codec TEXT NOT NULL,
+    language TEXT,
+    title TEXT,
+    stamp TEXT NOT NULL,
+    extracted_at TEXT NOT NULL DEFAULT (datetime('now'))
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS idx_extracted_subtitles_video ON extracted_subtitles (video_path);
+  CREATE TABLE IF NOT EXISTS embedded_extractions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_path TEXT NOT NULL UNIQUE,
+    stamp TEXT NOT NULL,
+    tracks TEXT NOT NULL,
+    failed TEXT NOT NULL DEFAULT '[]',
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'running', 'error')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    error TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_embedded_extractions_state ON embedded_extractions (state, id);
+`);
+
 // --- Schema: Jobs ---
 
 /** The jobs table as this version creates it. migrate-list-tables.ts rebuilds an older one into this shape. */
@@ -557,6 +594,18 @@ export function nextPendingJob(ids?: Set<number> | null, held: (job: JobRow) => 
     const job = select.get(...values, passed) as JobRow | undefined;
     if (!job || !held(job)) return job ?? null;
   }
+}
+
+/** The next waiting jobs that translate a track inside a video, in queue order. */
+export function nextTrackJobs(ids: Set<number> | null, limit: number): JobRow[] {
+  const values = ids ? Array.from(ids) : [];
+  const filter = values.length > 0 ? ` AND id IN (${values.map(() => "?").join(",")})` : "";
+  return db
+    .prepare(
+      `SELECT * FROM jobs WHERE ${QUEUED_WORK}${filter} AND source_track IS NOT NULL
+       ORDER BY priority DESC, created_at ASC, id ASC LIMIT ?`,
+    )
+    .all(...values, limit) as JobRow[];
 }
 
 export function claimPendingJob(ids?: Set<number> | null, held?: (job: JobRow) => boolean): JobRow | null {

@@ -42,6 +42,7 @@ import {
 import { rememberedFolderSort, rememberFolderSort } from "./folder-sort-memory";
 import { FileList, FileListSkeleton } from "./FileList";
 import { flagChecksOff } from "./flag-counts";
+import { ExtractSubtitlesDialog } from "./ExtractSubtitlesDialog";
 import { FolderHeader } from "./FolderHeader";
 import { FolderTree } from "./FolderSidebar";
 import { findFolderNode, statsFor } from "./folder-scope";
@@ -94,6 +95,7 @@ export function LibraryPage() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const [extractingAll, setExtractingAll] = useState(false);
   const [folderSettings, setFolderSettings] = useState<FolderSettingsTarget | null>(null);
   const fileListId = useId();
 
@@ -220,6 +222,11 @@ export function LibraryPage() {
       onSelect={(key) => setParams({ view: LIBRARY_VIEWS.find((candidate) => candidate === key) ?? "files" })}
     />
   );
+  // In a folder its header has this button; the whole library shows no header beside the list.
+  const extractAll =
+    !isMobile && params.folder === ""
+      ? [{ label: t("library.extract.open"), onClick: () => setExtractingAll(true) }]
+      : [];
   const folderHeader = folderTree.data && (
     <FolderHeader
       folder={params.folder}
@@ -280,6 +287,7 @@ export function LibraryPage() {
         <QueueBand
           jobs={jobs}
           batches={jobsQuery.data?.batches ?? []}
+          extraction={jobsQuery.data?.extraction}
           queueRunning={queueRunning}
           runOnly={queueStatusQuery.data?.runOnly ?? null}
           waitingFor={waitingFor}
@@ -346,7 +354,7 @@ export function LibraryPage() {
                     language={params.language}
                     languages={filesReady ? languages : []}
                     onLanguageChange={(language) => setParams({ language })}
-                    bulkActions={picking ? [...pickAll, ...bulk.menu] : []}
+                    bulkActions={picking ? [...pickAll, ...bulk.menu, ...extractAll] : []}
                     folderName={isMobile ? folderName : undefined}
                     onOpenFolders={() => setFoldersOpen(true)}
                   />
@@ -432,6 +440,7 @@ export function LibraryPage() {
       )}
 
       <FolderSettingsDrawer target={folderSettings} onClose={() => setFolderSettings(null)} />
+      {extractingAll && <ExtractSubtitlesDialog target={{ folder: "" }} onClose={() => setExtractingAll(false)} />}
       {isMobile && (
         <Drawer open={foldersOpen} onClose={() => setFoldersOpen(false)} title={t("library.folders.title")}>
           <div className="space-y-3">

@@ -44,7 +44,7 @@ RUN ./configure --prefix=/opt/ff --disable-everything --disable-autodetect --dis
       --enable-protocol=file,pipe \
       --enable-demuxer=mov,matroska,ogg,webvtt,srt,ass,aac,mp3,ffmetadata,concat,wav,flac \
       --enable-muxer=mp4,ipod,mov,matroska,webm,ogg,opus,srt,webvtt,ass,adts,ffmetadata,null,flac,pcm_s16le \
-      --enable-decoder=aac,opus,vorbis,mp3,webvtt,subrip,srt,ass,mov_text,ac3,eac3,dca,flac,alac,pcm_s16le,pcm_s24le \
+      --enable-decoder=aac,opus,vorbis,mp3,webvtt,subrip,srt,ass,ssa,text,movtext,ac3,eac3,dca,flac,alac,pcm_s16le,pcm_s24le \
       --enable-encoder=aac,srt,subrip,webvtt,ass,mov_text,flac,pcm_s16le \
       --enable-parsers --enable-bsfs \
       --enable-filter=aresample,aformat,anull,null,atrim,copy \

@@ -7,7 +7,7 @@ import path from "node:path";
 import { mock, test } from "node:test";
 import { promisify } from "node:util";
 
-test("an intake walk larger than the probe cache reuses unchanged probes", async (t) => {
+test("an intake walk of a large library reads each video once, until it changes", async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), "subsmelt-intake-cache-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const media = path.join(root, "media");
@@ -54,7 +54,7 @@ test("an intake walk larger than the probe cache reuses unchanged probes", async
   probe.mock.resetCalls();
   const second = await scanFolder(false, options);
   assert.deepEqual({ ...second, scannedAt: first.scannedAt }, first);
-  assert.equal(probe.mock.callCount(), 1);
+  assert.equal(probe.mock.callCount(), 0);
 
   changedVideo = path.join(media, `${count - 1}.mkv`);
   writeFileSync(changedVideo, "replacement video");

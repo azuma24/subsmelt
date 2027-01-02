@@ -4,6 +4,23 @@ All notable changes to SubSmelt. The app ships as `v<version>`. When the
 Whisper backend changes, its Windows installer and macOS app ship together
 under `whisper-v<version>` with the same version number.
 
+## [Unreleased]
+
+### Subtitles inside videos
+
+- SubSmelt now uses the text subtitles inside MKV, MP4 and MOV files before it translates or transcribes. A subtitle already in your language is saved beside the video without using the LLM or speech-to-text. Any other text subtitle can be translated in place of running speech-to-text. The video is never changed.
+- In a video's panel, see every track with its language, type and format. Preview one, extract it, extract and translate it in one step, or extract several at once. Forced, signs and commentary tracks are never picked automatically.
+- Extract from a folder, a selection or the whole library with **Extract subtitles…**. Check what it would save before you start. Progress, cancel and retry are in the Library, and a restart continues where it stopped.
+- New in **Settings → Sources & Monitoring**: **Subtitles inside videos**. Turn the feature off, extract the languages you list during every scan, or save an SRT copy of styled subtitles.
+- Image-based subtitles (PGS, VobSub) are shown but not read. They need OCR, which SubSmelt doesn't have.
+- Chinese tracks tagged only `chi` are told apart by their text. If the text leaves it open, the track stays "Chinese (script unknown)" and never counts as Traditional or Simplified.
+- Extraction works on network shares without hard links and never replaces a file.
+
+### Changed
+
+- A scan no longer translates into a language the video already has, beside it or inside it. If a video has several tracks in one language, the complete one is used. Before, that video waited for review.
+- The Docker image can now read MP4 timed text, ASS and plain text tracks.
+
 ## [1.1.2] — 2026-12-31
 
 Live transcript lines, the thread and beam limits, the speech API and the new control window need Whisper backend 1.1.2. SubSmelt 1.1.2 also works with backend 1.1.0, without those features.

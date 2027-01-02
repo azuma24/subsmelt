@@ -1,23 +1,17 @@
 import { execFile } from "node:child_process";
-import { link, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type {
-  EmbeddedSubtitleImport,
-  EmbeddedSubtitleProbe,
-  EmbeddedSubtitleTrack,
-} from "../shared/embedded-subtitles.js";
+import type { EmbeddedSubtitleProbe, EmbeddedSubtitleTrack } from "../shared/embedded-subtitles.js";
 import { SUBTITLE_LANGUAGE_TAG } from "../shared/subtitle-intake.js";
 import { forgetCleanup } from "./cleanup-records.js";
 import { preferredChinese } from "./config.js";
+import { namedLanguage, trackKind } from "./embedded/identify.js";
 import { standardLangCode } from "./language-codes.js";
 import { findAnyCase, stripLangSuffix } from "./output-names.js";
-import { shareFile } from "./shared-files.js";
-import { hasValidSubtitleText } from "./subtitle-text.js";
-import { cuesOf, parseSubtitle } from "./translator/convert.js";
-import { SUBTITLE_EXTENSIONS } from "./media-paths.js";
+import { claimFileName, shareFile } from "./shared-files.js";
 
-const runTool = promisify(execFile);
+export const runTool = promisify(execFile);
 export const CONTAINER_INPUT = [
   "-protocol_whitelist",
   "file",
@@ -26,12 +20,12 @@ export const CONTAINER_INPUT = [
 ];
 const FORMATS = new Map<string, NonNullable<EmbeddedSubtitleTrack["format"]>>([
   ["subrip", "srt"],
+  ["text", "srt"],
   ["mov_text", "srt"],
   ["ass", "ass"],
   ["ssa", "ssa"],
   ["webvtt", "vtt"],
 ]);
-const MUXERS = { srt: "srt", ass: "ass", ssa: "ass", vtt: "webvtt" };
 const BITMAP_CODECS = new Set(["dvd_subtitle", "dvb_subtitle", "hdmv_pgs_subtitle", "xsub"]);
 
 export class EmbeddedSubtitleError extends Error {
@@ -43,21 +37,42 @@ export class EmbeddedSubtitleError extends Error {
   }
 }
 
+export const ffmpegBinary = (): string => process.env.SUBSMELT_FFMPEG || "ffmpeg";
+export const ffprobeBinary = (): string => process.env.SUBSMELT_FFPROBE || "ffprobe";
+
+/** The error for a tool that is not installed, or null when the tool ran and failed. */
+export function missingTool(error: unknown, tool: "FFmpeg" | "FFprobe"): EmbeddedSubtitleError | null {
+  const { code } = error as NodeJS.ErrnoException;
+  if (code !== "ENOENT" && code !== "EACCES") return null;
+  return new EmbeddedSubtitleError(
+    503,
+    `${tool} is unavailable on the server. Install FFmpeg, or set SUBSMELT_${tool.toUpperCase()} to its full path.`,
+  );
+}
+
 export const VIDEO_SETTLE_MS = 2_000;
 
-export async function embeddedVideoIdentity(file: string): Promise<{ revision: string; changedAt: number }> {
+export async function embeddedVideoIdentity(
+  file: string,
+): Promise<{ revision: string; stamp: string; changedAt: number }> {
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) throw new EmbeddedSubtitleError(404, "The video file could not be opened.");
+  // The stamp leaves out the device and inode, which a share can renumber each time it is mounted.
+  const stamp = `${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
   return {
-    revision: `${info.dev}:${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`,
+    revision: `${info.dev}:${info.ino}:${stamp}`,
+    stamp,
     changedAt: Math.max(info.mtimeMs, info.ctimeMs),
   };
 }
 
+/** The part of a revision that stays the same when a share is mounted again. */
+export const revisionStamp = (revision: string): string => revision.split(":").slice(2).join(":");
+
 interface ProbeStream {
   index: number;
   codec_name?: string;
-  disposition?: { default?: number; forced?: number; hearing_impaired?: number };
+  disposition?: Record<string, number | undefined>;
   tags?: Record<string, string | undefined>;
 }
 
@@ -68,33 +83,52 @@ function cueCount(tags: ProbeStream["tags"]): number | null {
   return Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
-function probeTrack(stream: ProbeStream): EmbeddedSubtitleTrack {
+function probeTrack(stream: ProbeStream, durationSeconds: number | null): EmbeddedSubtitleTrack {
   const codec = stream.codec_name ?? "unknown";
-  const language = stream.tags?.language?.trim().toLowerCase();
-  const title = stream.tags?.title?.trim() || stream.tags?.handler_name?.trim();
+  const tag = stream.tags?.language?.trim().toLowerCase();
+  const language = tag && tag !== "und" && SUBTITLE_LANGUAGE_TAG.test(tag) ? tag : null;
+  const title = (stream.tags?.title?.trim() || stream.tags?.handler_name?.trim())?.slice(0, 200) || null;
+  const flag = (name: string) => stream.disposition?.[name] === 1;
+  const cues = cueCount(stream.tags);
+  const isHearingImpaired = flag("hearing_impaired") || flag("captions");
   return {
     index: stream.index,
     codec,
-    language: language && language !== "und" && SUBTITLE_LANGUAGE_TAG.test(language) ? language : null,
-    title: title?.slice(0, 200) || null,
-    isDefault: stream.disposition?.default === 1,
-    isForced: stream.disposition?.forced === 1,
-    isHearingImpaired: stream.disposition?.hearing_impaired === 1,
+    language,
+    resolvedLanguage: namedLanguage(language, title),
+    title,
+    isDefault: flag("default"),
+    isForced: flag("forced"),
+    isHearingImpaired,
     isBitmap: BITMAP_CODECS.has(codec),
-    cues: cueCount(stream.tags),
+    cues,
     format: FORMATS.get(codec) ?? null,
+    kind: trackKind({
+      title,
+      forced: flag("forced"),
+      hearingImpaired: isHearingImpaired,
+      commentary: flag("comment"),
+      lyrics: flag("lyrics") || flag("karaoke"),
+      cues,
+      durationSeconds,
+    }),
   };
 }
 
+/**
+ * Reads a video's subtitle tracks with FFprobe. `clean` is false when FFprobe
+ * listed tracks but complained on the way: a person may still pick one, while
+ * nothing unattended relies on the list. Callers want probeTracks, which keeps
+ * what this finds.
+ */
 export async function probeVideo(
   file: string,
-  options: { signal?: AbortSignal; requireClean?: boolean } = {},
-): Promise<EmbeddedSubtitleProbe> {
-  const { signal, requireClean } = options;
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<EmbeddedSubtitleProbe & { clean: boolean }> {
   const { revision } = await embeddedVideoIdentity(file);
   try {
     const { stdout, stderr } = await runTool(
-      "ffprobe",
+      ffprobeBinary(),
       [
         "-v",
         "error",
@@ -102,107 +136,68 @@ export async function probeVideo(
         "-select_streams",
         "s",
         "-show_entries",
-        "stream=index,codec_name:stream_tags:stream_disposition=default,forced,hearing_impaired",
+        "stream=index,codec_name:stream_tags:stream_disposition:format=duration",
         "-of",
         "json",
         file,
       ],
       { timeout: 15_000, killSignal: "SIGKILL", maxBuffer: 1024 * 1024, signal },
     );
-    const { streams } = JSON.parse(stdout) as { streams?: ProbeStream[] };
-    if (
-      (requireClean && stderr.trim()) ||
-      !Array.isArray(streams) ||
-      streams.some((stream) => !Number.isSafeInteger(stream.index))
-    ) {
+    const { streams, format } = JSON.parse(stdout) as { streams?: ProbeStream[]; format?: { duration?: string } };
+    if (!Array.isArray(streams) || streams.some((stream) => !Number.isSafeInteger(stream.index))) {
       throw new Error("Incomplete FFprobe result");
     }
     if ((await embeddedVideoIdentity(file)).revision !== revision) {
       throw new EmbeddedSubtitleError(412, "The video changed.");
     }
-    return { revision, tracks: streams.map(probeTrack) };
+    const duration = Number(format?.duration);
+    return {
+      revision,
+      tracks: streams.map((stream) => probeTrack(stream, duration > 0 ? duration : null)),
+      clean: stderr.trim() === "",
+    };
   } catch (error) {
     if (error instanceof EmbeddedSubtitleError || signal?.aborted) throw error;
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      throw new EmbeddedSubtitleError(503, "FFprobe is unavailable on the server.");
-    throw new EmbeddedSubtitleError(422, "The video’s subtitle tracks could not be read.");
+    throw (
+      missingTool(error, "FFprobe") ??
+      new EmbeddedSubtitleError(422, "The video’s subtitle tracks could not be read. The file may be damaged.")
+    );
   }
 }
 
-function sidecarPath(file: string, track: EmbeddedSubtitleTrack, format: string): string {
+const KIND_FLAG: Record<EmbeddedSubtitleTrack["kind"], string | null> = {
+  full: null,
+  sdh: "sdh",
+  forced: "forced",
+  signs: "forced",
+  commentary: "commentary",
+};
+
+/** The file a track is saved as, beside its video: `Movie.eng.srt`, `Movie.eng.forced.srt`. */
+export function sidecarPath(file: string, track: EmbeddedSubtitleTrack, format: string): string {
   const { dir, name } = path.parse(file);
-  const language = track.language ? standardLangCode(track.language, preferredChinese()) : "";
+  // Chinese of an unknown script gets no language: "chi" in a name means the preferred script.
+  const language =
+    track.resolvedLanguage && track.resolvedLanguage !== "zh"
+      ? standardLangCode(track.resolvedLanguage, preferredChinese())
+      : null;
+  const flag = KIND_FLAG[track.kind];
+  const labelled = [name, language, flag].filter(Boolean).join(".");
   // Keep the name readable by the scanner, which only strips known languages and flags.
-  const flagged = track.isForced ? `${name}.${language}.forced` : `${name}.${language}`;
-  const stem = stripLangSuffix(flagged) === name ? flagged : name;
+  const readable = language !== null && stripLangSuffix(labelled) === name;
+  const stem = readable ? labelled : flag ? `${name}.${flag}` : name;
   return path.join(dir, `${stem}.${format}`);
 }
 
-function existingSidecar(): EmbeddedSubtitleError {
+export function existingSidecar(): EmbeddedSubtitleError {
   return new EmbeddedSubtitleError(409, "A subtitle file with this name already exists.");
 }
 
-export function allowsSubtitleFormat(format: string): boolean {
-  return SUBTITLE_EXTENSIONS.has(`.${format}`);
-}
-
+/** Where a track would be saved, refused when that name is taken. */
 export function checkDestination(file: string, track: EmbeddedSubtitleTrack, format: string): string {
-  if (!allowsSubtitleFormat(format)) {
-    throw new EmbeddedSubtitleError(
-      422,
-      `Enable .${format} in the Library’s subtitle extensions to import this track.`,
-    );
-  }
   const destination = sidecarPath(file, track, format);
   if (findAnyCase(destination)) throw existingSidecar();
   return destination;
-}
-
-export async function extractTrack(
-  file: string,
-  revision: string,
-  track: EmbeddedSubtitleTrack,
-  options: { signal?: AbortSignal; validateTiming?: boolean } = {},
-): Promise<EmbeddedSubtitleImport> {
-  const { signal, validateTiming } = options;
-  const format = track.format;
-  if (!format) throw new EmbeddedSubtitleError(422, "This subtitle format is not supported for import.");
-  const destination = checkDestination(file, track, format);
-  let content: string;
-  try {
-    const { stdout } = await runTool(
-      "ffmpeg",
-      [
-        "-nostdin",
-        "-v",
-        "error",
-        ...CONTAINER_INPUT,
-        "-i",
-        file,
-        "-map",
-        `0:${track.index}`,
-        "-c:s",
-        track.codec === "mov_text" ? "subrip" : "copy",
-        "-f",
-        MUXERS[format],
-        "pipe:1",
-      ],
-      { timeout: 120_000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, signal },
-    );
-    content = stdout;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      throw new EmbeddedSubtitleError(503, "FFmpeg is unavailable on the server.");
-    throw new EmbeddedSubtitleError(422, "The selected subtitle track could not be extracted.");
-  }
-  const valid = validateTiming
-    ? hasValidSubtitleText(content, format)
-    : cuesOf(parseSubtitle(content, format)).some((cue) => cue.data?.text?.trim());
-  if (!valid) {
-    throw new EmbeddedSubtitleError(422, "The selected subtitle track has no text cues.");
-  }
-
-  return publishSubtitleSidecar(file, revision, destination, content, signal);
 }
 
 export async function publishSubtitleSidecar(
@@ -212,7 +207,7 @@ export async function publishSubtitleSidecar(
   content: string,
   signal?: AbortSignal,
   beforePublish?: (staged: string) => Promise<void>,
-): Promise<EmbeddedSubtitleImport> {
+): Promise<{ file: string }> {
   signal?.throwIfAborted();
   try {
     await stageSubtitleSidecar(destination, content, async (staged) => {
@@ -223,10 +218,13 @@ export async function publishSubtitleSidecar(
       signal?.throwIfAborted();
       if (findAnyCase(destination)) throw existingSidecar();
       forgetCleanup(destination);
-      await link(staged, destination);
+      await claimFileName(staged, destination);
     });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw existingSidecar();
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "EEXIST") throw existingSidecar();
+    if (code === "EROFS" || code === "EACCES")
+      throw new EmbeddedSubtitleError(403, "SubSmelt cannot write to this video’s folder. Make the folder writable.");
     throw error;
   }
   return { file: path.basename(destination) };

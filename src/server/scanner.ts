@@ -9,6 +9,7 @@ import { planScan } from "./scanner/plan.js";
 import { ScanScope, type TranscriptHandoff } from "./scanner/scope.js";
 import { planSources } from "./scanner/source-plans.js";
 import { findTaskOutputs } from "./scanner/task-outputs.js";
+import { planTracks, type TrackPlans } from "./scanner/tracks.js";
 import { statMtimes, topFolderOf, walkMedia } from "./scanner/walk.js";
 import type { SubtitleIntakeDecision } from "../shared/subtitle-intake.js";
 import type { ScannedFile, ScanResult } from "../shared/scan.js";
@@ -57,15 +58,17 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
   const sources = index.srtFiles
     .filter((srtPath) => scope.plans(srtPath) && !taskOutputs.has(caseKey(srtPath)))
     .sort(byNameLength);
-  const intake = options?.intake
-    ? await decideIntake(scope, index, taskOutputs, {
-        mode: options.intake,
-        transcriptionAvailable: options.transcriptionAvailable === true && walked.errors.length === 0,
-        signal,
-      })
+  const request = options?.intake && {
+    mode: options.intake,
+    transcriptionAvailable: options.transcriptionAvailable === true && walked.errors.length === 0,
+    signal,
+  };
+  const tracks: TrackPlans = request ? await planTracks(scope, index, request) : { plans: new Map(), unchecked: 0 };
+  const intake = request
+    ? await decideIntake(scope, index, taskOutputs, request, tracks.plans)
     : new Map<string, SubtitleIntakeDecision>();
   addIntakeSources(intake, sources, index);
-  const sourcePlans = planSources(scope, index, sources, intake);
+  const sourcePlans = planSources(scope, index, sources, intake, tracks.plans);
   // Only source subtitles without a video need their own modification time.
   const orphanMtimes = await statMtimes(
     sources.filter((file) => !sourcePlans.get(file)?.videoPath),
@@ -80,6 +83,7 @@ export async function walkLibrary(options?: ScanOptions): Promise<LibraryWalk> {
     walked,
     index,
     intake,
+    tracks,
     sources: sourcePlans,
     videoMtimes,
     orphanMtimes,

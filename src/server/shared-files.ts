@@ -78,3 +78,27 @@ export async function createTranscript(staged: string, finalPath: string): Promi
     throw error;
   }
 }
+
+// What a share answers when it has no hard links.
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EMLINK"]);
+
+/**
+ * Gives a finished, staged file its name, or throws EEXIST when the name is
+ * taken. Without hard links an empty file claims the name first and the staged
+ * one replaces it, so a reader sees nothing, an empty file or the whole one.
+ */
+export async function claimFileName(staged: string, finalPath: string): Promise<void> {
+  try {
+    await fs.promises.link(staged, finalPath);
+    return;
+  } catch (error) {
+    if (!NO_HARD_LINKS.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+  }
+  await (await fs.promises.open(finalPath, "wx")).close();
+  try {
+    await fs.promises.rename(staged, finalPath);
+  } catch (error) {
+    await fs.promises.rm(finalPath, { force: true });
+    throw error;
+  }
+}

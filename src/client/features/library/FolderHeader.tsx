@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { useSettingsQuery } from "../../hooks";
@@ -7,6 +7,7 @@ import { parseCorrectionRuleSets } from "../../../shared/corrections";
 import { listsForFolder } from "../corrections/model";
 import { folderTrail, type FolderStats } from "./folder-scope";
 import { folderTags, useFolderSettings } from "../folders/folder-model";
+import { ExtractSubtitlesDialog } from "./ExtractSubtitlesDialog";
 import { TranslateFolderButton } from "./TranslateFolderDialog";
 
 /**
@@ -41,6 +42,7 @@ export function FolderHeader({
     [settings, folder],
   );
   const trail = folderTrail(folder);
+  const [extracting, setExtracting] = useState(false);
 
   return (
     <div className="@container shrink-0 space-y-1 border-b border-border px-4 py-2">
@@ -79,7 +81,7 @@ export function FolderHeader({
         </p>
       )}
       {/* The settings take the header's width, with the buttons under them, until both fit on one line. */}
-      <div className="flex flex-col items-start gap-2 @3xl:flex-row @3xl:items-center">
+      <div className="flex flex-col items-start gap-2 @5xl:flex-row @5xl:items-center">
         {!scanned && (
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-surface-raised px-3 py-1 font-medium text-muted">
@@ -114,6 +116,15 @@ export function FolderHeader({
         )}
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {scanned && <TranslateFolderButton folder={folder} onOpenSettings={onOpenSettings} />}
+          <button
+            type="button"
+            onClick={() => setExtracting(true)}
+            className="inline-flex min-h-touch items-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-medium text-text transition-colors duration-fast hover:bg-surface-raised"
+          >
+            <Icon name="video" size={16} />
+            {t("library.extract.open")}
+          </button>
+          {extracting && <ExtractSubtitlesDialog target={{ folder }} onClose={() => setExtracting(false)} />}
           <button
             type="button"
             onClick={onOpenSettings}

@@ -19,12 +19,22 @@ export interface ScannedTask {
 export interface ScannedSubtitle {
   srtPath: string;
   srtName: string;
+  /** Set when SubSmelt copied this file out of the video. */
+  extracted?: true;
   tasks: ScannedTask[];
 }
 
 export interface LeftAlone {
   reason: "manual" | "before_new_only";
   folder: string;
+}
+
+/** What a scan does with the subtitle tracks inside a video. */
+export interface ScannedTracks {
+  /** Files it extracts beside the video: a target language already inside, or one the settings list. */
+  extract: string[];
+  /** The track it translates from, when no subtitle lies beside the video, and the tasks still to start. */
+  source: { file: string; newTasks: number[] } | null;
 }
 
 export interface ScannedFile {
@@ -35,12 +45,15 @@ export interface ScannedFile {
   subtitleMtime?: number | null;
   subtitles: ScannedSubtitle[];
   intake?: SubtitleIntakeDecision;
+  tracks?: ScannedTracks;
   leftAlone?: LeftAlone;
 }
 
 export interface ScanResult {
   files: ScannedFile[];
   newJobs: number;
+  /** In a preview: videos whose tracks were not read yet, so the scan may extract instead of translate. */
+  uncheckedVideos: number;
   /** The jobs of deleted subtitles this scan removed; in a preview, the ones a scan would remove. */
   removedJobs: number;
   totalSubtitles: number;

@@ -227,7 +227,12 @@
           "embedded": "Importer la piste intégrée {{track}} ({{used}}) — aucun sous-titre en {{language}} (secours)",
           "imported": "{{file}} importé — aucun sous-titre en {{language}} (secours)",
           "unlabelled": "langue non indiquée"
-        }
+        },
+        "extract": "Extraire {{files}}",
+        "source": "Traduire depuis un sous-titre de la vidéo, enregistré sous {{file}}",
+        "unchecked_one": "{{count}} vidéo n’a pas encore été examinée. L’analyse l’examine d’abord et peut extraire un sous-titre au lieu de traduire.",
+        "unchecked_many": "{{count}} vidéos n’ont pas encore été examinées. L’analyse les examine d’abord et peut extraire des sous-titres au lieu de traduire.",
+        "unchecked_other": "{{count}} vidéos n’ont pas encore été examinées. L’analyse les examine d’abord et peut extraire des sous-titres au lieu de traduire."
       }
     },
     "details": {
@@ -522,6 +527,21 @@
         "custom": "Toutes les {{minutes}} minutes",
         "offNote": "L'analyse ne se lance que si vous appuyez sur Analyser.",
         "pausedNote": "La surveillance est en pause : les analyses planifiées ne s'exécutent pas."
+      },
+      "embedded": {
+        "title": "Sous-titres dans les vidéos",
+        "summaryOff": "Non utilisés",
+        "summaryOn": "Utilisés si nécessaire",
+        "summaryExtract": "Extraits lors des analyses",
+        "use": "Utiliser les sous-titres dans les vidéos",
+        "useHelp": "Avant de traduire ou de transcrire, l’analyse regarde dans la vidéo. Un sous-titre déjà dans votre langue est enregistré tel quel, et tout autre sous-titre texte peut être traduit au lieu de transcrire l’audio.",
+        "scan": "Extraire à chaque analyse",
+        "scanHelp": "Enregistre les langues ci-dessous de chaque vidéo, même si rien n’est à traduire. La première analyse lit chaque vidéo une fois.",
+        "srt": "Enregistrer aussi une copie SRT",
+        "srtHelp": "Pour les lecteurs qui n’affichent pas l’ASS ou le SSA. L’original stylé est conservé à côté.",
+        "languages": "Langues à extraire",
+        "languagesHelp": "Codes de langue, en commençant par la langue source préférée. zh-Hant ou zh-Hans pour le chinois traditionnel ou simplifié.",
+        "languagesSet": "{{languages}}. La première est la langue source préférée."
       }
     },
     "saveFailed": "Échec de l’enregistrement : {{message}}",
@@ -2040,23 +2060,46 @@
   },
   "library": {
     "embedded": {
-      "find": "Rechercher les pistes intégrées",
+      "find": "Sous-titres dans la vidéo",
       "loading": "Recherche des sous-titres intégrés…",
       "none": "Aucune piste de sous-titres intégrée trouvée.",
-      "choose": "Choisir une piste de sous-titres intégrée",
       "track": "Piste {{number}}",
       "unknownLanguage": "Langue inconnue",
       "default": "Par défaut",
-      "forced": "Forcée",
-      "bitmap": "Piste d’images",
+      "bitmap": "Sous-titre en images : OCR nécessaire, extraction ignorée.",
       "unsupported": "Format non pris en charge",
-      "import": "Importer la piste",
-      "importing": "Importation de la piste…",
-      "imported": "{{file}} importé",
-      "conflict": "Un fichier de sous-titres porte déjà ce nom.",
-      "failed": "Impossible d’importer la piste de sous-titres.",
-      "changed": "La vidéo a changé. Vérifiez de nouveau ses pistes.",
-      "noText": "Cette vidéo ne contient aucune piste texte importable."
+      "failed": "Échec de l’extraction : {{error}}",
+      "unknownScript": "Chinois (écriture inconnue)",
+      "kind": {
+        "full": "Complets",
+        "sdh": "SDH",
+        "forced": "Forcés",
+        "signs": "Panneaux et chansons",
+        "commentary": "Commentaire"
+      },
+      "willSave": "Sera enregistré sous {{file}}",
+      "savedAs": "Extrait sous {{file}}",
+      "taken": "{{file}} existe déjà et n’est pas remplacé",
+      "preview": "Aperçu",
+      "hidePreview": "Masquer l’aperçu",
+      "previewLoading": "Lecture de la piste…",
+      "translate": "Traduire…",
+      "extractTranslate": "Extraire et traduire…",
+      "translateFrom": "Traduire depuis : {{language}}",
+      "extractSelected": "Extraire la sélection",
+      "extractAll": "Extraire toutes les pistes texte",
+      "rescan": "Réanalyser",
+      "cancel": "Annuler l’extraction",
+      "waiting": "Extraction en attente…",
+      "running": "Extraction…",
+      "notWritable": "SubSmelt ne peut pas écrire dans ce dossier. Rendez-le accessible en écriture pour extraire les sous-titres.",
+      "origin": "Extrait de la vidéo",
+      "previewNone_one": "Aucune ligne dans la première minute ({{count}}).",
+      "previewNone_many": "Aucune ligne dans les {{count}} premières minutes.",
+      "previewNone_other": "Aucune ligne dans les {{count}} premières minutes.",
+      "extractCount_one": "Extraire {{count}} piste",
+      "extractCount_many": "Extraire {{count}} pistes",
+      "extractCount_other": "Extraire {{count}} pistes"
     },
     "jobsUnavailable": "Les états des tâches et les détails des fichiers seront indisponibles jusqu’au rechargement de la file.",
     "sort": {
@@ -2332,7 +2375,9 @@
       "queued_many": "{{n}} traductions vers {{lang}} mises en file",
       "queued_other": "{{n}} traductions vers {{lang}} mises en file",
       "submitNone": "Mettre les traductions en file",
-      "nothingHelp": "Essayez une autre langue, incluez les sous-dossiers ou utilisez les sous-titres intégrés aux vidéos."
+      "nothingHelp": "Essayez une autre langue, incluez les sous-dossiers ou utilisez les sous-titres intégrés aux vidéos.",
+      "extract": "Déjà dans la vidéo en {{lang}} (enregistré, pas traduit)",
+      "onlyExtract": "Rien à traduire, mais certaines vidéos contiennent déjà la langue"
     },
     "batch": {
       "tag": "Lot",
@@ -2445,7 +2490,54 @@
       "quality_other": "{{count}} signalements de qualité",
       "both": "{{review}}, {{quality}}"
     },
-    "reviewScan": "Voir l’analyse"
+    "reviewScan": "Voir l’analyse",
+    "extract": {
+      "open": "Extraire les sous-titres…",
+      "title": "Extraire les sous-titres des vidéos",
+      "which": "Quelles pistes",
+      "choice": {
+        "needed": "Ce dont la traduction a besoin",
+        "languages": "Les langues de votre liste",
+        "all": "Toutes les pistes texte"
+      },
+      "choiceHelp": {
+        "needed": "Vos langues de traduction si la vidéo les contient, sinon la meilleure piste à traduire.",
+        "all": "Y compris les pistes forcées, de panneaux et de commentaires."
+      },
+      "languagesUnset": "Aucune langue pour l’instant. Ajoutez-en dans les paramètres, sous « Sous-titres dans les vidéos ».",
+      "openSettings": "Ouvrir les paramètres",
+      "checking": "Vérification des vidéos… Un gros dossier peut prendre quelques minutes la première fois.",
+      "nothing": "Rien à extraire",
+      "skip": {
+        "alreadySaved": "Ont déjà ces sous-titres",
+        "pictureOnly": "Sous-titres en images uniquement (OCR nécessaire)",
+        "noTrack": "Aucune piste texte correspondante",
+        "unreadable": "Illisibles",
+        "notWritable": "Dossier non accessible en écriture"
+      },
+      "notWritableHelp": "SubSmelt ne peut pas écrire dans certains dossiers. Rendez-les accessibles en écriture pour inclure leurs vidéos.",
+      "showFiles": "Afficher les noms de fichiers",
+      "submitNone": "Extraire les sous-titres",
+      "tag": "Extraction",
+      "videos_one": "{{n}} vidéo sélectionnée",
+      "videos_many": "{{n}} vidéos sélectionnées",
+      "videos_other": "{{n}} vidéos sélectionnées",
+      "willSave_one": "{{n}} fichier de sous-titres sera enregistré à côté de sa vidéo.",
+      "willSave_many": "{{n}} fichiers de sous-titres seront enregistrés à côté de leurs vidéos.",
+      "willSave_other": "{{n}} fichiers de sous-titres seront enregistrés à côté de leurs vidéos.",
+      "moreVideos_one": "et {{n}} autre vidéo",
+      "moreVideos_many": "et {{n}} autres vidéos",
+      "moreVideos_other": "et {{n}} autres vidéos",
+      "submit_one": "Extraire {{n}} sous-titre",
+      "submit_many": "Extraire {{n}} sous-titres",
+      "submit_other": "Extraire {{n}} sous-titres",
+      "started_one": "Extraction de {{n}} sous-titre",
+      "started_many": "Extraction de {{n}} sous-titres",
+      "started_other": "Extraction de {{n}} sous-titres",
+      "progress_one": "{{done}} sur {{total}} vidéo",
+      "progress_many": "{{done}} sur {{total}} vidéos",
+      "progress_other": "{{done}} sur {{total}} vidéos"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

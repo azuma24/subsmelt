@@ -132,12 +132,14 @@ export function FolderTranslationPreview({
           <span className="text-2xl font-semibold text-text">{total.toLocaleString(i18n.language)}</span>
           <span className="text-base text-text">
             {total === 0
-              ? t("library.translateFolder.nothing")
+              ? t(preview.extract > 0 ? "library.translateFolder.onlyExtract" : "library.translateFolder.nothing")
               : t("library.translateFolder.willTranslate", { count: total })}
           </span>
         </p>
-        {total === 0 && <p className="m-0 mt-1 text-sm text-muted">{t("library.translateFolder.nothingHelp")}</p>}
-        {total > 0 && (
+        {total + preview.extract === 0 && (
+          <p className="m-0 mt-1 text-sm text-muted">{t("library.translateFolder.nothingHelp")}</p>
+        )}
+        {total + preview.extract > 0 && (
           <dl className="m-0 mt-2 border-t border-border pt-1">
             {preview.translate.sidecar > 0 && (
               <Row
@@ -157,6 +159,9 @@ export function FolderTranslationPreview({
             )}
             {preview.translate.embedded > 0 && (
               <Row label={t("library.translateFolder.fromTrack")} value={preview.translate.embedded} />
+            )}
+            {preview.extract > 0 && (
+              <Row label={t("library.translateFolder.extract", { lang: targetLanguageName })} value={preview.extract} />
             )}
           </dl>
         )}

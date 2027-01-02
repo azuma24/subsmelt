@@ -31,7 +31,7 @@ test("two jobs reading the same track share one extraction", { skip: !hasFfmpeg 
     video,
   ]);
   await wait(VIDEO_SETTLE_MS + 50);
-  const [track] = (await probeVideo(video, { requireClean: true })).tracks;
+  const [track] = (await probeVideo(video)).tracks;
   assert.ok(track?.format);
   const srtPath = checkDestination(video, track, track.format);
   const job = (id: number) =>

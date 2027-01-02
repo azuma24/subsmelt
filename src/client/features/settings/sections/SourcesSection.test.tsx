@@ -167,7 +167,8 @@ test("subfolders with their own settings are listed, and any folder can be opene
 test("the rarer settings sit in one exclusive accordion, the old rule editors gone", () => {
   const page = render();
 
-  assert.equal(page.html.match(/<details name="sources-more"/g)?.length, 3);
+  assert.equal(page.html.match(/<details name="sources-more"/g)?.length, 4);
+  assert.ok(page.text.includes("Subtitles inside videos · Used when needed"));
   assert.ok(!page.text.includes("Scan Mode"));
   assert.ok(page.text.includes("Library watcher · Watcher active · Polling every 30 min"));
   assert.ok(page.text.includes("Scan profiles"));
@@ -197,4 +198,12 @@ test("an empty media folder says what the list is for and offers Refresh", () =>
   assert.ok(page.text.includes("No mounted folders were detected under /media."));
   assert.ok(page.text.includes("Each top-level folder gets a card here"));
   assert.ok(page.buttons.includes("Refresh"));
+});
+
+test("the languages to extract are named back, and the group says when scans extract", () => {
+  const page = render({ settings: { embedded_languages: "eng, zh-Hant", embedded_scan_extract: "1" } });
+
+  assert.ok(page.text.includes("Subtitles inside videos · Extracted during scans"), page.text);
+  assert.ok(page.text.includes("English, Traditional Chinese. The first is preferred to translate from."), page.text);
+  assert.ok(render({ settings: { embedded_subtitles: "0" } }).text.includes("Subtitles inside videos · Not used"));
 });

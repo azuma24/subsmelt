@@ -205,3 +205,23 @@ test("a review that waits while the queue is idle shows the band, with Run all t
   assert.match(band.text, /1 waiting for review/);
   assert.doesNotMatch(band.html, /aria-disabled="true"[^>]*>[^<]*Run all/);
 });
+
+test("extraction keeps the band up by itself, with its progress and one way to stop it", () => {
+  const page = renderPage(
+    <QueueBand
+      jobs={[]}
+      batches={[]}
+      extraction={{ total: 340, done: 11, failed: 1, running: ["Serenity 01.mkv", "Serenity 02.mkv"] }}
+      queueRunning={false}
+      runOnly={null}
+      waitingFor={null}
+      dependencyWaits={[]}
+      onRunAll={() => {}}
+      onStop={() => {}}
+      busy={false}
+    />,
+  );
+  assert.match(page.text, /Extracting 12 of 340 videos · 1 failed Serenity 01\.mkv, Serenity 02\.mkv/);
+  assert.match(page.html, /<progress[^>]*max="340"[^>]*value="12"/);
+  assert.deepEqual(page.buttons, ["Cancel extraction"]);
+});

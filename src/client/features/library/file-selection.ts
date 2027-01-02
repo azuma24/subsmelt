@@ -1,4 +1,5 @@
 import type { Job } from "../../types";
+import { canProbeEmbeddedSubtitles } from "../../../shared/embedded-subtitles";
 import { inQueueOrder, type QueuePlace } from "../../../shared/queue-order";
 import { fixableJobIds, rowJobs, type FileRow } from "./file-rows";
 import { isManualTranscriptionBusy, type ManualTranscriptionProgress } from "./transcription-progress";
@@ -15,6 +16,12 @@ export function transcribableVideos(
     return [videoPath];
   });
 }
+
+/** The picked videos whose container SubSmelt can take subtitle tracks from. */
+export const extractableVideos = (rows: readonly FileRow[]): string[] =>
+  rows.flatMap(({ item }) =>
+    item.file.videoPath && canProbeEmbeddedSubtitles(item.file.videoPath) ? [item.file.videoPath] : [],
+  );
 
 /** What a selection of files acts on. */
 export interface SelectionJobs {

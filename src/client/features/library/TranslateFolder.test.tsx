@@ -13,6 +13,7 @@ const preview = (partial: Partial<Preview> = {}): Preview => ({
   source: { kind: "language", language: "en", otherLanguages: true },
   videos: 2265,
   translate: { sidecar: 812, fallback: 164, embedded: 74 },
+  extract: 0,
   skip: { alreadyTarget: 262, alreadyQueued: 0, noSubtitle: 610, pictureOnly: 343, notWritable: 0 },
   estimate: { inputTokens: 30_000_000, outputTokens: 10_000_000, costUsd: 12.5, basis: "history", budget: null },
   ...partial,
@@ -52,6 +53,14 @@ test("the preview asks for a language first, then shows the wait, the empty case
   assert.match(empty, /0 Nothing to translate/);
   assert.doesNotMatch(empty, /Estimate/);
   assert.match(renderPreview({ error: "Folder not found" }), /Couldn't check this folder: Folder not found Retry/);
+});
+
+test("videos that hold the language already are counted as saved, not translated", () => {
+  const none = { sidecar: 0, fallback: 0, embedded: 0 };
+  const text = renderPreview({ preview: preview({ translate: none, extract: 12 }) });
+  assert.match(text, /0 Nothing to translate, but some videos hold the language already/);
+  assert.match(text, /Already inside the video in Japanese \(saved, not translated\) 12/);
+  assert.doesNotMatch(text, /Try another language|Estimate/);
 });
 
 test("an estimate over the month's token budget warns before queueing", () => {

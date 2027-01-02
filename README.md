@@ -139,9 +139,15 @@ and keeps existing translations.
 
 ### More tools
 
-Use **Find embedded tracks** in a Library video's panel to import a text
-subtitle from MKV or MP4 as a sidecar. The media filesystem must support
-hard links. See [caption-first scans](docs/library-subtitle-intake.md) and
+**Subtitles inside videos**: SubSmelt reads the text subtitles in MKV, MP4 and
+MOV files. A subtitle already in your language is saved beside the video
+without using the LLM or a GPU, and any other can be translated in place of
+running speech-to-text. Open a video's panel to pick a track yourself, or use
+**Extract subtitles…** on a folder, a selection or the whole library. The
+video is never changed. Image-based subtitles need OCR and are skipped. See
+[Subtitles inside videos](docs/library-subtitle-intake.md#subtitles-inside-videos).
+
+See also [caption-first scans](docs/library-subtitle-intake.md) and
 [JSON automation](docs/processing-workflows.md#json-automation).
 
 Also built in: **Corrections** for terms that keep coming out wrong, such as a

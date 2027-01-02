@@ -55,6 +55,8 @@ export interface FolderTranslationPreview {
   source: ResolvedSource;
   videos: number;
   translate: FolderTranslationSources;
+  /** Videos that hold the language already: the track is saved beside them instead. */
+  extract: number;
   skip: FolderTranslationSkips;
   estimate: FolderTranslationEstimate;
 }

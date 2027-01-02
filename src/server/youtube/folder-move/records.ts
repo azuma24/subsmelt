@@ -87,6 +87,23 @@ function rewriteJobs(move: StoredMove, movedTo: Moved): void {
   for (const src of usage) updateUsage.run(moved(src), src);
 }
 
+/** Where tracks taken out of a video were saved, and the videos still waiting for that. */
+function rewriteExtractions(move: StoredMove, movedTo: Moved): void {
+  const prefix = likePrefix(mediaPrefix(move));
+  for (const [table, column] of [
+    ["extracted_subtitles", "path"],
+    ["extracted_subtitles", "video_path"],
+    ["embedded_extractions", "video_path"],
+  ]) {
+    const files = db
+      .prepare(`SELECT DISTINCT ${column} FROM ${table} WHERE ${column} LIKE ? ESCAPE '\\'`)
+      .pluck()
+      .all(prefix) as string[];
+    const update = db.prepare(`UPDATE OR REPLACE ${table} SET ${column} = ? WHERE ${column} = ?`);
+    for (const file of files) update.run(movedTo("media", file) ?? file, file);
+  }
+}
+
 function rewriteLibraryFolder(move: StoredMove): void {
   if (move.split.media) return;
   const { from, to } = move.media;
@@ -108,6 +125,7 @@ export function rewriteRecords(
   db.transaction(() => {
     rewriteVideos(store, move, roots, moved, now);
     rewriteJobs(move, moved);
+    rewriteExtractions(move, moved);
     rewriteLibraryFolder(move);
     const playlist = findPlaylist(move.playlistId);
     if (playlist) savePlaylist({ ...playlist, folder: move.folder.to });

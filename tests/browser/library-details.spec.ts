@@ -235,9 +235,9 @@ test("a subtitle deleted from disk leaves the file panel after a scan, and its r
 
   await expect(panel.getByText("Anchor talk.ja.srt", { exact: true })).toBeVisible();
   await expect(panel.getByText("Anchor talk.ko.srt", { exact: true })).toHaveCount(0);
-  const jobs = await app.jobs();
-  expect(jobs.find((job) => job.id === stale)).toBeUndefined();
-  expect(jobs.map((job) => path.basename(job.output_path))).toEqual([path.basename(output)]);
+  // The panel follows the scan's preview; the jobs change when the scan itself has answered.
+  await expect.poll(async () => (await app.jobs()).some((job) => job.id === stale)).toBe(false);
+  expect((await app.jobs()).map((job) => path.basename(job.output_path))).toEqual([path.basename(output)]);
 });
 
 test("a finished file's row opens its preview in one click, without the file panel", async ({ page, app }) => {

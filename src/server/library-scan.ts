@@ -1,4 +1,6 @@
 import { getAllSettings, getSetting } from "./config.js";
+import { startExtractions } from "./embedded/queue.js";
+import { pruneProbes } from "./embedded/tracks.js";
 import { runQueueSafely } from "./queue.js";
 import { getTranscriptionBackendUrl } from "./transcription/runtime.js";
 import path from "node:path";
@@ -92,9 +94,11 @@ async function runScan(trigger: ScanTrigger, release: ScanRelease, signal?: Abor
   const held = new Set(planned.map((hold) => hold.folder));
   const result = walk.commit(held);
   if (result.newJobs > 0 && scanStartsQueue.enabled) setTimeout(() => runQueueSafely(), 100);
+  startExtractions();
   enqueueTranscripts(transcripts.filter(({ input }) => !held.has(topFolder(input))));
   recordHolds(planned, limit, { reopenHidden: trigger === "full" });
   if (result.complete) {
+    pruneProbes(new Set(draft.files.flatMap((file) => file.videoPath ?? [])));
     const waitingAsNew = new Set(planned.filter((hold) => hold.reason === "new_folder").map((hold) => hold.folder));
     const walked = draft.files.flatMap((file) => [
       file.videoPath,

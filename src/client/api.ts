@@ -9,6 +9,12 @@ import type { BenchmarkPreview } from "../shared/benchmark";
 import type { WatcherStatus } from "../shared/watcher";
 import type { FolderSettingsEntry, FolderSettingsInput } from "../shared/folder-settings";
 import type { ScanHold } from "../shared/scan-hold";
+import type {
+  EmbeddedSubtitleList,
+  EmbeddedTrackPreview,
+  ExtractionPreview,
+  ExtractionRequest,
+} from "../shared/embedded-subtitles";
 import type { BatchState, FolderTranslationPreview, FolderTranslationRequest } from "../shared/translation-batches";
 import type { ApplyReport, CorrectionRule, ScanReport } from "../shared/corrections";
 import type {
@@ -273,10 +279,45 @@ export const previewFolderTranslation = (request: FolderTranslationRequest, opts
     body: JSON.stringify(request),
   });
 export const queueFolderTranslation = (request: FolderTranslationRequest) =>
-  fetchJSON<{ ok: boolean; batchId: number; queued: number; taskId: number }>("/translation-batches", {
+  fetchJSON<{ ok: boolean; batchId: number | null; queued: number; extracting: number; taskId: number }>(
+    "/translation-batches",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    },
+  );
+// Subtitle tracks inside videos
+const TRACKS = "/library/embedded-subtitles";
+const EXTRACTIONS = "/library/extractions";
+/** `fresh` reads the video again even when it looks unchanged. */
+export const getEmbeddedSubtitles = (videoPath: string, { fresh, ...opts }: FetchOpts & { fresh?: boolean } = {}) =>
+  fetchJSON<EmbeddedSubtitleList>(
+    `${TRACKS}?${new URLSearchParams({ videoPath, ...(fresh ? { fresh: "1" } : {}) })}`,
+    opts,
+  );
+export const previewTrack = (videoPath: string, index: number, opts?: FetchOpts) =>
+  fetchJSON<EmbeddedTrackPreview>(
+    `${TRACKS}/preview?${new URLSearchParams({ videoPath, index: String(index) })}`,
+    opts,
+  );
+export const extractTracks = (body: { videoPath: string; revision: string; indexes: number[] }) =>
+  fetchJSON<{ queued: number }>(TRACKS, { method: "POST", body: JSON.stringify(body) });
+export type TranslateTrackRequest = { videoPath: string; revision: string; index: number } & (
+  | { taskId: number }
+  | { langCode: string; targetLang: string }
+);
+export const translateTrack = (body: TranslateTrackRequest) =>
+  fetchJSON<{ jobId: number; taskId: number; created: boolean }>(`${TRACKS}/translate`, {
     method: "POST",
-    body: JSON.stringify(request),
+    body: JSON.stringify(body),
   });
+export const previewExtraction = (request: ExtractionRequest, opts?: FetchOpts) =>
+  fetchJSON<ExtractionPreview>(`${EXTRACTIONS}/preview`, { ...opts, method: "POST", body: JSON.stringify(request) });
+export const startExtraction = (request: ExtractionRequest) =>
+  fetchJSON<ExtractionPreview["extract"]>(EXTRACTIONS, { method: "POST", body: JSON.stringify(request) });
+/** Stops one video's extraction, or all of them. Files already saved stay. */
+export const cancelExtractions = (videoPath?: string) =>
+  fetchJSON<{ cancelled: number }>(`${EXTRACTIONS}/cancel`, { method: "POST", body: JSON.stringify({ videoPath }) });
 export const changeBatch = ({ id, action }: { id: number; action: "pause" | "resume" | "cancel" }) =>
   fetchJSON<{ ok: boolean; state: BatchState }>(`/translation-batches/${id}/${action}`, { method: "POST" });
 export const retryJobsApi = (ids: number[]) =>

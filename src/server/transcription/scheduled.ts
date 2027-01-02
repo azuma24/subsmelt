@@ -36,8 +36,8 @@ export async function missingTranscripts(
   { silent = (path) => noSpeechVideos.has(path), requireSettled = true, signal }: MissingTranscriptOptions = {},
 ): Promise<WorkInput[]> {
   const postActions = new Map<string, TranscribePostAction>();
-  for (const { videoPath, subtitles, intake } of files) {
-    if (!videoPath || intake || subtitles.length > 0 || silent(videoPath)) continue;
+  for (const { videoPath, subtitles, intake, tracks } of files) {
+    if (!videoPath || intake || tracks || subtitles.length > 0 || silent(videoPath)) continue;
     const behavior = behaviorFor(videoPath);
     if (behavior !== "ask") postActions.set(videoPath, behavior === "transcribe" ? "transcribe_only" : behavior);
   }

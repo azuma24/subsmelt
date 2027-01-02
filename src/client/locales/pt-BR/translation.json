@@ -227,7 +227,12 @@
           "embedded": "Importar faixa embutida {{track}} ({{used}}) — sem legenda em {{language}} (alternativa)",
           "imported": "{{file}} importado — sem legenda em {{language}} (alternativa)",
           "unlabelled": "sem idioma indicado"
-        }
+        },
+        "extract": "Extrair {{files}}",
+        "source": "Traduzir de uma legenda do vídeo, salva como {{file}}",
+        "unchecked_one": "{{count}} vídeo ainda não foi verificado por dentro. A varredura o verifica primeiro e pode extrair uma legenda em vez de traduzir.",
+        "unchecked_many": "{{count}} vídeos ainda não foram verificados por dentro. A varredura os verifica primeiro e pode extrair legendas em vez de traduzir.",
+        "unchecked_other": "{{count}} vídeos ainda não foram verificados por dentro. A varredura os verifica primeiro e pode extrair legendas em vez de traduzir."
       }
     },
     "details": {
@@ -522,6 +527,21 @@
         "custom": "A cada {{minutes}} minutos",
         "offNote": "Só escaneia quando você toca em Escanear.",
         "pausedNote": "O monitoramento está pausado, então as varreduras agendadas não rodam."
+      },
+      "embedded": {
+        "title": "Legendas dentro dos vídeos",
+        "summaryOff": "Não usadas",
+        "summaryOn": "Usadas quando necessário",
+        "summaryExtract": "Extraídas nas varreduras",
+        "use": "Usar legendas dentro dos vídeos",
+        "useHelp": "Antes de traduzir ou transcrever, a varredura olha dentro do vídeo. Uma legenda no seu idioma é salva como está, e qualquer outra de texto pode ser traduzida em vez de transcrever o áudio.",
+        "scan": "Extrair em cada varredura",
+        "scanHelp": "Salva os idiomas abaixo de cada vídeo, mesmo sem nada para traduzir. A primeira varredura lê cada vídeo uma vez.",
+        "srt": "Salvar também uma cópia SRT",
+        "srtHelp": "Para players que não exibem ASS ou SSA. O original com estilos é mantido ao lado.",
+        "languages": "Idiomas a extrair",
+        "languagesHelp": "Códigos de idioma, começando pelo que você prefere como origem. Use zh-Hant ou zh-Hans para chinês tradicional ou simplificado.",
+        "languagesSet": "{{languages}}. O primeiro é o preferido como origem."
       }
     },
     "saveFailed": "Falha ao salvar: {{message}}",
@@ -2040,23 +2060,46 @@
   },
   "library": {
     "embedded": {
-      "find": "Buscar faixas incorporadas",
+      "find": "Legendas dentro do vídeo",
       "loading": "Procurando legendas incorporadas…",
       "none": "Nenhuma faixa de legenda incorporada encontrada.",
-      "choose": "Escolha uma faixa de legenda incorporada",
       "track": "Faixa {{number}}",
       "unknownLanguage": "Idioma desconhecido",
       "default": "Padrão",
-      "forced": "Forçada",
-      "bitmap": "Faixa de imagem",
+      "bitmap": "Legenda baseada em imagem: requer OCR, extração ignorada.",
       "unsupported": "Formato incompatível",
-      "import": "Importar faixa",
-      "importing": "Importando faixa…",
-      "imported": "{{file}} importado",
-      "conflict": "Já existe um arquivo de legendas com esse nome.",
-      "failed": "Não foi possível importar a faixa de legenda.",
-      "changed": "O vídeo mudou. Verifique as faixas novamente.",
-      "noText": "Este vídeo não tem faixas de texto que possam ser importadas."
+      "failed": "Falha na extração: {{error}}",
+      "unknownScript": "Chinês (escrita desconhecida)",
+      "kind": {
+        "full": "Completa",
+        "sdh": "SDH",
+        "forced": "Forçada",
+        "signs": "Placas e músicas",
+        "commentary": "Comentários"
+      },
+      "willSave": "Será salva como {{file}}",
+      "savedAs": "Extraída como {{file}}",
+      "taken": "{{file}} já existe e não será substituído",
+      "preview": "Prévia",
+      "hidePreview": "Ocultar prévia",
+      "previewLoading": "Lendo a faixa…",
+      "translate": "Traduzir…",
+      "extractTranslate": "Extrair e traduzir…",
+      "translateFrom": "Traduzir de {{language}}",
+      "extractSelected": "Extrair selecionadas",
+      "extractAll": "Extrair todas as faixas de texto",
+      "rescan": "Verificar de novo",
+      "cancel": "Cancelar extração",
+      "waiting": "Aguardando extração…",
+      "running": "Extraindo…",
+      "notWritable": "O SubSmelt não consegue gravar nesta pasta. Dê permissão de escrita para extrair legendas.",
+      "origin": "Extraída do vídeo",
+      "previewNone_one": "Nenhuma linha no primeiro minuto ({{count}}).",
+      "previewNone_many": "Nenhuma linha nos primeiros {{count}} minutos.",
+      "previewNone_other": "Nenhuma linha nos primeiros {{count}} minutos.",
+      "extractCount_one": "Extrair {{count}} faixa",
+      "extractCount_many": "Extrair {{count}} faixas",
+      "extractCount_other": "Extrair {{count}} faixas"
     },
     "jobsUnavailable": "Os status dos trabalhos e detalhes dos arquivos ficarão indisponíveis até a fila ser recarregada.",
     "sort": {
@@ -2332,7 +2375,9 @@
       "queued_many": "{{n}} traduções para {{lang}} na fila",
       "queued_other": "{{n}} traduções para {{lang}} na fila",
       "submitNone": "Colocar traduções na fila",
-      "nothingHelp": "Tente outro idioma, inclua as subpastas ou use as legendas dentro dos vídeos."
+      "nothingHelp": "Tente outro idioma, inclua as subpastas ou use as legendas dentro dos vídeos.",
+      "extract": "Já dentro do vídeo em {{lang}} (salva, não traduzida)",
+      "onlyExtract": "Nada para traduzir, mas alguns vídeos já têm o idioma"
     },
     "batch": {
       "tag": "Lote",
@@ -2445,7 +2490,54 @@
       "quality_other": "{{count}} marcas de qualidade",
       "both": "{{review}}, {{quality}}"
     },
-    "reviewScan": "Revisar varredura"
+    "reviewScan": "Revisar varredura",
+    "extract": {
+      "open": "Extrair legendas…",
+      "title": "Extrair legendas dos vídeos",
+      "which": "Quais faixas",
+      "choice": {
+        "needed": "O que a tradução precisa",
+        "languages": "Os idiomas da sua lista",
+        "all": "Todas as faixas de texto"
+      },
+      "choiceHelp": {
+        "needed": "Seus idiomas de tradução quando o vídeo os tem; caso contrário, a melhor faixa para traduzir.",
+        "all": "Inclui faixas forçadas, de placas e de comentários."
+      },
+      "languagesUnset": "Nenhum idioma na lista. Adicione em Configurações, em “Legendas dentro dos vídeos”.",
+      "openSettings": "Abrir configurações",
+      "checking": "Verificando os vídeos… Uma pasta grande pode levar alguns minutos na primeira vez.",
+      "nothing": "Nada para extrair",
+      "skip": {
+        "alreadySaved": "Já têm estas legendas",
+        "pictureOnly": "Só legendas de imagem (precisam de OCR)",
+        "noTrack": "Nenhuma faixa de texto adequada",
+        "unreadable": "Não puderam ser lidos",
+        "notWritable": "Pasta sem permissão de escrita"
+      },
+      "notWritableHelp": "O SubSmelt não consegue gravar em algumas pastas. Dê permissão de escrita para incluir os vídeos delas.",
+      "showFiles": "Mostrar nomes dos arquivos",
+      "submitNone": "Extrair legendas",
+      "tag": "Extraindo",
+      "videos_one": "{{n}} vídeo selecionado",
+      "videos_many": "{{n}} vídeos selecionados",
+      "videos_other": "{{n}} vídeos selecionados",
+      "willSave_one": "{{n}} arquivo de legenda será salvo ao lado do vídeo.",
+      "willSave_many": "{{n}} arquivos de legenda serão salvos ao lado dos vídeos.",
+      "willSave_other": "{{n}} arquivos de legenda serão salvos ao lado dos vídeos.",
+      "moreVideos_one": "e mais {{n}} vídeo",
+      "moreVideos_many": "e mais {{n}} vídeos",
+      "moreVideos_other": "e mais {{n}} vídeos",
+      "submit_one": "Extrair {{n}} legenda",
+      "submit_many": "Extrair {{n}} legendas",
+      "submit_other": "Extrair {{n}} legendas",
+      "started_one": "Extraindo {{n}} legenda",
+      "started_many": "Extraindo {{n}} legendas",
+      "started_other": "Extraindo {{n}} legendas",
+      "progress_one": "{{done}} de {{total}} vídeo",
+      "progress_many": "{{done}} de {{total}} vídeos",
+      "progress_other": "{{done}} de {{total}} vídeos"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

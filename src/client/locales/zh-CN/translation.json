@@ -218,7 +218,11 @@
           "embedded": "导入内嵌字幕轨 {{track}}（{{used}}）— 没有{{language}}字幕（备用）",
           "imported": "已导入 {{file}} — 没有{{language}}字幕（备用）",
           "unlabelled": "未标记语言"
-        }
+        },
+        "extract": "提取 {{files}}",
+        "source": "从视频内的字幕翻译，保存为 {{file}}",
+        "unchecked_one": "{{count}} 个视频尚未检查内部字幕。扫描会先检查，可能直接提取字幕而不翻译。",
+        "unchecked_other": "{{count}} 个视频尚未检查内部字幕。扫描会先检查，可能直接提取字幕而不翻译。"
       }
     },
     "details": {
@@ -502,6 +506,21 @@
         "custom": "每 {{minutes}} 分钟",
         "offNote": "仅在点击“扫描”时才扫描。",
         "pausedNote": "监控已暂停,定时扫描不会运行。"
+      },
+      "embedded": {
+        "title": "视频内的字幕",
+        "summaryOff": "不使用",
+        "summaryOn": "需要时使用",
+        "summaryExtract": "扫描时提取",
+        "use": "使用视频内的字幕",
+        "useHelp": "翻译或转写之前，扫描会先查看视频内部。已有你所需语言的字幕会原样保存，其他文本字幕可直接翻译，无需语音转写。",
+        "scan": "每次扫描时提取",
+        "scanHelp": "即使无需翻译，也会从每个视频保存下列语言。首次扫描会读取每个视频一次。",
+        "srt": "同时保存 SRT 副本",
+        "srtHelp": "适用于无法显示 ASS 或 SSA 的播放器。带样式的原文件会保留在旁边。",
+        "languages": "要提取的语言",
+        "languagesHelp": "语言代码，按翻译来源的优先顺序填写。繁体中文用 zh-Hant，简体中文用 zh-Hans。",
+        "languagesSet": "{{languages}}。优先从第一种语言翻译。"
       }
     },
     "saveFailed": "保存失败：{{message}}",
@@ -1929,23 +1948,44 @@
   },
   "library": {
     "embedded": {
-      "find": "查找内嵌字幕轨道",
+      "find": "视频内的字幕",
       "loading": "正在搜索内嵌字幕…",
       "none": "找不到内嵌字幕轨道。",
-      "choose": "选择内嵌字幕轨道",
       "track": "第 {{number}} 轨",
       "unknownLanguage": "未知语言",
       "default": "默认",
-      "forced": "强制",
-      "bitmap": "图像字幕轨道",
+      "bitmap": "图像字幕：需要 OCR，已跳过提取。",
       "unsupported": "不支持的格式",
-      "import": "导入字幕轨道",
-      "importing": "正在导入字幕轨道…",
-      "imported": "已导入 {{file}}",
-      "conflict": "已有同名字幕文件。",
-      "failed": "无法导入字幕轨道。",
-      "changed": "视频已变更，请重新检查字幕轨道。",
-      "noText": "此视频没有可导入的文本字幕轨道。"
+      "failed": "提取失败：{{error}}",
+      "unknownScript": "中文（简繁未知）",
+      "kind": {
+        "full": "完整",
+        "sdh": "SDH",
+        "forced": "强制",
+        "signs": "标牌与歌曲",
+        "commentary": "评论音轨字幕"
+      },
+      "willSave": "将保存为 {{file}}",
+      "savedAs": "已提取为 {{file}}",
+      "taken": "{{file}} 已存在，不会被替换",
+      "preview": "预览",
+      "hidePreview": "隐藏预览",
+      "previewLoading": "正在读取字幕轨道…",
+      "translate": "翻译…",
+      "extractTranslate": "提取并翻译…",
+      "translateFrom": "从{{language}}翻译",
+      "extractSelected": "提取所选",
+      "extractAll": "提取所有文本轨道",
+      "rescan": "重新检查",
+      "cancel": "取消提取",
+      "waiting": "正在等待提取…",
+      "running": "正在提取…",
+      "notWritable": "SubSmelt 无法写入此文件夹。请将文件夹设为可写以提取字幕。",
+      "origin": "从视频中提取",
+      "previewNone_one": "前 {{count}} 分钟内没有字幕。",
+      "previewNone_other": "前 {{count}} 分钟内没有字幕。",
+      "extractCount_one": "提取 {{count}} 条轨道",
+      "extractCount_other": "提取 {{count}} 条轨道"
     },
     "jobsUnavailable": "重新加载队列前，任务状态和文件详情不可用。",
     "sort": {
@@ -2196,7 +2236,9 @@
       "queued_one": "已将 {{n}} 个{{lang}}翻译加入队列",
       "queued_other": "已将 {{n}} 个{{lang}}翻译加入队列",
       "submitNone": "将翻译加入队列",
-      "nothingHelp": "试试其他语言、包含子文件夹，或使用视频内的字幕。"
+      "nothingHelp": "试试其他语言、包含子文件夹，或使用视频内的字幕。",
+      "extract": "视频内已有{{lang}}字幕（直接保存，不翻译）",
+      "onlyExtract": "没有需要翻译的内容，但部分视频已有该语言"
     },
     "batch": {
       "tag": "批量",
@@ -2280,7 +2322,48 @@
       "quality_other": "{{count}} 个质量标记",
       "both": "{{review}}，{{quality}}"
     },
-    "reviewScan": "检查扫描结果"
+    "reviewScan": "检查扫描结果",
+    "extract": {
+      "open": "提取字幕…",
+      "title": "从视频中提取字幕",
+      "which": "哪些轨道",
+      "choice": {
+        "needed": "翻译所需的轨道",
+        "languages": "你列出的语言",
+        "all": "所有文本轨道"
+      },
+      "choiceHelp": {
+        "needed": "视频中有目标语言时提取该语言，否则提取最适合翻译的轨道。",
+        "all": "包括强制、标牌和评论轨道。"
+      },
+      "languagesUnset": "尚未列出语言。请在设置的“视频内的字幕”中添加。",
+      "openSettings": "打开设置",
+      "checking": "正在检查视频… 大文件夹首次检查可能需要几分钟。",
+      "nothing": "没有可提取的内容",
+      "skip": {
+        "alreadySaved": "已有这些字幕",
+        "pictureOnly": "只有图像字幕（需要 OCR）",
+        "noTrack": "没有符合的文本轨道",
+        "unreadable": "无法读取",
+        "notWritable": "文件夹不可写"
+      },
+      "notWritableHelp": "SubSmelt 无法写入部分文件夹。请将其设为可写以包含其中的视频。",
+      "showFiles": "显示文件名",
+      "submitNone": "提取字幕",
+      "tag": "提取中",
+      "videos_one": "已选 {{n}} 个视频",
+      "videos_other": "已选 {{n}} 个视频",
+      "willSave_one": "将在视频旁保存 {{n}} 个字幕文件。",
+      "willSave_other": "将在视频旁保存 {{n}} 个字幕文件。",
+      "moreVideos_one": "以及另外 {{n}} 个视频",
+      "moreVideos_other": "以及另外 {{n}} 个视频",
+      "submit_one": "提取 {{n}} 条字幕",
+      "submit_other": "提取 {{n}} 条字幕",
+      "started_one": "正在提取 {{n}} 条字幕",
+      "started_other": "正在提取 {{n}} 条字幕",
+      "progress_one": "{{done}} / {{total}} 个视频",
+      "progress_other": "{{done}} / {{total}} 个视频"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

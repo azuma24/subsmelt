@@ -8,6 +8,7 @@ import { isQueueRunning, resumeQueueOnBoot } from "./queue.js";
 import { transcriptionHistory } from "./transcription-history.js";
 import { transcriptionWork } from "./transcription/work.js";
 import { previewLibraryScan, scanAndEnqueue } from "./library-scan.js";
+import { resumeExtractionsOnBoot } from "./embedded/queue.js";
 import { getScanHold } from "./scan-hold.js";
 import { registerFolderSettingsRoutes } from "./routes/folder-settings.js";
 import { logger } from "./logger.js";
@@ -216,6 +217,7 @@ app.listen(PORT, HOST, async (error?: Error) => {
   transcriptionWork.store.recover();
   transcriptionWork.start();
   syncWatcher();
+  void resumeExtractionsOnBoot();
   resumeQueueOnBoot();
   youtubeWorker.start();
 });

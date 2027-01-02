@@ -4,6 +4,7 @@ import { useTranslation, type TFunction } from "../../i18n";
 import * as api from "../../api";
 import { useMutationWithInvalidation } from "../../hooks";
 import type { Job } from "../../types";
+import type { ExtractionStatus } from "../../../shared/embedded-subtitles";
 import type { TranslationBatch } from "../../../shared/translation-batches";
 import { useConfirm } from "../../ui/ConfirmModal";
 import { ActionButton } from "../../ui/primitives";
@@ -11,6 +12,7 @@ import { elapsedSince, estimateJobEta, estimateQueueEta, formatEta, recentDurati
 import { byStartTime } from "../../../shared/queue-order";
 import { dashboardHref } from "./dashboard-params";
 import { AutomationStatus, useScansOnItsOwn } from "./AutomationStatus";
+import { ExtractionLine } from "./ExtractionLine";
 import { DependencyWaitLines, waitLabel } from "../../app/dependency-waits";
 import type { DependencyWaitStatus } from "../../../shared/dependency-wait";
 
@@ -29,6 +31,7 @@ const WAIT_LABEL_KEYS = { gpu: "youtube.status.gpuWait", connection: "app.queueW
 interface QueueBandProps {
   jobs: Job[];
   batches: TranslationBatch[];
+  extraction?: ExtractionStatus | null;
   queueRunning: boolean;
   /** The jobs a running or waiting queue is limited to, a Run of chosen jobs; null when it takes every waiting job. */
   runOnly: readonly number[] | null;
@@ -46,6 +49,7 @@ interface QueueBandProps {
 export function QueueBand({
   jobs,
   batches,
+  extraction = null,
   queueRunning,
   runOnly,
   waitingFor,
@@ -80,7 +84,8 @@ export function QueueBand({
     waiting.length === 0 &&
     queuedReviews === 0 &&
     activeJobs.length === 0 &&
-    batches.length === 0
+    batches.length === 0 &&
+    !extraction
   )
     return null;
 
@@ -164,6 +169,7 @@ export function QueueBand({
       {batches.map((batch) => (
         <BatchLine key={batch.id} batch={batch} />
       ))}
+      {extraction && <ExtractionLine status={extraction} />}
     </section>
   );
 }

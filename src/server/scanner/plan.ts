@@ -5,11 +5,13 @@ import { stripLangSuffix } from "../output-names.js";
 import type { ScannedFile, ScanResult } from "../../shared/scan.js";
 import type { SubtitleIntakeDecision } from "../../shared/subtitle-intake.js";
 import { removeDeadJobs } from "../dead-jobs.js";
+import { extractedPaths } from "../embedded/save.js";
 import type { LibraryIndex } from "./library-index.js";
 import type { ScanScope } from "./scope.js";
 import type { SourcePlan } from "./source-plans.js";
 import { ScanJobs, startJob } from "./task-state.js";
 import { ScanTitles } from "./title-sidecars.js";
+import { startTrackPlan, type TrackPlans } from "./tracks.js";
 import { topFolderOf, type WalkedFiles } from "./walk.js";
 
 /** What a walk found on disk. Planning from it reads the job rows and writes jobs without awaiting. */
@@ -18,6 +20,7 @@ export interface WalkedLibrary {
   walked: WalkedFiles;
   index: LibraryIndex;
   intake: ReadonlyMap<string, SubtitleIntakeDecision>;
+  tracks: TrackPlans;
   sources: ReadonlyMap<string, SourcePlan>;
   videoMtimes: ReadonlyMap<string, number | null>;
   orphanMtimes: ReadonlyMap<string, number | null>;
@@ -37,6 +40,7 @@ class ScanPlan {
   private readonly jobs: ScanJobs;
   private readonly titles: ScanTitles;
   private newJobs = 0;
+  private readonly extracted = extractedPaths();
   private readonly removedJobs: number;
 
   constructor(
@@ -58,6 +62,7 @@ class ScanPlan {
   run(): ScanResult {
     const { index, scope, walked, signal } = this.library;
     for (const srtPath of index.srtFiles) this.addSubtitle(srtPath);
+    for (const [video, row] of this.grouped) this.addTracks(video, row);
     const files = Array.from(this.grouped.values()).sort((a, b) =>
       (a.videoName || "").localeCompare(b.videoName || ""),
     );
@@ -75,6 +80,7 @@ class ScanPlan {
     return {
       files,
       newJobs: this.newJobs,
+      uncheckedVideos: this.library.tracks.unchecked,
       removedJobs: this.removedJobs,
       totalSubtitles: index.srtFiles.length,
       complete: errors.length === 0,
@@ -83,6 +89,22 @@ class ScanPlan {
       missingJobPaths: this.library.missingJobPaths,
       scannedAt: this.library.scannedAt,
     };
+  }
+
+  /** What the scan takes from the tracks inside a video, queued when this plan commits. */
+  private addTracks(video: string, row: ScannedFile): void {
+    const plan = this.library.tracks.plans.get(video);
+    if (!plan) return;
+    const starts =
+      this.createJobs && !row.leftAlone && !this.held.has(topFolderOf(this.library.scope.mediaRoot, video));
+    const { shown, newJobs } = startTrackPlan(
+      video,
+      plan,
+      (srtPath, taskId) => this.jobs.savedOutputPath(srtPath, taskId) !== undefined,
+      starts,
+    );
+    row.tracks = shown;
+    if (starts || !this.createJobs) this.newJobs += newJobs;
   }
 
   /** A video's row, listed even when it has no subtitle. */
@@ -130,7 +152,12 @@ class ScanPlan {
     const shownTasks = this.jobs.shownTasks(srtPath, source.effectiveTasks);
     const row = this.rowFor(srtPath, videoPath);
     const startsOnItsOwn = !row.leftAlone && !this.held.has(topFolderOf(scope.mediaRoot, srtPath));
-    const entry: ScannedSubtitle = { srtPath, srtName: path.basename(srtPath), tasks: [] };
+    const entry: ScannedSubtitle = {
+      srtPath,
+      srtName: path.basename(srtPath),
+      ...(this.extracted.has(srtPath) ? { extracted: true as const } : {}),
+      tasks: [],
+    };
     // Same base rule as the queue's title step: video stem when present,
     // else the language-suffix-stripped subtitle stem.
     const titleBase = videoPath

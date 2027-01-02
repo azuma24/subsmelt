@@ -218,7 +218,11 @@
           "embedded": "내장 트랙 {{track}}({{used}}) 가져오기 — {{language}} 자막 없음(대체)",
           "imported": "{{file}} 가져옴 — {{language}} 자막 없음(대체)",
           "unlabelled": "언어 표시 없음"
-        }
+        },
+        "extract": "{{files}} 추출",
+        "source": "동영상 안의 자막을 {{file}}(으)로 저장하고 번역",
+        "unchecked_one": "동영상 {{count}}개는 아직 내부 자막을 확인하지 않았습니다. 스캔이 먼저 확인하며, 번역 대신 추출할 수 있습니다.",
+        "unchecked_other": "동영상 {{count}}개는 아직 내부 자막을 확인하지 않았습니다. 스캔이 먼저 확인하며, 번역 대신 추출할 수 있습니다."
       }
     },
     "details": {
@@ -502,6 +506,21 @@
         "custom": "{{minutes}}분마다",
         "offNote": "스캔 버튼을 누를 때만 스캔합니다.",
         "pausedNote": "모니터링이 일시 중지되어 예약된 스캔이 실행되지 않습니다."
+      },
+      "embedded": {
+        "title": "동영상 안의 자막",
+        "summaryOff": "사용 안 함",
+        "summaryOn": "필요할 때 사용",
+        "summaryExtract": "스캔할 때 추출",
+        "use": "동영상 안의 자막 사용",
+        "useHelp": "번역하거나 받아쓰기 전에 스캔이 동영상 안을 확인합니다. 원하는 언어의 자막은 그대로 저장하고, 다른 텍스트 자막은 음성 인식 대신 번역에 사용할 수 있습니다.",
+        "scan": "스캔할 때마다 추출",
+        "scanHelp": "번역할 것이 없어도 모든 동영상에서 아래 언어를 저장합니다. 첫 스캔은 모든 동영상을 한 번씩 읽습니다.",
+        "srt": "SRT 사본도 저장",
+        "srtHelp": "ASS나 SSA를 표시하지 못하는 플레이어용입니다. 스타일이 있는 원본도 함께 보관합니다.",
+        "languages": "추출할 언어",
+        "languagesHelp": "언어 코드를 번역 원본으로 선호하는 순서대로 입력하세요. 번체는 zh-Hant, 간체는 zh-Hans입니다.",
+        "languagesSet": "{{languages}}. 첫 번째 언어를 번역 원본으로 우선합니다."
       }
     },
     "saveFailed": "저장 실패: {{message}}",
@@ -1929,23 +1948,44 @@
   },
   "library": {
     "embedded": {
-      "find": "내장 자막 트랙 찾기",
+      "find": "동영상 안의 자막",
       "loading": "내장 자막 확인 중…",
       "none": "내장 자막 트랙을 찾지 못했습니다.",
-      "choose": "내장 자막 트랙 선택",
       "track": "트랙 {{number}}",
       "unknownLanguage": "알 수 없는 언어",
       "default": "기본",
-      "forced": "강제 표시",
-      "bitmap": "이미지 트랙",
+      "bitmap": "이미지 기반 자막: OCR이 필요하여 추출을 건너뛰었습니다.",
       "unsupported": "지원하지 않는 형식",
-      "import": "트랙 가져오기",
-      "importing": "트랙 가져오는 중…",
-      "imported": "{{file}} 가져옴",
-      "conflict": "같은 이름의 자막 파일이 이미 있습니다.",
-      "failed": "자막 트랙을 가져오지 못했습니다.",
-      "changed": "동영상이 변경되었습니다. 트랙을 다시 확인하세요.",
-      "noText": "이 동영상에는 가져올 수 있는 텍스트 트랙이 없습니다."
+      "failed": "추출 실패: {{error}}",
+      "unknownScript": "중국어(문자 체계 알 수 없음)",
+      "kind": {
+        "full": "전체",
+        "sdh": "SDH",
+        "forced": "강제 표시",
+        "signs": "간판 및 노래",
+        "commentary": "코멘터리"
+      },
+      "willSave": "{{file}}(으)로 저장됩니다",
+      "savedAs": "{{file}}(으)로 추출됨",
+      "taken": "{{file}}이(가) 이미 있어 바꾸지 않습니다",
+      "preview": "미리보기",
+      "hidePreview": "미리보기 숨기기",
+      "previewLoading": "트랙 읽는 중…",
+      "translate": "번역…",
+      "extractTranslate": "추출 후 번역…",
+      "translateFrom": "{{language}}에서 번역",
+      "extractSelected": "선택 항목 추출",
+      "extractAll": "모든 텍스트 트랙 추출",
+      "rescan": "다시 확인",
+      "cancel": "추출 취소",
+      "waiting": "추출 대기 중…",
+      "running": "추출 중…",
+      "notWritable": "SubSmelt가 이 폴더에 쓸 수 없습니다. 자막을 추출하려면 쓰기 권한을 허용하세요.",
+      "origin": "동영상에서 추출됨",
+      "previewNone_one": "처음 {{count}}분 동안 자막이 없습니다.",
+      "previewNone_other": "처음 {{count}}분 동안 자막이 없습니다.",
+      "extractCount_one": "트랙 {{count}}개 추출",
+      "extractCount_other": "트랙 {{count}}개 추출"
     },
     "jobsUnavailable": "대기열을 다시 불러오기 전까지 작업 상태와 파일 상세 정보를 사용할 수 없습니다.",
     "sort": {
@@ -2196,7 +2236,9 @@
       "queued_one": "{{lang}} 번역 {{n}}개를 대기열에 추가했습니다",
       "queued_other": "{{lang}} 번역 {{n}}개를 대기열에 추가했습니다",
       "submitNone": "번역 대기열에 추가",
-      "nothingHelp": "다른 언어를 고르거나, 하위 폴더를 포함하거나, 동영상 안의 자막을 사용해 보세요."
+      "nothingHelp": "다른 언어를 고르거나, 하위 폴더를 포함하거나, 동영상 안의 자막을 사용해 보세요.",
+      "extract": "동영상 안에 이미 {{lang}} 자막 있음(번역 없이 저장)",
+      "onlyExtract": "번역할 항목은 없지만 일부 동영상에 이미 해당 언어가 있습니다"
     },
     "batch": {
       "tag": "일괄",
@@ -2280,7 +2322,48 @@
       "quality_other": "품질 표시 {{count}}개",
       "both": "{{review}}, {{quality}}"
     },
-    "reviewScan": "스캔 검토"
+    "reviewScan": "스캔 검토",
+    "extract": {
+      "open": "자막 추출…",
+      "title": "동영상에서 자막 추출",
+      "which": "추출할 트랙",
+      "choice": {
+        "needed": "번역에 필요한 트랙",
+        "languages": "목록에 있는 언어",
+        "all": "모든 텍스트 트랙"
+      },
+      "choiceHelp": {
+        "needed": "동영상에 번역 언어가 있으면 그 트랙을, 없으면 번역하기에 가장 좋은 트랙을 추출합니다.",
+        "all": "강제 표시, 간판, 코멘터리 트랙도 포함합니다."
+      },
+      "languagesUnset": "아직 언어가 없습니다. 설정의 ‘동영상 안의 자막’에서 추가하세요.",
+      "openSettings": "설정 열기",
+      "checking": "동영상 확인 중… 큰 폴더는 처음에 몇 분 걸릴 수 있습니다.",
+      "nothing": "추출할 항목이 없습니다",
+      "skip": {
+        "alreadySaved": "이미 자막이 있음",
+        "pictureOnly": "이미지 자막만 있음(OCR 필요)",
+        "noTrack": "맞는 텍스트 트랙 없음",
+        "unreadable": "읽을 수 없음",
+        "notWritable": "폴더에 쓸 수 없음"
+      },
+      "notWritableHelp": "일부 폴더에 쓸 수 없습니다. 해당 동영상을 포함하려면 쓰기 권한을 허용하세요.",
+      "showFiles": "파일 이름 보기",
+      "submitNone": "자막 추출",
+      "tag": "추출 중",
+      "videos_one": "선택한 동영상 {{n}}개",
+      "videos_other": "선택한 동영상 {{n}}개",
+      "willSave_one": "자막 파일 {{n}}개를 동영상 옆에 저장합니다.",
+      "willSave_other": "자막 파일 {{n}}개를 동영상 옆에 저장합니다.",
+      "moreVideos_one": "외 동영상 {{n}}개",
+      "moreVideos_other": "외 동영상 {{n}}개",
+      "submit_one": "자막 {{n}}개 추출",
+      "submit_other": "자막 {{n}}개 추출",
+      "started_one": "자막 {{n}}개 추출 중",
+      "started_other": "자막 {{n}}개 추출 중",
+      "progress_one": "동영상 {{done}}/{{total}}개",
+      "progress_other": "동영상 {{done}}/{{total}}개"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

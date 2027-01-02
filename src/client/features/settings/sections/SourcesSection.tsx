@@ -6,6 +6,7 @@ import { Icon } from "../../../ui/Icon";
 import { FolderSettingsDrawer, type FolderSettingsTarget } from "../../folders/FolderSettingsDrawer";
 import { useFolderSettings } from "../../folders/folder-model";
 import { findFolderNode } from "../../library/folder-scope";
+import { EmbeddedFields, useEmbeddedSummary } from "../media-sources/EmbeddedFields";
 import { FolderCards } from "../media-sources/FolderCards";
 import { FolderDefaults } from "../media-sources/FolderDefaults";
 import { folderList } from "../media-sources/folder-summary";
@@ -24,6 +25,7 @@ export function SourcesSection({ settings, updateAndSave, saveScan }: SourcesSec
   const { t, i18n } = useTranslation();
   const tree = useFolderTreeQuery();
   const watcherStatus = useWatcherStatusText();
+  const embeddedSummary = useEmbeddedSummary(settings);
   const [target, setTarget] = useState<FolderSettingsTarget | null>(null);
   const mediaDir = str(settings._media_dir, "/media");
   const scanExcludeFolders = str(settings.scan_exclude_folders);
@@ -44,6 +46,9 @@ export function SourcesSection({ settings, updateAndSave, saveScan }: SourcesSec
         onOpen={openFolder}
       />
       <div className="divide-y divide-border rounded-md border border-border">
+        <MoreGroup title={t("settings.sources.embedded.title")} value={embeddedSummary}>
+          <EmbeddedFields settings={settings} updateAndSave={updateAndSave} />
+        </MoreGroup>
         <MoreGroup title={t("settings.sources.fileWatcher")} value={watcherStatus}>
           <WatcherFields settings={settings} updateAndSave={updateAndSave} />
         </MoreGroup>

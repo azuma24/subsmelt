@@ -218,7 +218,11 @@
           "embedded": "埋め込みトラック {{track}}（{{used}}）を取り込む — {{language}}の字幕なし（代替）",
           "imported": "{{file}} を取り込みました — {{language}}の字幕なし（代替）",
           "unlabelled": "言語情報なし"
-        }
+        },
+        "extract": "{{files}} を抽出",
+        "source": "動画内の字幕を {{file}} として保存し、そこから翻訳",
+        "unchecked_one": "{{count}} 本の動画は内部の字幕をまだ確認していません。スキャンが先に確認し、翻訳の代わりに抽出することがあります。",
+        "unchecked_other": "{{count}} 本の動画は内部の字幕をまだ確認していません。スキャンが先に確認し、翻訳の代わりに抽出することがあります。"
       }
     },
     "details": {
@@ -502,6 +506,21 @@
         "custom": "{{minutes}}分ごと",
         "offNote": "スキャンは「スキャン」を押したときだけ実行されます。",
         "pausedNote": "監視が一時停止中のため、定期スキャンは実行されません。"
+      },
+      "embedded": {
+        "title": "動画内の字幕",
+        "summaryOff": "使用しない",
+        "summaryOn": "必要なときに使用",
+        "summaryExtract": "スキャン時に抽出",
+        "use": "動画内の字幕を使う",
+        "useHelp": "翻訳や文字起こしの前に、スキャンが動画の中を確認します。目的の言語の字幕はそのまま保存し、ほかのテキスト字幕は文字起こしの代わりに翻訳に使えます。",
+        "scan": "スキャンのたびに抽出",
+        "scanHelp": "翻訳の必要がなくても、下の言語をすべての動画から保存します。初回のスキャンでは各動画を一度読み込みます。",
+        "srt": "SRT のコピーも保存",
+        "srtHelp": "ASS や SSA を表示できないプレーヤー向けです。装飾付きの元ファイルも残ります。",
+        "languages": "抽出する言語",
+        "languagesHelp": "言語コードを、翻訳元として優先する順に入力します。繁体字は zh-Hant、簡体字は zh-Hans です。",
+        "languagesSet": "{{languages}}。最初の言語を翻訳元として優先します。"
       }
     },
     "saveFailed": "保存に失敗しました：{{message}}",
@@ -1929,23 +1948,44 @@
   },
   "library": {
     "embedded": {
-      "find": "埋め込み字幕を探す",
+      "find": "動画内の字幕",
       "loading": "埋め込み字幕を確認中…",
       "none": "埋め込み字幕トラックが見つかりません。",
-      "choose": "埋め込み字幕トラックを選択",
       "track": "トラック {{number}}",
       "unknownLanguage": "言語不明",
       "default": "既定",
-      "forced": "強制表示",
-      "bitmap": "画像字幕",
+      "bitmap": "画像字幕のため OCR が必要です。抽出をスキップしました。",
       "unsupported": "未対応の形式",
-      "import": "トラックを取り込む",
-      "importing": "トラックを取り込み中…",
-      "imported": "{{file}} を取り込みました",
-      "conflict": "同名の字幕ファイルがすでに存在します。",
-      "failed": "字幕トラックを取り込めませんでした。",
-      "changed": "動画が変更されました。トラックを再確認してください。",
-      "noText": "この動画に取り込めるテキスト字幕はありません。"
+      "failed": "抽出に失敗しました: {{error}}",
+      "unknownScript": "中国語（字体不明）",
+      "kind": {
+        "full": "全編",
+        "sdh": "SDH",
+        "forced": "強制表示",
+        "signs": "看板・歌",
+        "commentary": "コメンタリー"
+      },
+      "willSave": "{{file}} として保存します",
+      "savedAs": "{{file}} として抽出済み",
+      "taken": "{{file}} はすでに存在するため置き換えません",
+      "preview": "プレビュー",
+      "hidePreview": "プレビューを隠す",
+      "previewLoading": "トラックを読み込み中…",
+      "translate": "翻訳…",
+      "extractTranslate": "抽出して翻訳…",
+      "translateFrom": "{{language}} から翻訳",
+      "extractSelected": "選択したものを抽出",
+      "extractAll": "テキスト字幕をすべて抽出",
+      "rescan": "再確認",
+      "cancel": "抽出をキャンセル",
+      "waiting": "抽出を待機中…",
+      "running": "抽出中…",
+      "notWritable": "SubSmelt はこのフォルダーに書き込めません。字幕を抽出するには書き込みを許可してください。",
+      "origin": "動画から抽出",
+      "previewNone_one": "最初の {{count}} 分間に字幕はありません。",
+      "previewNone_other": "最初の {{count}} 分間に字幕はありません。",
+      "extractCount_one": "{{count}} 件のトラックを抽出",
+      "extractCount_other": "{{count}} 件のトラックを抽出"
     },
     "jobsUnavailable": "キューを再読み込みするまで、ジョブの状態とファイルの詳細は利用できません。",
     "sort": {
@@ -2196,7 +2236,9 @@
       "queued_one": "{{lang}} への翻訳 {{n}} 件をキューに追加しました",
       "queued_other": "{{lang}} への翻訳 {{n}} 件をキューに追加しました",
       "submitNone": "翻訳をキューに追加",
-      "nothingHelp": "別の言語を選ぶ、サブフォルダーを含める、または動画内の字幕を使ってみてください。"
+      "nothingHelp": "別の言語を選ぶ、サブフォルダーを含める、または動画内の字幕を使ってみてください。",
+      "extract": "動画内に {{lang}} の字幕あり（翻訳せず保存）",
+      "onlyExtract": "翻訳するものはありませんが、この言語の字幕を含む動画があります"
     },
     "batch": {
       "tag": "一括",
@@ -2280,7 +2322,48 @@
       "quality_other": "品質の指摘 {{count}} 件",
       "both": "{{review}}、{{quality}}"
     },
-    "reviewScan": "スキャンを確認"
+    "reviewScan": "スキャンを確認",
+    "extract": {
+      "open": "字幕を抽出…",
+      "title": "動画から字幕を抽出",
+      "which": "対象のトラック",
+      "choice": {
+        "needed": "翻訳に必要なもの",
+        "languages": "リストの言語",
+        "all": "すべてのテキスト字幕"
+      },
+      "choiceHelp": {
+        "needed": "動画に翻訳先の言語があればそれを、なければ翻訳元に最適なトラックを抽出します。",
+        "all": "強制表示、看板、コメンタリーも含みます。"
+      },
+      "languagesUnset": "言語が未設定です。設定の「動画内の字幕」で追加してください。",
+      "openSettings": "設定を開く",
+      "checking": "動画を確認中… 大きなフォルダーは初回に数分かかることがあります。",
+      "nothing": "抽出するものはありません",
+      "skip": {
+        "alreadySaved": "すでに字幕あり",
+        "pictureOnly": "画像字幕のみ（OCR が必要）",
+        "noTrack": "該当するテキスト字幕なし",
+        "unreadable": "読み取れませんでした",
+        "notWritable": "フォルダーに書き込めません"
+      },
+      "notWritableHelp": "書き込めないフォルダーがあります。動画を含めるには書き込みを許可してください。",
+      "showFiles": "ファイル名を表示",
+      "submitNone": "字幕を抽出",
+      "tag": "抽出中",
+      "videos_one": "選択した動画 {{n}} 本",
+      "videos_other": "選択した動画 {{n}} 本",
+      "willSave_one": "{{n}} 件の字幕ファイルを動画の横に保存します。",
+      "willSave_other": "{{n}} 件の字幕ファイルを動画の横に保存します。",
+      "moreVideos_one": "ほか動画 {{n}} 本",
+      "moreVideos_other": "ほか動画 {{n}} 本",
+      "submit_one": "{{n}} 件の字幕を抽出",
+      "submit_other": "{{n}} 件の字幕を抽出",
+      "started_one": "{{n}} 件の字幕を抽出しています",
+      "started_other": "{{n}} 件の字幕を抽出しています",
+      "progress_one": "動画 {{done}} / {{total}} 本",
+      "progress_other": "動画 {{done}} / {{total}} 本"
+    }
   },
   "llmStatus": {
     "idleOne": "LLM · {{label}} · {{model}}",

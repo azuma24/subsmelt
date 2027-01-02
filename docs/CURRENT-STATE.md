@@ -137,6 +137,13 @@ own folder and lose their `output_claim`, and the route removes their old
 with 409, as deleting the task does. An edit that keeps the language (a
 spelling such as `en` to `eng`, the prompt, enabling) leaves the jobs alone.
 
+Three tables hold what SubSmelt knows about subtitles inside videos
+(`db.ts`). `embedded_probes` is a cache of each video's track list, keyed by
+path and checked against size, modification and change time; losing it costs one read per
+video. `embedded_extractions` is the extraction queue, one row for each video.
+`extracted_subtitles` records which track of which version of a video a
+subtitle was written from.
+
 ### Server-sent events
 
 The client opens one `EventSource` on `GET /api/events` (`src/server/sse.ts`).
@@ -657,7 +664,10 @@ at once. One scan does this:
    again, so a poll cannot repeat a failure without end.
 4. The scan hold (`scan-hold.ts`) holds a top-level folder whose new work would
    pass `scan_hold_limit`. The Library lists held folders with **Start**.
-5. `walk.commit` writes the new jobs and starts the queue.
+5. `walk.commit` writes the new jobs and extractions and starts both queues.
+
+Between steps 2 and 3, `planTracks` in `scanner/tracks.ts` looks inside videos
+([Subtitles inside videos](#subtitles-inside-videos)).
 
 `scanner/plan.ts` records each source's title key in the source directory
 and in both the planned and previously saved output directories. This keeps
@@ -703,6 +713,44 @@ folders the scan skips.
 
 The library watcher (`src/server/watcher.ts`) does no file watching. It runs a
 scan every `auto_scan_interval` minutes unless `watcher_paused` is on.
+
+### Subtitles inside videos
+
+`src/server/embedded/` finds, chooses and saves the text tracks of a video.
+
+- `tracks.ts` runs FFprobe once for each version of a file, three at a time,
+  and keeps the answer in `embedded_probes`. Raise `CLASSIFIER_VERSION` there
+  when a track would be classified differently, so every video is read again.
+- `identify.ts` names a track's language and kind from its tag, title, flags
+  and line count. If a dialogue track's language stays open, `tracks.ts` reads
+  the first minutes of its text. Chinese of an unknown script gets the key
+  `zh`, which matches no target and is never a source.
+- `choose.ts` picks tracks. It never picks a forced, signs, commentary or
+  image track.
+- `extract.ts` reads any number of tracks in one FFmpeg pass. Two full reads
+  run at once (`EXTRACTIONS_AT_ONCE`), shared by every caller.
+- `save.ts` validates the text and publishes each file under a staged name.
+  `claimFileName` (`shared-files.ts`) hard-links it, or on a share without
+  hard links claims the name with an empty file and renames over it.
+- `queue.ts` is the persistent extraction queue. A row keeps the tracks still
+  to extract and the ones that failed for this version of the video, so a scan
+  does not try those again. A second attempt reads the tracks one at a time,
+  because FFmpeg gives up on all of them when it cannot open one.
+- `bulk.ts` plans a folder, selection or library. The preview and the run use
+  the same plan.
+
+A scan opens only videos it would translate or transcribe, unless
+`embedded_scan_extract` is on. A preview answers from the cache and counts the
+rest as unchecked. It opens videos only in folders with a source language.
+
+A job whose subtitle is still inside its video has `source_track`. The queue
+extracts it before the job takes an LLM connection, and reads ahead for the
+next two jobs (`queue/batch-source.ts`), so no connection waits for a disk.
+
+Measured on a Mac mini with local storage, generated files: 3,000 MKV files
+took 57 s the first time, 0.2 s with nothing changed, and 90 s to extract
+9,000 tracks. Eight tracks of a 5 GB MKV took 0.3 s in one pass and 2.3 s one
+by one. A network share is slower, and it was not measured.
 
 ### YouTube
 
@@ -1367,7 +1415,7 @@ translator checks it before each chunk.
 
 ### config.json settings
 
-`src/shared/settings.ts` lists all 35 settings with their kind (string,
+`src/shared/settings.ts` lists all 50 settings with their kind (string,
 secret, flag, int, enum, or JSON) and bounds. The server validates a
 save against that table, and the client reads numeric bounds from it.
 `config.ts` holds the defaults.
@@ -1581,7 +1629,8 @@ while the folder was planned is refused with 409.
 | `CONVERT_BATCH_DIR` | `DATA_DIR/convert-batches` | Convert batch storage |
 | `PUID`, `PGID` | unset, so root | `docker-entrypoint.sh` drops to this user |
 | `SUBSMELT_ALLOWED_HOSTS` | IP addresses and `localhost` | Host names SubSmelt answers to |
-| `SUBSMELT_FFMPEG` | `ffmpeg` | The `ffmpeg` for audio packing |
+| `SUBSMELT_FFMPEG` | `ffmpeg` | The `ffmpeg` for audio packing and subtitle extraction |
+| `SUBSMELT_FFPROBE` | `ffprobe` | The `ffprobe` that lists a video's subtitle tracks |
 | `SUBSMELT_YTDLP_BIN` | `DATA_DIR/bin/yt-dlp`, then the image's copy, then `PATH` | The `yt-dlp` binary |
 | `TRANSLATION_REQUEST_TIMEOUT_MS` | `300000`, at least `5000` | LLM request timeout where `request_timeout_s` does not apply |
 
@@ -1626,6 +1675,7 @@ src/server/
   transcription/       Backend client, runtime, work runner
   youtube/             Store, worker, lanes, yt-dlp, sync, notes
   convert/             Convert batch store and engine
+  embedded/            Subtitles inside videos: find, choose, extract, queue
   routes/              HTTP route registration and request validation
   gpu-gate.ts          Turn-taking between Whisper and translation
   corrections.ts       File rewriter for correction rules and the transcript
@@ -1702,3 +1752,8 @@ surprise a new maintainer:
   connection can mix two models' wording in one file.
 - GPU paths are tested only on real hardware, because CI has no GPU.
 - The Windows installer is unsigned.
+- Two tracks of a video that get the same file name, such as two plain English
+  ones, cannot both be saved: the second is refused until the first file is
+  renamed.
+- On a share without hard links, a crash at the moment a subtitle gets its name
+  can leave an empty file, which a scan reads as a finished subtitle.
