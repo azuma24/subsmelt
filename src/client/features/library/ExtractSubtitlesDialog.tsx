@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -93,8 +93,8 @@ function ExtractForm({
     event.preventDefault();
     if (files === 0 || preview.isFetching || start.isPending) return;
     start.mutate(request, {
-      onSuccess: ({ tracks }) => {
-        addToast(t("library.extract.started", { count: tracks, n: format(tracks) }), "success");
+      onSuccess: (queued) => {
+        addToast(t("library.extract.started", { count: queued.files, n: format(queued.files) }), "success");
         onStarted();
       },
     });
@@ -125,32 +125,34 @@ function ExtractForm({
           {EXTRACTION_CHOICES.map((option) => {
             const unset = option === "languages" && languages.length === 0;
             return (
-              <Option
-                key={option}
-                name="choice"
-                checked={choice === option}
-                disabled={unset}
-                onChange={() => setChoice(option)}
-                label={t(`library.extract.choice.${option}`)}
-              >
-                {option !== "languages"
-                  ? t(`library.extract.choiceHelp.${option}`)
-                  : unset
-                    ? t("library.extract.languagesUnset")
-                    : languages.map((code) => languageName(code, i18n.language)).join(", ")}
-              </Option>
+              <Fragment key={option}>
+                <Option
+                  name="choice"
+                  checked={choice === option}
+                  disabled={unset}
+                  onChange={() => setChoice(option)}
+                  label={t(`library.extract.choice.${option}`)}
+                >
+                  {option !== "languages"
+                    ? t(`library.extract.choiceHelp.${option}`)
+                    : unset
+                      ? t("library.extract.languagesUnset")
+                      : languages.map((code) => languageName(code, i18n.language)).join(", ")}
+                </Option>
+                {unset && (
+                  <Link
+                    to="/settings?section=sources"
+                    className="-mt-2 inline-flex min-h-touch items-center self-start pl-10 text-sm text-accent hover:underline"
+                  >
+                    {t("library.extract.openSettings")}
+                  </Link>
+                )}
+              </Fragment>
             );
           })}
-          {languages.length === 0 && (
-            <Link
-              to="/settings?section=sources"
-              className="inline-flex min-h-touch items-center self-start text-sm text-accent hover:underline"
-            >
-              {t("library.extract.openSettings")}
-            </Link>
-          )}
         </fieldset>
-        {"folder" in target && (
+        {/* The whole library has no "this folder only". */}
+        {"folder" in target && target.folder !== "" && (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="mb-2 p-0 text-sm font-medium">{t("library.translateFolder.scope")}</legend>
             {FOLDER_SCOPES.map((option) => (

@@ -314,7 +314,7 @@ export const translateTrack = (body: TranslateTrackRequest) =>
 export const previewExtraction = (request: ExtractionRequest, opts?: FetchOpts) =>
   fetchJSON<ExtractionPreview>(`${EXTRACTIONS}/preview`, { ...opts, method: "POST", body: JSON.stringify(request) });
 export const startExtraction = (request: ExtractionRequest) =>
-  fetchJSON<{ videos: number; tracks: number }>(EXTRACTIONS, { method: "POST", body: JSON.stringify(request) });
+  fetchJSON<ExtractionPreview["extract"]>(EXTRACTIONS, { method: "POST", body: JSON.stringify(request) });
 /** Stops one video's extraction, or all of them. Files already saved stay. */
 export const cancelExtractions = (videoPath?: string) =>
   fetchJSON<{ cancelled: number }>(`${EXTRACTIONS}/cancel`, { method: "POST", body: JSON.stringify({ videoPath }) });

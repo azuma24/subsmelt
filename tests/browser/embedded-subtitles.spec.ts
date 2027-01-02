@@ -62,5 +62,6 @@ test("a folder's subtitles are extracted after a preview that writes nothing", a
 
   await dialog.getByRole("button", { name: "Extract 4 subtitles" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Extracting 4 subtitles")).toBeVisible();
   await expect.poll(() => files(folder).length).toBe(before.length + 4);
 });

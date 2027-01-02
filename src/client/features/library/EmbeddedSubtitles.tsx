@@ -95,6 +95,7 @@ function TrackList({ videoPath }: { videoPath: string }) {
 
   return (
     <div className="space-y-3">
+      {!writable && free.length > 0 && <p className="text-sm text-warning">{t("library.embedded.notWritable")}</p>}
       {tracks.length === 0 ? (
         <p role="status" className="text-sm text-muted">
           {t("library.embedded.none")}
@@ -115,7 +116,6 @@ function TrackList({ videoPath }: { videoPath: string }) {
           ))}
         </ul>
       )}
-      {!writable && free.length > 0 && <p className="text-sm text-warning">{t("library.embedded.notWritable")}</p>}
       {extraction?.state === "error" && !extract.isPending && (
         <p role="alert" className="text-sm text-danger [overflow-wrap:anywhere]">
           {t("library.embedded.failed", { error: extraction.error ?? "" })}
@@ -144,7 +144,7 @@ function TrackList({ videoPath }: { videoPath: string }) {
           writable && (
             <>
               <ActionButton
-                variant="ghost"
+                variant={chosen.length === 0 ? "ghost" : "primary"}
                 size="sm"
                 disabled={chosen.length === 0}
                 busy={extract.isPending}

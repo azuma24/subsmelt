@@ -22,7 +22,7 @@ export function ExtractionLine({ status }: { status: ExtractionStatus }) {
         {t("library.extract.progress", { done: format(settled), count: status.total, total: format(status.total) })}
         {status.failed > 0 && ` · ${t("library.batch.failed", { count: status.failed, n: format(status.failed) })}`}
       </label>
-      <span className="min-w-0 flex-1 basis-48 truncate text-xs text-muted" title={status.running.join("\n")}>
+      <span className="min-w-0 flex-1 basis-32 truncate text-xs text-muted" title={status.running.join("\n")}>
         {status.running.join(", ")}
       </span>
       <ActionButton variant="danger" size="sm" busy={cancel.isPending} onClick={() => cancel.mutate()}>

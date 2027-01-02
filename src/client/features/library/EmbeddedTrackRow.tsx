@@ -11,7 +11,7 @@ import { useToast } from "../../ui/Toast";
 import { chosenLanguage, TranslateTargetField, translationTarget, useTranslateChoice } from "./TranslateTarget";
 
 const LINK =
-  "inline-flex min-h-touch items-center rounded-sm px-2 text-sm font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex min-h-touch items-center rounded-sm px-2 text-sm font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-45";
 
 function trackLanguage(track: ListedEmbeddedTrack, t: TFunction, locale: string): string {
   if (track.resolvedLanguage === "zh") return t("library.embedded.unknownScript");
@@ -20,9 +20,10 @@ function trackLanguage(track: ListedEmbeddedTrack, t: TFunction, locale: string)
 }
 
 /** What becomes of the track's file, or why it gets none. */
-function fileNote(track: ListedEmbeddedTrack, t: TFunction): { text: string; tone: string } {
+function fileNote(track: ListedEmbeddedTrack, canSave: boolean, t: TFunction): { text: string; tone: string } | null {
   if (track.isBitmap) return { text: t("library.embedded.bitmap"), tone: "text-muted" };
   if (!track.format) return { text: t("library.embedded.unsupported"), tone: "text-muted" };
+  if (track.fileState === "free" && !canSave) return null;
   const key = { extracted: "savedAs", taken: "taken", free: "willSave" }[track.fileState];
   return {
     text: t(`library.embedded.${key}`, { file: track.fileName }),
@@ -55,7 +56,8 @@ export function EmbeddedTrackRow({
   const noteId = useId();
   const selectable = track.format !== null && track.fileState === "free";
   const language = trackLanguage(track, t, i18n.language);
-  const note = fileNote(track, t);
+  const note = fileNote(track, canTranslate, t);
+  const noteRef = note ? noteId : undefined;
   const facts = [
     t(`library.embedded.kind.${track.kind}`),
     track.isDefault && t("library.embedded.default"),
@@ -67,9 +69,11 @@ export function EmbeddedTrackRow({
       <span className="font-medium text-text">{language}</span>
       <span className="text-muted">{` · ${facts.join(" · ")}`}</span>
       {track.title && <bdi className="block text-xs text-muted">{track.title}</bdi>}
-      <span id={noteId} className={`block text-xs ${note.tone}`}>
-        {note.text}
-      </span>
+      {note && (
+        <span id={noteId} className={`block text-xs ${note.tone}`}>
+          {note.text}
+        </span>
+      )}
     </span>
   );
 
@@ -96,9 +100,9 @@ export function EmbeddedTrackRow({
             type="button"
             aria-expanded={open === "preview"}
             aria-controls={bodyId}
-            aria-describedby={noteId}
+            aria-describedby={noteRef}
             onClick={() => show("preview")}
-            className={LINK}
+            className={`${LINK} text-muted hover:text-text`}
           >
             {t(open === "preview" ? "library.embedded.hidePreview" : "library.embedded.preview")}
           </button>
@@ -106,10 +110,10 @@ export function EmbeddedTrackRow({
             type="button"
             aria-expanded={open === "translate"}
             aria-controls={bodyId}
-            aria-describedby={noteId}
+            aria-describedby={noteRef}
             disabled={!canTranslate || track.fileState === "taken"}
             onClick={() => show("translate")}
-            className={LINK}
+            className={`${LINK} text-accent`}
           >
             {t(track.fileState === "extracted" ? "library.embedded.translate" : "library.embedded.extractTranslate")}
           </button>
