@@ -173,6 +173,10 @@ jobs:
           # transcription turns the packed audio into raw PCM.
           docker run --rm "$IMAGE" ffmpeg -hide_banner -h muxer=s16le | grep '^Muxer s16le'
           docker run --rm "$IMAGE" ffmpeg -hide_banner -h encoder=pcm_s16le | grep '^Encoder pcm_s16le'
+          # The subtitle tracks the Library extracts from videos.
+          for codec in subrip ass webvtt mov_text text; do
+            docker run --rm "$IMAGE" ffmpeg -hide_banner -h "decoder=$codec" | grep "^Decoder $codec"
+          done
           # Node's own entrypoint dispatch: options and script paths go to node.
           docker run --rm "$IMAGE" --version | grep -E '^v26\.'
           docker run --rm -e PUID=1234 "$IMAGE" --version | grep -E '^v26\.'

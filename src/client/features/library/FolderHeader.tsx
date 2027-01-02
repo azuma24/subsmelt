@@ -81,7 +81,7 @@ export function FolderHeader({
         </p>
       )}
       {/* The settings take the header's width, with the buttons under them, until both fit on one line. */}
-      <div className="flex flex-col items-start gap-2 @3xl:flex-row @3xl:items-center">
+      <div className="flex flex-col items-start gap-2 @5xl:flex-row @5xl:items-center">
         {!scanned && (
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-surface-raised px-3 py-1 font-medium text-muted">
